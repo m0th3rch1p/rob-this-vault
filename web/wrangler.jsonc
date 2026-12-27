@@ -1,0 +1,6 @@
+// Static assets only. Build first: npm run build -w web
+{
+  "name": "maweng-orbit",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./dist" }
+}

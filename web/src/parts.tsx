@@ -1,0 +1,258 @@
+import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
+import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@maweng/orbit-sdk";
+import { about, ledger, money, title, verdict } from "./copy";
+import type { Memory, Scene } from "./story";
+
+export interface Notice {
+  title: string;
+  text: string;
+  detail: string;
+  retry: (() => void) | null;
+}
+
+export interface Ctx {
+  state: EngineState;
+  scene: Scene;
+  memory: Memory & { kind?: OwnerKind };
+  busy: ActionId | "create" | null;
+  notice: Notice | null;
+  passkeys: boolean | null;
+  act: (action: ActionId, input?: { panicCode?: string }) => Promise<void>;
+  create: (kind: OwnerKind) => Promise<void>;
+  reset: () => Promise<void>;
+  remember: (patch: Partial<Memory>) => void;
+}
+
+export function H1({ children, class: cls }: { children: ComponentChildren; class?: string }) {
+  return <h1 tabIndex={-1} class={cls}>{children}</h1>;
+}
+
+/** Busy buttons stay focusable (aria-disabled) so keyboard users keep their place. */
+export function Button(props: {
+  children: ComponentChildren;
+  onClick: () => void;
+  kind?: "primary" | "secondary" | "quiet";
+  disabled?: boolean;
+  next?: boolean;
+  id?: string;
+}) {
+  return (
+    <button
+      type="button"
+      id={props.id}
+      class={`btn ${props.kind ?? "primary"}`}
+      aria-disabled={props.disabled || undefined}
+      data-next={props.next || undefined}
+      onClick={() => !props.disabled && props.onClick()}
+    >
+      {props.children}
+    </button>
+  );
+}
+
+export function Bar({ ctx }: { ctx: Ctx }) {
+  const vault = ctx.state.vault!;
+  const thief = ctx.scene === "thief" || ctx.scene === "return" || ctx.scene === "matured";
+  const [who, where] = ctx.scene === "card" ? ["You", "your phone"] : thief ? ["Thief", "stolen phone"] : ["Victim", "borrowed laptop"];
+  const status = vault.originalOwnerRevoked ? "Recovered" : vault.recovery ? "Frozen, recovering" : vault.freeze === "none" ? "Unlocked" : "Frozen";
+  return (
+    <header class="bar">
+      <p class="who">
+        <span class="role">{who}</span> <span class="where">{where}</span>
+      </p>
+      <p class="balance">
+        <span class="label">In the vault</span> <span class="amount">{money(vault.balanceCents)}</span>
+      </p>
+      <p class={`status ${vault.freeze === "none" ? "" : "cold"}`}>
+        <span class="label">Vault</span> <span class="value">{status}</span>
+      </p>
+    </header>
+  );
+}
+
+export function ProofLine({ proof }: { proof: Proof }) {
+  if (proof.kind === "ledger") {
+    return (
+      <p class="proof">
+        <a href={proof.url} target="_blank" rel="noreferrer">See the transaction</a>{" "}
+        <span class="hash">{proof.hash.slice(0, 8)}…{proof.hash.slice(-4)}</span>
+      </p>
+    );
+  }
+  return (
+    <p class="proof">
+      Refused by the network before the ledger (checked at ledger {ledger(proof.ledger)}). Nothing was recorded, so there is no transaction to open.
+    </p>
+  );
+}
+
+export function Details({ attempt }: { attempt: Attempt }) {
+  const outcome = attempt.outcome;
+  if (outcome.status === "problem") return null;
+  return (
+    <details class="tech">
+      <summary>Technical details</summary>
+      <dl>
+        <dt>Attempt</dt>
+        <dd>{attempt.action}</dd>
+        {outcome.status === "refused" && (
+          <>
+            <dt>Contract error</dt>
+            <dd>#{outcome.code} {outcome.name}</dd>
+          </>
+        )}
+        {outcome.status === "accepted" && (
+          <>
+            <dt>Fees paid by</dt>
+            <dd class="break">{outcome.sponsoredBy}</dd>
+          </>
+        )}
+        {outcome.proof.kind === "ledger" && (
+          <>
+            <dt>Transaction</dt>
+            <dd class="break">{outcome.proof.hash}</dd>
+          </>
+        )}
+      </dl>
+    </details>
+  );
+}
+
+export const latest = (state: EngineState) => [...state.attempts].reverse().find((a) => a.outcome.status !== "problem");
+
+/** The physical result of one attempt: what was tried, the stamp, what it means, the proof. */
+export function Slip({ ctx, attempt, children }: { ctx: Ctx; attempt: Attempt; children?: ComponentChildren }) {
+  const result = verdict(attempt, ctx.state.vault!);
+  if (!result || attempt.outcome.status === "problem") return null;
+  return (
+    <section class={`slip result tone-${result.tone}`} id="slip" tabIndex={-1} aria-labelledby="slip-title" key={attempt.id}>
+      <h2 id="slip-title">{title(attempt.action)}</h2>
+      <p class="stamp">{result.stamp}</p>
+      <p class="meaning">{result.sentence}</p>
+      {children}
+      <ProofLine proof={attempt.outcome.proof} />
+      <Details attempt={attempt} />
+    </section>
+  );
+}
+
+export function NoticeBox({ ctx, children }: { ctx: Ctx; children?: ComponentChildren }) {
+  const notice = ctx.notice;
+  if (!notice) return null;
+  return (
+    <div class="problem">
+      <h2>{notice.title}</h2>
+      <p>{notice.text}</p>
+      {notice.retry && <Button kind="secondary" onClick={notice.retry}>Try again</Button>}
+      {children}
+      {notice.detail && (
+        <details class="tech">
+          <summary>Technical details</summary>
+          <p class="break">{notice.detail}</p>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** The queued theft, counting down in real ledgers. */
+export function Countdown({ ctx, item }: { ctx: Ctx; item: QueueItem }) {
+  const vault = ctx.state.vault!;
+  const left = Math.max(0, item.executableAtLedger - vault.latestLedger);
+  const total = vault.transferDelayLedgers;
+  return (
+    <section class="countdown" aria-label="Queued theft">
+      <p class="count-label">{item.usdCents === null ? item.label : `${money(item.usdCents)} is counting down`}</p>
+      <p class="count-time">{about(left, vault.secondsPerLedger)}</p>
+      <progress max={total} value={Math.max(0, total - left)}>{total - left} of {total} ledgers</progress>
+      <p class="count-ledger">Leaves at ledger {ledger(item.executableAtLedger)}. {ledger(left)} to go.</p>
+    </section>
+  );
+}
+
+export function OtherQueue({ ctx }: { ctx: Ctx }) {
+  const items = ctx.state.vault!.queue.filter((item) => item.kind === "change");
+  if (!items.length) return null;
+  return (
+    <section class="pending">
+      <h2>Also waiting</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>{item.label}: not before ledger {ledger(item.executableAtLedger)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function Record({ ctx, full }: { ctx: Ctx; full?: boolean }) {
+  const list = ctx.state.attempts.filter((a) => a.outcome.status !== "problem");
+  if (!list.length) return null;
+  return (
+    <section class="record">
+      <h2>{full ? "Everything that happened" : "So far"}</h2>
+      <ol>
+        {(full ? list : [...list].reverse()).map((attempt) => {
+          const outcome = attempt.outcome;
+          if (outcome.status === "problem") return null;
+          const result = verdict(attempt, ctx.state.vault!);
+          const stamp = attempt.action === "panic-freeze" && outcome.status === "refused" ? "No effect" : result?.stamp;
+          return (
+            <li key={attempt.id}>
+              <span class="what">{title(attempt.action)}</span>
+              <span class={`mark tone-${result?.tone}`}>{stamp}</span>
+              {outcome.proof.kind === "ledger" ? (
+                <a href={outcome.proof.url} target="_blank" rel="noreferrer" aria-label={`Transaction for ${title(attempt.action)}`}>Transaction</a>
+              ) : (
+                <span class="quiet">No transaction: stopped before the ledger</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function Evidence() {
+  const { code, links } = __EVIDENCE__;
+  return (
+    <section class="evidence">
+      <h2>Check it yourself</h2>
+      {links.length || code ? (
+        <ul>
+          {links.map((link) => (
+            <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></li>
+          ))}
+          {code && <li><a href={code} target="_blank" rel="noreferrer">Source code</a></li>}
+        </ul>
+      ) : (
+        <p>Every attempt you make ends with a link to the public test network explorer.</p>
+      )}
+    </section>
+  );
+}
+
+export function Footer({ ctx }: { ctx: Ctx }) {
+  const [confirming, setConfirming] = useState(false);
+  const { code } = __EVIDENCE__;
+  return (
+    <footer class="honesty">
+      <p>Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours.</p>
+      <p>Test keys are stored in this browser.</p>
+      {code && <p><a href={code} target="_blank" rel="noreferrer">Source code</a></p>}
+      {ctx.state.phase !== "empty" && ctx.scene !== "ending" && (
+        confirming ? (
+          <p class="confirm">
+            Forget this vault and its keys?{" "}
+            <Button kind="quiet" onClick={() => { setConfirming(false); void ctx.reset(); }}>Yes, start over</Button>
+            <Button kind="quiet" onClick={() => setConfirming(false)}>Keep it</Button>
+          </p>
+        ) : (
+          <p><Button kind="quiet" disabled={!!ctx.busy} onClick={() => setConfirming(true)}>Start over</Button></p>
+        )
+      )}
+    </footer>
+  );
+}

@@ -1,0 +1,4 @@
+dist/
+dist-scripted/
+.shots/
+.meta*.json
