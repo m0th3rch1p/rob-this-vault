@@ -10,7 +10,7 @@ The thief has your unlocked phone and can sign with the owner key. We do not try
 
 ## What is protected, and from whom
 
-- **Asset:** the vault's balance of one token (`policy.token`).
+- **Asset:** the tokens the vault holds. Instant spending is possible only in `policy.token`; a queued transfer can move any token.
 - **Honest side:** the owner, the holders of the recovery key, the guardians and the panic code.
 - **Attackers:** a thief with the phone; a thief who also has one other credential; dishonest guardians; a dishonest deployer, fee sponsor, token issuer or web host.
 - **Trusted:** Stellar consensus, the OpenZeppelin `stellar-accounts` library, the two verifier contracts chosen at deployment, and the token contract.
@@ -37,7 +37,7 @@ The demo delays are short so that a judge can watch the whole story. **The order
 
 | Stolen | What the attacker gets | How it ends |
 |---|---|---|
-| `O` | Up to the cap per 24 h. Can queue a larger transfer or a change that runs after `transfer_delay`. Can cancel your queued items, freeze the vault, and veto one recovery that was started before any panic freeze. | Panic freeze, then recover: the attacker gets the cap for each day before the freeze and nothing more. **If nobody notices for one `transfer_delay` (24 h), the queued theft executes and the attacker wins.** |
+| `O` | Up to the cap per 24 h. Can queue a larger transfer or a change that runs after `transfer_delay`. Can cancel your queued items, freeze the vault, and veto a recovery started without a panic freeze first. That veto can cost you one credential (the recovery key, or the whole guardian set), never the last one. | Panic freeze **first**, then recover: the attacker gets the cap for each day before the freeze and nothing more. **If nobody notices for one `transfer_delay` (24 h), the queued theft executes and the attacker wins.** |
 | `R` | Can start a recovery to a key of their own. This empties your queue and freezes the vault. | With your phone: veto it. `R` is revoked because the guardians remain, and your instant cap is zero for one `transfer_delay`. **Without your phone, or if you miss the `recovery_delay` window, the attacker takes the whole vault.** |
 | One `G` | Nothing on its own. | Replace the guardians (a queued change). |
 | `F` | Can freeze the vault, which also empties the queue and sessions. Cannot move money. | Unfreeze with the owner key and a second factor, then remove `F`. A nuisance. |
@@ -47,8 +47,8 @@ The demo delays are short so that a judge can watch the whole story. **The order
 
 | Stolen | Outcome |
 |---|---|
-| `O` + `R` | **Vault lost.** The pair can unfreeze, remove the panic code and cancel any guardian recovery with a co-signed veto. Large transfers still wait one `transfer_delay`, and nothing the honest side can do stops them. |
-| `O` + one `G` | **Vault lost**, the same way. A single dishonest guardian who also has your phone is enough, because one second factor plus the owner key can unfreeze and can co-sign a veto. |
+| `O` + `R` | **Vault lost.** The pair can unfreeze, remove the panic code and cancel a guardian recovery with a co-signed veto, which revokes the guardians. Large transfers still wait one `transfer_delay`, and nothing the honest side can do stops them for good. |
+| `O` + one `G` | **Treat the vault as lost.** One dishonest guardian who also has your phone can unfreeze, remove the panic code and co-sign a veto of your recovery, which revokes whatever started it. If you try the recovery key and then the other two guardians, both are revoked. Trying the guardians first can leave a standoff that keeps the money from moving, but nothing gets it back to you for certain. |
 | `O` + `F` | The same as `O` alone. `F` is not a second factor, and you know the code too. |
 | `R` + `F` | The attacker freezes the vault and starts a recovery. Because the freeze is a panic and the guardians are independent of `R`, **your solo veto is refused.** You need your phone and one guardian to co-sign the veto within `recovery_delay` (48 h). If you cannot, the attacker takes the vault. The rule that stops a thief cuts both ways. |
 | `G` + `F` | A freeze you can undo. Same as `F`. |

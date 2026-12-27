@@ -28,7 +28,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | Swap the guardians or raise the limit at once | There is no instant function for it; only a queued change that waits | refusal |
 | Queue the $85 and wait | The panic code empties the queue | queue and freeze transactions |
 | Veto the victim's recovery after the panic | #137 SoloVetoBlocked | refusal |
-| Spend from the frozen vault | The vault is frozen | refusal |
+| Spend from the frozen vault | #107 Frozen | refusal |
 | Keep using the old phone after recovery | The old key is revoked for good | refusal |
 
 "Refusal" means the network rejected the call. Many refusals happen in simulation, before the ledger, so they have no transaction hash; the evidence table says which. Run `./demo.sh testnet` to reproduce each one.
