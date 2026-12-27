@@ -21,14 +21,17 @@ No testnet run is recorded in this copy yet.
 ## Reproduce it
 
 ```sh
-./demo.sh testnet      # new throwaway keys, friendbot funding, a new vault, every step
+./demo.sh testnet      # new throwaway keys, friendbot funding, new vaults, every step
 ./demo.sh contracts    # build the wasm with the pinned toolchain (Docker)
+
+# upload your own build and run against it
+./demo.sh testnet --deploy .cache/target/wasm32v1-none/release
 ```
 
 To replace the recorded evidence (maintainers):
 
 ```sh
-npm run testnet -- --publish
+npm run testnet -- --deploy .cache/target/wasm32v1-none/release --publish
 node scripts/render-evidence.mjs
 node scripts/check-repo.mjs --release
 ```
@@ -55,4 +58,9 @@ Delays are set at deployment and cannot be changed. `get_config` reports `produc
 
 ## Keeping it alive
 
-Soroban archives contract code and entries whose rent has run out. `extend_ttl` on a vault is open to anyone. Whoever published the contracts keeps the shared wasm code paid.
+Soroban archives contract code and entries whose rent has run out. `extend_ttl` on a vault is open to anyone. Whoever published the contracts keeps the shared wasm code paid:
+
+```sh
+npx tsx scripts/extend.ts              # show how long everything published stays paid
+npx tsx scripts/extend.ts --days 60    # extend what has less than 60 days left
+```

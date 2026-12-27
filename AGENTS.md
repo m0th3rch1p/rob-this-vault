@@ -23,7 +23,7 @@ If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot
 | `contracts/p256-verifier`, `contracts/webauthn-verifier` | Stateless signature checks |
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
 | `web/` | The single-page app; static output in `web/dist` |
-| `scripts/` | Contract toolchain (Docker), testnet run, evidence and repository checks |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
@@ -34,8 +34,10 @@ If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot
 | One owner signature cannot move more than the cap before the delay | `__check_auth` in `contracts/smart-vault/src/auth.rs`; the testnet run's refused $85 transfer (#134) |
 | The owner key cannot approve an allowance or call another contract | the refused approve step (#135) |
 | Riskier settings wait | the public functions in `contracts/smart-vault/src/lib.rs`: there is no instant setter for guardians, recovery key or a higher cap |
+| A queued transfer cannot run early, and a cancelled one cannot run | the testnet run's second vault (#114, #138) |
 | A panic freeze empties the queue | the queued-then-frozen steps; call `get_queue` on the vault afterwards |
 | The thief cannot veto after a panic | the refused veto (#137) |
+| The panic key cannot move money | the testnet run's second vault |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
 | No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |
 | The evidence is real | open the transaction links in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); compare with `testnet-deployment.json` |
