@@ -6,14 +6,16 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 
 | Command | Needs | What success looks like | Time |
 |---|---|---|---|
-| `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | TIME_DEMO |
-| `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | TIME_SMOKE |
-| `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | TIME_TEST |
-| `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | TIME_TESTNET |
-| `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | TIME_CONTRACTS |
+| `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
+| `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
+| `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 1 minute after the install |
+| `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
+| `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | 10 minutes or more on the first run (builds the toolchain image) |
 | `node scripts/check-repo.mjs` | Node | `Repository checks passed.` | seconds |
 
-If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot and a public RPC server; if one is slow or down, run it again.
+The web tests drive a real browser: Google Chrome at `/usr/bin/google-chrome`, or install one with `npx playwright-core install chromium`. If `TMPDIR` is a very long path, Chrome fails to start; use a short one.
+
+Times are from a developer machine and depend on the network. If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot and a public RPC server; if one is slow or down, run it again.
 
 ## Repository map
 
