@@ -11,9 +11,17 @@ const require_ = (await import("node:module")).createRequire(import.meta.url);
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 
+/** Step names written by scripts/testnet.ts, and how the opening page shows each one. */
+const HIGHLIGHTS = [
+  ["Thief takes $85", "Refused", "refused", "A thief’s $85 drain"],
+  ["Victim enters the panic code", "Frozen", "frozen", "A panic code wiping the queue"],
+  ["Recovery finishes", "Recovered", "waiting", "A new phone taking over"],
+];
+
 /** Public evidence, read at build time from what `scripts/testnet.ts --publish` wrote. Nothing is invented. */
 export async function readEvidence(root = resolve(here, "..")) {
   const links = [];
+  const highlights = [];
   let code = process.env.ORBIT_REPO_URL ?? null;
   const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const repo = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
@@ -27,17 +35,18 @@ export async function readEvidence(root = resolve(here, "..")) {
     if (/^C[A-Z2-7]{55}$/.test(vaults.production ?? "")) production = `${EXPLORER}/contract/${vaults.production}`;
     contract("A vault with real delays: 24 and 48 hours", vaults.production);
     contract("Passkey verifier contract", contracts["passkey verifier"]?.id);
-    for (const step of steps.filter((s) => s.ok !== false && /^[0-9a-f]{64}$/.test(s.tx ?? "")).slice(0, 4)) {
-      links.push({ label: `Recorded run: ${step.step}`, url: `${EXPLORER}/tx/${step.tx}` });
+    for (const [name, stamp, tone, label] of HIGHLIGHTS) {
+      const step = steps.find((s) => s.step === name && s.ok !== false && /^[0-9a-f]{64}$/.test(s.tx ?? ""));
+      if (step) highlights.push({ stamp, tone, label, url: `${EXPLORER}/tx/${step.tx}` });
     }
   }
-  return { code, production, links };
+  return { code, production, links, highlights };
 }
 
-export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist") } = {}) {
+export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist"), evidenceRoot = undefined } = {}) {
   await rm(outdir, { recursive: true, force: true });
   await mkdir(join(outdir, "fonts"), { recursive: true });
-  const evidence = await readEvidence();
+  const evidence = await readEvidence(evidenceRoot);
   const result = await build({
     absWorkingDir: here,
     entryPoints: { app: "src/main.tsx" },

@@ -11,7 +11,7 @@ export interface Memory {
 }
 export const FRESH: Memory = { cardTaken: false, role: "thief", wiped: [], freezeAnyway: false };
 
-export type Scene = "opening" | "creating" | "card" | "thief" | "victim" | "frozen" | "matured" | "return" | "ending";
+export type Scene = "opening" | "creating" | "card" | "thief" | "victim" | "frozen" | "matured" | "lost" | "return" | "ending";
 
 export const START_CENTS = 10_000;
 export const DRAIN_CENTS = 8_500;
@@ -23,13 +23,21 @@ export function queuedTransfer(state: EngineState): QueueItem | undefined {
   return state.vault?.queue.find((item) => item.kind === "transfer");
 }
 
+/** The queued $85 has passed its delay and nothing has stopped it: the thief may collect. */
 export function drainMatured(state: EngineState): boolean {
   const vault = state.vault;
   if (!vault || vault.freeze !== "none" || vault.originalOwnerRevoked) return false;
   const queued = queuedTransfer(state);
-  if (queued) return queued.executableAtLedger <= vault.latestLedger;
-  // Someone already collected it.
-  return accepted(state.attempts, "queue-drain") && !accepted(state.attempts, "panic-freeze") && vault.balanceCents <= START_CENTS - DRAIN_CENTS;
+  return !!queued && queued.executableAtLedger <= vault.latestLedger;
+}
+
+/** The money is gone: collected here, or by someone else running the queued payment. */
+export function drainTaken(state: EngineState): boolean {
+  if (accepted(state.attempts, "collect-drain")) return true;
+  return (
+    accepted(state.attempts, "queue-drain") && !accepted(state.attempts, "panic-freeze") && !queuedTransfer(state) &&
+    !!state.vault && state.vault.balanceCents <= START_CENTS - DRAIN_CENTS
+  );
 }
 
 export function sceneFor(state: EngineState, memory: Memory): Scene {
@@ -37,9 +45,10 @@ export function sceneFor(state: EngineState, memory: Memory): Scene {
   if (state.phase === "creating" || !state.vault) return "creating";
   const vault = state.vault;
   if (vault.originalOwnerRevoked) return "ending";
+  if (drainTaken(state)) return "lost";
   if (vault.recovery) return "return";
   if (vault.freeze !== "none") return "frozen";
-  if (drainMatured(state)) return memory.freezeAnyway && queuedTransfer(state) ? "victim" : "matured";
+  if (drainMatured(state)) return memory.freezeAnyway ? "victim" : "matured";
   if (!memory.cardTaken && state.attempts.length === 0) return "card";
   return memory.role;
 }
@@ -55,6 +64,6 @@ export function nextForThief(state: EngineState): ActionId | "victim" {
 }
 
 export function stolenCents(state: EngineState): number {
-  if (accepted(state.attempts, "queue-drain") && drainMatured(state)) return START_CENTS - (state.vault?.balanceCents ?? START_CENTS);
-  return 1_000 * state.attempts.filter((a) => a.action === "buy-coffee" && a.outcome.status === "accepted").length;
+  const coffees = state.attempts.filter((a) => a.action === "buy-coffee" && a.outcome.status === "accepted").length;
+  return 1_000 * coffees + (drainTaken(state) ? DRAIN_CENTS : 0)
 }

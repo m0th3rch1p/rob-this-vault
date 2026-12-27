@@ -2,8 +2,9 @@
 import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "@maweng/orbit-sdk";
 
 export const SENTINEL = "SCRIPTED TEST ENGINE";
-// The shape of a real code: it carries the vault address and a freeze-only seed.
-export const PANIC_CODE = "RTV-MZXW-6YTB-OI2D-KNRQ-GE3T-QOJQ-PJQX-EZLS-NVQW-4ZDF-ORSX-G5BA-MFRG-GZDF-MZTW-Q2LK-NNWG-23TP-OBYX-EMZU";
+// The shape of a real code: 7 groups of 4, Crockford base32.
+export const PANIC_CODE = "7K3M-Q9TD-X2HV-5NRC-W8PA-4JFY-B6ZE";
+const normal = (code = "") => code.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
 const KEY = "orbit-scripted";
 const STEPS: SetupStep[] = ["make-keys", "fund-fees", "deploy", "verify-config", "add-dollars"];
 
@@ -81,8 +82,15 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
         vault.queue = [...vault.queue, { id: vault.queue.length + 1, kind: transfer ? "transfer" : "change", label: transfer ? "Send $85.00 to the thief" : "Raise the daily limit to $100.00", usdCents: transfer ? 8500 : 10_000, executableAtLedger: now() + vault.transferDelayLedgers }];
         return ok();
       }
+      case "collect-drain": {
+        const item = vault.queue.find((q) => q.kind === "transfer");
+        if (!item) return no(138, "QueuedItemNotFound");
+        if (now() < item.executableAtLedger) return no(114, "TimelockNotExpired");
+        vault.queue = vault.queue.filter((q) => q.id !== item.id);
+        return spend(item.usdCents!);
+      }
       case "panic-freeze":
-        if (code !== PANIC_CODE) return { status: "problem", reason: "unknown", detail: "The panic code has a typing mistake.", retryable: false };
+        if (normal(code) !== normal(PANIC_CODE)) return { status: "problem", reason: "wrong-code", detail: "The panic code has a typing mistake.", retryable: false };
         vault.freeze = "panic";
         vault.queue = [];
         return ok();
@@ -163,7 +171,7 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
       }
       const vault = { ...state.vault! };
       const outcome = decide(action, vault, input?.panicCode);
-      const actor: Actor = action.startsWith("thief") || ["buy-coffee", "drain-now", "approve-allowance", "swap-guardians", "raise-limit", "queue-drain"].includes(action) ? "thief" : "victim";
+      const actor: Actor = action.startsWith("thief") || ["buy-coffee", "drain-now", "approve-allowance", "swap-guardians", "raise-limit", "queue-drain", "collect-drain"].includes(action) ? "thief" : "victim";
       state = { ...state, vault, attempts: [...state.attempts, { id: `${Date.now()}-${state.attempts.length}`, action, actor, at: Date.now(), outcome }] };
       emit();
       return outcome;

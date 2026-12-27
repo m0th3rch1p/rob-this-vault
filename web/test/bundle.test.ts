@@ -54,16 +54,17 @@ test("evidence links come from the published deployment file, and only from it",
   const root = await mkdtemp(join(web, ".meta-build-"));
   try {
     await writeFile(join(root, "package.json"), "{}");
-    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [] });
+    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [] });
     const id = (c: string) => `C${c.repeat(55)}`;
     await writeFile(join(root, "testnet-deployment.json"), JSON.stringify({
       contracts: { "passkey verifier": { id: id("A") } },
       vaults: { demo: id("B"), production: id("D") },
-      steps: [{ step: "refused drain", ok: true, tx: "a".repeat(64) }, { step: "failed", ok: false, tx: "b".repeat(64) }, { step: "no tx", ok: true }],
+      steps: [{ step: "Thief takes $85", ok: true, tx: "a".repeat(64) }, { step: "Recovery finishes", ok: false, tx: "b".repeat(64) }, { step: "Victim enters the panic code", ok: true }],
     }));
-    const { production, links } = await readEvidence(root);
+    const { production, links, highlights } = await readEvidence(root);
     assert.ok(production.endsWith(id("D")));
-    assert.deepEqual(links.map((l: { label: string }) => l.label), ["A vault like yours, with demo delays", "A vault with real delays: 24 and 48 hours", "Passkey verifier contract", "Recorded run: refused drain"]);
+    assert.deepEqual(links.map((l: { label: string }) => l.label), ["A vault like yours, with demo delays", "A vault with real delays: 24 and 48 hours", "Passkey verifier contract"]);
+    assert.deepEqual(highlights.map((h: { stamp: string }) => h.stamp), ["Refused"], "only steps that passed and have a transaction");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -97,8 +97,11 @@ Button "Rob it again". Optional "Prove the new key works". "Everything that happ
 How it works: "Small amounts leave at once, big ones wait. A panic code freezes the vault and wipes the queue. After a panic, the thief's key cannot block your recovery."
 
 ## Failure states
-- **Drain matured:** h1 "The delay ran out. Round to the thief." "The queued $85 can now be collected by anyone, thief included.
-  This is why the panic code matters: used in time, it wipes the queue." Buttons "Start over", "Freeze it anyway".
+- **Drain matured:** h1 "The delay ran out." "The $85 the thief queued can now be collected. Nothing stopped it in time."
+  Buttons "Collect the $85", "Freeze it first, as the victim". Never offered before the delay has passed.
+- **Lost:** h1 "The thief won this round." "The thief got $85" / "Left in the vault $15". "The panic code would have thrown
+  that payment away. It was not used before the delay ran out." "Start over".
+- **Wrong code:** problem style, "Not frozen": "That code did not freeze the vault. Check it against the card."
 - **App problem** (never red, never stamped): dashed note headed "App problem, not a refusal", a reason, and "Try again".
   cancelled "The passkey prompt was closed. Nothing was sent." offline "You are offline. Reconnect, then try again."
   rpc "The test network did not answer." faucet "The test-money tap is busy." timeout "No answer in time. It may still have gone through; check again."
@@ -107,9 +110,16 @@ How it works: "Small amounts leave at once, big ones wait. A panic code freezes 
 - **Simulation proof:** "Refused by the network before the ledger (checked at ledger N). Nothing was recorded, so there is no transaction to open."
 - **Reload:** the scene is rebuilt from the vault's state, with "Welcome back. Your vault is where you left it."
 
-## As built
-Queue ids, amounts, the panic code and refusal proofs come from the engine. The panic code is long (about 100
-characters), so the card wraps it and "Read it from the card" fills it in.
+## As built (round two; these replace the beats above where they differ)
+- Header: "Vault: Not frozen / Frozen / Recovered", labels on one line and values on one baseline.
+- Panic code: 7 groups of 4. The card says "Keep it in a drawer, or give it to your sister. Not on your phone." with the
+  vault address in small type. The field groups as you type and takes pasted text in any case.
+- The newest result always comes first. On a phone it takes over the screen, with the next step and "Other attempts".
+- Queued guardians or limit: "Not changed yet. The victim has 24 hours in a real vault (10 min here) to notice and stop
+  this. A panic code throws it away."
+- Ending is a poster that stands alone: score, "With an ordinary single-key wallet, that phone could have sent all $100.",
+  the "key is dead" stamp, and the testnet and unaudited line.
+- Opening shows a refused drain, a panic freeze and a finished recovery from testnet-deployment.json when it exists.
 
 ## Honesty strip (every screen)
 "Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours."

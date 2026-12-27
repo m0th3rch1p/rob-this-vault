@@ -26,6 +26,7 @@ const TITLES: Record<ActionId, string> = {
   "swap-guardians": "Swap the guardians",
   "raise-limit": "Raise the daily limit",
   "queue-drain": "Queue $85 for later",
+  "collect-drain": "Collect the $85",
   "panic-freeze": "Panic freeze",
   "start-recovery": "Start recovery",
   "thief-veto": "Thief cancels recovery",
@@ -48,6 +49,7 @@ const REFUSED: Partial<Record<ActionId, string>> = {
   "swap-guardians": "This phone cannot rewrite the safety rules on the spot.",
   "raise-limit": "This phone cannot raise its own limit on the spot.",
   "queue-drain": "The vault would not add this to the queue.",
+  "collect-drain": "The vault would not release it.",
   "thief-veto": "After a panic, the old phone alone cannot cancel the recovery.",
   "thief-spend-frozen": "Frozen means frozen. Not even coffee.",
   "start-recovery": "The vault would not start a recovery from here.",
@@ -65,6 +67,7 @@ export function verdict(attempt: Attempt, vault: VaultView): Verdict | null {
     return { stamp: "Refused", tone: "refused", sentence: full ?? REFUSED[action] ?? "The vault's rules do not allow this." };
   }
   const delay = about(vault.transferDelayLedgers, vault.secondsPerLedger);
+  const demo = vault.productionDelays ? "" : ` (${delay.replace("about ", "")} here)`;
   switch (action) {
     case "buy-coffee":
       return { stamp: "Paid", tone: "accepted", sentence: "Allowed, on purpose. Small spending works, up to $15 a day. That is all a thief gets instantly." };
@@ -72,7 +75,9 @@ export function verdict(attempt: Attempt, vault: VaultView): Verdict | null {
       return { stamp: "Queued", tone: "waiting", sentence: `The $85 has not moved. It waits ${delay}, and it is counting down.` };
     case "swap-guardians":
     case "raise-limit":
-      return { stamp: "Queued", tone: "waiting", sentence: `Not changed yet. It waits ${delay}, and a panic code throws it away.` };
+      return { stamp: "Queued", tone: "waiting", sentence: `Not changed yet. The victim has 24 hours in a real vault${demo} to notice and stop this. A panic code throws it away.` };
+    case "collect-drain":
+      return { stamp: "Taken", tone: "accepted", sentence: "The delay ran out with nothing to stop it. The $85 is the thief’s." };
     case "panic-freeze":
       return { stamp: "Frozen", tone: "frozen", sentence: "Nothing can leave, and everything that was waiting is gone." };
     case "start-recovery":
@@ -93,6 +98,7 @@ export function problemText(outcome: Extract<Outcome, { status: "problem" }>): s
     rpc: "The test network did not answer.",
     faucet: "The test-money tap is busy. Give it a few seconds.",
     timeout: "No answer in time. It may still have gone through, so check before you repeat it.",
+    "wrong-code": "That code did not freeze the vault. Check it against the card.",
     "not-ready": "The app is not ready for that yet.",
     unknown: "Something broke on our side.",
   };

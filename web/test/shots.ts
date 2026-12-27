@@ -3,11 +3,15 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { rm } from "node:fs/promises";
+import { evidenceFixture } from "./fixture";
 import { start } from "./harness";
 
 const out = fileURLToPath(new URL("../.shots/", import.meta.url));
 await mkdir(out, { recursive: true });
 const app = await start();
+const fixture = await evidenceFixture();
+const published = await start({ evidenceRoot: fixture });
 const sizes = [[360, 740], [768, 1024], [1440, 900]] as const;
 const Q = "?stepMs=1500&actionMs=60&ledgerMs=600000";
 
@@ -27,7 +31,7 @@ try {
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 0) console.log(`OVERFLOW ${stem}: ${over}px`);
     };
-    const click = (name: string | RegExp) => page.getByRole("button", { name }).first().click();
+    const click = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).first().click();
     const pick = async (id: string) => {
       await page.locator(`[data-action="${id}"]`).click();
       await page.waitForTimeout(250);
@@ -58,7 +62,7 @@ try {
     await page.getByRole("button", { name: "Start recovery" }).waitFor();
     await shot("frozen");
     await click("Start recovery");
-    await page.getByRole("button", { name: "Cancel the recovery" }).waitFor();
+    await page.getByRole("button", { name: "Cancel the recovery", exact: true }).waitFor();
     await shot("return");
     await click("Cancel the recovery");
     await page.waitForTimeout(250);
@@ -81,9 +85,18 @@ try {
     await page.evaluate(() => (window as any).scripted.advance(130));
     await page.waitForTimeout(150);
     await shot("matured");
+    await click("Collect the $85");
+    await page.getByRole("heading", { name: "The thief won this round." }).waitFor();
+    await shot("lost");
+    const evidence = await published.browser.newPage({ viewport: { width, height } });
+    await evidence.goto(published.url);
+    await evidence.screenshot({ path: join(out, `${width}-${String(++n).padStart(2, "0")}-evidence.png`) });
+    await evidence.close();
     if (errors.length) console.log(width, errors);
     await context.close();
   }
 } finally {
   await app.stop();
+  await published.stop();
+  await rm(fixture, { recursive: true, force: true });
 }

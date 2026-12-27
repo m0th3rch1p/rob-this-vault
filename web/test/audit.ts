@@ -9,7 +9,8 @@ export function audit(page: Page, touch: boolean): Promise<string[]> {
       const style = getComputedStyle(el);
       return box.width > 1 && box.height > 1 && style.visibility !== "hidden" && !el.closest(".sr, [aria-hidden=true], .skip, details:not([open]) > :not(summary)");
     };
-    const h1 = [...document.querySelectorAll("h1")].filter(visible);
+    // Counted as a screen reader meets them: on a phone the heading is visually hidden once a result is up.
+    const h1 = [...document.querySelectorAll("h1")];
     if (h1.length !== 1) found.push(`expected one h1, found ${h1.length}`);
     if (!document.documentElement.lang) found.push("no page language");
     const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);

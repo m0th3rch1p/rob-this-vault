@@ -47,14 +47,14 @@ main:focus { outline: none; }
 .btn[aria-disabled="true"] { cursor: default; background: transparent; color: var(--quiet); border: 2px dashed var(--line); box-shadow: none; transform: none; }
 .btn.quiet[aria-disabled="true"] { border-color: transparent; }
 
-/* Who you are, what is left, what state the vault is in. */
-.bar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .25rem 1rem; align-items: end; padding: .5rem 1rem .6rem; background: var(--bg); border-bottom: 3px solid var(--fg); }
-.bar p { display: flex; flex-direction: column; line-height: 1.15; }
-.bar .role { font-weight: 900; font-stretch: 62%; font-size: 1.75rem; text-transform: uppercase; }
+/* Who you are, what is left, what state the vault is in: labels on one line, values on one baseline. */
+.bar { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 1.25rem; align-items: last baseline; padding: .45rem 1rem .5rem; background: var(--bg); border-bottom: 3px solid var(--fg); }
+.bar p { display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
 .bar .where, .bar .label { font-size: .8125rem; color: var(--quiet); }
+.bar .role { font-weight: 900; font-stretch: 62%; font-size: 1.625rem; text-transform: uppercase; }
 .bar .balance, .bar .status { text-align: right; }
-.bar .amount { font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.bar .value { font-weight: 700; min-height: 2rem; display: flex; align-items: flex-end; justify-content: flex-end; }
+.bar .amount { font-size: 1.625rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bar .value { font-size: 1.0625rem; font-weight: 700; }
 .bar .status.cold .value { color: var(--frost); }
 
 /* Opening */
@@ -72,6 +72,9 @@ main:focus { outline: none; }
 .evidence p { color: var(--quiet); margin-top: .25rem; max-width: 34rem; }
 .evidence ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .evidence a { display: inline-block; padding-block: .6rem; }
+.highlights { display: grid !important; gap: .5rem !important; margin-block: .6rem .25rem; }
+.highlights a { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; height: 100%; width: 100%; padding: .7rem .8rem; background: var(--surface); border: 1px solid var(--line); text-decoration: none; font-size: .9375rem; line-height: 1.3; }
+.highlights a span:last-child { text-decoration: underline; text-underline-offset: .18em; }
 
 .arc { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: 1rem; counter-reset: arc; font-weight: 700; font-size: .9375rem; }
 .arc li { counter-increment: arc; }
@@ -102,10 +105,15 @@ li.failed .tick { border-style: dashed; }
 
 .handover .lede { margin-top: 0; }
 .handover .record { text-align: left; }
-.papercard { text-align: left; font-family: "Courier Prime", ui-monospace, monospace; background: #fffdf6; color: var(--ink); border: 1px solid #b9b09b; box-shadow: 6px 7px 0 rgb(0 0 0 / .18); padding: 1.25rem 1.25rem 1.75rem; transform: rotate(-1.5deg); width: min(100%, 24rem); align-self: center; }
-.papercard figcaption { border-bottom: 2px solid var(--red); padding-bottom: .5rem; font-size: .9375rem; color: var(--ink); }
-.papercard .code { font-weight: 700; font-size: 1.125rem; line-height: 1.5; margin-top: .9rem; user-select: all; overflow-wrap: anywhere; }
+.papercard { text-align: left; font-family: "Courier Prime", ui-monospace, monospace; background: #fffdf6; color: var(--ink); border: 1px solid #b9b09b; box-shadow: 6px 7px 0 rgb(0 0 0 / .18); padding: 1.1rem 1.25rem 1.25rem; transform: rotate(-1.5deg); width: min(100%, 24rem); align-self: center; }
+.papercard figcaption { display: flex; flex-direction: column; border-bottom: 2px solid var(--red); padding-bottom: .6rem; font-size: .9375rem; line-height: 1.35; color: var(--ink); }
+.papercard figcaption strong { font-size: 1.5rem; text-transform: uppercase; }
+.papercard .code { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .5rem .25rem; font-weight: 700; font-size: clamp(1.375rem, 7vw, 1.75rem); line-height: 1.25; margin-block: 1rem; user-select: all; }
+.papercard .card-foot { font-size: .875rem; }
+.papercard .card-vault { margin-top: .6rem; border-top: 1px dashed #b9b09b; padding-top: .5rem; font-size: .75rem; color: #4d5156; overflow-wrap: anywhere; }
 :root[data-time] .papercard { --red: #a81c12; }
+
+.stage .desk .papercard { justify-self: center; }
 
 /* Stage: the device you hold, and the desk beside it. */
 .stage { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "top" "device" "desk"; align-items: start; }
@@ -145,8 +153,11 @@ li.failed .tick { border-style: dashed; }
 .slip.result { color: var(--ink); }
 .meaning { font-size: 1.1875rem; font-weight: 600; line-height: 1.4; }
 .slip > .btn { align-self: stretch; }
+.slip > .btn.quiet { align-self: center; min-height: 2.75rem; }
+#others { display: none; }
+.wait { font-weight: 700; }
 .proof { font-size: .875rem; color: var(--quiet); }
-.proof a { color: var(--ink); font-weight: 700; display: inline-block; padding-block: .25rem; }
+.proof a { color: var(--fg); font-weight: 700; display: inline-block; padding-block: .25rem; }
 .hash { font-family: "Courier Prime", ui-monospace, monospace; }
 .tech { font-size: .875rem; color: var(--quiet); max-width: 100%; }
 .tech summary { cursor: pointer; min-height: 1.75rem; padding-block: .15rem; }
@@ -172,7 +183,7 @@ progress::-moz-progress-bar { background: var(--count); }
 
 label { font-weight: 700; }
 form { display: flex; flex-direction: column; gap: .6rem; }
-textarea { font: 700 1rem/1.35 "Courier Prime", ui-monospace, monospace; resize: vertical; width: 100%; min-height: 3.25rem; padding: .5rem .75rem; border: 2px solid var(--ink); border-radius: .25rem; background: #fff; color: var(--ink); }
+textarea { font: 700 1.375rem/1.35 "Courier Prime", ui-monospace, monospace; letter-spacing: .01em; resize: vertical; width: 100%; min-height: 3.25rem; padding: .5rem .75rem; border: 2px solid var(--ink); border-radius: .25rem; background: #fff; color: var(--ink); }
 textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 .field-error { font-weight: 700; }
 
@@ -180,6 +191,11 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 .tray p { margin-top: .6rem; }
 .tray strong { font-size: 1.5rem; }
 @media (max-width: 59.99rem) {
+  #others { display: inline-block; }
+  /* After a result, a phone screen holds the stamp and the next step; the heading stays for screen readers. */
+  .has-result .head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .has-result .slip { gap: .4rem; padding: .75rem .9rem .9rem; }
+  .has-result .stamp { font-size: 3rem; margin-block: .2rem; }
   .compact .lede { font-size: 1.0625rem; margin-top: .5rem; }
   .compact .countdown { padding: .5rem .75rem; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .75rem; }
   .compact .count-time { font-size: 2rem; }
@@ -203,15 +219,19 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 .record li > a { justify-self: start; padding-block: .2rem; }
 .record .quiet { color: var(--quiet); }
 
-/* Ending */
-.ending { display: grid; gap: 1.5rem; max-width: 46rem; margin-inline: auto; }
-.score { display: grid; grid-template-columns: 1fr 1fr; border-block: 3px solid var(--fg); }
-.score div { display: flex; flex-direction: column-reverse; padding: .75rem 0; }
+/* Ending: a poster that still tells the truth when it is shared on its own. */
+.ending { display: grid; gap: 1.25rem; max-width: 46rem; margin-inline: auto; }
+.poster { --fg: var(--ink); --quiet: #4d5156; --line: #c9c2b2; --frost: #0a4f78; --red: #a81c12; --focus: #0a63c9; background: var(--slip, #fbf9f4); color: var(--ink); border: 3px solid var(--ink); box-shadow: 8px 8px 0 rgb(0 0 0 / .22); padding: 1.25rem 1.25rem 1rem; display: flex; flex-direction: column; gap: .75rem; }
+.poster h1 { font-size: clamp(2.5rem, 10vw, 4.5rem); }
+.score { display: grid; grid-template-columns: 1fr 1fr; border-block: 3px solid var(--ink); }
+.score div { display: flex; flex-direction: column-reverse; padding: .5rem 0; }
 .score div + div { border-left: 1px solid var(--line); padding-left: 1rem; }
-.score dd { margin: 0; font-weight: 900; font-stretch: 62%; font-size: clamp(4rem, 20vw, 8rem); line-height: 1; font-variant-numeric: tabular-nums; }
+.score dd { margin: 0; font-weight: 900; font-stretch: 62%; font-size: clamp(4.5rem, 24vw, 9rem); line-height: 1; font-variant-numeric: tabular-nums; }
 .score dt { font-weight: 700; }
-.deadkey { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
-.deadkey s { font-family: "Courier Prime", ui-monospace, monospace; color: var(--quiet); text-decoration-thickness: 3px; text-decoration-color: var(--red); }
+.contrast { font-size: clamp(1.25rem, 4.5vw, 1.625rem); font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.contrast em { font-style: normal; font-weight: 800; color: var(--red); white-space: nowrap; }
+.deadstamp { align-self: flex-start; font-weight: 900; font-stretch: 62%; text-transform: uppercase; font-size: clamp(1.3rem, 5.6vw, 2.25rem); line-height: 1.1; color: var(--frost); border: 4px solid var(--frost); border-radius: .3rem; padding: .15rem .6rem; transform: rotate(-2deg); margin-block: .35rem; }
+.fine { font-size: .8125rem; color: var(--quiet); border-top: 1px solid var(--line); padding-top: .6rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .how p { margin-top: .5rem; max-width: 36rem; }
 
@@ -239,15 +259,23 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
   .device { border-width: 10px; border-radius: 2.25rem; padding: 1.25rem; }
   .device.laptop { border-width: 2.5rem 0 1.25rem; border-radius: 1rem 1rem .4rem .4rem; padding: 2rem 2.5rem; }
   /* The phone is a handset in the hand, the desk beside it holds the evidence. */
+  .opening { row-gap: 1.25rem; }
+  .highlights { grid-template-columns: repeat(3, 1fr); }
+  .dare { font-size: clamp(4.25rem, 9vw, 8.5rem); }
+  .result .stamp { font-size: 5.5rem; }
+  .result-slot { min-height: 23rem; display: grid; }
+  .recovery .count-time { font-size: 3.5rem; }
+  .has-result .result .stamp { font-size: 4.5rem; }
   .stage:has(.phone) { grid-template-columns: 25rem minmax(0, 34rem); justify-content: center; column-gap: 4rem; }
   .device.phone { border-radius: 2.75rem; padding: 1rem 1rem 1.5rem; gap: .6rem; }
   .device.phone .device-top { padding-top: .25rem; }
   .device.phone .choice { min-height: 4.25rem; }
 }
+@media (min-width: 40rem) and (max-width: 59.99rem) { .has-result .stamp { font-size: 4.5rem; } }
 @media (max-width: 26rem) {
   .bar { gap: .25rem .75rem; padding-inline: .75rem; }
   .bar .role, .bar .amount { font-size: 1.5rem; }
-  .bar .status .value { font-size: .875rem; max-width: 6.5rem; text-align: right; line-height: 1.1; }
+  .bar .value { font-size: .9375rem; }
 }
 @media (max-height: 30rem) { .bar { position: static; } }
 @media (prefers-reduced-motion: reduce) {

@@ -3,7 +3,7 @@ import type { ActionId, Attempt, EngineState, Outcome, OwnerKind, RobberyEngine 
 import { problemText, title, verdict } from "./copy";
 import { FRESH, type Memory, type Scene, sceneFor } from "./story";
 import { Bar, Footer, type Ctx, type Notice } from "./parts";
-import { Card, Creating, Ending, Frozen, Matured, Opening, Return, Thief, Victim } from "./scenes";
+import { Card, Creating, Ending, Frozen, Lost, Matured, Opening, Return, Thief, Victim } from "./scenes";
 
 const STORE = "orbit-web";
 type Saved = Memory & { address?: string; kind?: OwnerKind };
@@ -16,7 +16,8 @@ function load(): Saved {
   }
 }
 
-const NIGHT: Scene[] = ["opening", "creating", "thief", "matured", "return"];
+const NIGHT: Scene[] = ["opening", "creating", "thief", "matured", "lost", "return"];
+export const narrow = () => matchMedia("(max-width: 59.99rem)").matches;
 
 export function App({ engine, banner }: { engine: RobberyEngine; banner: string | null }) {
   const [state, setState] = useState<EngineState>(() => engine.getState());
@@ -86,9 +87,15 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
     const slip = document.getElementById("slip");
     if (!slip) return;
     followUp.current = false;
-    slip.scrollIntoView({ block: "nearest" });
+    // On a phone the result and its next step take over the top of the screen.
+    if (narrow()) scrollTo(0, 0);
+    else slip.scrollIntoView({ block: "nearest" });
     (slip.querySelector<HTMLElement>("[data-next]") ?? slip).focus({ preventScroll: true });
   }, [attempts, pending]);
+
+  useEffect(() => {
+    if (notice) document.querySelector(".problem")?.scrollIntoView({ block: "nearest" });
+  }, [notice]);
 
   const act = useCallback(
     async (action: ActionId, input?: { panicCode?: string }) => {
@@ -111,16 +118,13 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
       setPending(null);
       const done = action === "finalize-recovery" && after.vault?.originalOwnerRevoked;
       const badCode =
-        action === "panic-freeze" &&
-        (outcome.status === "refused" || (outcome.status === "problem" && (outcome.reason === "not-ready" || /panic code/i.test(outcome.detail))));
+        action === "panic-freeze" && (outcome.status === "refused" || (outcome.status === "problem" && outcome.reason === "wrong-code"));
       if (done && outcome.status !== "accepted") {
         setSaid("Recovery was already finished. The new phone owns the vault.");
       } else if (badCode) {
-        // The engine explains a mistyped or foreign code in its own words.
-        const why = outcome.status === "problem" && /panic code/i.test(outcome.detail) ? outcome.detail : "";
-        const text = `${why} That code did not freeze the vault. Check it against the card.`.trim();
+        const text = "That code did not freeze the vault. Check it against the card.";
         setSaid(text);
-        setNotice({ title: "Not frozen", text, detail: why || (outcome.status === "problem" ? outcome.detail : outcome.status === "refused" ? outcome.name : ""), retry: null });
+        setNotice({ title: "Not frozen", text, detail: outcome.status === "problem" ? outcome.detail : outcome.status === "refused" ? outcome.name : "", retry: null });
       } else if (outcome.status === "problem") {
         const text = problemText(outcome);
         setSaid(`App problem, not a refusal. ${text}`);
@@ -195,6 +199,7 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
         {(scene === "victim") && <Victim ctx={ctx} />}
         {scene === "frozen" && <Frozen ctx={ctx} />}
         {scene === "matured" && <Matured ctx={ctx} />}
+        {scene === "lost" && <Lost ctx={ctx} />}
         {scene === "return" && <Return ctx={ctx} />}
         {scene === "ending" && <Ending ctx={ctx} />}
       </main>

@@ -1,5 +1,6 @@
 // Shared by the browser tests and the screenshot script. Every browser started here must be closed by its caller.
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import type { AddressInfo } from "node:net";
 // @ts-expect-error plain JS modules
@@ -7,8 +8,9 @@ import { buildWeb } from "../build.mjs";
 // @ts-expect-error plain JS modules
 import { serve } from "../serve.mjs";
 
-export async function start() {
-  const { outdir } = await buildWeb({ scripted: true });
+export async function start(options: { evidenceRoot?: string } = {}) {
+  const custom = options.evidenceRoot ? join(options.evidenceRoot, "dist") : undefined;
+  const { outdir } = await buildWeb({ scripted: true, outdir: custom, evidenceRoot: options.evidenceRoot });
   const server = await serve({ dir: outdir, port: 0 });
   const url = `http://localhost:${(server.address() as AddressInfo).port}`;
   const system = "/usr/bin/google-chrome";

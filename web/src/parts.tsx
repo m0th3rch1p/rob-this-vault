@@ -53,18 +53,18 @@ export function Button(props: {
 
 export function Bar({ ctx }: { ctx: Ctx }) {
   const vault = ctx.state.vault!;
-  const thief = ctx.scene === "thief" || ctx.scene === "return" || ctx.scene === "matured";
+  const thief = ["thief", "return", "matured", "lost"].includes(ctx.scene);
   const [who, where] = ctx.scene === "card" ? ["You", "your phone"] : thief ? ["Thief", "stolen phone"] : ["Victim", "borrowed laptop"];
-  const status = vault.originalOwnerRevoked ? "Recovered" : vault.recovery ? "Frozen, recovering" : vault.freeze === "none" ? "Unlocked" : "Frozen";
+  const status = vault.originalOwnerRevoked ? "Recovered" : vault.freeze === "none" && !vault.recovery ? "Not frozen" : "Frozen";
   return (
     <header class="bar">
       <p class="who">
-        <span class="role">{who}</span> <span class="where">{where}</span>
+        <span class="where">{where}</span> <span class="role">{who}</span>
       </p>
       <p class="balance">
         <span class="label">In the vault</span> <span class="amount">{money(vault.balanceCents)}</span>
       </p>
-      <p class={`status ${vault.freeze === "none" ? "" : "cold"}`}>
+      <p class={`status ${status === "Frozen" ? "cold" : ""}`}>
         <span class="label">Vault</span> <span class="value">{status}</span>
       </p>
     </header>
@@ -126,7 +126,7 @@ export function Slip({ ctx, attempt, children }: { ctx: Ctx; attempt: Attempt; c
   const result = verdict(attempt, ctx.state.vault!);
   if (!result || attempt.outcome.status === "problem") return null;
   return (
-    <section class={`slip result tone-${result.tone}`} id="slip" tabIndex={-1} aria-labelledby="slip-title" key={attempt.id}>
+    <section class={`slip result tone-${result.tone}`} id="slip" data-attempt={attempt.action} tabIndex={-1} aria-labelledby="slip-title" key={attempt.id}>
       <h2 id="slip-title">{title(attempt.action)}</h2>
       <p class="stamp">{result.stamp}</p>
       <p class="meaning">{result.sentence}</p>
@@ -216,19 +216,30 @@ export function Record({ ctx, full }: { ctx: Ctx; full?: boolean }) {
 }
 
 export function Evidence() {
-  const { code, links } = __EVIDENCE__;
+  const { code, links, highlights } = __EVIDENCE__;
   return (
     <section class="evidence">
-      <h2>Check it yourself</h2>
+      <h2>{highlights.length ? "It has already happened on the test network" : "Check it yourself"}</h2>
+      {highlights.length > 0 && (
+        <ul class="highlights">
+          {highlights.map((item) => (
+            <li key={item.url}>
+              <a href={item.url} target="_blank" rel="noreferrer">
+                <span class={`mark tone-${item.tone}`}>{item.stamp}</span> <span>{item.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {links.length || code ? (
-        <ul>
+        <ul class="links">
           {links.map((link) => (
             <li key={link.url}><a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></li>
           ))}
           {code && <li><a href={code} target="_blank" rel="noreferrer">Source code</a></li>}
         </ul>
       ) : (
-        <p>Every attempt you make ends with a link to the public test network explorer.</p>
+        !highlights.length && <p>Every attempt you make ends with a link to the public test network explorer.</p>
       )}
     </section>
   );

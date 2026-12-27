@@ -1,8 +1,10 @@
 // The whole story and its failure states, in a real browser, against the scripted engine.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { rm } from "node:fs/promises";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
+import { evidenceFixture } from "./fixture";
 import { FAST, ready, start } from "./harness";
 
 let app: Awaited<ReturnType<typeof start>>;
@@ -30,7 +32,7 @@ const button = (name: string | RegExp) => page.getByRole("button", { name });
 const heading = (name: string | RegExp) => page.getByRole("heading", { level: 1, name }).waitFor();
 const pick = async (id: string, stamp: string) => {
   await page.locator(`[data-action="${id}"]`).click();
-  await page.locator("#slip .stamp", { hasText: stamp }).waitFor();
+  await page.locator(`#slip[data-attempt="${id}"] .stamp`, { hasText: stamp }).waitFor();
 };
 const clean = async (where: string) => assert.deepEqual(await audit(page, true), [], where);
 const calls = () => page.evaluate(() => (window as any).scripted.calls as string[]);
@@ -96,16 +98,16 @@ describe("the story", () => {
     await heading("Your move, thief.");
     await page.getByText(/Waiting for ledger [\d,]+, 12 to go/).waitFor();
     await clean("return");
-    await button("Cancel the recovery").click();
+    await page.getByRole("button", { name: "Cancel the recovery", exact: true }).click();
     await page.locator("#slip .stamp", { hasText: "Refused" }).waitFor();
     await button("Next: try to spend $5").click();
     await page.locator("#slip", { hasText: "Frozen means frozen" }).waitFor();
-    assert.equal(await button("Finish recovery").getAttribute("aria-disabled"), "true");
+    assert.equal(await page.getByRole("button", { name: "Finish recovery", exact: true }).getAttribute("aria-disabled"), "true");
     await clean("thief refused");
     await script("scripted.advance(12)");
     await page.getByText("The recovery delay is over").waitFor();
     await clean("ready");
-    await button("Finish recovery").click();
+    await page.getByRole("button", { name: "Finish recovery", exact: true }).click();
     await heading("The vault is yours again.");
     const score = await page.locator(".score").innerText();
     assert.match(score, /\$10[\s\S]*\$90/);
@@ -254,25 +256,49 @@ describe("failure states", () => {
     assert.deepEqual(await calls(), ["buy-coffee"]);
   });
 
-  test("the judge waited too long: the thief wins the round, honestly", async () => {
+  test("the judge waited too long: the thief collects and wins the round", async () => {
     await fresh();
     await ready(page, app.url);
+    await pick("buy-coffee", "Paid");
     await pick("queue-drain", "Queued");
+    assert.equal(await button("Collect the $85").count(), 0, "not offered before the delay has passed");
     await script("scripted.advance(130)");
-    await heading("The delay ran out. Round to the thief.");
-    await page.getByText("This is why the panic code matters").waitFor();
+    await heading("The delay ran out.");
     await clean("matured");
+    await button("Collect the $85").click();
+    await heading("The thief won this round.");
+    assert.match(await page.locator(".score").innerText(), /\$95[\s\S]*\$5/);
+    await page.getByText("The panic code would have thrown that payment away.").waitFor();
+    await clean("lost");
+    await page.reload();
+    await heading("The thief won this round.");
     await page.getByRole("main").getByRole("button", { name: "Start over" }).click();
     await heading("Rob this vault.");
   });
 
-  test("freeze anyway after the delay", async () => {
+  test("freeze first, before the thief collects", async () => {
     await fresh();
     await ready(page, app.url);
     await pick("queue-drain", "Queued");
     await script("scripted.advance(130)");
-    await button("Freeze it anyway").click();
+    await button("Freeze it first, as the victim").click();
     await heading("Stop the theft.");
+    await button("Read it from the card").click();
+    await button("Freeze the vault").click();
+    await heading("Nothing can leave.");
+  });
+
+  test("the panic code is pleasant to type by hand", async () => {
+    await fresh();
+    await ready(page, app.url);
+    await button("Switch to the victim").click();
+    const field = page.getByLabel("Panic code");
+    await field.pressSequentially("7k3mq9tdx2hv5nrc");
+    assert.equal(await field.inputValue(), "7K3M-Q9TD-X2HV-5NRC");
+    await page.getByText("16 of 28.").waitFor();
+    await field.pressSequentially("-w8pa 4jfy b6ze");
+    await field.press("Enter");
+    await heading("Nothing can leave.");
   });
 
   test("panic before any theft", async () => {
@@ -294,7 +320,7 @@ describe("failure states", () => {
     await script("scripted.advance(12)");
     await page.getByText("The recovery delay is over").waitFor();
     await script("scripted.finalizeElsewhere()");
-    await button("Finish recovery").click();
+    await page.getByRole("button", { name: "Finish recovery", exact: true }).click();
     await heading("The vault is yours again.");
     await page.locator(".record", { hasText: "Already done" }).waitFor();
   });
@@ -305,6 +331,71 @@ describe("failure states", () => {
 });
 
 describe("layout", () => {
+  test("on a phone, the result and the next step need no scrolling, and the other attempts are one tap away", async () => {
+    await fresh(360, 740);
+    await ready(page, app.url);
+    const onScreen = async (selector: string) => {
+      const box = (await page.locator(selector).first().boundingBox())!;
+      assert.ok(box.y >= 0 && box.y + box.height <= 740, `${selector} is at ${Math.round(box.y)}..${Math.round(box.y + box.height)}`);
+    };
+    for (const [id, stamp] of [["drain-now", "Refused"], ["swap-guardians", "Refused"], ["queue-drain", "Queued"]] as const) {
+      await pick(id, stamp);
+      await page.waitForTimeout(150);
+      await onScreen("#slip .stamp");
+      await onScreen("#slip [data-next]");
+      await onScreen("#others");
+      await button("Other attempts").click();
+      assert.ok(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.action), "focus is on an attempt");
+    }
+    await freeze();
+    await button("Start recovery").click();
+    await heading("Your move, thief.");
+    await page.getByRole("button", { name: "Cancel the recovery", exact: true }).click();
+    await page.locator('#slip[data-attempt="thief-veto"] .stamp').waitFor();
+    await page.waitForTimeout(150);
+    await onScreen("#slip .stamp");
+    await onScreen("#slip [data-next]");
+  });
+
+  test("the header says Not frozen, and its values share one baseline", async () => {
+    for (const width of [360, 1440]) {
+      await fresh(width, 800);
+      await ready(page, app.url);
+      await page.locator(".bar", { hasText: "Not frozen" }).waitFor();
+      const bottoms = await page.locator(".bar .role, .bar .amount, .bar .value").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom));
+      assert.ok(Math.max(...bottoms) - Math.min(...bottoms) <= 4, `${width}: ${bottoms}`);
+    }
+  });
+
+  test("the newest result comes before the countdown", async () => {
+    await fresh(1440, 900);
+    await ready(page, app.url);
+    await freeze();
+    await button("Start recovery").click();
+    await heading("Your move, thief.");
+    await page.getByRole("button", { name: "Cancel the recovery", exact: true }).click();
+    await page.locator("#slip .stamp", { hasText: "Refused" }).waitFor();
+    const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+    assert.ok((await top("#slip")) < (await top(".countdown")));
+  });
+
+  test("published evidence sits above the fold on a laptop", async () => {
+    const root = await evidenceFixture();
+    const published = await start({ evidenceRoot: root });
+    try {
+      const view = await published.browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await view.goto(published.url);
+      for (const name of [/A thief’s \$85 drain/, /A panic code wiping the queue/, /A new phone taking over/]) {
+        const box = (await view.getByRole("link", { name }).boundingBox())!;
+        assert.ok(box.y + box.height <= 900, `${name} ends at ${box.y + box.height}`);
+      }
+      await view.getByRole("link", { name: "See one with real delays" }).waitFor();
+    } finally {
+      await published.stop();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   test("no horizontal scroll at 320px, which is 200% zoom on a small screen", async () => {
     await fresh(320, 640);
     await page.goto(app.url + FAST);
