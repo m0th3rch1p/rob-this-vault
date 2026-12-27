@@ -17,7 +17,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 ## Three mechanisms
 
 1. **Capped spending with a delay.** The phone alone can pay up to a daily cap. Anything bigger, and any change that would weaken the vault, is queued and waits about 24 hours.
-2. **A panic code.** Entered on any other device, it freezes the vault and empties the queue.
+2. **A panic code.** It carries the vault address and a freeze-only key, so it can be used from another device. It freezes the vault and empties the queue; it cannot move money.
 3. **Recovery the thief cannot veto.** A recovery key or 2 of 3 guardians move the vault to a new phone. After a panic freeze, the old phone alone cannot stop them.
 
 | The thief tries | What stops it | Proof |
@@ -25,13 +25,15 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | Buy a $10 coffee | Nothing. It is under the $15 daily cap, and that is the most an instant payment can cost | ledger transaction |
 | Send $85 at once | #134 ExceedsInstantCap | refusal |
 | Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | refusal |
-| Swap the guardians or raise the limit at once | There is no instant function for it; only a queued change that waits | refusal |
+| Swap the guardians or raise the limit | Nothing changes yet: the vault has no instant function for it, so the thief can only queue a change that waits | queue transaction |
 | Queue the $85 and wait | The panic code empties the queue | queue and freeze transactions |
 | Veto the victim's recovery after the panic | #137 SoloVetoBlocked | refusal |
 | Spend from the frozen vault | #107 Frozen | refusal |
 | Keep using the old phone after recovery | The old key is revoked for good | refusal |
 
-"Refusal" means the network rejected the call. Many refusals happen in simulation, before the ledger, so they have no transaction hash; the evidence table says which. Run `./demo.sh testnet` to reproduce each one.
+"Refusal" means the contract rejected the call. Where the app can, it also submits the refused call so that it shows as a failed transaction; otherwise the proof is the network's simulation, which has no hash. The evidence table says which. Run `./demo.sh testnet` to reproduce the story.
+
+In the demo, one browser holds every key and you act each person in turn. In real use the recovery key, the guardians and the panic code would be in other hands.
 
 Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute) and the app labels them. A production vault uses about 24 and 48 hours.
 

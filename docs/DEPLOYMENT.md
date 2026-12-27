@@ -11,7 +11,7 @@ No testnet run is recorded in this copy yet.
 
 ## Recorded run
 
-A refusal in simulation is the network's answer to a trial run. Nothing is written to the ledger, so there is no transaction to link.
+A refused call either appears on the ledger as a failed transaction, or was refused in simulation (the network's answer to a trial run), which writes nothing and so has no transaction to link.
 
 <!-- BEGIN:evidence-steps -->
 <!-- FILL:evidence-steps -->
