@@ -17,7 +17,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 ## Three mechanisms
 
 1. **Capped spending with a delay.** The phone alone can pay up to a daily cap. Anything bigger, and any change that would weaken the vault, is queued and waits about 24 hours.
-2. **A panic code.** It carries the vault address and a freeze-only key, so it can be used from another device. It freezes the vault and empties the queue; it cannot move money.
+2. **A panic code.** 28 characters you can keep on paper and type on another device, next to the vault address. It names a freeze-only key: it freezes the vault and empties the queue, and it cannot move money.
 3. **Recovery the thief cannot veto.** A recovery key or 2 of 3 guardians move the vault to a new phone. After a panic freeze, the old phone alone cannot stop them.
 
 | The thief tries | What stops it | Proof |
@@ -26,7 +26,8 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | Send $85 at once | #134 ExceedsInstantCap | refusal |
 | Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | refusal |
 | Swap the guardians or raise the limit | Nothing changes yet: the vault has no instant function for it, so the thief can only queue a change that waits | queue transaction |
-| Queue the $85 and wait | The panic code empties the queue | queue and freeze transactions |
+| Queue the $85 | The panic code empties the queue | queue and freeze transactions |
+| Queue the $85 and nobody reacts | Nothing. After the delay the thief collects it, and the demo lets you watch that happen | ledger transaction |
 | Veto the victim's recovery after the panic | #137 SoloVetoBlocked | refusal |
 | Spend from the frozen vault | #107 Frozen | refusal |
 | Keep using the old phone after recovery | The old key is revoked for good | refusal |
