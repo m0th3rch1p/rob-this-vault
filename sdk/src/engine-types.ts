@@ -3,7 +3,7 @@ export type OwnerKind = "passkey" | "browser-key";
 export type Actor = "owner" | "thief" | "victim" | "anyone";
 
 export type ActionId =
-  | "buy-coffee" | "drain-now" | "approve-allowance" | "swap-guardians" | "raise-limit" | "queue-drain"
+  | "buy-coffee" | "drain-now" | "approve-allowance" | "swap-guardians" | "raise-limit" | "queue-drain" | "collect-drain"
   | "panic-freeze" | "start-recovery" | "thief-veto" | "thief-spend-frozen" | "finalize-recovery" | "new-owner-spend";
 
 /** `ledger`: a transaction on the public ledger. `simulation`: the network refused before the ledger. */
@@ -16,7 +16,7 @@ export type Outcome =
   /** The contract said no. This is the product working. */
   | { status: "refused"; code: number; name: string; proof: Proof }
   /** The app or network failed. Never shown as a refusal. */
-  | { status: "problem"; reason: "cancelled" | "offline" | "rpc" | "faucet" | "timeout" | "not-ready" | "unknown"; detail: string; retryable: boolean };
+  | { status: "problem"; reason: "wrong-code" | "cancelled" | "offline" | "rpc" | "faucet" | "timeout" | "not-ready" | "unknown"; detail: string; retryable: boolean };
 
 export interface QueueItem { id: number; kind: "transfer" | "change"; label: string; usdCents: number | null; executableAtLedger: number }
 
@@ -39,7 +39,7 @@ export interface EngineState {
   phase: "empty" | "creating" | "ready";
   setup: Array<{ step: SetupStep; status: "waiting" | "active" | "done" | "failed" }>;
   vault: VaultView | null;
-  /** Shown to the judge once the vault exists: the code on the victim's paper card. */
+  /** On the victim's paper card: 7 groups of 4 characters, short enough to type. The card also shows the vault address. */
   panicCode: string | null;
   busy: ActionId | null;
   attempts: Attempt[];
@@ -52,7 +52,8 @@ export interface RobberyEngine {
   passkeysAvailable(): Promise<boolean>;
   /** Resumable: a failed step can be retried by calling it again. */
   create(kind: OwnerKind): Promise<Outcome>;
-  /** `panic-freeze` needs `panicCode`. Every action is a real testnet call. */
+  /** `collect-drain` runs the queued $85 once its delay has passed: the thief wins that round.
+   *  `panic-freeze` needs `panicCode`; spaces, dashes and case are ignored, and a bad one is a `wrong-code` problem. Every action is a real testnet call. */
   attempt(action: ActionId, input?: { panicCode?: string }): Promise<Outcome>;
   refresh(): Promise<void>;
   /** Forgets this browser's vault and keys. */
