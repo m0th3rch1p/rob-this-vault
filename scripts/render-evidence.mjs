@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/**
+ * Fills the evidence tables in README.md and docs/DEPLOYMENT.md from testnet-deployment.json,
+ * so that no hash or contract id is ever typed by hand.
+ *
+ *   node scripts/render-evidence.mjs           rewrite the tables
+ *   node scripts/render-evidence.mjs --check   exit 1 if a table is out of date
+ *
+ * testnet-deployment.json is written only by contracts/scripts/testnet.ts --publish:
+ *
+ *   {
+ *     "network": "testnet",
+ *     "date": "2026-12-28",                       // ISO date of the run
+ *     "contracts": {                              // every id or hash the docs link to
+ *       "<name>": "C... id | 64-hex wasm hash"    // or { "id"?, "wasmHash"?, "tx"? }
+ *     },
+ *     "vaults": { "demo": "C...", "production": "C..." },   // or { "id", "tx"? }
+ *     "steps": [{
+ *       "step": "Thief takes $85",
+ *       "ok": true,                               // the network did what was expected
+ *       "expected": "success" | "refused",
+ *       "code": 134,                              // contract error, for refusals
+ *       "detail": "plain words",
+ *       "tx": "64-hex"                            // absent when refused in simulation
+ *     }]
+ *   }
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const EXPLORER = "https://stellar.expert/explorer/testnet";
+const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
+const SECTIONS = ["contracts", "steps"];
+
+const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
+
+function link(value) {
+  if (/^C[A-Z2-7]{55}$/.test(value)) return `[\`${value}\`](${EXPLORER}/contract/${value})`;
+  return `\`${cell(value)}\``;
+}
+
+const txLink = (tx) => (tx ? `[${tx.slice(0, 8)}](${EXPLORER}/tx/${tx})` : "-");
+
+function entries(group = {}, prefix = "") {
+  return Object.entries(group).map(([name, value]) => {
+    const item = typeof value === "string" ? { id: value } : value;
+    const ids = [item.id, item.wasmHash].filter(Boolean).map(link).join("<br>");
+    return `| ${cell(prefix + name)} | ${ids || "-"} | ${txLink(item.tx)} |`;
+  });
+}
+
+const renderers = {
+  contracts: (data) =>
+    ["| Contract | Id or wasm hash | Transaction |", "|---|---|---|",
+      ...entries(data.contracts), ...entries(data.vaults, "vault: ")].join("\n"),
+  steps: (data) => {
+    const rows = (data.steps ?? []).map((s) => {
+      const expected = s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed";
+      const proof = s.tx ? txLink(s.tx) : s.expected === "refused" ? "simulation, no ledger entry" : "-";
+      return `| ${cell(s.step)} | ${expected} | ${s.ok ? "as expected" : "NOT as expected"} | ${cell(s.detail)} | ${proof} |`;
+    });
+    return [`Recorded on ${cell(data.date)}, Stellar ${cell(data.network)}.`, "",
+      "| Step | Should | Result | Detail | Proof |", "|---|---|---|---|---|", ...rows].join("\n");
+  },
+};
+
+const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run is recorded in this copy yet.`;
+
+/** Replaces what is between `<!-- BEGIN:evidence-x -->` and `<!-- END:evidence-x -->`. */
+export function render(text, data) {
+  let out = text;
+  for (const section of SECTIONS) {
+    const pattern = new RegExp(`(<!-- BEGIN:evidence-${section} -->\\n)[\\s\\S]*?(<!-- END:evidence-${section} -->)`, "g");
+    const body = data ? renderers[section](data) : missing(section);
+    out = out.replace(pattern, (_, begin, end) => `${begin}${body}\n${end}`);
+  }
+  return out;
+}
+
+export function run(root, { check = false } = {}) {
+  const source = join(root, "testnet-deployment.json");
+  const data = existsSync(source) ? JSON.parse(readFileSync(source, "utf8")) : null;
+  const stale = [];
+  for (const target of TARGETS) {
+    const file = join(root, target);
+    if (!existsSync(file)) continue;
+    const before = readFileSync(file, "utf8");
+    const after = render(before, data);
+    if (before === after) continue;
+    stale.push(target);
+    if (!check) writeFileSync(file, after);
+  }
+  return { found: data !== null, stale };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const check = process.argv.includes("--check");
+  const { found, stale } = run(root, { check });
+  if (!found) console.log("testnet-deployment.json is not there; tables say that no run is recorded.");
+  if (check && stale.length) {
+    console.error(`Evidence tables are out of date in: ${stale.join(", ")}. Run node scripts/render-evidence.mjs.`);
+    process.exit(1);
+  }
+  console.log(stale.length ? `Updated ${stale.join(", ")}.` : "Evidence tables are up to date.");
+}
