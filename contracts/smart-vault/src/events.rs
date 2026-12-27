@@ -1,4 +1,4 @@
-//! Events the phone watches. OpenZeppelin also emits `context_rule_added` and
+//! Events that clients watch. OpenZeppelin also emits `context_rule_added` and
 //! `context_rule_removed` when keys change.
 
 use soroban_sdk::{contractevent, Address, BytesN};

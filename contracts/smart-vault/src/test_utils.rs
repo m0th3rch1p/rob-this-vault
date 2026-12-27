@@ -14,8 +14,9 @@ use soroban_sdk::{
     vec,
     xdr::{
         HashIdPreimage, HashIdPreimageSorobanAuthorization, InvokeContractArgs, Limits, ScAddress,
-        ScVal, SorobanAddressCredentials, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
-        SorobanAuthorizedInvocation, SorobanCredentials, ScErrorType, ToXdr, VecM, WriteXdr,
+        ScErrorType, ScVal, SorobanAddressCredentials, SorobanAuthorizationEntry,
+        SorobanAuthorizedFunction, SorobanAuthorizedInvocation, SorobanCredentials, ToXdr, VecM,
+        WriteXdr,
     },
     Address, Bytes, BytesN, Env, IntoVal, InvokeError, Map, Symbol, TryFromVal, Val, Vec,
 };
@@ -660,12 +661,7 @@ impl Fixture {
         initiator: Initiator,
         new_owner: &TestKey,
     ) -> Result<(), u32> {
-        let args = (
-            initiator,
-            new_owner.key(&self.e),
-            self.proof(new_owner),
-        )
-            .into_val(&self.e);
+        let args = (initiator, new_owner.key(&self.e), self.proof(new_owner)).into_val(&self.e);
         self.run(rule, signers, "initiate_recovery", args)
     }
 
@@ -716,6 +712,14 @@ impl Fixture {
             "veto_recovery_cosigned",
             (factor.public(&self.e),).into_val(&self.e),
         )
+    }
+
+    pub fn rule_ids_since(&self, before: &Map<u32, Role>) -> std::vec::Vec<u32> {
+        let now = self.client().get_rules();
+        now.keys()
+            .iter()
+            .filter(|id| !before.contains_key(*id))
+            .collect()
     }
 
     pub fn config(&self) -> VaultConfig {

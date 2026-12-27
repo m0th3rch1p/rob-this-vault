@@ -33,3 +33,6 @@ impl WebAuthnVerifier {
         webauthn::batch_canonicalize_key(&e, &key_data)
     }
 }
+
+#[cfg(test)]
+mod test;

@@ -1209,6 +1209,7 @@ dependencies = [
 name = "p256-verifier"
 version = "0.1.0"
 dependencies = [
+ "p256",
  "soroban-sdk",
 ]
 
@@ -2082,6 +2083,7 @@ dependencies = [
 name = "webauthn-verifier"
 version = "0.1.0"
 dependencies = [
+ "p256",
  "soroban-sdk",
  "stellar-accounts",
 ]

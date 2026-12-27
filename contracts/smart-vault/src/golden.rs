@@ -242,7 +242,10 @@ fn vault_encodings_match_the_golden_file() {
     };
     let protection = Protection {
         recovery_key: Vec::from_array(&e, [recovery_key.key(&e)]),
-        guardians: Vec::from_array(&e, core::array::from_fn::<_, 3, _>(|i| guardians[i].key(&e))),
+        guardians: Vec::from_array(
+            &e,
+            core::array::from_fn::<_, 3, _>(|i| guardians[i].key(&e)),
+        ),
         freeze_keys: Vec::from_array(&e, [freeze.key(&e)]),
     };
     let args = (

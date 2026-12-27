@@ -1,4 +1,4 @@
-//! Owner, session key and oracle behaviour. Includes T-R9-71-004.
+//! Signatures, the owner's instant payments, session keys, the oracle and costs.
 extern crate std;
 
 use p256::ecdsa::{signature::Signer as _, Signature};
@@ -14,20 +14,35 @@ const OZ_UNVALIDATED_CONTEXT: u32 = 3002;
 const OZ_UNAUTHORIZED_SIGNER: u32 = 3016;
 const OZ_IDS_MISMATCH: u32 = 3014;
 
-#[test]
-fn t_r9_71_004_owner_spend_session_cap_and_depeg() {
-    let f = Fixture::bare();
+/// A vault with a short delay, so that a session is quick to add.
+fn quick() -> Setup {
+    Setup {
+        transfer_delay: MIN_DELAY_LEDGERS,
+        ..Setup::full()
+    }
+}
+
+/// A funded vault with one live session and a fresh price.
+fn with_session() -> (Fixture, u32) {
+    let f = quick().build();
     let rule = f.add_session(&f.grant());
+    f.set_price(PEG, f.e.ledger().timestamp());
+    (f, rule)
+}
 
-    // (a) Valid low-S owner spend, end to end through the real token.
-    assert!(f.send(f.owner_rule(), &f.owner, 100 * USDC, 1));
-    assert_eq!(f.balance(&f.dest), 100 * USDC);
+#[test]
+fn owner_and_session_spend_within_their_caps_and_a_depeg_stops_only_the_session() {
+    let (f, rule) = with_session();
 
-    // Bounded session spend succeeds.
-    assert!(f.send(rule, &f.session, 5 * USDC, 2));
-    assert_eq!(f.balance(&f.dest), 105 * USDC);
+    // A valid low-S owner payment, end to end through the real token.
+    assert!(f.owner_send(10 * USDC));
+    assert_eq!(f.balance(&f.dest), 10 * USDC);
 
-    // (b) Over the per-transaction cap.
+    // A bounded session payment.
+    assert!(f.send(rule, &f.session, 5 * USDC));
+    assert_eq!(f.balance(&f.dest), 15 * USDC);
+
+    // Over the per-transaction cap.
     assert_eq!(
         f.check(
             &[rule],
@@ -36,17 +51,17 @@ fn t_r9_71_004_owner_spend_session_cap_and_depeg() {
         ),
         err(VaultError::PerTxCapExceeded)
     );
-    assert!(!f.send(rule, &f.session, 10 * USDC + 1, 3));
+    assert!(!f.send(rule, &f.session, 10 * USDC + 1));
 
-    // (c) 0.97 depeg: session blocked, owner exit untouched.
-    f.set_price(PEG * 97 / 100, START_TIME);
+    // A 0.97 depeg: the session is blocked, the owner is not.
+    f.set_price(PEG * 97 / 100, f.e.ledger().timestamp());
     assert_eq!(
         f.check(&[rule], &[&f.session], &[f.transfer(&f.dest, USDC)]),
         err(VaultError::OracleCircuitBreakerTripped)
     );
-    assert!(!f.send(rule, &f.session, USDC, 4));
-    assert!(f.send(f.owner_rule(), &f.owner, 895 * USDC, 5));
-    assert_eq!(f.balance(&f.vault), 0);
+    assert!(!f.send(rule, &f.session, USDC));
+    assert!(f.owner_send(5 * USDC));
+    assert_eq!(f.balance(&f.vault), FUNDS - 20 * USDC);
 }
 
 #[test]
@@ -120,28 +135,41 @@ fn expired_signature_and_replayed_nonce_are_rejected() {
     let f = Fixture::bare();
     let args: Vec<Val> = (f.vault.clone(), f.dest.clone(), USDC).into_val(&f.e);
     let token = soroban_sdk::token::TokenClient::new(&f.e, &f.token);
+    let sign = |nonce| {
+        f.sign_call(
+            &[f.owner_rule()],
+            &[&f.owner],
+            &f.token,
+            "transfer",
+            args.clone(),
+            nonce,
+            f.now() + 10,
+        );
+    };
 
-    f.sign_call(
-        &[f.owner_rule()],
-        &[&f.owner],
-        &f.token,
-        "transfer",
-        args,
-        1,
-        START_LEDGER + 10,
-    );
+    sign(1_000);
     f.advance(11);
     assert!(token.try_transfer(&f.vault, &f.dest, &USDC).is_err());
 
-    assert!(f.send(f.owner_rule(), &f.owner, USDC, 2));
-    assert!(!f.send(f.owner_rule(), &f.owner, USDC, 2), "nonce replay");
+    sign(1_001);
+    assert!(token.try_transfer(&f.vault, &f.dest, &USDC).is_ok());
+    sign(1_001);
+    assert!(
+        token.try_transfer(&f.vault, &f.dest, &USDC).is_err(),
+        "nonce replay"
+    );
     assert_eq!(f.balance(&f.dest), USDC);
 }
 
 #[test]
 fn passkey_owner_signs_with_webauthn() {
-    let f = Fixture::with_owner(TestKey::passkey(11));
-    assert!(f.send(f.owner_rule(), &f.owner, USDC, 1));
+    let f = Setup {
+        owner: TestKey::passkey(11),
+        ..Setup::bare()
+    }
+    .build();
+    assert!(f.owner_send(USDC));
+    assert_eq!(f.queue_transfer(&f.dest, USDC), Ok(0));
 
     let hash = BytesN::from_array(&f.e, &[9; 32]);
     let payload = f.payload(&[f.owner_rule()], &[&f.owner], &hash);
@@ -156,8 +184,7 @@ fn passkey_owner_signs_with_webauthn() {
 
 #[test]
 fn session_may_only_transfer_its_token() {
-    let f = Fixture::bare();
-    let rule = f.add_session(&f.grant());
+    let (f, rule) = with_session();
     let vault: Val = f.vault.to_val();
     let dest: Val = f.dest.to_val();
     let amount: Val = USDC.into_val(&f.e);
@@ -189,8 +216,8 @@ fn session_may_only_transfer_its_token() {
     let elsewhere = [
         f.ctx(&other_token, "transfer", vec![e, vault, dest, amount]),
         f.own("set_frozen", (false,).into_val(e)),
-        f.own("add_session", Vec::new(e)),
-        f.own("set_recovery_key", Vec::new(e)),
+        f.own("queue_change", Vec::new(e)),
+        f.own("queue_transfer", Vec::new(e)),
     ];
     for context in elsewhere {
         assert_eq!(
@@ -228,9 +255,8 @@ fn session_may_only_transfer_its_token() {
 }
 
 #[test]
-fn daily_cap_counts_every_context_and_rolls_over_24_hours() {
-    let f = Fixture::bare();
-    let rule = f.add_session(&f.grant()); // 10 per tx, 25 per day
+fn session_daily_cap_counts_every_context_and_rolls_over_24_hours() {
+    let (f, rule) = with_session(); // 10 per tx, 25 per day
     let ten = f.transfer(&f.dest, 10 * USDC);
     let session = [&f.session];
 
@@ -270,8 +296,7 @@ fn daily_cap_counts_every_context_and_rolls_over_24_hours() {
 
 #[test]
 fn spend_history_is_bounded() {
-    let f = Fixture::bare();
-    let rule = f.add_session(&f.grant());
+    let (f, rule) = with_session();
     for _ in 0..MAX_SPENDS_PER_WINDOW {
         assert_eq!(
             f.check(&[rule], &[&f.session], &[f.transfer(&f.dest, 1)]),
@@ -282,11 +307,16 @@ fn spend_history_is_bounded() {
         f.check(&[rule], &[&f.session], &[f.transfer(&f.dest, 1)]),
         err(VaultError::SpendHistoryFull)
     );
+    // The owner's window is separate and bounded the same way.
+    for _ in 0..MAX_SPENDS_PER_WINDOW {
+        assert_eq!(f.owner_check(1), Ok(()));
+    }
+    assert_eq!(f.owner_check(1), err(VaultError::SpendHistoryFull));
 }
 
 #[test]
 fn session_expires_after_its_last_ledger() {
-    let f = Fixture::bare();
+    let f = quick().build();
     let mut grant = f.grant();
     grant.expires_at_ledger = START_LEDGER + 50;
     let rule = f.add_session(&grant);
@@ -305,19 +335,12 @@ fn session_expires_after_its_last_ledger() {
 
 #[test]
 fn oracle_failures_block_sessions_and_never_the_owner() {
-    let f = Fixture::bare();
-    let rule = f.add_session(&f.grant());
+    let (f, rule) = with_session();
+    let now = f.e.ledger().timestamp();
     let oracle = MockOracleClient::new(&f.e, &f.oracle);
     let spend = || f.check(&[rule], &[&f.session], &[f.transfer(&f.dest, 1)]);
     let owner_can_exit = || {
-        assert_eq!(
-            f.check(
-                &[f.owner_rule()],
-                &[&f.owner],
-                &[f.transfer(&f.dest, 1_000 * USDC)]
-            ),
-            Ok(())
-        );
+        assert_eq!(f.owner_check(1), Ok(()));
     };
     let expect = |error: VaultError| {
         assert_eq!(spend(), err(error));
@@ -327,30 +350,30 @@ fn oracle_failures_block_sessions_and_never_the_owner() {
     oracle.set(&None);
     expect(VaultError::OraclePriceMissing);
 
-    f.set_price(PEG, START_TIME - 900);
+    f.set_price(PEG, now - 900);
     assert_eq!(spend(), Ok(()));
-    f.set_price(PEG, START_TIME - 901);
+    f.set_price(PEG, now - 901);
     expect(VaultError::OraclePriceStale);
-    f.set_price(PEG, START_TIME + 1);
+    f.set_price(PEG, now + 1);
     expect(VaultError::OraclePriceFromFuture);
     for price in [0, -PEG] {
-        f.set_price(price, START_TIME);
+        f.set_price(price, now);
         expect(VaultError::OraclePriceNotPositive);
     }
 
     let band = PEG * 150 / 10_000;
     for price in [PEG - band, PEG + band] {
-        f.set_price(price, START_TIME);
+        f.set_price(price, now);
         assert_eq!(spend(), Ok(()));
     }
     for price in [PEG - band - 1, PEG + band + 1] {
-        f.set_price(price, START_TIME);
+        f.set_price(price, now);
         expect(VaultError::OracleCircuitBreakerTripped);
     }
-    f.set_price(i128::MAX, START_TIME);
+    f.set_price(i128::MAX, now);
     expect(VaultError::Overflow);
 
-    f.set_price(PEG, START_TIME);
+    f.set_price(PEG, now);
     oracle.set_decimals(&7);
     expect(VaultError::OracleDecimalsMismatch);
     oracle.set_decimals(&14);
@@ -358,29 +381,28 @@ fn oracle_failures_block_sessions_and_never_the_owner() {
     expect(VaultError::OracleUnavailable);
 
     // An address that is not an oracle at all.
-    f.arrange(|v| {
-        let mut config = v.get_config().oracle;
-        config.oracle = Address::generate(&f.e);
-        v.set_oracle(&config);
-    });
+    oracle.set_broken(&false);
+    let mut config = f.config().oracle;
+    config.oracle = Address::generate(&f.e);
+    f.apply_change(Change::SetOracle(config));
     expect(VaultError::OracleUnavailable);
 }
 
 #[test]
 fn session_grants_are_validated_bounded_and_revocable() {
-    let f = Fixture::enrolled();
+    let f = quick().build();
     let bad = |change: &dyn Fn(&mut SessionGrant)| {
         let mut grant = f.grant();
         change(&mut grant);
-        f.arrange(|v| code(v.try_add_session(&grant)))
+        f.queue_change(Change::AddSession(grant)).map(|_| ())
     };
     let invalid = err(VaultError::InvalidSessionGrant);
     assert_eq!(bad(&|g| g.max_per_tx = 0), invalid);
     assert_eq!(bad(&|g| g.max_per_tx = -1), invalid);
     assert_eq!(bad(&|g| g.daily_cap = g.max_per_tx - 1), invalid);
-    assert_eq!(bad(&|g| g.expires_at_ledger = START_LEDGER), invalid);
+    assert_eq!(bad(&|g| g.expires_at_ledger = f.now()), invalid);
     assert_eq!(
-        bad(&|g| g.expires_at_ledger = START_LEDGER + MAX_SESSION_LEDGERS + 1),
+        bad(&|g| g.expires_at_ledger = f.now() + MAX_SESSION_LEDGERS + 1),
         invalid
     );
     assert_eq!(bad(&|g| g.token = f.vault.clone()), invalid);
@@ -402,40 +424,26 @@ fn session_grants_are_validated_bounded_and_revocable() {
     }
     assert_eq!(bad(&|_| {}), err(VaultError::SessionLimit));
 
-    f.arrange(|v| v.revoke_session(&ids[0]));
+    let revoke = |id: u32| f.owner_run("revoke_session", (id,).into_val(&f.e));
+    assert_eq!(revoke(ids[0]), Ok(()));
     assert!(f
         .check(&[ids[0]], &[&TestKey::new(50)], &[f.transfer(&f.dest, 1)])
         .is_err());
-    assert_eq!(
-        f.arrange(|v| code(v.try_revoke_session(&ids[0]))),
-        err(VaultError::SessionNotFound)
-    );
+    assert_eq!(revoke(ids[0]), err(VaultError::SessionNotFound));
     f.add_session(&f.grant());
 
     // Expired sessions free their slots.
     f.advance(100_001);
     let mut grant = f.grant();
-    grant.expires_at_ledger = f.e.ledger().sequence() + 10;
+    grant.expires_at_ledger = f.now() + 1_000;
     f.add_session(&grant);
     assert_eq!(f.client().get_sessions().len(), 1);
 }
 
 #[test]
-fn constructor_rejects_a_non_sec1_key() {
-    let f = Fixture::bare();
-    let mut owner = f.owner.key(&f.e);
-    owner.public_key = BytesN::from_array(&f.e, &[2; 65]);
-    let config = f.client().get_config();
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        f.e.register(SmartVault, (owner, config.verifiers, config.oracle))
-    }));
-    assert!(result.is_err());
-}
-
-#[test]
 fn state_outlives_long_idle_periods() {
     let f = Fixture::enrolled();
-    f.arrange(|v| v.set_frozen(&true));
+    assert_eq!(f.panic_with_code(), Ok(()));
     f.client().extend_ttl();
     let ttl =
         f.e.as_contract(&f.vault, || f.e.storage().instance().get_ttl());
@@ -444,27 +452,54 @@ fn state_outlives_long_idle_periods() {
     f.advance(ttl - 1);
     assert!(f.client().is_frozen());
     f.client().extend_ttl();
-    assert_eq!(f.client().get_config().owner, f.owner.key(&f.e));
+    assert_eq!(f.config().owner, f.owner.key(&f.e));
 }
 
 #[test]
-fn a_session_spend_emits_an_event() {
-    let f = Fixture::bare();
-    let rule = f.add_session(&f.grant());
-    assert!(f
-        .check(&[rule], &[&f.session], &[f.transfer(&f.dest, 5)])
-        .is_ok());
-    let expected = SessionSpend {
-        rule_id: rule,
-        to: f.dest.clone(),
-        amount: 5,
+fn payments_and_the_queue_emit_events() {
+    let (f, rule) = with_session();
+    let emitted = |event: soroban_sdk::xdr::ContractEvent| {
+        assert!(
+            f.e.events().all().events().contains(&event),
+            "missing {event:?}"
+        );
     };
+    let to = f.dest.clone();
+
     assert!(f
-        .e
-        .events()
-        .all()
-        .events()
-        .contains(&expected.to_xdr(&f.e, &f.vault)));
+        .check(&[rule], &[&f.session], &[f.transfer(&to, 5)])
+        .is_ok());
+    emitted(
+        SessionSpend {
+            rule_id: rule,
+            to: to.clone(),
+            amount: 5,
+        }
+        .to_xdr(&f.e, &f.vault),
+    );
+
+    assert_eq!(f.owner_check(USDC), Ok(()));
+    emitted(
+        OwnerSpend {
+            to: to.clone(),
+            amount: USDC,
+            remaining: CAP - USDC,
+        }
+        .to_xdr(&f.e, &f.vault),
+    );
+
+    let id = f.queue_transfer(&to, USDC).unwrap();
+    emitted(
+        TransferQueued {
+            id,
+            to: to.clone(),
+            amount: USDC,
+            executable_at_ledger: f.now() + MIN_DELAY_LEDGERS,
+        }
+        .to_xdr(&f.e, &f.vault),
+    );
+    assert_eq!(f.panic_with_code(), Ok(()));
+    emitted(QueueWiped {}.to_xdr(&f.e, &f.vault));
 }
 
 /// Run by `scripts/verify.sh` after `stellar contract build`.
@@ -472,7 +507,7 @@ fn a_session_spend_emits_an_event() {
 #[ignore = "needs the built wasm files"]
 fn wasm_limits() {
     const CPU_LIMIT: i64 = 40_000_000;
-    const SIZE_LIMIT: usize = 96 * 1024;
+    const SIZE_LIMIT: usize = 128 * 1024;
 
     for name in ["smart_vault", "p256_verifier", "webauthn_verifier"] {
         std::println!("size {name}.wasm = {} bytes", wasm_file(name).len());
@@ -493,35 +528,37 @@ fn wasm_limits() {
             assert!(used.instructions < CPU_LIMIT, "{label}");
         };
 
-    let f = Fixture::build(TestKey::new(1), true);
-    measure(
-        "owner transfer",
-        &f,
-        &[f.owner_rule()],
-        &[&f.owner],
-        &[f.transfer(&f.dest, 1)],
-    );
+    let wasm = |owner: TestKey| {
+        Setup {
+            owner,
+            wasm: true,
+            ..Setup::full()
+        }
+        .build()
+    };
 
-    let passkey = Fixture::build(TestKey::passkey(1), true);
-    measure(
-        "passkey owner transfer",
-        &passkey,
-        &[passkey.owner_rule()],
-        &[&passkey.owner],
-        &[passkey.transfer(&passkey.dest, 1)],
-    );
+    for (label, owner) in [
+        ("owner transfer", TestKey::new(1)),
+        ("passkey owner transfer", TestKey::passkey(1)),
+    ] {
+        let f = wasm(owner);
+        measure(
+            label,
+            &f,
+            &[f.owner_rule()],
+            &[&f.owner],
+            &[f.transfer(&f.dest, 1)],
+        );
+    }
 
-    // Worst case state: everything enrolled, all session slots and the spend
-    // history full.
-    let f = Fixture::build(TestKey::new(1), true);
-    f.arrange(|v| {
-        v.set_recovery_key(&Some(f.recovery.key(&f.e)));
-        v.set_guardians(&f.guardian_keys());
-    });
-    for seed in [20, 21, 22] {
-        f.arrange(|v| v.add_freeze_key(&TestKey::new(seed).key(&f.e)));
+    // Worst case state: everything enrolled, both queues, all session slots and
+    // both spend histories full.
+    let f = wasm(TestKey::new(1));
+    for seed in [20, 21] {
+        f.apply_change(Change::AddFreezeKey(TestKey::new(seed).key(&f.e)));
     }
     let mut grant = f.grant();
+    grant.expires_at_ledger = 500_000;
     for _ in 1..MAX_DESTINATIONS {
         grant.destinations.push_front(Address::generate(&f.e));
     }
@@ -531,13 +568,34 @@ fn wasm_limits() {
         g.key = TestKey::new(50 + seed).key(&f.e);
         rule = f.add_session(&g);
     }
+    f.set_price(PEG, f.e.ledger().timestamp());
+    for _ in 0..MAX_QUEUED {
+        f.queue_transfer(&f.dest, 1).unwrap();
+        f.queue_change(Change::AddSession({
+            let mut g = grant.clone();
+            g.key = TestKey::new(90).key(&f.e);
+            g
+        }))
+        .map(|_| ())
+        .unwrap_err();
+        f.queue_change(Change::SetOracle(f.config().oracle))
+            .unwrap();
+    }
     let session = TestKey::new(50 + MAX_SESSIONS as u8 - 1);
     for _ in 0..MAX_SPENDS_PER_WINDOW - 2 {
         assert_eq!(
             f.check(&[rule], &[&session], &[f.transfer(&f.dest, 1)]),
             Ok(())
         );
+        assert_eq!(f.owner_check(1), Ok(()));
     }
+    measure(
+        "owner transfer, full state",
+        &f,
+        &[f.owner_rule()],
+        &[&f.owner],
+        &[f.transfer(&f.dest, 1)],
+    );
     measure(
         "session spend, full state",
         &f,

@@ -2,7 +2,7 @@
 //! weaker, waits `transfer_delay_ledgers` in public, where a panic freeze wipes
 //! it. After the wait anyone may execute it.
 
-use soroban_sdk::{contracttype, token::TokenClient, Address, Env, Map};
+use soroban_sdk::{token::TokenClient, Address, Env, Map};
 
 use crate::{
     errors::VaultError,
@@ -20,11 +20,6 @@ use crate::{
 pub const MAX_QUEUED: u32 = 5;
 /// About a week to execute an item once it is due.
 pub const QUEUE_EXPIRY_LEDGERS: u32 = 120_960;
-
-#[contracttype]
-enum CounterKey {
-    NextId,
-}
 
 pub fn get(e: &Env) -> Queue {
     keys::get(e, &DataKey::Queue).unwrap_or_else(|| Queue {
@@ -47,9 +42,13 @@ pub fn wipe(e: &Env) {
 }
 
 fn next_id(e: &Env) -> Result<u32, VaultError> {
-    let id: u32 = e.storage().instance().get(&CounterKey::NextId).unwrap_or(0);
+    let id: u32 = e
+        .storage()
+        .instance()
+        .get(&DataKey::NextQueueId)
+        .unwrap_or(0);
     let next = id.checked_add(1).ok_or(VaultError::Overflow)?;
-    e.storage().instance().set(&CounterKey::NextId, &next);
+    e.storage().instance().set(&DataKey::NextQueueId, &next);
     Ok(id)
 }
 
@@ -99,7 +98,12 @@ fn require_owner(e: &Env) -> Result<(), VaultError> {
     freeze::require_unfrozen(e)
 }
 
-pub fn queue_transfer(e: &Env, token: Address, to: Address, amount: i128) -> Result<u32, VaultError> {
+pub fn queue_transfer(
+    e: &Env,
+    token: Address,
+    to: Address,
+    amount: i128,
+) -> Result<u32, VaultError> {
     require_owner(e)?;
     if amount <= 0 {
         return Err(VaultError::InvalidAmount);

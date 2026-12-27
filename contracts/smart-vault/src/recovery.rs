@@ -220,7 +220,7 @@ pub fn finalize(e: &Env) -> Result<(), VaultError> {
     Ok(())
 }
 
-#[cfg(any())]
+#[cfg(test)]
 mod tests {
     include!("tests_recovery.rs");
 }

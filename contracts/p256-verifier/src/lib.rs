@@ -59,3 +59,6 @@ impl P256Verifier {
         out
     }
 }
+
+#[cfg(test)]
+mod test;

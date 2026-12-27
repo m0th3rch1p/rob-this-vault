@@ -65,7 +65,7 @@ pub fn remove_freeze_key(e: &Env, key: Key) -> Result<(), VaultError> {
     Ok(())
 }
 
-#[cfg(any())]
+#[cfg(test)]
 mod tests {
     include!("tests_freeze.rs");
 }

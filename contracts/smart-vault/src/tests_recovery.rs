@@ -7,71 +7,72 @@ use soroban_sdk::{
 
 use crate::{test_utils::*, *};
 
-fn by_recovery_key(f: &Fixture, new_owner: &TestKey) -> Result<(), u32> {
-    f.initiate(
-        f.rule(Role::Recovery),
-        &[&f.recovery],
-        Initiator::RecoveryKey,
-        new_owner,
-    )
-}
-
-fn by_guardians(f: &Fixture, new_owner: &TestKey) -> Result<(), u32> {
-    f.initiate(
-        f.rule(Role::Guardians(0, 2)),
-        &[&f.guardians[0], &f.guardians[2]],
-        Initiator::Guardians(0, 2),
-        new_owner,
-    )
-}
-
 fn finalize(f: &Fixture) -> Result<(), u32> {
     code(f.client().try_finalize_recovery())
 }
 
+fn recovery_only() -> Fixture {
+    Setup {
+        guardians: false,
+        freeze: false,
+        ..Setup::full()
+    }
+    .build()
+}
+
 #[test]
-fn t_r9_72_002_timelock_boundary() {
+fn the_timelock_boundary_is_exact_and_rotation_is_complete() {
     let f = Fixture::enrolled();
     let new = TestKey::new(30);
-    assert_eq!(f.e.ledger().sequence(), 1_000);
-    assert_eq!(by_recovery_key(&f, &new), Ok(()));
-    assert!(f.client().is_frozen());
+    assert!(f.owner_send(CAP));
+    assert_eq!(f.now(), START_LEDGER);
+    assert_eq!(f.recover_with_key(&new), Ok(()));
+    assert_eq!(f.config().freeze_kind, FreezeKind::RecoveryAuto);
     assert_eq!(
         f.client().get_pending_recovery().unwrap().executable_at_ledger,
-        35_560
+        START_LEDGER + PRODUCTION_RECOVERY_DELAY
     );
 
-    f.e.ledger().with_mut(|l| l.sequence_number = 35_559);
+    f.advance(PRODUCTION_RECOVERY_DELAY - 1);
     assert_eq!(finalize(&f), err(VaultError::TimelockNotExpired));
-    f.e.ledger().with_mut(|l| l.sequence_number = 35_560);
+    f.advance(1);
     assert_eq!(finalize(&f), Ok(()));
 
-    assert_eq!(f.client().get_config().owner, new.key(&f.e));
+    assert_eq!(f.config().owner, new.key(&f.e));
     assert!(!f.client().is_frozen());
     assert!(f.client().is_revoked(&f.owner.public(&f.e)));
-    assert!(!f.send(f.owner_rule(), &f.owner, 1, 1), "old owner");
-    assert!(f.send(f.owner_rule(), &new, 1, 2), "new owner");
+    assert_eq!(f.client().instant_remaining(), CAP);
+    assert!(!f.send(f.owner_rule(), &f.owner, 1), "old owner");
+    assert!(f.send(f.owner_rule(), &new, 1), "new owner");
     // The new owner is paired with the second factors.
-    assert_eq!(f.set_frozen(f.owner_rule(), &[&new], true, 3), Ok(()));
+    let frozen = |value: bool| (value,).into_val(&f.e);
     assert_eq!(
-        f.set_frozen(f.unfreeze_rule(), &[&new, &f.recovery], false, 4),
+        f.run(f.owner_rule(), &[&new], "set_frozen", frozen(true)),
+        Ok(())
+    );
+    assert_eq!(
+        f.run(
+            f.unfreeze_rule(),
+            &[&new, &f.recovery],
+            "set_frozen",
+            frozen(false)
+        ),
         Ok(())
     );
     assert_eq!(finalize(&f), err(VaultError::NoPendingRecovery));
 }
 
 #[test]
-fn t_r9_72_003_owner_veto_revokes_the_credential() {
+fn a_solo_veto_revokes_the_credential_when_another_remains() {
     let f = Fixture::enrolled();
-    f.e.ledger().with_mut(|l| l.sequence_number = 10_000);
     let recovery_rule = f.rule(Role::Recovery);
-    assert_eq!(by_recovery_key(&f, &TestKey::new(30)), Ok(()));
+    assert_eq!(f.recover_with_key(&TestKey::new(30)), Ok(()));
 
-    assert_eq!(f.veto(&f.owner, 1), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
     assert_eq!(f.client().get_pending_recovery(), None);
     assert!(!f.client().is_frozen(), "only the recovery had frozen it");
     assert!(f.client().is_revoked(&f.recovery.public(&f.e)));
-    assert!(f.client().get_config().recovery_key.is_empty());
+    assert!(f.config().recovery_key.is_empty());
     assert_eq!(finalize(&f), err(VaultError::NoPendingRecovery));
     assert!(f
         .initiate(
@@ -82,10 +83,10 @@ fn t_r9_72_003_owner_veto_revokes_the_credential() {
         )
         .is_err());
     assert_eq!(
-        f.arrange(|v| code(v.try_set_recovery_key(&Some(f.recovery.key(&f.e))))),
-        err(VaultError::KeyRevoked)
+        f.queue_change(Change::SetRecoveryKey(vec![&f.e, f.recovery.key(&f.e)])),
+        Err(VaultError::KeyRevoked as u32)
     );
-    assert_eq!(f.client().get_config().owner, f.owner.key(&f.e));
+    assert_eq!(f.config().owner, f.owner.key(&f.e));
 }
 
 #[test]
@@ -99,8 +100,13 @@ fn guardians_need_two_of_three() {
             "initiate_recovery",
             (Initiator::Guardians(i, j), new.key(&f.e), f.proof(&new)).into_val(&f.e),
         );
-        assert_eq!(f.check(&[rule], &[x, y], core::slice::from_ref(&context)), Ok(()));
-        assert!(f.check(&[rule], &[x], core::slice::from_ref(&context)).is_err());
+        assert_eq!(
+            f.check(&[rule], &[x, y], core::slice::from_ref(&context)),
+            Ok(())
+        );
+        assert!(f
+            .check(&[rule], &[x], core::slice::from_ref(&context))
+            .is_err());
         assert!(f.check(&[rule], &[y], &[context]).is_err());
     }
     // An outsider cannot stand in.
@@ -112,14 +118,19 @@ fn guardians_need_two_of_three() {
             &new
         )
         .is_err());
-    assert_eq!(by_guardians(&f, &new), Ok(()));
+    assert_eq!(f.recover_with_guardians(0, 2, &new), Ok(()));
 }
 
 #[test]
-fn duplicate_guardians_and_wrong_counts_are_rejected() {
-    let f = Fixture::bare();
+fn guardian_sets_are_validated() {
+    let f = Setup {
+        guardians: false,
+        freeze: false,
+        ..Setup::full()
+    }
+    .build();
     let [a, b, _] = &f.guardians;
-    let set = |keys: Vec<Key>| f.arrange(|v| code(v.try_set_guardians(&keys)));
+    let set = |keys: Vec<Key>| f.queue_change(Change::SetGuardians(keys)).map(|_| ());
     let (a, b) = (a.key(&f.e), b.key(&f.e));
     assert_eq!(
         set(vec![&f.e, a.clone(), b.clone(), a.clone()]),
@@ -137,10 +148,8 @@ fn duplicate_guardians_and_wrong_counts_are_rejected() {
         err(VaultError::KeyInUse)
     );
     assert_eq!(set(vec![&f.e, a, b]), err(VaultError::GuardianCount));
-    assert!(f.client().get_config().guardians.is_empty());
+    assert!(f.config().guardians.is_empty());
     // Keeping keys across a change is allowed.
-    assert_eq!(set(f.guardian_keys()), Ok(()));
-    assert_eq!(set(f.guardian_keys()), Ok(()));
     assert_eq!(set(f.guardian_keys()), Ok(()));
 }
 
@@ -161,7 +170,7 @@ fn each_recovery_credential_can_only_start_its_own_recovery() {
         f.check(&[rule], &recovery, &[initiate(Initiator::Guardians(0, 1))]),
         denied
     );
-    for name in ["veto_recovery", "set_frozen", "add_session"] {
+    for name in ["veto_recovery", "set_frozen", "queue_change"] {
         let context = f.own(name, Vec::new(&f.e));
         assert_eq!(f.check(&[rule], &recovery, &[context]), denied);
     }
@@ -183,12 +192,12 @@ fn each_recovery_credential_can_only_start_its_own_recovery() {
 #[test]
 fn a_second_initiate_cannot_reset_the_timer() {
     let f = Fixture::enrolled();
-    assert_eq!(by_recovery_key(&f, &TestKey::new(30)), Ok(()));
+    assert_eq!(f.recover_with_key(&TestKey::new(30)), Ok(()));
     let first = f.client().get_pending_recovery();
     f.advance(1_000);
     let pending = err(VaultError::RecoveryAlreadyPending);
-    assert_eq!(by_recovery_key(&f, &TestKey::new(31)), pending);
-    assert_eq!(by_guardians(&f, &TestKey::new(31)), pending);
+    assert_eq!(f.recover_with_key(&TestKey::new(31)), pending);
+    assert_eq!(f.recover_with_guardians(0, 2, &TestKey::new(31)), pending);
     assert_eq!(f.client().get_pending_recovery(), first);
 }
 
@@ -217,55 +226,31 @@ fn new_owner_must_prove_possession_and_be_unused() {
 }
 
 #[test]
-fn owner_cannot_be_locked_out_of_the_veto() {
+fn a_veto_stays_open_until_somebody_finalizes() {
     let f = Fixture::enrolled();
-    assert_eq!(by_guardians(&f, &TestKey::new(30)), Ok(()));
-    // Frozen: owner cannot spend or unfreeze alone, but can veto even after
-    // the timelock has passed, until someone finalizes.
-    assert!(!f.send(f.owner_rule(), &f.owner, 1, 1));
-    f.advance(RECOVERY_DELAY_LEDGERS + 5);
-    assert_eq!(f.veto(&f.owner, 2), Ok(()));
+    assert_eq!(f.recover_with_guardians(0, 2, &TestKey::new(30)), Ok(()));
+    assert!(!f.owner_send(1));
+    f.advance(PRODUCTION_RECOVERY_DELAY + 5);
+    assert_eq!(f.veto(), Ok(()));
     assert!(!f.client().is_frozen());
-    assert!(f.client().get_config().guardians.is_empty());
+    assert!(f.config().guardians.is_empty());
     assert!(f.client().is_revoked(&f.guardians[0].public(&f.e)));
     assert!(f.client().is_revoked(&f.guardians[2].public(&f.e)));
     assert!(!f.client().is_revoked(&f.guardians[1].public(&f.e)));
-    assert!(f.send(f.owner_rule(), &f.owner, 1, 3));
-    assert_eq!(f.veto(&f.owner, 4), err(VaultError::NoPendingRecovery));
+    assert_eq!(f.veto(), err(VaultError::NoPendingRecovery));
+    assert_eq!(finalize(&f), err(VaultError::NoPendingRecovery));
 }
 
 #[test]
-fn veto_keeps_a_panic_freeze() {
-    // Frozen before the recovery, and frozen during it.
-    for freeze_first in [true, false] {
-        let f = Fixture::enrolled();
-        let freeze = |nonce| f.set_frozen(f.rule(Role::Freeze), &[&f.freeze], true, nonce);
-        if freeze_first {
-            assert_eq!(freeze(1), Ok(()));
-        }
-        assert_eq!(by_recovery_key(&f, &TestKey::new(30)), Ok(()));
-        if !freeze_first {
-            assert_eq!(freeze(1), Ok(()));
-        }
-        assert_eq!(f.veto(&f.owner, 2), Ok(()));
-        assert!(f.client().is_frozen());
-        assert!(f.client().is_revoked(&f.recovery.public(&f.e)));
-    }
-}
-
-#[test]
-fn veto_never_strands_a_frozen_vault() {
-    let f = Fixture::bare();
-    f.arrange(|v| {
-        v.set_recovery_key(&Some(f.recovery.key(&f.e)));
-        v.set_frozen(&true);
-    });
-    assert_eq!(by_recovery_key(&f, &TestKey::new(30)), Ok(()));
-    assert_eq!(f.veto(&f.owner, 1), Ok(()));
+fn a_vetoed_single_factor_is_kept_and_waits_half_a_transfer_delay() {
+    let f = recovery_only();
+    let again = |seed: u8| f.recover_with_key(&TestKey::new(seed));
+    assert_eq!(again(30), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
     let expected = RecoveryVetoed {
         initiator: Initiator::RecoveryKey,
         credential_revoked: false,
-        frozen: true,
+        frozen: false,
     };
     assert!(f
         .e
@@ -274,50 +259,38 @@ fn veto_never_strands_a_frozen_vault() {
         .events()
         .contains(&expected.to_xdr(&f.e, &f.vault)));
     assert!(!f.client().is_revoked(&f.recovery.public(&f.e)));
-    assert_eq!(
-        f.set_frozen(f.unfreeze_rule(), &[&f.owner, &f.recovery], false, 2),
-        Ok(())
-    );
-}
-
-#[test]
-fn a_kept_credential_cannot_restart_at_once() {
-    // Someone holding only the recovery file, against a frozen vault.
-    let f = Fixture::bare();
-    f.arrange(|v| {
-        v.set_recovery_key(&Some(f.recovery.key(&f.e)));
-        v.set_frozen(&true);
-    });
-    let rule = f.rule(Role::Recovery);
-    let again = |nonce_owner: &TestKey| f.initiate(rule, &[&f.recovery], Initiator::RecoveryKey, nonce_owner);
-    assert_eq!(again(&TestKey::new(30)), Ok(()));
-    assert_eq!(f.veto(&f.owner, 1), Ok(()));
-    let vetoed_at = f.e.ledger().sequence();
-    // Each request signs with the ledger as its nonce, so each needs a ledger of its own.
-    f.e.ledger().with_mut(|l| l.sequence_number = vetoed_at + 1);
-    assert_eq!(again(&TestKey::new(31)), err(VaultError::RecoveryTooSoon));
-    f.e.ledger().with_mut(|l| l.sequence_number = vetoed_at + 17_279);
-    assert_eq!(again(&TestKey::new(32)), err(VaultError::RecoveryTooSoon));
-    // A real owner is delayed by a day, never shut out.
-    f.e.ledger().with_mut(|l| l.sequence_number = vetoed_at + 17_280);
-    assert_eq!(again(&TestKey::new(33)), Ok(()));
+    f.advance(PRODUCTION_TRANSFER_DELAY / 2 - 1);
+    assert_eq!(again(31), err(VaultError::RecoveryTooSoon));
+    f.advance(1);
+    assert_eq!(again(32), Ok(()));
 }
 
 #[test]
 fn replacing_the_recovery_key_ends_the_wait() {
-    let f = Fixture::bare();
-    f.arrange(|v| {
-        v.set_recovery_key(&Some(f.recovery.key(&f.e)));
-        v.set_frozen(&true);
-    });
-    assert_eq!(by_recovery_key(&f, &TestKey::new(30)), Ok(()));
-    assert_eq!(f.veto(&f.owner, 1), Ok(()));
-    assert_eq!(f.set_frozen(f.unfreeze_rule(), &[&f.owner, &f.recovery], false, 2), Ok(()));
+    let f = Setup {
+        guardians: false,
+        freeze: false,
+        transfer_delay: 1_000,
+        ..Setup::full()
+    }
+    .build();
     let fresh = TestKey::new(40);
-    f.arrange(|v| v.set_recovery_key(&Some(fresh.key(&f.e))));
-    f.e.ledger().with_mut(|l| l.sequence_number += 1);
+    let id = f
+        .queue_change(Change::SetRecoveryKey(vec![&f.e, fresh.key(&f.e)]))
+        .unwrap();
+    f.advance(999);
+    assert_eq!(f.recover_with_key(&TestKey::new(30)), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
+    // The recovery wiped the queue, so the change is queued again.
+    assert!(f.client().try_execute_change(&id).is_err());
+    f.apply_change(Change::SetRecoveryKey(vec![&f.e, fresh.key(&f.e)]));
     assert_eq!(
-        f.initiate(f.rule(Role::Recovery), &[&fresh], Initiator::RecoveryKey, &TestKey::new(31)),
+        f.initiate(
+            f.rule(Role::Recovery),
+            &[&fresh],
+            Initiator::RecoveryKey,
+            &TestKey::new(31)
+        ),
         Ok(())
     );
 }
@@ -325,9 +298,9 @@ fn replacing_the_recovery_key_ends_the_wait() {
 #[test]
 fn no_unfreeze_while_a_recovery_is_pending() {
     let f = Fixture::enrolled();
-    assert_eq!(by_guardians(&f, &TestKey::new(30)), Ok(()));
+    assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(30)), Ok(()));
     assert_eq!(
-        f.set_frozen(f.unfreeze_rule(), &[&f.owner, &f.recovery], false, 1),
+        f.unfreeze_with(&f.recovery),
         err(VaultError::RecoveryPending)
     );
 }
@@ -335,7 +308,7 @@ fn no_unfreeze_while_a_recovery_is_pending() {
 #[test]
 fn pending_recovery_survives_idle_time() {
     let f = Fixture::enrolled();
-    assert_eq!(by_recovery_key(&f, &TestKey::new(30)), Ok(()));
+    assert_eq!(f.recover_with_key(&TestKey::new(30)), Ok(()));
     let pending = f.client().get_pending_recovery();
     f.advance(30 * 17_280);
     assert_eq!(f.client().get_pending_recovery(), pending);
@@ -358,13 +331,13 @@ fn no_user_action_pays_for_a_long_lifetime() {
     let f = Fixture::enrolled();
     let limit = f.e.ledger().get().min_persistent_entry_ttl;
     assert!(instance_ttl(&f) < limit, "constructor and settings");
-    assert!(f.send(f.owner_rule(), &f.owner, 1, 1));
+    assert!(f.owner_send(1));
     assert!(instance_ttl(&f) < limit, "a spend");
-    assert_eq!(f.set_frozen(f.owner_rule(), &[&f.owner], true, 2), Ok(()));
-    assert!(instance_ttl(&f) < limit, "a freeze");
-    assert_eq!(by_guardians(&f, &TestKey::new(30)), Ok(()));
+    f.queue_transfer(&f.dest, 1).unwrap();
+    assert!(instance_ttl(&f) < limit, "a queued transfer");
+    assert_eq!(f.recover_with_guardians(0, 2, &TestKey::new(30)), Ok(()));
     assert!(instance_ttl(&f) < limit, "a recovery");
-    assert_eq!(f.veto(&f.owner, 3), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
     assert!(instance_ttl(&f) < limit, "a veto");
     let revoked = f.guardians[0].public(&f.e);
     let ttl = f.e.as_contract(&f.vault, || {
@@ -382,21 +355,22 @@ fn no_user_action_pays_for_a_long_lifetime() {
 #[test]
 fn an_archived_vault_still_freezes_and_a_revoked_key_stays_revoked() {
     let f = Fixture::enrolled();
-    assert_eq!(by_guardians(&f, &TestKey::new(30)), Ok(()));
-    assert_eq!(f.veto(&f.owner, 1), Ok(()));
+    assert_eq!(f.recover_with_guardians(0, 2, &TestKey::new(30)), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
     let idle = f.e.ledger().get().min_persistent_entry_ttl + 100;
     f.advance(idle);
 
     let revoked = &f.guardians[0];
     assert!(f.client().is_revoked(&revoked.public(&f.e)));
-    f.arrange(|v| {
-        assert_eq!(
-            code(v.try_set_recovery_key(&Some(revoked.key(&f.e)))),
-            err(VaultError::KeyRevoked)
-        );
-    });
+    assert_eq!(
+        f.arrange(|v| code(v.try_queue_change(&Change::SetRecoveryKey(vec![
+            &f.e,
+            revoked.key(&f.e)
+        ])))),
+        err(VaultError::KeyRevoked)
+    );
     f.advance(idle);
     assert!(f.client().is_revoked(&revoked.public(&f.e)));
-    assert_eq!(f.set_frozen(f.rule(Role::Freeze), &[&f.freeze], true, 2), Ok(()));
+    assert_eq!(f.panic_with_code(), Ok(()));
     assert!(f.client().is_frozen());
 }

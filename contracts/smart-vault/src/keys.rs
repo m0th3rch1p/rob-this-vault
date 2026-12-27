@@ -43,6 +43,8 @@ pub enum DataKey {
     Spends,
     Lockdown,
     Queue,
+    /// Not `NextId`: OpenZeppelin already keeps one under that name.
+    NextQueueId,
     /// Persistent. A revoked key stays revoked even if the entry is archived,
     /// because archived persistent entries must be restored, never read as absent.
     Revoked(BytesN<65>),
@@ -186,8 +188,11 @@ fn require_unused_among(e: &Env, key: &Key, mut used: Vec<Key>) -> Result<(), Va
     for slot in freeze_slots(e).iter() {
         used.push_back(slot.key);
     }
+    // An expired session's key is free again.
     for (_, session) in crate::session::all(e).iter() {
-        used.push_back(session.grant.key);
+        if session.grant.expires_at_ledger >= e.ledger().sequence() {
+            used.push_back(session.grant.key);
+        }
     }
     if used.iter().any(|k| k.public_key == key.public_key) {
         return Err(VaultError::KeyInUse);

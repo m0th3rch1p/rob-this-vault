@@ -25,7 +25,15 @@ mod types;
 #[cfg(test)]
 mod golden;
 #[cfg(test)]
+mod test;
+#[cfg(test)]
 mod test_utils;
+#[cfg(test)]
+mod tests_attacks;
+#[cfg(test)]
+mod tests_invariants;
+#[cfg(test)]
+mod tests_matrix;
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},

@@ -61,7 +61,6 @@ pub fn check(e: &Env, grant: &SessionGrant) -> Result<(), VaultError> {
     if live >= MAX_SESSIONS {
         return Err(VaultError::SessionLimit);
     }
-    // An expired session's key may be granted again.
     keys::require_unused(e, &grant.key)
 }
 
