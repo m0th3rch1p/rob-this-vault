@@ -425,8 +425,10 @@ function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { 
     "P-256 verifier": { id: net.contracts.p256Verifier, ...(deployTx["deploy p256_verifier"] ? { tx: deployTx["deploy p256_verifier"] } : {}) },
     "test dollar (USDC)": net.dollar.contract,
   };
-  writeFileSync(new URL("testnet-deployment.json", root),
-    `${JSON.stringify({ network: "testnet", date: new Date().toISOString().slice(0, 10), contracts, vaults, steps }, null, 2)}\n`);
+  const file = new URL("testnet-deployment.json", root);
+  const phone = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { phone?: unknown }).phone : undefined;
+  writeFileSync(file,
+    `${JSON.stringify({ network: "testnet", date: new Date().toISOString().slice(0, 10), contracts, vaults, steps, phone }, null, 2)}\n`);
   writeFileSync(new URL("sdk/src/deployment.ts", root), `/** Contracts on testnet. Rewritten by \`scripts/testnet.ts --publish\`. */
 export const DEPLOYMENT = {
   p256Verifier: "${net.contracts.p256Verifier}",

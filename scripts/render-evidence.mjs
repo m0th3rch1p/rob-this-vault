@@ -9,7 +9,8 @@
  * A single link inside a sentence or table cell is written as
  * `<!-- TX:step name -->...<!-- /TX -->`; the step must be in the recorded run and have a transaction.
  *
- * testnet-deployment.json is written only by scripts/testnet.ts --publish:
+ * testnet-deployment.json is written by scripts/testnet.ts --publish, except "phone": the run on a physical
+ * phone, copied from the network's event log for its vault. Publishing keeps it.
  *
  *   {
  *     "network": "testnet",
@@ -25,7 +26,8 @@
  *       "code": 134,                              // contract error, for refusals
  *       "detail": "plain words",
  *       "tx": "64-hex"                            // absent when refused in simulation
- *     }]
+ *     }],
+ *     "phone": { "date", "vault", "steps": [{ "step", "time", "tx" }] }
  *   }
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -34,7 +36,7 @@ import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps"];
+const SECTIONS = ["contracts", "steps", "phone"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -66,6 +68,9 @@ const renderers = {
     return [`Recorded on ${cell(data.date)}, Stellar ${cell(data.network)}.`, "",
       "| Step | Should | Result | Detail | Proof |", "|---|---|---|---|---|", ...rows].join("\n");
   },
+  phone: ({ phone }) => (phone ? [`Vault: ${link(phone.vault)}, ${cell(phone.date)}.`, "",
+    "| Step | Time (UTC) | Transaction |", "|---|---|---|",
+    ...phone.steps.map((s) => `| ${cell(s.step)} | ${cell(s.time)} | ${txLink(s.tx)} |`)].join("\n") : missing("phone")),
 };
 
 const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run is recorded in this copy yet.`;
