@@ -7,3 +7,9 @@ useDefault = true
 id = "stellar-secret-seed"
 description = "Stellar secret seed"
 regex = '''\bS[A-Z2-7]{55}\b'''
+
+# Contract and account addresses are public; their names ("...Verifier") trip the generic rule.
+[[allowlists]]
+description = "Stellar public addresses"
+regexTarget = "secret"
+regexes = ['''^[CG][A-Z2-7]{55}$''']
