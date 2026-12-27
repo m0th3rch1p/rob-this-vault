@@ -1,5 +1,7 @@
 import { useState } from "preact/hooks";
 import type { ActionId, SetupStep } from "@maweng/orbit-sdk";
+import { CodeField } from "./code-field";
+import { watchLink } from "./watch-link";
 import { CHOICES, RULES, SETUP, about, ledger, money, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
 import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, latest, type Ctx } from "./parts";
@@ -88,6 +90,27 @@ export function Creating({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** The card is also where the owner asks someone to keep an eye on the vault. */
+function Share({ address }: { address: string }) {
+  const [copied, setCopied] = useState<"" | "yes" | "no">("");
+  const link = watchLink(address);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
+    } catch {
+      setCopied("no");
+    }
+  };
+  return (
+    <div class="share">
+      <Button kind="quiet" onClick={() => void copy()}>{copied === "yes" ? "Watch link copied" : "Someone you trust can watch this vault. Copy link"}</Button>
+      {copied === "no" && <a href={link} target="_blank" rel="noreferrer" class="break">{link}</a>}
+      <p class="sr" role="status">{copied === "yes" ? "Watch link copied." : ""}</p>
+    </div>
+  );
+}
+
 function PaperCard({ ctx }: { ctx: Ctx }) {
   const groups = ctx.state.panicCode?.split("-") ?? [];
   return (
@@ -101,7 +124,8 @@ function PaperCard({ ctx }: { ctx: Ctx }) {
           <><span key={i}>{group}</span> </>
         ))}
       </p>
-      <p class="card-foot">It can freeze the vault. It cannot move money.</p>
+      <p class="card-foot">Freezes the vault. Cannot move money.</p>
+      {ctx.state.vault && <Share address={ctx.state.vault.address} />}
       <p class="card-vault">Vault {ctx.state.vault?.address}</p>
     </figure>
   );
@@ -111,7 +135,7 @@ export function Card({ ctx }: { ctx: Ctx }) {
   return (
     <div class="handover">
       <H1>Your vault is ready</H1>
-      <p class="lede">You are the victim for ten more seconds. Keep this card. You will need it.</p>
+      <p class="lede">You are still the victim. Keep this card: you will need it.</p>
       <PaperCard ctx={ctx} />
       <Button onClick={() => ctx.remember({ cardTaken: true, role: "thief" })}>Hand the phone to the thief</Button>
     </div>
@@ -158,7 +182,7 @@ export function Thief({ ctx }: { ctx: Ctx }) {
             <Button kind="quiet" id="others" onClick={otherAttempts}>Other attempts</Button>
           </Slip>
         )}
-        {queued && <Countdown ctx={ctx} item={queued} />}
+        {queued && <Countdown ctx={ctx} item={queued} share />}
       </div>
       <section class="device phone" aria-label="The stolen phone">
         <p class="device-top">Stolen phone, unlocked</p>
@@ -195,22 +219,11 @@ export function Thief({ ctx }: { ctx: Ctx }) {
   );
 }
 
-const grouped = (text: string) => text.toUpperCase().replace(/[^0-9A-Z]/g, "").match(/.{1,4}/g)?.join("-") ?? "";
-
 export function Victim({ ctx }: { ctx: Ctx }) {
   const [code, setCode] = useState("");
   const [empty, setEmpty] = useState(false);
   const queued = queuedTransfer(ctx.state);
   const freezing = ctx.busy === "panic-freeze";
-  const typed = code.replace(/[^0-9a-z]/gi, "").length;
-  const onType = (field: HTMLTextAreaElement) => {
-    // Group while typing at the end; leave edits in the middle alone so the cursor stays put.
-    const atEnd = field.selectionStart === field.value.length;
-    const value = atEnd && !/[-\s]$/.test(field.value) ? grouped(field.value) : field.value.toUpperCase();
-    field.value = value;
-    setCode(value);
-    setEmpty(false);
-  };
   const submit = (event: Event) => {
     event.preventDefault();
     if (ctx.busy) return;
@@ -231,21 +244,7 @@ export function Victim({ ctx }: { ctx: Ctx }) {
       <section class="device laptop" aria-label="The borrowed laptop">
         <p class="device-top">Borrowed laptop</p>
         <form onSubmit={submit} noValidate>
-          <label for="panic">Panic code</label>
-          <textarea
-            id="panic"
-            rows={2}
-            autocorrect="off"
-            value={code}
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck={false}
-            onKeyDown={(e) => { if (e.key === "Enter") submit(e); }}
-            aria-invalid={empty || undefined}
-            aria-describedby={empty ? "panic-hint panic-error" : "panic-hint"}
-            onInput={(e) => onType(e.currentTarget)}
-          />
-          <p id="panic-hint" class="small">7 groups of 4. Capitals, spaces and dashes do not matter.{typed > 0 && ` ${typed} of 28.`}</p>
+          <CodeField value={code} missing={empty} onEnter={submit} onChange={(v) => { setCode(v); setEmpty(false); }} />
           {empty && <p id="panic-error" class="field-error">Type the code, or read it from the card.</p>}
           <Button kind="secondary" onClick={() => { setCode(ctx.state.panicCode ?? ""); setEmpty(false); document.getElementById("freeze")?.focus(); }}>Read it from the card</Button>
           <button type="submit" id="freeze" class="btn primary" aria-disabled={!!ctx.busy || undefined}>
@@ -274,6 +273,7 @@ export function Frozen({ ctx }: { ctx: Ctx }) {
         <p class="lede">Now move the vault to a new phone. It takes 60 seconds here, 48 hours in a real vault.</p>
       </div>
       <div class="desk-top">
+        {!panic && <p class="calm">The freeze came from another page: someone used the panic code.</p>}
         {panic && panic.outcome.status !== "problem" && (
           <section class="slip wiped" id="slip" tabIndex={-1} aria-label="What the freeze did">
             <h2>{wiped.length ? "Thrown out by the freeze" : "Nothing was waiting. Now nothing can."}</h2>

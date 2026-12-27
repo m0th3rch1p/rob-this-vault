@@ -13,8 +13,15 @@ export async function start(options: { evidenceRoot?: string } = {}) {
   const { outdir } = await buildWeb({ scripted: true, outdir: custom, evidenceRoot: options.evidenceRoot });
   const server = await serve({ dir: outdir, port: 0 });
   const url = `http://localhost:${(server.address() as AddressInfo).port}`;
-  const system = "/usr/bin/google-chrome";
-  const browser: Browser = await chromium.launch(existsSync(system) ? { executablePath: system } : {});
+  const system = process.env.CHROME ?? "/usr/bin/google-chrome";
+  let browser: Browser;
+  try {
+    browser = await chromium.launch(process.env.CHROME || existsSync(system) ? { executablePath: system } : {});
+  } catch (error) {
+    // Without this the listening server keeps the test run alive for ever.
+    server.close();
+    throw error;
+  }
   return {
     browser,
     url,

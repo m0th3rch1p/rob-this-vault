@@ -1,5 +1,5 @@
 // A scripted RobberyEngine for tests and `--scripted` development. It talks to no network and proves nothing.
-import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "@maweng/orbit-sdk";
+import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView, WatchAlert, WatchUpdate } from "@maweng/orbit-sdk";
 
 export const SENTINEL = "SCRIPTED TEST ENGINE";
 // The shape of a real code: 7 groups of 4, Crockford base32.
@@ -42,6 +42,13 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
   const listeners = new Set<(s: EngineState) => void>();
   const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
   const now = () => 6_400_000 + Math.floor(Date.now() / ledgerMs) + offset;
+  // Another tab (the watch page) may have changed the vault.
+  globalThis.addEventListener?.("storage", (event) => {
+    if ((event as StorageEvent).key !== KEY || !(event as StorageEvent).newValue) return;
+    ({ state, offset } = JSON.parse((event as StorageEvent).newValue!));
+    state.busy = null;
+    for (const listener of listeners) listener(state);
+  });
   const emit = () => {
     if (state.vault) state = { ...state, vault: { ...state.vault, latestLedger: now() } };
     else state = { ...state };
@@ -201,4 +208,52 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
     },
   };
   return engine;
+}
+
+/** The watch page's view of the same scripted vault, read from the shared storage. */
+export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { ledgerMs?: number } = {}) {
+  const read = () => JSON.parse(storage.getItem(KEY) ?? "null") as { state: EngineState; offset: number } | null;
+  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0 };
+  return {
+    control,
+    watchVault(address: string, onUpdate: (u: WatchUpdate) => void) {
+      let known: Set<string> = new Set();
+      const tick = () => {
+        if (control.down) return onUpdate({ status: "problem", reason: control.down, detail: "scripted failure" });
+        const stored = read();
+        const vault = stored?.state.vault;
+        if (!vault || vault.address !== address) return onUpdate({ status: "problem", reason: "not-a-vault", detail: "No vault there." });
+        const latestLedger = 6_400_000 + Math.floor(Date.now() / ledgerMs) + stored.offset;
+        const waiting: WatchAlert[] = vault.queue.map((q) => ({ kind: q.kind === "transfer" ? "transfer-queued" : "change-queued", id: `q${q.id}`, label: q.label, executableAtLedger: q.executableAtLedger }));
+        if (vault.freeze !== "none") waiting.push({ kind: "frozen", id: "frozen", label: "The vault is frozen", executableAtLedger: null });
+        if (vault.recovery) waiting.push({ kind: "recovery-started", id: "recovery", label: "Recovery started", executableAtLedger: vault.recovery.executableAtLedger });
+        const alerts = waiting.filter((a) => !known.has(a.id));
+        known = new Set(waiting.map((a) => a.id));
+        onUpdate({
+          status: "ok", alerts,
+          view: {
+            address, explorerUrl: vault.explorerUrl, balanceCents: vault.balanceCents, capCents: vault.capCents, freeze: vault.freeze,
+            queue: vault.queue, recovery: vault.recovery, latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
+          },
+        });
+      };
+      const first = setTimeout(tick, 30);
+      const timer = setInterval(tick, 150);
+      return () => {
+        clearTimeout(first);
+        clearInterval(timer);
+      };
+    },
+    async freezeWithCode(address: string, code: string): Promise<Outcome> {
+      await new Promise((done) => setTimeout(done, 80));
+      if (control.down) return { status: "problem", reason: control.down, detail: "scripted failure", retryable: true };
+      const stored = read();
+      if (!stored?.state.vault || stored.state.vault.address !== address || normal(code) !== normal(PANIC_CODE)) {
+        return { status: "problem", reason: "wrong-code", detail: "That code does not freeze this vault. Check the card.", retryable: false };
+      }
+      Object.assign(stored.state.vault, { freeze: "panic", queue: [] });
+      storage.setItem(KEY, JSON.stringify(stored));
+      return { status: "accepted", proof: { kind: "ledger", hash: "0".repeat(64), url: "https://example.invalid/scripted/freeze", succeeded: true }, sponsoredBy: "scripted sponsor" };
+    },
+  };
 }

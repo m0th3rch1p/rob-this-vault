@@ -15,7 +15,7 @@ const errors: string[] = [];
 before(async () => {
   app = await start();
 });
-after(() => app.stop());
+after(() => app?.stop());
 
 async function fresh(width = 360, height = 740) {
   await context?.close();

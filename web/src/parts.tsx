@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@maweng/orbit-sdk";
 import { about, ledger, money, title, verdict } from "./copy";
+import { watchLink } from "./watch-link";
 import type { Memory, Scene } from "./story";
 
 export interface Notice {
@@ -157,7 +158,7 @@ export function NoticeBox({ ctx, children }: { ctx: Ctx; children?: ComponentChi
 }
 
 /** The queued theft, counting down in real ledgers. */
-export function Countdown({ ctx, item }: { ctx: Ctx; item: QueueItem }) {
+export function Countdown({ ctx, item, share }: { ctx: Ctx; item: QueueItem; share?: boolean }) {
   const vault = ctx.state.vault!;
   const left = Math.max(0, item.executableAtLedger - vault.latestLedger);
   const total = vault.transferDelayLedgers;
@@ -167,6 +168,7 @@ export function Countdown({ ctx, item }: { ctx: Ctx; item: QueueItem }) {
       <p class="count-time">{about(left, vault.secondsPerLedger)}</p>
       <progress max={total} value={Math.max(0, total - left)}>{total - left} of {total} ledgers</progress>
       <p class="count-ledger">Leaves at ledger {ledger(item.executableAtLedger)}. {ledger(left)} to go.</p>
+      {share && <p><a class="sister" href={watchLink(vault.address)} target="_blank" rel="noreferrer">What your sister sees (opens a new tab)</a></p>}
     </section>
   );
 }

@@ -281,3 +281,32 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.share { border-top: 1px dashed #b9b09b; margin-top: .5rem; display: flex; flex-direction: column; align-items: flex-start; }
+.share .btn { font-family: Archivo, system-ui, sans-serif; font-size: .875rem; min-height: 2.75rem; text-align: left; }
+.handover { gap: .9rem; }
+.handover .papercard { padding-block: .8rem .6rem; }
+.handover .papercard .code { margin-block: .7rem; }
+.handover .papercard figcaption strong { font-size: 1.25rem; }
+.handover .papercard .card-vault { margin-top: .4rem; padding-top: .35rem; font-size: .6875rem; }
+.sister { display: inline-block; padding-block: .35rem; font-weight: 700; }
+
+/* Watch page: one answer, very large. */
+main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem; }
+.eyebrow { font-size: .875rem; color: var(--quiet); }
+.watch h1 { font-size: clamp(3rem, 13vw, 5.5rem); }
+.watch.is-alarm h1 { background: var(--red); color: #fff; padding: .6rem .8rem .75rem; border-radius: .25rem; }
+.watch.is-cold h1 { color: var(--frost); border: 6px solid var(--frost); border-radius: .4rem; padding: .5rem .75rem .65rem; }
+.watch .lede { margin-top: 0; }
+.stale { border: 2px dashed var(--fg); padding: .75rem 1rem; font-weight: 700; }
+.leaving { display: flex; flex-direction: column; gap: .5rem; }
+.leaving li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; border-bottom: 3px solid var(--fg); padding-bottom: .4rem; }
+.leaving .sum { font-weight: 900; font-stretch: 62%; font-size: clamp(4rem, 20vw, 8rem); line-height: 1; }
+.leaving .when { font-size: 1.5rem; font-weight: 800; color: var(--count); }
+.ask { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-block: 2px solid var(--line); padding-block: .75rem; }
+.facts dt { font-size: .875rem; color: var(--quiet); }
+.facts dd { margin: 0; font-size: 1.25rem; font-weight: 800; }
+.anyway summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; }
+.anyway form { margin-top: .5rem; }
+.notify { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; }

@@ -1,0 +1,200 @@
+// The watch page: what a trusted person sees, in every state, against the scripted vault.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { BrowserContext, Page } from "playwright-core";
+import { audit } from "./audit";
+import { FAST, ready, start } from "./harness";
+import { PANIC_CODE } from "./scripted-engine";
+
+let app: Awaited<ReturnType<typeof start>>;
+let context: BrowserContext;
+let owner: Page;
+const errors: string[] = [];
+const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
+
+before(async () => {
+  app = await start();
+  await mkdir(shots, { recursive: true });
+});
+after(() => app?.stop());
+
+/** Counts permission prompts and records notifications, without showing any. */
+const SPY = `
+  globalThis.__name = (fn) => fn;
+  window.asked = 0;
+  window.shown = [];
+  const real = Notification.requestPermission.bind(Notification);
+  Notification.requestPermission = () => { window.asked++; return real(); };
+  ServiceWorkerRegistration.prototype.showNotification = function (title, options) { window.shown.push(title + " | " + options.body); return Promise.resolve(); };
+`;
+
+async function fresh(width = 360, height = 740) {
+  await context?.close();
+  context = await app.browser.newContext({ viewport: { width, height }, hasTouch: width < 800, reducedMotion: "reduce", permissions: ["notifications", "clipboard-read", "clipboard-write"] });
+  await context.addInitScript(SPY);
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  return page;
+}
+
+async function watching(width = 360, height = 740) {
+  owner = await fresh(width, height);
+  await ready(owner, app.url);
+  const address = (await owner.evaluate("scripted.getState().vault.address")) as string;
+  const sister = await context.newPage();
+  sister.setDefaultTimeout(10_000);
+  sister.on("pageerror", (e) => errors.push(e.message));
+  sister.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await sister.goto(`${app.url}${FAST}#watch/${address}`);
+  return { sister, address };
+}
+
+const heading = (page: Page, name: string | RegExp) => page.getByRole("heading", { level: 1, name }).waitFor();
+const clean = async (page: Page, where: string) => assert.deepEqual(await audit(page, true), [], where);
+const act = (code: string) => owner.evaluate(code);
+const snap = async (page: Page, name: string) => {
+  const width = page.viewportSize()!.width;
+  await page.screenshot({ path: `${shots}${width}-watch-${name}.png` });
+};
+
+for (const [width, height] of [[360, 740], [1440, 900]] as const) {
+  test(`at ${width}: calm, alarm, freeze from the watch page`, async () => {
+    const { sister } = await watching(width, height);
+    await heading(sister, "Nothing is leaving.");
+    await clean(sister, "calm");
+    await snap(sister, "calm");
+    assert.equal(await sister.evaluate("window.asked"), 0, "never asks on load");
+
+    await sister.getByRole("button", { name: "Notify me when something changes" }).click();
+    await sister.getByText("Notifications are on.").waitFor();
+    await sister.getByText("Keep this page open.").waitFor();
+
+    await owner.locator('[data-action="queue-drain"]').click();
+    await heading(sister, "Money is leaving.");
+    await sister.getByText("$85", { exact: true }).waitFor();
+    await sister.getByText(/in about (9|10) min/).waitFor();
+    await sister.getByText("Is this you? If it is not, enter the panic code.").waitFor();
+    await sister.waitForFunction("window.shown.length === 1");
+    assert.match((await sister.evaluate("window.shown[0]")) as string, /Money is leaving the vault \| Send \$85/);
+    await clean(sister, "alarm");
+    const button = (await sister.getByRole("button", { name: "Freeze the vault" }).boundingBox())!;
+    assert.ok(button.y + button.height <= height, `what to do now is on the first screen: ${button.y + button.height}`);
+    await snap(sister, "alarm");
+
+    await sister.getByLabel("Panic code").fill("0000-0000");
+    await sister.getByRole("button", { name: "Freeze the vault" }).click();
+    await sister.getByRole("heading", { name: "Not frozen" }).waitFor();
+    await clean(sister, "wrong code");
+    await sister.getByLabel("Panic code").fill(PANIC_CODE.toLowerCase().replaceAll("-", " "));
+    await sister.getByRole("button", { name: "Freeze the vault" }).click();
+    await heading(sister, "Frozen. Nothing can leave.");
+    await sister.getByText("You froze it.").waitFor();
+    await clean(sister, "frozen");
+    await snap(sister, "frozen");
+
+    // The owner's own page follows, without claiming that it did the freezing.
+    await owner.getByRole("heading", { name: "Nothing can leave." }).waitFor();
+    await owner.getByText("The freeze came from another page").waitFor();
+
+    await owner.getByRole("button", { name: "Start recovery" }).click();
+    await heading(sister, "Moving to a new phone.");
+    await sister.getByText("Nothing can leave meanwhile.").waitFor();
+    assert.equal(await sister.getByLabel("Panic code").count(), 0, "already frozen by panic: nothing to type");
+    await clean(sister, "recovering");
+    await snap(sister, "recovering");
+  });
+}
+
+test("the delay runs out: still freezable, then honestly reported as taken", async () => {
+  const { sister } = await watching();
+  await owner.locator('[data-action="queue-drain"]').click();
+  await heading(sister, "Money is leaving.");
+  await act("scripted.advance(130)");
+  await sister.reload();
+  await sister.getByText("can happen right now").waitFor();
+  await owner.getByRole("button", { name: "Collect the $85" }).click();
+  await heading(sister, "Money has left the vault.");
+  await sister.getByText("$85 was taken when the delay ran out.").waitFor();
+  await clean(sister, "taken");
+  await snap(sister, "taken");
+  await sister.reload();
+  await heading(sister, "Money has left the vault.");
+});
+
+test("a queued rule change raises the alarm too", async () => {
+  const { sister } = await watching();
+  await owner.locator('[data-action="raise-limit"]').click();
+  await heading(sister, "Someone is changing the rules.");
+  await sister.getByText("Raise the daily limit").waitFor();
+});
+
+test("not checking is never shown as calm, and an alarm is not dropped when the line goes", async () => {
+  const { sister } = await watching();
+  await heading(sister, "Nothing is leaving.");
+  await sister.evaluate("scriptedWatch.down = 'offline'");
+  await heading(sister, "Cannot check right now.");
+  await sister.getByText("What is below may be old.").waitFor();
+  await clean(sister, "stale");
+  await snap(sister, "stale");
+  await sister.evaluate("scriptedWatch.down = false");
+  await heading(sister, "Nothing is leaving.");
+
+  await owner.locator('[data-action="queue-drain"]').click();
+  await heading(sister, "Money is leaving.");
+  await sister.evaluate("scriptedWatch.down = 'rpc'");
+  await sister.getByText("What is below may be old.").waitFor();
+  await heading(sister, "Money is leaving.");
+
+  // A phone that slept: the last check is old although nothing failed.
+  await sister.evaluate("scriptedWatch.down = false; scriptedWatch.checkedAgo = 300000");
+  await sister.getByText("Not checked for 5 min.").waitFor();
+});
+
+test("a link that is not a vault says so", async () => {
+  let page = await fresh();
+  for (const address of ["nonsense", `C${"B".repeat(55)}`]) {
+    page = await context.newPage();
+    await page.goto(`${app.url}${FAST}#watch/${address}`);
+    await heading(page, "This link is not a vault.");
+  }
+  await clean(page, "not a vault");
+  await snap(page, "not-a-vault");
+});
+
+test("loading comes before any answer", async () => {
+  const page = await fresh();
+  // Hold the clock so the first check never fires.
+  await page.addInitScript("window.setTimeout = () => 0; window.setInterval = () => 0;");
+  await page.goto(`${app.url}${FAST}#watch/C${"B".repeat(55)}`);
+  await heading(page, "Checking the vault…");
+});
+
+test("the two ways in: the paper card and the queued theft, neither a step in the story", async () => {
+  owner = await fresh();
+  await owner.goto(app.url + FAST);
+  await owner.getByRole("button", { name: "Create the vault with a passkey" }).click();
+  await owner.getByRole("button", { name: "Someone you trust can watch this vault. Copy link" }).click();
+  await owner.getByRole("button", { name: "Watch link copied" }).waitFor();
+  const next = (await owner.getByRole("button", { name: "Hand the phone to the thief" }).boundingBox())!;
+  assert.ok(next.y + next.height <= 740, `the link must not push the next step off a phone screen: ${next.y + next.height}`);
+  const address = await owner.evaluate("scripted.getState().vault.address");
+  assert.equal(await owner.evaluate("navigator.clipboard.readText()"), `${app.url}/#watch/${address}`);
+  await clean(owner, "card");
+  await snap(owner, "card-link");
+  await owner.getByRole("button", { name: "Hand the phone to the thief" }).click();
+  await owner.locator('[data-action="queue-drain"]').click();
+  const link = owner.getByRole("link", { name: /What your sister sees/ });
+  assert.equal(await link.getAttribute("target"), "_blank");
+  const [opened] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  await heading(opened, "Money is leaving.");
+  assert.match(opened.url(), new RegExp(`#watch/${address}$`));
+  await owner.getByRole("button", { name: "Now be the victim. Stop it." }).waitFor();
+});
+
+test("no script errors or policy violations on the watch page", () => {
+  assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e)), []);
+});

@@ -121,6 +121,21 @@ How it works: "Small amounts leave at once, big ones wait. A panic code freezes 
   the "key is dead" stamp, and the testnet and unaudited line.
 - Opening shows a refused drain, a panic freeze and a finished recovery from testnet-deployment.json when it exists.
 
+## Watch page (/#watch/<address>)
+Reader: a sister or friend, not technical, on a phone. The headline is the whole answer:
+"Nothing is leaving." (ink on paper), "Money is leaving." / "Someone is changing the rules." / "Money has left the vault."
+(white on red, the one other loud moment, always with words), "Frozen. Nothing can leave." (cold blue frame),
+"Moving to a new phone.", "Checking the vault…", "Cannot check right now.", "This link is not a vault."
+- Alarm order: amount very large, time left, "Is this you? If it is not, enter the panic code.", "No code? Call the
+  owner now.", then the form. In the calm state the form hides behind "Freeze it anyway".
+- Stale (a failed check, or none for 45 s): a calm or frozen headline is replaced by "Cannot check right now."; an alarm
+  stays. A dashed note says how old the information is.
+- Notifications only after a tap on "Notify me when something changes". "Keep this page open. It can only warn you while
+  it is open. It is not a push service." A tiny service worker shows them, because phones require one; it caches nothing.
+- Entry points, neither a step in the story: the paper card ("Someone you trust can watch this vault.", copy link) and
+  the queued theft ("What your sister sees", new tab).
+- "Money has left" is only known to a page that saw the payment waiting; a page opened afterwards shows the balance.
+
 ## Honesty strip (every screen)
 "Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours."
 
