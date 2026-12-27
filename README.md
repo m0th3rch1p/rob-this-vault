@@ -30,6 +30,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | Queue the $85 and nobody reacts | Nothing. After the delay the thief collects it, and the demo lets you watch that happen | ledger transaction |
 | Veto the victim's recovery after the panic | #137 SoloVetoBlocked | refusal |
 | Spend from the frozen vault | #107 Frozen | refusal |
+| Sign payments now and send them after the victim unfreezes | Every signature covers a random value that changes at each freeze and unfreeze, so the old ones no longer verify | refusal |
 | Keep using the old phone after recovery | The old key is revoked for good | refusal |
 
 "Refusal" means the contract rejected the call. Where the app can, it also submits the refused call so that it shows as a failed transaction; otherwise the proof is the network's simulation, which has no hash. The evidence table says which. Run `./demo.sh testnet` to reproduce the story.
@@ -37,6 +38,8 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 In the demo, one browser holds every key and you act each person in turn. In real use the recovery key, the guardians and the panic code would be in other hands.
 
 Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute) and the app labels them. A production vault uses about 24 and 48 hours.
+
+**Watch link.** A delay only helps if someone notices. The vault owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. If that person also has the panic code, they can freeze the vault from there. The link itself holds no key.
 
 ## Contracts and evidence
 
@@ -90,14 +93,14 @@ Signature verification uses secp256r1, which is older than 2026. What is new her
 - The owner key plus any one second factor (the recovery key or one guardian) is enough to defeat the vault.
 - Whoever holds the recovery key, or two guardians, can take the vault if you have lost your phone and do not act first.
 - The passkey verifier does not check the website origin on-chain.
-- Nothing notifies you; someone has to notice.
+- Someone has to notice. The watch page warns a person you trust, but only while it is open; there is no push service.
 
 All single-key and two-key cases are in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
 
 ## Not finished
 
 - No security audit and no mainnet deployment.
-- No alerting when something is queued.
+- No push alerts: the watch page works only while it is open.
 - No native mobile app in this repository; the demo is a web page that keeps testnet keys in the browser.
 - No mainnet fee sponsor.
 

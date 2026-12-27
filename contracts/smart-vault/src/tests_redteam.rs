@@ -434,3 +434,31 @@ fn the_freeze_code_still_works_while_restarts_are_blocked() {
     assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(0x74)), Ok(()));
     assert_eq!(f.veto(), Err(VaultError::SoloVetoBlocked as u32));
 }
+
+// ---- Known limit, documented in docs/THREAT-MODEL.md ----
+
+/// After owner plus a factor remove a stolen code, the replacement has to be
+/// queued, and whoever then holds the phone can cancel it. Every recovery is
+/// stoppable again. So: with a stolen code and a phone at risk, recover to a new
+/// key while the old code is still enrolled, and replace the code afterwards.
+#[test]
+fn known_limit_a_phone_thief_can_cancel_the_replacement_freeze_key() {
+    let f = demo().build();
+    assert_eq!(
+        f.run(
+            f.unfreeze_rule(),
+            &[&f.owner, &f.recovery],
+            "remove_freeze_key",
+            (f.freeze.key(&f.e),).into_val(&f.e),
+        ),
+        Ok(())
+    );
+    let id = f
+        .queue_change(Change::AddFreezeKey(TestKey::new(0x75).key(&f.e)))
+        .unwrap();
+    // The phone is taken here.
+    assert_eq!(f.owner_run("cancel_queued", (id,).into_val(&f.e)), Ok(()));
+    assert_eq!(f.recover_with_key(&TestKey::new(0x76)), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
+    assert!(f.config().freeze_keys.is_empty());
+}

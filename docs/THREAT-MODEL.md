@@ -58,7 +58,7 @@ The demo delays are short so that a judge can watch the whole story. **The order
 | `O` | Up to the cap per 24 h. Can queue a larger transfer or a change that runs after `transfer_delay`. Can cancel your queued items, freeze the vault, and veto a recovery started without a panic freeze first. That veto can cost you one credential (the recovery key, or the whole guardian set), never the last one. | Panic freeze **first**, then recover: the attacker gets the cap for each day before the freeze and nothing more. **If nobody notices for one `transfer_delay` (24 h), the queued theft executes and the attacker wins.** |
 | `R` | Can start a recovery to a key of their own. This empties your queue and freezes the vault. | With your phone: veto it. `R` is revoked because the guardians remain, and your instant cap is zero for one `transfer_delay`. **Without your phone, or if you miss the `recovery_delay` window, the attacker takes the whole vault.** |
 | One `G` | Nothing on its own. | Replace the guardians (a queued change). |
-| `F` | Can freeze the vault, which also empties the queue and sessions. Cannot move money. | With the owner key and a second factor, remove `F` (instant) and unfreeze, then queue a new code. Until the new one is in place (`transfer_delay`), whoever has the owner key can stop a recovery. A nuisance. |
+| `F` | Can freeze the vault, which also empties the queue and sessions. Cannot move money. | With the owner key and a second factor, remove `F` (instant) and unfreeze, then queue a new code. Until the new one is in place, whoever has the owner key can stop a recovery, and can also cancel the queued replacement, so this has no time limit if the phone is stolen in between. If the phone may be at risk too, recover to a new key first and replace the code afterwards. Otherwise a nuisance. |
 | `S` | Up to that session's daily cap, to its listed destinations, until it expires, is revoked, or the vault is frozen. These payments do not count against the owner's cap. | Revoke or freeze. |
 
 ## Two credentials compromised
@@ -70,7 +70,7 @@ The demo delays are short so that a judge can watch the whole story. **The order
 | `O` + `F` | The same as `O` alone. `F` is not a second factor, and you know the code too. |
 | `R` + `F` | The attacker freezes the vault and starts a recovery. Because the freeze is a panic and the guardians are independent of `R`, **your solo veto is refused.** You need your phone and one guardian to co-sign the veto within `recovery_delay` (48 h). If you cannot, the attacker takes the vault. The rule that stops a thief cuts both ways. |
 | `G` + `F` | A freeze you can undo. Same as `F`. |
-| `G` + `G` (guardian collusion), you have your phone | They start a recovery. If the vault is not panic-frozen, your solo veto cancels it, removes all three guardians and leaves `R`. If it is panic-frozen, you need the owner key with `R` or the third guardian. In a vault with guardians only, co-sign with the third guardian: the guardians stay but cannot start again for `2 * transfer_delay`, so **queue replacement guardians at once** and execute them after `transfer_delay`. |
+| `G` + `G` (guardian collusion), you have your phone | They start a recovery. If the vault is not panic-frozen, your solo veto cancels it, removes all three guardians and leaves `R`. If it is panic-frozen, you need the owner key with `R` or the third guardian. In a vault with guardians only, co-sign with the third guardian: the guardians stay but cannot start again for `2 * transfer_delay`, so **queue replacement guardians at once** and execute them after `transfer_delay`. If your phone is stolen during that wait, no recovery can start in time to stop a queued theft: use the panic code, then recover when the wait is over. |
 | `G` + `G`, you do not have your phone | **They take the vault after `recovery_delay`.** Holding the recovery key does not help: it cannot veto, and a second recovery cannot start while one is pending. The only defence is to have started your own recovery first. |
 | `R` + `G` | As `R`; the attacker also removes one of your possible co-signers. |
 
@@ -103,13 +103,14 @@ Use at least two independent factors.
 
 ## Outside the contract
 
-- **Nothing warns you.** This project ships no notification or watcher service. The delay only helps if you notice, or if someone watching the chain tells you.
+- **Someone has to be watching.** The delay only helps if somebody notices. The watch page (`/#watch/<vault address>`) shows anyone you trust what is waiting to leave, and can raise a browser notification, but only while it is open. There is no push service.
 - **Token issuer.** The issuer of the token keeps its own powers, such as freezing or clawing back balances, depending on the asset's flags. The vault cannot prevent them.
 - **Ledger speed.** Delays are counted in ledgers, not seconds. The hours above assume about 5 seconds per ledger. If the network closes ledgers faster, which recent protocol work allows for, the wall-clock delay gets shorter.
 - **Fee sponsor.** A sponsor can refuse or delay your transactions. Anyone can submit them with their own fee account.
 - **Deployer.** Whoever creates a vault chooses its keys, verifiers, token, oracle and delays. Read `get_config` before funding.
 - **Web app.** The demo keeps testnet keys in the browser's localStorage. Any script running on the same origin, or anyone with the unlocked browser, can read them. The demo also shows you the panic code on screen; a real user would keep it away from the phone.
-- **Storage archival.** Soroban archives entries whose rent runs out. They must be restored before use; `extend_ttl` is open to anyone.
+- **Storage archival.** Soroban archives entries whose rent runs out. They must be restored before use, and whoever pays for the next transaction pays for that; `extend_ttl` is open to anyone. We have tested restoring in the contract test host, not its cost on a network.
+- **The panic code must be a working key.** The contract cannot tell whether a freeze key it is given can sign. This client derives the key from the code itself; another client should test a signature before relying on it.
 - **Phone lock.** Whether the key asks for a fingerprint or PIN is a property of the device and the client, not of the contract. We assume the thief passes it.
 
 ## Not audited

@@ -36,7 +36,7 @@ enrolment (without a panic the owner key alone can stop every recovery). All enr
 | `enroll_protection(Protection)` | Owner, not frozen, ONLY while there are zero second factors | instant; must add at least one factor and, with it, a freeze key |
 | `set_frozen(true)` | Owner or freeze key | Panic, always wipes both queues and sessions |
 | `set_frozen(false)` | Owner + any second factor, no recovery pending | None |
-| `remove_freeze_key(key)` | Owner + second factor | instant, frozen or not; may remove the last one (the way out of a stolen code; add a new one right after) |
+| `remove_freeze_key(key)` | Owner + second factor | instant, frozen or not; may remove the last one (the way out of a stolen code; add a new one right after, and only while the phone is safe: its holder can cancel the queued replacement) |
 | `initiate_recovery(initiator, new_owner, possession_proof)` | recovery key, or 2 guardians | wipes queues and sessions; None becomes RecoveryAuto, Panic stays Panic |
 | `veto_recovery()` | Owner alone | see below |
 | `veto_recovery_cosigned(cosigner: BytesN<65>)` | Owner + that second factor, which must not have started the recovery | see below |
