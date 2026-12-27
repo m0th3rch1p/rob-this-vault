@@ -199,6 +199,9 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
     const before = await simulateCall(deps, spend, old);
     if (before.error) throw new Error(`the pre-signed transfer was not valid to begin with: ${before.error.slice(0, 120)}`);
     await attempt("Panic freeze with the freeze key", "success", calls.setFrozen(true), [softwareSigner(panicKey(fromHex(r.panicSeed)).scalar)], await rule("Freeze"));
+    // Whoever still holds the phone can read where the next owner rule id will be and sign ahead.
+    // Freezing again with the freeze key draws that number anew, out of their reach.
+    await attempt("Panic again before taking the phone back", "success", calls.setFrozen(true), [softwareSigner(panicKey(fromHex(r.panicSeed)).scalar)], await rule("Freeze"));
     const recovery = p256PublicKey(fromHex(r.recoveryScalar));
     await attempt("Owner and the recovery key unfreeze", "success", calls.setFrozen(false), [owner, soft(r.recoveryScalar)], await rule("Unfreeze", [recovery]));
     const sim = await simulateCall(deps, spend, old);

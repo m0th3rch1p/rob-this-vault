@@ -11,6 +11,8 @@ export * from "./contract";
 export * from "./engine";
 export * from "./errors";
 export * from "./footprint";
+export * from "./rules";
+export { freezeWithCode, watchVault } from "./watch";
 export * from "./network";
 export * from "./p256";
 export * from "./panic";

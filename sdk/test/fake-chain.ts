@@ -42,6 +42,8 @@ export class FakeChain implements ChainPort {
   async ensureAccount() { this.step("account"); }
   async ensureTrustline() { this.step("trustline"); }
   async contractExists() { return this.config !== null; }
+  code: string | null = NET.contracts.vaultWasmHash;
+  async codeHash() { return this.code; }
   async deploy(_key: unknown, _salt: Uint8Array, args: ScVal[]) {
     this.step("deploy");
     const [owner, verifiers, oracle, policy, protection] = args.map(toNative) as [Native, any, any, any, any];

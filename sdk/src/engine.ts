@@ -7,10 +7,13 @@ import {
   constructorArgs, recoveryChallenge, tokenCalls, vaultCalls,
   type Policy, type Protection, type Queue, type Rule, type VaultConfig, type VaultKey, type Verifiers,
 } from "./contract";
-import type { ActionId, Actor, EngineState, Outcome, OwnerKind, QueueItem, RobberyEngine, SetupStep, VaultView } from "./engine-types";
+import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "./engine-types";
+import { panicFreeze } from "./freeze";
 import { STROOPS_PER_CENT, type VaultNetwork } from "./network";
 import { p256PublicKey, p256RandomScalar, p256Sign } from "./p256";
-import { PANIC_SEED_BYTES, decodePanicCode, encodePanicCode, panicKey } from "./panic";
+import { PANIC_SEED_BYTES, encodePanicCode, panicKey } from "./panic";
+import { centsOf as cents, queueItems } from "./queue-items";
+import { callWithRule, ruleOf } from "./rules";
 import type { RecordStore, VaultRecord } from "./store";
 import { explorerTx, problem, problemFrom } from "./submit";
 import { contractIdFor, feeKeyFromSeed, type FeeKey } from "./tx";
@@ -54,8 +57,6 @@ export interface EngineDeps {
   schedule(run: () => void, ms: number): () => void;
 }
 
-const dollarsText = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-const cents = (stroops: bigint): number => Number(stroops / STROOPS_PER_CENT);
 const same = (a: Uint8Array, b: Uint8Array): boolean => toHex(a) === toHex(b);
 
 export function createEngine(deps: EngineDeps): RobberyEngine {
@@ -286,29 +287,6 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
 
   // ---- reading ------------------------------------------------------------------
 
-  function ruleOf(rules: Rule[], role: Rule["role"], args?: number[]): Rule {
-    const found = rules.find((r) => r.role === role && (!args || args.every((a, i) => Number(r.args[i]) === a)));
-    if (!found) throw new ChainProblem(problem("not-ready", "That key is not enrolled in the vault any more.", false));
-    return found;
-  }
-
-  function queueItems(queue: Queue, thief: string): QueueItem[] {
-    const transfers: QueueItem[] = queue.transfers.map((t) => ({
-      id: t.id, kind: "transfer", usdCents: cents(t.amount), executableAtLedger: t.executableAtLedger,
-      label: `Send ${dollarsText(cents(t.amount))} to ${t.to === thief ? "the thief" : `${t.to.slice(0, 4)}...${t.to.slice(-4)}`}`,
-    }));
-    const changes: QueueItem[] = queue.changes.map((c) => {
-      const amount = c.change.type === "RaiseDailyCap" ? cents(BigInt(c.change.fields[0] as bigint)) : null;
-      const names: Record<string, string> = {
-        SetRecoveryKey: "Replace the recovery key", SetGuardians: "Replace the guardians", AddFreezeKey: "Add a freeze key",
-        RemoveFreezeKey: "Remove a freeze key", RaiseDailyCap: `Raise the daily limit to ${dollarsText(amount ?? 0)}`,
-        AddSession: "Add an automatic payment key", SetOracle: "Change the price feed",
-      };
-      return { id: c.id, kind: "change", label: names[c.change.type] ?? c.change.type, usdCents: amount, executableAtLedger: c.executableAtLedger };
-    });
-    return [...transfers, ...changes].sort((a, b) => a.id - b.id);
-  }
-
   async function refreshView(): Promise<void> {
     const r = store.get();
     if (!r?.vault) return;
@@ -385,27 +363,11 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     const calls = vaultCalls(vault);
     const token = tokenCalls(net.dollar.contract);
     const [shop, thief] = await Promise.all([feeKey(r.shopSeed), feeKey(r.thiefSeed)]);
-    /**
-     * The vault gives rules new ids when it leaves a freeze, so the id is read just before
-     * signing. `pick` is null for calls that need no signature.
-     */
-    const send = async (call: InvokeContract, signers: VaultSigner[], pick: ((rules: Rule[]) => Rule) | null): Promise<Outcome> => {
-      // Refusals by software keys are also put on the ledger, sized from an accepted call.
-      const small = token.transfer(vault, shop.address, 1n);
-      const panic = calls.setFrozen(true);
-      const twins = call.contract === vault ? [panic, small] : [small, panic];
-      const current = async () => (pick ? pick(await chain.readRules(vault)).id : 0);
-      let ruleId = await current();
-      for (let tries = 0; ; tries++) {
-        const out = await chain.call({ vault, call, signers, ruleId, verifiers: verifiers(), twins });
-        if (out.status !== "refused" || !pick) return out;
-        const now = await current();
-        if (now === ruleId) return out;
-        // The rule changed under the signature: that says nothing about what the vault allows.
-        if (tries > 0) return problem("rpc", "The vault changed while this was being signed. Try again.");
-        ruleId = now;
-      }
-    };
+    // Refusals by software keys are also put on the ledger, sized from an accepted call.
+    const small = token.transfer(vault, shop.address, 1n);
+    const panic = calls.setFrozen(true);
+    const send = (call: InvokeContract, signers: VaultSigner[], pick: ((rules: Rule[]) => Rule) | null) => callWithRule(chain,
+      { vault, call, signers, verifiers: verifiers(), twins: call.contract === vault ? [panic, small] : [small, panic] }, pick);
     const ownerRule = (rules: Rule[]) => ruleOf(rules, "Owner");
     // After a recovery the old key still tries, against whatever the owner rule is now.
     const asThief = (call: InvokeContract) => send(call, [ownerSigner(r)], ownerRule);
@@ -435,20 +397,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       }
       case "thief-veto": return asThief(calls.vetoRecovery());
       case "thief-spend-frozen": return asThief(token.transfer(vault, thief.address, DEMO.smallSpend));
-      case "panic-freeze": {
-        if (!input?.panicCode?.trim()) return problem("wrong-code", "Type the panic code from the card.");
-        let seed: Uint8Array;
-        try {
-          seed = decodePanicCode(input.panicCode);
-        } catch (e) {
-          return problem("wrong-code", (e as Error).message);
-        }
-        const key = panicKey(seed);
-        // A well-formed code for some other vault: ask the vault, and send nothing.
-        const enrolled = (await chain.readConfig(vault)).freezeKeys.some((k) => same(k.publicKey, key.publicKey));
-        if (!enrolled) return problem("wrong-code", "That code does not freeze this vault. Check the card.");
-        return send(calls.setFrozen(true), [softwareSigner(key.scalar)], (rules) => ruleOf(rules, "Freeze"));
-      }
+      case "panic-freeze": return panicFreeze(chain, vault, input?.panicCode, verifiers(), [panic, small]);
       case "start-recovery": {
         const newOwner = softKey(r.newOwnerScalar);
         const proof = p256Sign(recoveryChallenge(vault, newOwner), fromHex(r.newOwnerScalar));

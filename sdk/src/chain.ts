@@ -26,6 +26,8 @@ export interface ChainPort {
   ensureAccount(key: FeeKey): Promise<void>;
   ensureTrustline(key: FeeKey): Promise<void>;
   contractExists(contract: string): Promise<boolean>;
+  /** Hex hash of the code a contract runs, or null where there is none. */
+  codeHash(contract: string): Promise<string | null>;
   /** Returns the transaction hash. */
   deploy(key: FeeKey, salt: Uint8Array, args: ScVal[]): Promise<string>;
   readConfig(vault: string): Promise<VaultConfig>;
@@ -47,6 +49,8 @@ export interface TestnetChainOptions {
   net: VaultNetwork;
   fetch: FetchLike;
   feeKey(): Promise<FeeKey>;
+  /** Pays when the relayer cannot, where that is not the account simulations name. */
+  payerKey?(): Promise<FeeKey>;
   channelsKeys: ChannelsKeyStore;
   now?: () => number;
   random?: (n: number) => Uint8Array;
@@ -64,7 +68,7 @@ export class TestnetChain implements ChainPort {
     const now = options.now ?? Date.now;
     const sponsors: FeeSponsor[] = [];
     if (options.net.channels) sponsors.push(new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys, 45_000));
-    sponsors.push(new LocalFeeSponsor(rpc, options.net, () => options.feeKey(), now));
+    sponsors.push(new LocalFeeSponsor(rpc, options.net, () => (options.payerKey ?? options.feeKey)(), now));
     this.deps = {
       rpc, net: options.net, sponsors, now,
       feeKey: () => options.feeKey(),
@@ -128,6 +132,10 @@ export class TestnetChain implements ChainPort {
 
   contractExists(contract: string): Promise<boolean> {
     return this.rpc.contractExists(contract);
+  }
+
+  codeHash(contract: string): Promise<string | null> {
+    return this.rpc.contractCode(contract);
   }
 
   deploy(key: FeeKey, salt: Uint8Array, args: ScVal[]): Promise<string> {
