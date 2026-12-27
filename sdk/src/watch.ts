@@ -68,7 +68,7 @@ export function watchWith(deps: WatchDeps, address: string, onUpdate: (u: WatchU
     ]);
     return {
       address, explorerUrl: `${net.explorer}/contract/${address}`, balanceCents: centsOf(balance),
-      capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue),
+      capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }),
       recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null,
       latestLedger: latest, secondsPerLedger: net.ledgerSeconds, checkedAt: deps.now(),
     };

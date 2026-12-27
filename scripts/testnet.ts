@@ -17,12 +17,12 @@ import { pathToFileURL } from "node:url";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
   AUTH_LIFETIME_LEDGERS, DEMO, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
-  authPayloadScVal, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
+  authPayloadScVal, diagnosticSignatureFailure, fromBase64, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
   encodeInvocation, extendEntry, feeKeyFromSeed, fromHex, hostCreateContract, hostInvoke, hostUploadWasm, memoryStorage,
   panicKey, p256PublicKey, p256RandomScalar, p256Sign, randomNonce, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
   softwareSigner, toHex, toNative, tokenCalls, unsignedEnvelope, vaultCalls, waitForTransaction,
   type ActionId, type AuthEntry, type ChainPort, type EngineDeps, type FeeKey, type InvokeContract, type Operation,
-  type Outcome, type SignedCall, type VaultKey, type VaultNetwork, type VaultRecord,
+  type Outcome, type SignedCall, type Simulation, type VaultKey, type VaultNetwork, type VaultRecord,
 } from "../sdk/src/index";
 
 export interface Step {
@@ -43,9 +43,18 @@ export interface Run {
 const xlm = (stroops: number | bigint) => (Number(stroops) / 1e7).toFixed(0);
 const random = (n: number) => new Uint8Array(randomBytes(n));
 
+/** What the network says to a P-256 signature from before the current epoch. */
+export function staleSignature(sim: Simulation): boolean {
+  return !!sim.error && contractErrorCode(sim.error) === null && sim.error.includes("Error(Auth, InvalidAction)")
+    && diagnosticSignatureFailure((sim.events ?? []).map(fromBase64));
+}
+
 export function recorder(net: VaultNetwork) {
   const steps: Step[] = [];
-  function record(step: Step): void {
+  function record(given: Step): void {
+    // A refusal with no transaction was only simulated, and the published evidence has to say so.
+    const simulated = given.expected === "refused" && !given.tx && !given.detail.includes("(in simulation)");
+    const step = simulated ? { ...given, detail: `${given.detail} (in simulation)` } : given;
     steps.push(step);
     console.log(`${step.ok ? "PASS" : "FAIL"} ${step.step}: ${step.detail}${step.tx ? ` [${net.explorer}/tx/${step.tx}]` : ""}`);
   }
@@ -189,7 +198,7 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
     return found.id;
   };
   const request = async (call: InvokeContract, signers = [owner], ruleId?: number): Promise<SignedCall> => ({
-    vault, call, signers, verifiers, ruleId: ruleId ?? await rule("Owner"),
+    vault, call, signers, verifiers, ruleId: ruleId ?? await rule("Owner"), epoch: await chain.readEpoch(vault),
     twins: [token.transfer(vault, thief, 1n), calls.setFrozen(true)],
   });
   const attempt = async (step: string, expect: "success" | number[], call: InvokeContract, signers = [owner], ruleId?: number) => {
@@ -200,26 +209,40 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
   const ten = 1_000n * STROOPS_PER_CENT;
 
   {
-    // A signature collected before a freeze must be worthless after it.
+    // A thief holding the phone signs ahead: before the freeze, and again during it. Neither
+    // signature may be worth anything once the owner has the vault back.
     const deps = chain.deps;
     const spend = token.transfer(vault, thief, 1n * STROOPS_PER_CENT);
-    const input = await request(spend);
-    const old = await signCall(deps, input, spend, randomNonce(random), await chain.latestLedger() + AUTH_LIFETIME_LEDGERS);
-    const before = await simulateCall(deps, spend, old);
-    if (before.error) throw new Error(`the pre-signed transfer was not valid to begin with: ${before.error.slice(0, 120)}`);
+    // Long-lived, so that expiry cannot be the reason for a refusal.
+    const presign = async () => signCall(deps, await request(spend), spend, randomNonce(random), await chain.latestLedger() + 7 * 17_280);
+    const before = await presign();
+    const control = await simulateCall(deps, spend, before);
+    if (control.error) throw new Error(`the pre-signed transfer was not valid to begin with: ${control.error.slice(0, 120)}`);
     await attempt("Panic freeze with the freeze key", "success", calls.setFrozen(true), [softwareSigner(panicKey(fromHex(r.panicSeed)).scalar)], await rule("Freeze"));
-    // Whoever still holds the phone can read where the next owner rule id will be and sign ahead.
-    // Freezing again with the freeze key draws that number anew, out of their reach.
-    await attempt("Panic again before taking the phone back", "success", calls.setFrozen(true), [softwareSigner(panicKey(fromHex(r.panicSeed)).scalar)], await rule("Freeze"));
+    const during = await presign();
+    // The vault's own refusal shows that this signature verifies for now.
+    const frozen = await simulateCall(deps, spend, during);
+    const frozenCode = frozen.error ? contractErrorCode(frozen.error) : null;
+    log.record({
+      step: "A transfer signed during the freeze is refused while frozen", ok: frozenCode === 107, expected: "refused",
+      ...(frozenCode === null ? {} : { code: frozenCode }),
+      detail: frozen.error ? `refused #${frozenCode} (in simulation)` : "ACCEPTED",
+    });
     const recovery = p256PublicKey(fromHex(r.recoveryScalar));
     await attempt("Owner and the recovery key unfreeze", "success", calls.setFrozen(false), [owner, soft(r.recoveryScalar)], await rule("Unfreeze", [recovery]));
-    const sim = await simulateCall(deps, spend, old);
-    const code = sim.error ? contractErrorCode(sim.error) : null;
-    log.record({
-      step: "A transfer signed before the freeze is refused afterwards", ok: code !== null, expected: "refused",
-      ...(code === null ? {} : { code }),
-      detail: sim.error ? `refused #${code} (in simulation)` : "ACCEPTED",
-    });
+    for (const [step, entry] of [
+      ["A transfer signed before the freeze is refused afterwards", before],
+      ["A transfer signed while frozen is refused afterwards", during],
+    ] as const) {
+      const sim = await simulateCall(deps, spend, entry);
+      const stale = staleSignature(sim);
+      log.record({
+        step, ok: stale, expected: "refused",
+        detail: !sim.error ? "ACCEPTED" : stale
+          ? "the signature no longer verifies: Error(Auth, InvalidAction), from Error(Crypto, InvalidInput) in the verifier"
+          : `failed for another reason: ${sim.error.slice(0, 120)}`,
+      });
+    }
     await attempt("A fresh signature for the same transfer works", "success", spend);
   }
 
@@ -241,7 +264,7 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
     const sim = await simulateCall(deps, input.call, [bad]);
     log.record({
       step: "A high-S signature is refused", ok: !!sim.error, expected: "refused",
-      detail: sim.error ? `refused in simulation: ${/Error\([^)]*\)/.exec(sim.error)?.[0] ?? "host error"}` : "ACCEPTED",
+      detail: sim.error ? `refused: ${/Error\([^)]*\)/.exec(sim.error)?.[0] ?? "host error"}` : "ACCEPTED",
     });
   }
 
@@ -420,6 +443,8 @@ async function main(): Promise<void> {
   const wasmDir = at >= 0 ? args[at + 1] : null;
   if (wasmDir === undefined) throw new Error("--deploy needs the folder with the built wasm files");
   const publishing = args.includes("--publish");
+  // Failure until proven otherwise: a run that stops half way, even silently, must not exit 0.
+  process.exitCode = 1;
 
   let net = TESTNET;
   let deployTx: Record<string, string> = {};
@@ -446,7 +471,7 @@ async function main(): Promise<void> {
   const failed = log.steps.filter((s) => !s.ok).length;
   console.log(`${log.steps.length - failed}/${log.steps.length} passed`);
   if (publishing && !failed) publish(net, deployTx, { demo, production: production! }, log.steps);
-  if (failed) process.exitCode = 1;
+  process.exitCode = failed || !log.steps.length ? 1 : 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

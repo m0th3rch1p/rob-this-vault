@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { authDigest, buildAndSignSorobanAuth, signaturePayload, softwareSigner } from "../src/auth";
+import { authDigest, boundPayload, buildAndSignSorobanAuth, signaturePayload, softwareSigner } from "../src/auth";
 import { concat, toHex, utf8, encodeStrKey } from "../src/bytes";
 import { P256_HALF_N, P256_SPKI_HEADER, p256PublicKey, p256Verify } from "../src/p256";
 import { TESTNET } from "../src/network";
@@ -49,11 +49,11 @@ test("a passkey signs the digest and the sig data verifies", async () => {
     passphrase: TESTNET.passphrase,
     entry: { credentials: { version: 1, address: vault, nonce: 1n, signatureExpirationLedger: 0, signature: sc.void() }, invocation },
     signers: [passkeys.signer(passkey), softwareSigner(new Uint8Array(32).fill(8))],
-    verifiers, contextRuleIds: [4], expirationLedger: 99,
+    verifiers, contextRuleIds: [4], epoch: new Uint8Array(32).fill(6), expirationLedger: 99,
   });
   assert.equal(captured.options!.userVerification, "required");
   assert.equal(captured.options!.rpId, "vault.test");
-  const digest = authDigest(vault, signaturePayload(TESTNET.passphrase, signed.credentials!, invocation), [4]);
+  const digest = authDigest(vault, boundPayload(new Uint8Array(32).fill(6), signaturePayload(TESTNET.passphrase, signed.credentials!, invocation)), [4]);
   assert.equal(toHex(new Uint8Array(captured.options!.challenge as ArrayBuffer)), toHex(digest));
 
   const native = toNative(signed.credentials!.signature) as { signers: Record<string, Uint8Array> };

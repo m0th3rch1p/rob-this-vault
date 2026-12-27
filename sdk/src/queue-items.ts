@@ -6,11 +6,21 @@ import { STROOPS_PER_CENT } from "./network";
 export const centsOf = (stroops: bigint): number => Number(stroops / STROOPS_PER_CENT);
 export const dollarsText = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 
-export function queueItems(queue: Queue, thief?: string): QueueItem[] {
-  const transfers: QueueItem[] = queue.transfers.map((t) => ({
-    id: t.id, kind: "transfer", usdCents: centsOf(t.amount), executableAtLedger: t.executableAtLedger,
-    label: `Send ${dollarsText(centsOf(t.amount))} to ${t.to === thief ? "the thief" : `${t.to.slice(0, 4)}...${t.to.slice(-4)}`}`,
-  }));
+const short = (address: string): string => `${address.slice(0, 4)}...${address.slice(-4)}`;
+
+/**
+ * `dollar` is the dollar token's contract and `policyToken` the vault's own. Only a transfer of
+ * both is shown as money: another token has unknown decimals and no dollar value.
+ */
+export function queueItems(queue: Queue, tokens: { dollar: string; policyToken: string | null }, thief?: string): QueueItem[] {
+  const transfers: QueueItem[] = queue.transfers.map((t) => {
+    const dollars = t.token === tokens.dollar && t.token === tokens.policyToken;
+    const what = dollars ? dollarsText(centsOf(t.amount)) : `${t.amount} units of another token (${short(t.token)})`;
+    return {
+      id: t.id, kind: "transfer", usdCents: dollars ? centsOf(t.amount) : null, executableAtLedger: t.executableAtLedger,
+      label: `Send ${what} to ${t.to === thief ? "the thief" : short(t.to)}`,
+    };
+  });
   const changes: QueueItem[] = queue.changes.map((c) => {
     const amount = c.change.type === "RaiseDailyCap" ? centsOf(BigInt(c.change.fields[0] as bigint)) : null;
     const names: Record<string, string> = {

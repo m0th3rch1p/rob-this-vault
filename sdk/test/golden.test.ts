@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { authDigest, authPayloadScVal, signaturePayload } from "../src/auth";
+import { authDigest, authPayloadScVal, boundPayload, signaturePayload } from "../src/auth";
 import { concat, fromHex, toHex, utf8 } from "../src/bytes";
 import { recoveryChallenge } from "../src/contract";
 import { contractIdFor } from "../src/tx";
@@ -25,8 +25,10 @@ test("signature payload, both credential versions", () => {
   assert.equal(toHex(signaturePayload(TESTNET.passphrase, { ...credentials, version: 2 }, invocation)), golden.payloadV2);
 });
 
-test("auth digest", () => {
-  assert.equal(toHex(authDigest(account, fromHex(golden.payloadV1!), [7, 9])), golden.digest);
+test("auth digest over the payload bound to the epoch", () => {
+  const bound = boundPayload(fromHex(golden.authEpoch!), fromHex(golden.payloadV1!));
+  assert.equal(toHex(bound), golden.epochPayload);
+  assert.equal(toHex(authDigest(account, bound, [7, 9])), golden.digest);
 });
 
 test("auth payload orders its signers like the host", () => {

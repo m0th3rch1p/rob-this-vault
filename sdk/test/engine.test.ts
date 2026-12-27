@@ -86,41 +86,56 @@ test("attempts are signed by the right keys and recorded across a reload", async
   assert.equal(reloaded.busy, null);
 });
 
-const refusedByRule = { status: "refused", code: 3000, name: "ContextRuleNotFound", proof: { kind: "simulation", ledger: 1 } } as const;
+const staleRefusal = { status: "refused", code: 3000, name: "ContextRuleNotFound", proof: { kind: "simulation", ledger: 1 } } as const;
 
-test("a rule id that changed while signing is re-read and retried, not reported as a refusal", async () => {
-  const chain = new FakeChain();
-  const { engine } = harness({ chain });
-  await engine.create("browser-key");
-  chain.answer = (call) => {
-    if (call.ruleId === chain.ownerRuleId) return { status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } };
-    return refusedByRule;
-  };
-  await engine.attempt("buy-coffee");
-  chain.ownerRuleId = 9;
-  // The id is read afresh for every action.
-  assert.equal((await engine.attempt("buy-coffee")).status, "accepted");
-  assert.equal(chain.calls.at(-1)!.ruleId, 9);
-  // Changed between the read and the submission: one retry.
-  chain.answer = (call) => {
-    if (call.ruleId === 9) {
-      chain.ownerRuleId = 12;
-      return refusedByRule;
-    }
-    return { status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } };
-  };
-  const before = chain.calls.length;
-  assert.equal((await engine.attempt("buy-coffee")).status, "accepted");
-  assert.equal(chain.calls.length, before + 2);
-  // Still moving after the retry: a problem, never a refusal.
-  chain.answer = () => (chain.ownerRuleId++, refusedByRule);
-  assert.equal((await engine.attempt("buy-coffee")).status, "problem");
-});
+const accepted = { status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } } as const;
+const staleWebauthn = { status: "refused", code: 3114, name: "ChallengeInvalid", proof: { kind: "simulation", ledger: 1 } } as const;
+const staleFailure = { status: "problem", reason: "unknown", detail: "Error(Auth, InvalidAction)", retryable: true } as const;
 
-test("a refusal with an unchanged rule id is reported as it is", async () => {
+test("the rule and the epoch are read afresh before every signature", async () => {
   const { engine, chain } = harness();
   await engine.create("browser-key");
-  chain.answer = () => refusedByRule;
+  await engine.attempt("buy-coffee");
+  chain.ownerRuleId = 9;
+  chain.epoch = new Uint8Array(32).fill(2);
+  await engine.attempt("buy-coffee");
+  assert.equal(chain.calls.at(-1)!.ruleId, 9);
+  assert.deepEqual(chain.calls.at(-1)!.epoch, chain.epoch);
+});
+
+test("a signature that fails because the epoch changed is retried once and is never a refusal", async () => {
+  for (const failure of [staleWebauthn, staleFailure]) {
+    const { engine, chain } = harness();
+    await engine.create("browser-key");
+    let bumped = 1;
+    const bump = () => { chain.epoch = new Uint8Array(32).fill(++bumped); };
+    // Changed between the read and the submission.
+    chain.answer = () => (bumped === 1 ? (bump(), failure) : accepted);
+    assert.equal((await engine.attempt("buy-coffee")).status, "accepted");
+    assert.equal(chain.calls.length, 2);
+    // Still moving after the retry.
+    chain.answer = () => (bump(), failure);
+    const out = await engine.attempt("buy-coffee");
+    assert.equal(out.status === "problem" && out.reason, "rpc");
+    assert.equal(chain.calls.length, 4);
+  }
+});
+
+test("a call that may still be on its way is not sent again", async () => {
+  const { engine, chain } = harness();
+  await engine.create("browser-key");
+  chain.answer = () => {
+    chain.epoch = new Uint8Array(32).fill(5);
+    return { status: "problem", reason: "timeout", detail: "not confirmed yet", retryable: true };
+  };
+  await engine.attempt("buy-coffee");
+  assert.equal(chain.calls.length, 1);
+});
+
+test("a refusal with an unchanged rule and epoch is reported as it is", async () => {
+  const { engine, chain } = harness();
+  await engine.create("browser-key");
+  chain.answer = () => staleRefusal;
   const before = chain.calls.length;
   assert.equal((await engine.attempt("buy-coffee")).status, "refused");
   assert.equal(chain.calls.length, before + 1);

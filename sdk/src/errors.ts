@@ -11,7 +11,7 @@ export const ERROR_NAMES: Readonly<Record<number, string>> = {
   131: "OracleCircuitBreakerTripped", 132: "Overflow", 133: "RecoveryTooSoon", 134: "ExceedsInstantCap",
   135: "OwnerExternalCallBlocked", 136: "QueueFull", 137: "SoloVetoBlocked", 138: "QueuedItemNotFound",
   139: "InvalidPolicy", 140: "CapNotLower", 141: "AlreadyProtected", 142: "QueuedItemExpired",
-  143: "CosignerNotIndependent",
+  143: "CosignerNotIndependent", 144: "FreezeKeyRequired",
   // OpenZeppelin stellar-accounts: smart account, WebAuthn verifier, P-256 verifier.
   3000: "ContextRuleNotFound", 3002: "UnvalidatedContext", 3003: "ExternalVerificationFailed",
   3004: "NoSignersAndPolicies", 3005: "PastValidUntil", 3006: "SignerNotFound", 3007: "DuplicateSigner",

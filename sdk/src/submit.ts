@@ -40,6 +40,8 @@ export interface SignedCall {
   /** Empty for calls anyone may make. */
   signers: VaultSigner[];
   ruleId: number;
+  /** The vault's auth epoch; unused where there are no signers. */
+  epoch: Uint8Array;
   verifiers: Verifiers;
   /**
    * Calls that would be accepted from the same signers. A refused transaction is sized from one,
@@ -110,6 +112,7 @@ export async function signCall(
     signers: input.signers,
     verifiers: input.verifiers,
     contextRuleIds: [input.ruleId],
+    epoch: input.epoch,
     expirationLedger,
   })];
 }

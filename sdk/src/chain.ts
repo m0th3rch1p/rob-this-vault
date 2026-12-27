@@ -1,7 +1,7 @@
 /** The network as the engine sees it. Tests replace this whole interface. */
 import { fromBase64 } from "./bytes";
 import {
-  decodeAmount, decodeBool, decodeConfig, decodePending, decodeQueue, decodeRules, tokenCalls,
+  decodeAmount, decodeBool, decodeBytes, decodeConfig, decodePending, decodeQueue, decodeRules, tokenCalls,
   type PendingRecovery, type Queue, type Rule, type VaultConfig,
 } from "./contract";
 import type { Outcome } from "./engine-types";
@@ -34,6 +34,7 @@ export interface ChainPort {
   readQueue(vault: string): Promise<Queue>;
   readPending(vault: string): Promise<PendingRecovery | null>;
   readRules(vault: string): Promise<Rule[]>;
+  readEpoch(vault: string): Promise<Uint8Array>;
   readRevoked(vault: string, publicKey: Uint8Array): Promise<boolean>;
   readInstantRemaining(vault: string): Promise<bigint>;
   /** Dollars held, in stroops. 0 where there is no line yet. */
@@ -156,6 +157,9 @@ export class TestnetChain implements ChainPort {
   }
   async readRules(vault: string): Promise<Rule[]> {
     return decodeRules(await this.view(vault, "get_rules"));
+  }
+  async readEpoch(vault: string): Promise<Uint8Array> {
+    return decodeBytes(await this.view(vault, "get_auth_epoch"));
   }
   async readRevoked(vault: string, publicKey: Uint8Array): Promise<boolean> {
     return decodeBool(await this.view(vault, "is_revoked", [sc.bytes(publicKey)]));

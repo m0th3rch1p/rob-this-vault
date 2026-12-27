@@ -229,13 +229,10 @@ export function readScVal(r: XdrReader): ScVal {
   }
 }
 
-/**
- * The first contract error in a simulation's diagnostic events. A refusal inside `__check_auth`
- * reaches the caller only as `Error(Auth, InvalidAction)`; the vault's own code is in here.
- */
-export function diagnosticContractError(events: Uint8Array[]): number | null {
+/** The first error in the diagnostic events that `wanted` accepts. */
+function diagnosticError(events: Uint8Array[], wanted: (type: number, code: number) => boolean): number | null {
   const find = (v: ScVal): number | null => {
-    if (v.t === "error") return v.type === 0 ? v.code : null;
+    if (v.t === "error") return wanted(v.type, v.code) ? v.code : null;
     const items = v.t === "vec" ? v.v : v.t === "map" ? v.v.flat() : [];
     for (const item of items) {
       const found = find(item);
@@ -263,6 +260,16 @@ export function diagnosticContractError(events: Uint8Array[]): number | null {
   }
   return null;
 }
+
+/** A contract's own error code, where the events name one. */
+export const diagnosticContractError = (events: Uint8Array[]): number | null => diagnosticError(events, (type) => type === 0);
+
+/**
+ * Whether a signature check inside the host failed (ScErrorType Crypto, InvalidInput). That is
+ * how a P-256 signature over anything but the vault's current digest ends: no contract code.
+ */
+export const diagnosticSignatureFailure = (events: Uint8Array[]): boolean =>
+  diagnosticError(events, (type, code) => type === 5 && code === 2) !== null;
 
 export function encodeScVal(v: ScVal): Uint8Array {
   return writeScVal(new XdrWriter(), v).bytes();

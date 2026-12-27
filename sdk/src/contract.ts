@@ -260,4 +260,9 @@ export function decodePending(v: ScVal): PendingRecovery | null {
 }
 
 export const decodeAmount = (v: ScVal): bigint => big(toNative(v));
+export function decodeBytes(v: ScVal): Uint8Array {
+  if (v.t !== "bytes") throw new Error("expected bytes");
+  return v.v;
+}
+
 export const decodeBool = (v: ScVal): boolean => toNative(v) === true;

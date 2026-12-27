@@ -306,7 +306,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       capCents: cents(config.policy.instantDailyCap),
       instantRemainingCents: cents(remaining),
       freeze: config.freezeKind,
-      queue: queueItems(queue, thief.address),
+      queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }, thief.address),
       recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null,
       originalOwnerRevoked: revoked,
       productionDelays: config.productionDelays,

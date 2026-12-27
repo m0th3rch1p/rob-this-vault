@@ -77,6 +77,8 @@ export class FakeChain implements ChainPort {
       { id: this.ownerRuleId, role: "Owner", args: [] }, { id: 3, role: "Guardians", args: [0, 1] }, { id: 7, role: "Freeze", args: [] },
     ];
   }
+  epoch = new Uint8Array(32).fill(1);
+  async readEpoch() { return this.epoch; }
   async readRevoked(_vault: string, _key: Uint8Array) { return false; }
   async readInstantRemaining() { return DEMO.instantDailyCap; }
   async dollars(address: string) { return this.balances.get(address) ?? 0n; }

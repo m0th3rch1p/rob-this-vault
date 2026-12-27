@@ -2,7 +2,8 @@
  * What a vault key signs:
  *
  *   payload = sha256(HashIdPreimage::SorobanAuthorization[WithAddress])
- *   digest  = sha256(XDR(AuthDigestPreimage { account, context_rule_ids, signature_payload }))
+ *   bound   = sha256(auth_epoch || payload)
+ *   digest  = sha256(XDR(AuthDigestPreimage { account, context_rule_ids, signature_payload: bound }))
  *
  * A P-256 key signs the digest (64-byte r || s, low-S). A passkey signs a WebAuthn assertion
  * whose challenge is the digest, sent as the XDR of `WebAuthnSigData`.
@@ -40,6 +41,11 @@ export function signaturePayload(passphrase: string, credentials: AddressCredent
   return sha256(w.raw(invocation).bytes());
 }
 
+/** Ties a payload to the vault's current epoch, which is redrawn whenever a freeze is left. */
+export function boundPayload(epoch: Uint8Array, payload: Uint8Array): Uint8Array {
+  return sha256(Uint8Array.from([...epoch, ...payload]));
+}
+
 export function authDigest(account: string, payload: Uint8Array, contextRuleIds: number[]): Uint8Array {
   return sha256(encodeScVal(sc.struct({
     account: sc.address(account),
@@ -67,12 +73,15 @@ export async function buildAndSignSorobanAuth(input: {
   signers: VaultSigner[];
   verifiers: Verifiers;
   contextRuleIds: number[];
+  /** `get_auth_epoch`, read just before signing. */
+  epoch: Uint8Array;
   expirationLedger: number;
 }): Promise<AuthEntry> {
   const base = input.entry.credentials;
   if (!base) throw new Error("this entry is not authorized by the vault");
   const credentials: AddressCredentials = { ...base, signatureExpirationLedger: input.expirationLedger };
-  const digest = authDigest(credentials.address, signaturePayload(input.passphrase, credentials, input.entry.invocation), input.contextRuleIds);
+  const payload = signaturePayload(input.passphrase, credentials, input.entry.invocation);
+  const digest = authDigest(credentials.address, boundPayload(input.epoch, payload), input.contextRuleIds);
   const signatures: ExternalSignature[] = [];
   // One after another: two passkey prompts must not open at once.
   for (const signer of input.signers) {

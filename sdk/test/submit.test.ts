@@ -1,4 +1,6 @@
 /** Signed calls against a mocked RPC: what counts as accepted, refused or a problem. */
+import { queueItems } from "../src/queue-items";
+import { diagnosticContractError, diagnosticSignatureFailure } from "../src/xdr";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { softwareSigner } from "../src/auth";
@@ -15,7 +17,7 @@ const contract = (b: number) => encodeStrKey("contract", new Uint8Array(32).fill
 const vault = contract(1);
 const token = contract(2);
 const call: SignedCall = {
-  vault, ruleId: 0, verifiers: { p256: contract(3), webauthn: contract(4) },
+  vault, ruleId: 0, epoch: new Uint8Array(32), verifiers: { p256: contract(3), webauthn: contract(4) },
   signers: [softwareSigner(new Uint8Array(32).fill(5))],
   call: tokenCalls(token).transfer(vault, contract(6), 10n),
 };
@@ -130,4 +132,28 @@ test("an unreachable network is a problem", async () => {
   d.rpc = { latestLedger: async () => { throw new Unreachable("down"); } } as unknown as Rpc;
   const out = await submitCall(d, call);
   assert.equal(out.status === "problem" && out.reason, "rpc");
+});
+
+test("a failed signature check is told apart from a contract's refusal", () => {
+  const event = (type: number, code: number) => {
+    const w = new XdrWriter().u32(0).u32(0).u32(0).u32(2).u32(0).u32(1);
+    return Uint8Array.from(w.u32(2).u32(type).u32(code).u32(1).bytes());
+  };
+  assert.ok(diagnosticSignatureFailure([event(5, 2)]));
+  assert.ok(!diagnosticSignatureFailure([event(0, 3114), event(9, 6)]));
+  assert.equal(diagnosticContractError([event(5, 2)]), null);
+});
+
+test("a queued transfer of another token is never shown as dollars", () => {
+  const usdc = contract(8);
+  const other = contract(9);
+  const queued = (id: number, asset: string) =>
+    ({ id, token: asset, to: contract(6), amount: 850_000_000n, executableAtLedger: 5, expiresAtLedger: 9 });
+  const queue = { transfers: [queued(1, usdc), queued(2, other)], changes: [] };
+  const [dollars, odd] = queueItems(queue, { dollar: usdc, policyToken: usdc });
+  assert.equal(dollars!.usdCents, 8_500);
+  assert.equal(odd!.usdCents, null);
+  assert.ok(!odd!.label.includes("$") && odd!.label.includes(other.slice(0, 4)) && odd!.label.includes(other.slice(-4)));
+  // A vault whose own token is not the dollar token has no dollar amounts at all.
+  assert.equal(queueItems(queue, { dollar: usdc, policyToken: other })[1]!.usdCents, null);
 });

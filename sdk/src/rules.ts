@@ -1,7 +1,8 @@
 /**
- * Signing against the right context rule. The vault gives rules new ids when it leaves a
- * freeze, so an id is read just before signing and never kept.
+ * Signing against the right context rule and epoch. The vault redraws the epoch each time it
+ * leaves a freeze, which voids every earlier signature, so neither value is ever kept.
  */
+import { toHex } from "./bytes";
 import type { ChainPort } from "./chain";
 import { ChainProblem } from "./chain";
 import type { Rule } from "./contract";
@@ -14,19 +15,27 @@ export function ruleOf(rules: Rule[], role: Rule["role"], args?: number[]): Rule
   return found;
 }
 
-/** `pick` is null for calls that need no signature. A refusal that only reflects a changed rule id is retried once. */
+/**
+ * `pick` is null for calls that need no signature. The rule and the epoch are read together,
+ * just before signing. If either changed while a signature was failing, it is retried once:
+ * such a failure says nothing about what the vault allows.
+ */
 export async function callWithRule(
-  chain: ChainPort, input: Omit<SignedCall, "ruleId">, pick: ((rules: Rule[]) => Rule) | null,
+  chain: ChainPort, input: Omit<SignedCall, "ruleId" | "epoch">, pick: ((rules: Rule[]) => Rule) | null,
 ): Promise<Outcome> {
-  const current = async () => (pick ? pick(await chain.readRules(input.vault)).id : 0);
-  let ruleId = await current();
+  if (!pick) return chain.call({ ...input, ruleId: 0, epoch: new Uint8Array(32) });
+  const current = async () => {
+    const [rules, epoch] = await Promise.all([chain.readRules(input.vault), chain.readEpoch(input.vault)]);
+    return { ruleId: pick(rules).id, epoch };
+  };
+  let signed = await current();
   for (let tries = 0; ; tries++) {
-    const out = await chain.call({ ...input, ruleId });
-    if (out.status !== "refused" || !pick) return out;
+    const out = await chain.call({ ...input, ...signed });
+    // Only outcomes that leave nothing in flight are retried. A stale signature is one of the two.
+    if (out.status !== "refused" && !(out.status === "problem" && out.reason === "unknown")) return out;
     const now = await current();
-    if (now === ruleId) return out;
-    // The rule changed under the signature: that says nothing about what the vault allows.
+    if (now.ruleId === signed.ruleId && toHex(now.epoch) === toHex(signed.epoch)) return out;
     if (tries > 0) return problem("rpc", "The vault changed while this was being signed. Try again.");
-    ruleId = now;
+    signed = now;
   }
 }
