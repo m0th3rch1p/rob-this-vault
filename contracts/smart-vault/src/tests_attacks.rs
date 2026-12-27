@@ -7,8 +7,8 @@ use soroban_sdk::{
         Context, ContractExecutable, CreateContractHostFnContext,
         CreateContractWithConstructorHostFnContext,
     },
-    testutils::Address as _,
-    vec, Address, BytesN, IntoVal, Val, Vec,
+    testutils::{Address as _, Events as _},
+    vec, Address, BytesN, Event as _, IntoVal, Val, Vec,
 };
 
 use crate::{test_utils::*, *};
@@ -536,34 +536,92 @@ fn stolen_card_cannot_beat_an_honest_owner() {
 
 #[test]
 fn two_rogue_guardians_cannot_beat_an_owner_with_the_third() {
-    for recovery in [true, false] {
-        let f = Setup { recovery, ..demo() }.build();
-        let thief = TestKey::new(THIEF);
-        assert_eq!(f.recover_with_guardians(0, 1, &thief), Ok(()));
-        assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
-        for rogue in [&f.guardians[0], &f.guardians[1]] {
-            assert!(f.client().is_revoked(&rogue.public(&f.e)));
-        }
-        assert!(!f.client().is_revoked(&f.guardians[2].public(&f.e)));
-        assert!(f.config().guardians.is_empty());
-        assert!(!f.client().is_frozen());
-        assert!(f.owner_send(CAP));
-        // With no factor left, the owner can enroll again at once.
-        let protection = Protection {
-            recovery_key: vec![&f.e, TestKey::new(VICTIM).key(&f.e)],
-            guardians: Vec::new(&f.e),
-            freeze_keys: Vec::new(&f.e),
-        };
-        let want = if recovery {
-            err(VaultError::AlreadyProtected)
-        } else {
-            Ok(())
-        };
-        assert_eq!(
-            f.owner_run("enroll_protection", (protection,).into_val(&f.e)),
-            want
-        );
+    let f = demo().build();
+    let thief = TestKey::new(THIEF);
+    assert_eq!(f.recover_with_guardians(0, 1, &thief), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    for rogue in [&f.guardians[0], &f.guardians[1]] {
+        assert!(f.client().is_revoked(&rogue.public(&f.e)));
     }
+    assert!(!f.client().is_revoked(&f.guardians[2].public(&f.e)));
+    assert!(f.config().guardians.is_empty());
+    assert!(!f.client().is_frozen());
+    assert!(f.owner_send(CAP));
+}
+
+/// Guardians are the only factor, so the veto keeps them and makes them wait
+/// long enough for the owner to replace them.
+#[test]
+fn rogue_guardians_can_be_replaced_before_they_may_try_again() {
+    let f = Setup {
+        recovery: false,
+        ..demo()
+    }
+    .build();
+    let thief = TestKey::new(THIEF);
+    let rogues = |f: &Fixture| f.recover_with_guardians(0, 1, &thief);
+    assert_eq!(rogues(&f), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    let kept = RecoveryVetoed {
+        initiator: Initiator::Guardians(0, 1),
+        credential_revoked: false,
+        frozen: false,
+    };
+    assert!(f
+        .e
+        .events()
+        .all()
+        .events()
+        .contains(&kept.to_xdr(&f.e, &f.vault)));
+    assert_eq!(f.config().guardians, f.guardian_keys());
+    assert!(!f.client().is_revoked(&f.guardians[0].public(&f.e)));
+    assert!(!f.client().is_frozen());
+    assert_eq!(rogues(&f), err(VaultError::RecoveryTooSoon));
+
+    let new = |seed: u8| TestKey::new(seed).key(&f.e);
+    let replacement = vec![&f.e, new(70), new(71), f.guardians[2].key(&f.e)];
+    // Another change running first must not end the wait.
+    let code_change = f.queue_change(Change::AddFreezeKey(new(72))).unwrap();
+    let guardians = f
+        .queue_change(Change::SetGuardians(replacement.clone()))
+        .unwrap();
+    f.advance(119);
+    assert_eq!(rogues(&f), err(VaultError::RecoveryTooSoon));
+    assert_eq!(
+        code(f.client().try_execute_change(&guardians)),
+        err(VaultError::TimelockNotExpired)
+    );
+    f.advance(1);
+    f.client().execute_change(&code_change);
+    assert_eq!(rogues(&f), err(VaultError::RecoveryTooSoon));
+    f.client().execute_change(&guardians);
+    assert_eq!(f.config().guardians, replacement);
+    // As early as they can, and later: their pair no longer exists.
+    for wait in [0, 120, 1_000] {
+        f.advance(wait);
+        assert!(rogues(&f).is_err(), "after {wait}");
+    }
+    assert!(f.client().get_pending_recovery().is_none());
+}
+
+#[test]
+fn rogue_guardians_may_try_again_only_after_two_transfer_delays() {
+    let f = Setup {
+        recovery: false,
+        ..demo()
+    }
+    .build();
+    let thief = TestKey::new(THIEF);
+    assert_eq!(f.recover_with_guardians(0, 1, &thief), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    f.advance(239);
+    assert_eq!(
+        f.recover_with_guardians(0, 1, &thief),
+        err(VaultError::RecoveryTooSoon)
+    );
+    f.advance(1);
+    assert_eq!(f.recover_with_guardians(0, 1, &thief), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
 }
 
 // ---- the queue -------------------------------------------------------------
@@ -689,11 +747,21 @@ fn nothing_executes_and_nothing_is_queued_while_frozen() {
 fn a_change_that_became_invalid_fails_at_execution() {
     let f = Setup {
         guardians: false,
-        freeze: false,
         ..demo()
     }
     .build();
     let new = TestKey::new(THIEF).key(&f.e);
+    // With the freeze key gone, removing the only factor can be queued.
+    let args = (f.freeze.key(&f.e),).into_val(&f.e);
+    assert_eq!(
+        f.run(
+            f.unfreeze_rule(),
+            &[&f.owner, &f.recovery],
+            "remove_freeze_key",
+            args
+        ),
+        Ok(())
+    );
     // Valid when queued, but the key is taken by the time it is due.
     let as_recovery = f
         .queue_change(Change::SetRecoveryKey(vec![&f.e, new.clone()]))
@@ -711,6 +779,69 @@ fn a_change_that_became_invalid_fails_at_execution() {
     // A failed execution changes nothing and leaves the item queued.
     assert_eq!(f.config().recovery_key, vec![&f.e, f.recovery.key(&f.e)]);
     assert_eq!(f.client().get_queue().changes.len(), 2);
+}
+
+#[test]
+fn the_queue_never_leaves_a_factor_without_a_freeze_key() {
+    let f = demo().build();
+    let remove = |key: &TestKey| f.queue_change(Change::RemoveFreezeKey(key.public(&f.e)));
+    let required = Err(VaultError::FreezeKeyRequired as u32);
+    // The only one.
+    assert_eq!(remove(&f.freeze), required);
+    // Two removals, each fine on its own: the second is refused when due.
+    let second = TestKey::new(THIEF);
+    f.apply_change(Change::AddFreezeKey(second.key(&f.e)));
+    let a = remove(&f.freeze).unwrap();
+    let b = remove(&second).unwrap();
+    f.advance(120);
+    assert_eq!(code(f.client().try_execute_change(&a)), Ok(()));
+    assert_eq!(
+        code(f.client().try_execute_change(&b)),
+        err(VaultError::FreezeKeyRequired)
+    );
+    assert_eq!(f.config().freeze_keys.len(), 1);
+
+    // An unprotected vault cannot gain its first factor through the queue.
+    let bare = Setup {
+        transfer_delay: 120,
+        ..Setup::bare()
+    }
+    .build();
+    let factor = TestKey::new(VICTIM).key(&bare.e);
+    assert_eq!(
+        bare.queue_change(Change::SetRecoveryKey(vec![&bare.e, factor])),
+        required
+    );
+    assert_eq!(
+        bare.queue_change(Change::SetGuardians(bare.guardian_keys())),
+        required
+    );
+}
+
+#[test]
+fn a_factor_cannot_be_enrolled_without_a_freeze_key() {
+    for (recovery, guardians) in [(true, false), (false, true), (true, true)] {
+        let f = Fixture::bare();
+        let protection = Protection {
+            recovery_key: if recovery {
+                vec![&f.e, f.recovery.key(&f.e)]
+            } else {
+                Vec::new(&f.e)
+            },
+            guardians: if guardians {
+                f.guardian_keys()
+            } else {
+                Vec::new(&f.e)
+            },
+            freeze_keys: Vec::new(&f.e),
+        };
+        assert!(deploy_fails(&f, f.config().policy, protection.clone()));
+        assert_eq!(
+            f.owner_run("enroll_protection", (protection,).into_val(&f.e)),
+            err(VaultError::FreezeKeyRequired)
+        );
+        assert!(f.config().recovery_key.is_empty() && f.config().guardians.is_empty());
+    }
 }
 
 #[test]
@@ -794,20 +925,28 @@ fn constructor_rejects_a_bad_policy_and_bad_or_duplicate_keys() {
         }
         out
     };
+    let code = [k(20)];
     let cases: [(&[Key], &[Key], &[Key]); 12] = [
-        (core::slice::from_ref(&owner), &[], &[]),
-        (&[malformed], &[], &[]),
-        (&[k(2), k(3)], &[], &[]),
-        (&[], &[k(3), k(4)], &[]),
-        (&[], &[k(3), k(3), k(4)], &[]),
-        (&[], &[k(3), k(4), owner.clone()], &[]),
-        (&[k(3)], &[k(3), k(4), k(5)], &[]),
+        (core::slice::from_ref(&owner), &[], &code),
+        (&[malformed], &[], &code),
+        (&[k(2), k(3)], &[], &code),
+        (&[], &[k(3), k(4)], &code),
+        (&[], &[k(3), k(3), k(4)], &code),
+        (&[], &[k(3), k(4), owner.clone()], &code),
+        (&[k(3)], &[k(3), k(4), k(5)], &code),
         (&[k(2)], &[], &[k(2)]),
         (&[k(2)], &[], core::slice::from_ref(&owner)),
         (&[k(2)], &[], &[k(6), k(6)]),
         (&[k(2)], &[], &[k(6), k(7), k(8), k(9)]),
         (&[], &[], &[k(6)]),
     ];
+    // The control: the same shape with good keys deploys.
+    let good_protection = Protection {
+        recovery_key: list(&[k(2)]),
+        guardians: list(&[k(3), k(4), k(5)]),
+        freeze_keys: list(&code),
+    };
+    assert!(!deploy_fails(&f, good.clone(), good_protection));
     for (i, (recovery, guardians, freeze)) in cases.into_iter().enumerate() {
         let protection = Protection {
             recovery_key: list(recovery),

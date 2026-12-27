@@ -78,6 +78,7 @@ pub struct SessionSpend {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransferQueued {
     pub id: u32,
+    pub token: Address,
     pub to: Address,
     pub amount: i128,
     pub executable_at_ledger: u32,

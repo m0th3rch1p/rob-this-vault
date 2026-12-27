@@ -449,9 +449,11 @@ impl Fixture {
         for id in rule_ids {
             ids.push_back(*id);
         }
+        let mut bound = Bytes::from(self.client().get_auth_epoch());
+        bound.extend_from_array(&signature_payload.to_array());
         let digest = AuthDigestPreimage {
             account: self.vault.clone(),
-            signature_payload: signature_payload.clone(),
+            signature_payload: self.e.crypto().sha256(&bound).to_bytes(),
             context_rule_ids: ids.clone(),
         }
         .digest(&self.e)

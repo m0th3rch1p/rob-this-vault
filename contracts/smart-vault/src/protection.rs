@@ -42,7 +42,7 @@ pub fn set_recovery_key(e: &Env, keys_wanted: Vec<Key>) -> Result<(), VaultError
     let key = keys_wanted.get(0);
     if !key.as_ref().is_some_and(|k| is_current_recovery_key(e, k)) {
         keys::put_recovery_key(e, key);
-        changed(e);
+        factors_changed(e);
     }
     Ok(())
 }
@@ -68,7 +68,7 @@ pub fn check_guardians(e: &Env, guardians: &Vec<Key>) -> Result<(), VaultError> 
 pub fn set_guardians(e: &Env, guardians: Vec<Key>) -> Result<(), VaultError> {
     check_guardians(e, &guardians)?;
     keys::put_guardians(e, guardians);
-    changed(e);
+    factors_changed(e);
     Ok(())
 }
 
@@ -85,23 +85,37 @@ pub fn check_freeze_key(e: &Env, key: &Key) -> Result<(), VaultError> {
 pub fn add_freeze_key(e: &Env, key: Key) -> Result<(), VaultError> {
     check_freeze_key(e, &key)?;
     keys::add_freeze_slot(e, key);
-    changed(e);
+    SettingsChanged {}.publish(e);
     Ok(())
 }
 
-pub fn check_freeze_removal(e: &Env, public_key: &BytesN<65>) -> Result<(), VaultError> {
-    if keys::freeze_slots(e)
-        .iter()
-        .any(|slot| &slot.key.public_key == public_key)
+/// The queue cannot add the first second factor to a vault with no freeze key:
+/// that is `enroll_protection`'s job, which takes both at once.
+pub fn check_queued_factor(e: &Env, wanted: &Vec<Key>) -> Result<(), VaultError> {
+    if !wanted.is_empty() && keys::second_factors(e).is_empty() && keys::freeze_slots(e).is_empty()
     {
-        Ok(())
-    } else {
-        Err(VaultError::FreezeKeyNotFound)
+        return Err(VaultError::FreezeKeyRequired);
     }
+    Ok(())
 }
 
-/// New factors give a fresh start: an old wait does not apply to them.
-fn changed(e: &Env) {
+/// The queue cannot take the last freeze key from a protected vault. (Owner
+/// plus a factor can, at once: the way out of a stolen code. They should add a
+/// new one right after.)
+pub fn check_queued_freeze_removal(e: &Env, public_key: &BytesN<65>) -> Result<(), VaultError> {
+    let slots = keys::freeze_slots(e);
+    if !slots.iter().any(|slot| &slot.key.public_key == public_key) {
+        return Err(VaultError::FreezeKeyNotFound);
+    }
+    if slots.len() == 1 && !keys::second_factors(e).is_empty() {
+        return Err(VaultError::FreezeKeyRequired);
+    }
+    Ok(())
+}
+
+/// A new recovery key or new guardians give a fresh start: an old wait does not
+/// apply to them. A new freeze key leaves it running.
+fn factors_changed(e: &Env) {
     e.storage().instance().remove(&DataKey::RetryAfter);
     SettingsChanged {}.publish(e);
 }
@@ -117,6 +131,10 @@ fn enroll(e: &Env, protection: Protection) -> Result<(), VaultError> {
     }
     for key in protection.freeze_keys.iter() {
         add_freeze_key(e, key)?;
+    }
+    // Without a panic the owner key alone can stop every recovery.
+    if !keys::second_factors(e).is_empty() && keys::freeze_slots(e).is_empty() {
+        return Err(VaultError::FreezeKeyRequired);
     }
     Ok(())
 }

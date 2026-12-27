@@ -136,34 +136,48 @@ fn i3_after_any_freeze_both_queues_are_empty() {
     }
 }
 
+const FACTOR_SETS: [(bool, bool); 3] = [(true, true), (true, false), (false, true)];
+
+fn with_factors(recovery: bool, guardians: bool) -> Fixture {
+    Setup {
+        recovery,
+        guardians,
+        ..demo()
+    }
+    .build()
+}
+
+fn withdraw_all(f: &Fixture) {
+    let balance = f.balance(&f.vault);
+    let id = f.queue_transfer(&f.dest, balance).unwrap();
+    f.advance(120);
+    f.client().execute_transfer(&id);
+    assert_eq!(f.balance(&f.vault), 0);
+}
+
+/// One exception, tested below: a vault whose only second factor is a recovery
+/// key, against a thief who keeps vetoing.
 #[test]
 fn i4_funds_are_never_stuck_for_the_honest_side() {
-    let withdraw_all = |f: &Fixture| {
-        let balance = f.balance(&f.vault);
-        let id = f.queue_transfer(&f.dest, balance).unwrap();
-        f.advance(120);
-        f.client().execute_transfer(&id);
-        assert_eq!(f.balance(&f.vault), 0);
-    };
-    // The owner with any one factor.
-    for index in 0..4 {
-        let f = demo().build();
-        assert_eq!(f.panic_with_code(), Ok(()));
-        let factor = match index {
-            0 => f.recovery.clone(),
-            i => f.guardians[i - 1].clone(),
-        };
-        assert_eq!(f.unfreeze_with(&factor), Ok(()));
-        withdraw_all(&f);
-    }
-    // A full recovery credential against a thief who holds the owner key.
-    for (recovery, guardians) in [(true, true), (true, false), (false, true)] {
-        let mut f = Setup {
-            recovery,
-            guardians,
-            ..demo()
+    for (recovery, guardians) in FACTOR_SETS {
+        // The owner with any one enrolled factor.
+        let f = with_factors(recovery, guardians);
+        let mut factors = std::vec::Vec::new();
+        if recovery {
+            factors.push(f.recovery.clone());
         }
-        .build();
+        if guardians {
+            factors.extend(f.guardians.clone());
+        }
+        for factor in &factors {
+            assert_eq!(f.panic_with_code(), Ok(()));
+            assert_eq!(f.unfreeze_with(factor), Ok(()));
+        }
+        withdraw_all(&f);
+
+        // A full recovery credential and the freeze code, against a thief who
+        // holds the owner key and vetoes whenever allowed.
+        let mut f = with_factors(recovery, guardians);
         let victim = TestKey::new(VICTIM);
         assert_eq!(f.panic_with_code(), Ok(()));
         if recovery {
@@ -171,9 +185,8 @@ fn i4_funds_are_never_stuck_for_the_honest_side() {
         } else {
             assert_eq!(f.recover_with_guardians(0, 2, &victim), Ok(()));
         }
-        // Only the single-factor vault lets the thief try; see the attack tests
-        // for how the victim starts again.
-        if !recovery || guardians {
+        let stalemate = recovery && !guardians;
+        if !stalemate {
             assert_eq!(f.veto(), err(VaultError::SoloVetoBlocked));
         }
         f.advance(12);
@@ -181,6 +194,26 @@ fn i4_funds_are_never_stuck_for_the_honest_side() {
         f.owner = victim;
         withdraw_all(&f);
     }
+}
+
+/// The exception to I4. The thief cannot take the money, but while they keep
+/// vetoing, someone who holds only the recovery key cannot get it either.
+#[test]
+fn i4_exception_a_single_factor_stalemate() {
+    let f = with_factors(true, false);
+    let victim = TestKey::new(VICTIM);
+    assert_eq!(f.panic_with_code(), Ok(()));
+    for round in 0..5 {
+        assert_eq!(f.recover_with_key(&victim), Ok(()), "round {round}");
+        assert_eq!(f.veto(), Ok(()), "round {round}");
+        assert_eq!(f.config().freeze_kind, FreezeKind::Panic);
+        assert!(!f.owner_send(1));
+        f.advance(60);
+    }
+    assert_eq!(f.balance(&f.vault), FUNDS);
+    // The owner key and the recovery key in the same hands end it.
+    assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
+    withdraw_all(&f);
 }
 
 #[test]

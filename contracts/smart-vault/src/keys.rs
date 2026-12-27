@@ -20,15 +20,6 @@ use crate::{
 };
 
 const DAY_IN_LEDGERS: u32 = 17_280;
-/// Renewed rule ids skip a random number below this. To use an entry signed
-/// ahead, a thief then needs about a million signatures and the right one at
-/// submission. That is seconds of work for a software key and far slower for a
-/// passkey or hardware signer. It raises the cost; it is not cryptographic. The
-/// hard guarantee is rotating the key through a recovery.
-pub const MAX_RULE_ID_SKIP: u32 = 1 << 20;
-/// Above this next id nothing is skipped any more. Running out of ids would
-/// stop every unfreeze and recovery for good.
-pub const LAST_SKIPPING_RULE_ID: u32 = u32::MAX / 2;
 pub const TTL_EXTEND_TO: u32 = 90 * DAY_IN_LEDGERS;
 pub const TTL_THRESHOLD: u32 = 60 * DAY_IN_LEDGERS;
 
@@ -54,8 +45,8 @@ pub enum DataKey {
     Queue,
     /// Not `NextId`: OpenZeppelin already keeps one under that name.
     NextQueueId,
-    /// How many rule ids to skip at the next renewal. See [`replace_owner_rule`].
-    RuleIdSkip,
+    /// Mixed into every signed payload. See [`draw_auth_epoch`].
+    AuthEpoch,
     /// Persistent. A revoked key stays revoked even if the entry is archived,
     /// because archived persistent entries must be restored, never read as absent.
     Revoked(BytesN<65>),
@@ -108,6 +99,7 @@ pub fn init(
     }
     policy::set(e, &policy);
     check_shape(e, &owner);
+    draw_auth_epoch(e);
     set_owner(e, owner);
     if let Err(error) = protection::enroll_at_birth(e, protection) {
         panic_with_error!(e, error);
@@ -254,7 +246,7 @@ fn remove_role_rule(e: &Env, id: u32) {
 }
 
 /// Rebuilds the owner-plus-second-factor rules after either side changes.
-pub fn sync_unfreeze_rules(e: &Env) {
+fn sync_unfreeze_rules(e: &Env) {
     for (id, role) in roles(e).iter() {
         if matches!(role, Role::Unfreeze(_)) {
             remove_role_rule(e, id);
@@ -267,59 +259,33 @@ pub fn sync_unfreeze_rules(e: &Env) {
     }
 }
 
-fn put_owner_rule(e: &Env, key: Key) {
+fn set_owner(e: &Env, key: Key) {
     let rule_id = add_role_rule(e, Role::Owner, "owner", vec![e, signer(e, &key)]);
     e.storage()
         .instance()
         .set(&DataKey::Owner, &Slot { key, rule_id });
-}
-
-fn set_owner(e: &Env, key: Key) {
-    put_owner_rule(e, key);
     sync_unfreeze_rules(e);
 }
 
-/// Draws the skip for the next renewal. Called on every freeze, so a freeze the
-/// owner makes replaces whatever a thief could have read before it.
-pub fn draw_rule_id_skip(e: &Env) {
-    let skip = e.prng().gen_range::<u64>(0..u64::from(MAX_RULE_ID_SKIP)) as u32;
-    e.storage().instance().set(&DataKey::RuleIdSkip, &skip);
+/// Draws a new signing epoch. Every signature covers the epoch, so this voids
+/// all signatures made before, by any key. It happens at deployment and each
+/// time the vault leaves a freeze: someone who held the phone for a few minutes
+/// may have signed entries that stay valid for weeks.
+///
+/// Who can predict it: the network seeds this generator from the ledger being
+/// closed, so validators could, and anyone can read the value once the
+/// transaction has run. Someone holding the phone cannot know it beforehand,
+/// which is all that is needed here; it is not a secret.
+///
+/// It lives in the instance, so simulating and executing a call touch the same
+/// entries although they draw different values.
+pub fn draw_auth_epoch(e: &Env) {
+    let epoch: BytesN<32> = e.prng().gen();
+    e.storage().instance().set(&DataKey::AuthEpoch, &epoch);
 }
 
-/// Gives the same owner key a new rule id, which voids every signature the key
-/// made before. Called when the vault leaves a freeze without rotating the key:
-/// someone who held the phone for a few minutes may have signed entries that are
-/// valid for weeks, and each names the rule it uses (ids are never reused).
-///
-/// Ids are sequential and a signer may name one that does not exist yet, so the
-/// new id skips ahead by an amount drawn at the freeze. Simulation and execution
-/// both read it from storage, so they agree on the footprint.
-///
-/// Limits: signatures made and submitted while no freeze intervenes are bounded
-/// only by the cap and the delay. And after a panic, a thief who still holds the
-/// phone can read the skip and sign ahead: an owner who got the phone back
-/// freezes again with the code and then unfreezes; one who did not uses a
-/// recovery.
-///
-/// The caller must rebuild the unfreeze rules afterwards.
-pub fn replace_owner_rule(e: &Env) {
-    let old = owner(e);
-    let next: u32 = e
-        .storage()
-        .instance()
-        .get(&SmartAccountStorageKey::NextId)
-        .unwrap_or(0);
-    let skip: u32 = if next > LAST_SKIPPING_RULE_ID {
-        0
-    } else {
-        get(e, &DataKey::RuleIdSkip).unwrap_or(0)
-    };
-    e.storage()
-        .instance()
-        .set(&SmartAccountStorageKey::NextId, &(next + skip));
-    // Add first, so that the signer stays registered.
-    put_owner_rule(e, old.key);
-    remove_role_rule(e, old.rule_id);
+pub fn auth_epoch(e: &Env) -> BytesN<32> {
+    require(e, &DataKey::AuthEpoch)
 }
 
 /// Replaces the owner and permanently revokes the old key.

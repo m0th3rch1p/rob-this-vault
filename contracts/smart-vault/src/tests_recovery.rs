@@ -14,7 +14,6 @@ fn finalize(f: &Fixture) -> Result<(), u32> {
 fn recovery_only() -> Fixture {
     Setup {
         guardians: false,
-        freeze: false,
         ..Setup::full()
     }
     .build()
@@ -125,7 +124,6 @@ fn guardians_need_two_of_three() {
 fn guardian_sets_are_validated() {
     let f = Setup {
         guardians: false,
-        freeze: false,
         ..Setup::full()
     }
     .build();
@@ -269,7 +267,6 @@ fn a_vetoed_single_factor_is_kept_and_waits_half_a_transfer_delay() {
 fn replacing_the_recovery_key_ends_the_wait() {
     let f = Setup {
         guardians: false,
-        freeze: false,
         transfer_delay: 1_000,
         ..Setup::full()
     }

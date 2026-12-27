@@ -121,7 +121,7 @@ pub fn queue_transfer(
     queue.transfers.set(
         id,
         QueuedTransfer {
-            token,
+            token: token.clone(),
             to: to.clone(),
             amount,
             executable_at_ledger,
@@ -131,6 +131,7 @@ pub fn queue_transfer(
     save(e, &queue);
     TransferQueued {
         id,
+        token,
         to,
         amount,
         executable_at_ledger,
@@ -163,10 +164,16 @@ pub fn execute_transfer(e: &Env, id: u32) -> Result<(), VaultError> {
 /// Whether `change` can be applied to the vault as it is now.
 fn check(e: &Env, change: &Change) -> Result<(), VaultError> {
     match change {
-        Change::SetRecoveryKey(k) => protection::check_recovery_key(e, k),
-        Change::SetGuardians(k) => protection::check_guardians(e, k),
+        Change::SetRecoveryKey(k) => {
+            protection::check_recovery_key(e, k)?;
+            protection::check_queued_factor(e, k)
+        }
+        Change::SetGuardians(k) => {
+            protection::check_guardians(e, k)?;
+            protection::check_queued_factor(e, k)
+        }
         Change::AddFreezeKey(k) => protection::check_freeze_key(e, k),
-        Change::RemoveFreezeKey(k) => protection::check_freeze_removal(e, k),
+        Change::RemoveFreezeKey(k) => protection::check_queued_freeze_removal(e, k),
         Change::RaiseDailyCap(cap) => policy::check_raise(e, *cap),
         Change::AddSession(grant) => session::check(e, grant),
         Change::SetOracle(_) => Ok(()),

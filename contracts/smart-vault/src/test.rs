@@ -492,6 +492,7 @@ fn payments_and_the_queue_emit_events() {
     emitted(
         TransferQueued {
             id,
+            token: f.token.clone(),
             to: to.clone(),
             amount: USDC,
             executable_at_ledger: f.now() + MIN_DELAY_LEDGERS,

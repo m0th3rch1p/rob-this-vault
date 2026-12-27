@@ -135,9 +135,14 @@ fn auth_encodings_match_the_golden_file() {
     let payload_v2 = e.crypto().sha256(&Bytes::from_slice(&e, &v2)).to_bytes();
 
     let rules: Vec<u32> = Vec::from_array(&e, [7, 9]);
+    // Signers sign over the payload bound to the vault's current epoch.
+    let epoch = [0x77_u8; 32];
+    let mut bound = Bytes::from_array(&e, &epoch);
+    bound.extend_from_array(&payload_v1.to_array());
+    let epoch_payload = e.crypto().sha256(&bound).to_bytes();
     let digest = AuthDigestPreimage {
         account: account.clone(),
-        signature_payload: payload_v1.clone(),
+        signature_payload: epoch_payload.clone(),
         context_rule_ids: rules.clone(),
     }
     .digest(&e);
@@ -180,6 +185,8 @@ fn auth_encodings_match_the_golden_file() {
         &[
             ("payloadV1", text(hex(&payload_v1.to_array()))),
             ("payloadV2", text(hex(&payload_v2.to_array()))),
+            ("authEpoch", text(hex(&epoch))),
+            ("epochPayload", text(hex(&epoch_payload.to_array()))),
             ("digest", text(hex(&digest.to_array()))),
             ("authPayload", text(bytes_hex(&auth_payload))),
             ("recoveryChallenge", text(hex(&challenge.to_array()))),

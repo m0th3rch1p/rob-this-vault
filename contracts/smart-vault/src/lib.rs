@@ -130,10 +130,9 @@ impl SmartVault {
 
     /// `true`: owner or freeze key. `false`: owner plus a second factor.
     ///
-    /// Leaving a freeze voids what the owner key signed earlier. But a thief
-    /// who still holds the phone after a panic can read how, and sign ahead. So
-    /// "I got my phone back" means: freeze again with the code, then unfreeze.
-    /// "I did not" means: recover to a new key.
+    /// Leaving a freeze voids every signature made before it, so an owner who
+    /// got the phone back freezes and unfreezes once. One who did not get it
+    /// back recovers to a new key.
     pub fn set_frozen(e: Env, frozen: bool) -> Result<(), VaultError> {
         freeze::set_frozen(&e, frozen)
     }
@@ -187,6 +186,12 @@ impl SmartVault {
 
     pub fn get_config(e: Env) -> VaultConfig {
         keys::config(&e)
+    }
+
+    /// Signers sign `sha256(epoch || signature_payload)` in place of the
+    /// host's signature payload. Read it before each signature.
+    pub fn get_auth_epoch(e: Env) -> BytesN<32> {
+        keys::auth_epoch(&e)
     }
 
     /// Everything waiting, including items that have expired but not been dropped.

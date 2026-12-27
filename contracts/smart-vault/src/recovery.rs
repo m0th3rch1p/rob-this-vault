@@ -10,7 +10,7 @@
 //! * A veto by the owner alone never removes the last second factor, and it
 //!   locks instant spending for one transfer delay.
 //! * A veto co-signed by an independent factor revokes the initiating
-//!   credential.
+//!   credential, or makes it wait if it is the only second factor.
 
 use soroban_sdk::{contractclient, symbol_short, xdr::ToXdr, Bytes, BytesN, Env, Vec};
 
@@ -159,12 +159,7 @@ pub fn veto(e: &Env) -> Result<(), VaultError> {
         Initiator::Guardians(_, _) => keys::recovery_slot(e).is_some(),
     };
     let credential_revoked = !panic && factor_remains;
-    if !panic {
-        // Unfreezing: whatever the owner key signed before is void.
-        keys::replace_owner_rule(e);
-    }
     if credential_revoked {
-        // Also rebuilds the unfreeze rules.
         revoke_initiator(e, &pending.initiator);
     } else {
         // Half a transfer delay: shorter than any queued drain, so the real
@@ -174,9 +169,6 @@ pub fn veto(e: &Env) -> Result<(), VaultError> {
         e.storage().instance().set(&DataKey::RetryAfter, &at);
     }
     if !panic {
-        if !credential_revoked {
-            keys::sync_unfreeze_rules(e);
-        }
         policy::start_lockdown(e);
         freeze::apply(e, FreezeKind::None);
     }
@@ -191,6 +183,11 @@ pub fn veto(e: &Env) -> Result<(), VaultError> {
 
 /// Owner plus an independent factor. `__check_auth` ties `cosigner` to the
 /// signature; here it only has to be independent of the recovery.
+///
+/// The initiating credential is revoked, unless it is the only second factor
+/// there is: then the guardians stay and cannot start again for two transfer
+/// delays, which is time to queue and execute their replacements before they
+/// could wipe the queue again.
 pub fn veto_cosigned(e: &Env, cosigner: BytesN<65>) -> Result<(), VaultError> {
     e.current_contract_address().require_auth();
     let pending = pending(e).ok_or(VaultError::NoPendingRecovery)?;
@@ -198,13 +195,23 @@ pub fn veto_cosigned(e: &Env, cosigner: BytesN<65>) -> Result<(), VaultError> {
         return Err(VaultError::CosignerNotIndependent);
     }
     e.storage().instance().remove(&DataKey::Pending);
-    e.storage().instance().remove(&DataKey::RetryAfter);
-    keys::replace_owner_rule(e);
-    revoke_initiator(e, &pending.initiator);
+    // A recovery key is only ever vetoed with a guardian, who stays.
+    let credential_revoked = match pending.initiator {
+        Initiator::RecoveryKey => true,
+        Initiator::Guardians(_, _) => keys::recovery_slot(e).is_some(),
+    };
+    if credential_revoked {
+        e.storage().instance().remove(&DataKey::RetryAfter);
+        revoke_initiator(e, &pending.initiator);
+    } else {
+        let wait = policy::get(e).transfer_delay_ledgers.saturating_mul(2);
+        let at = e.ledger().sequence().saturating_add(wait);
+        e.storage().instance().set(&DataKey::RetryAfter, &at);
+    }
     freeze::apply(e, FreezeKind::None);
     RecoveryVetoed {
         initiator: pending.initiator,
-        credential_revoked: true,
+        credential_revoked,
         frozen: false,
     }
     .publish(e);

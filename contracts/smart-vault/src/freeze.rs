@@ -32,10 +32,12 @@ pub fn require_unfrozen(e: &Env) -> Result<(), VaultError> {
 }
 
 pub fn apply(e: &Env, kind: FreezeKind) {
+    if kind == FreezeKind::None && is_frozen(e) {
+        keys::draw_auth_epoch(e);
+    }
     e.storage().instance().set(&DataKey::Freeze, &kind);
     let frozen = kind != FreezeKind::None;
     if frozen {
-        keys::draw_rule_id_skip(e);
         queue::wipe(e);
         session::clear(e);
     }
@@ -53,10 +55,6 @@ pub fn set_frozen(e: &Env, frozen: bool) -> Result<(), VaultError> {
     } else {
         if crate::recovery::pending(e).is_some() {
             return Err(VaultError::RecoveryPending);
-        }
-        if is_frozen(e) {
-            keys::replace_owner_rule(e);
-            keys::sync_unfreeze_rules(e);
         }
         apply(e, FreezeKind::None);
     }

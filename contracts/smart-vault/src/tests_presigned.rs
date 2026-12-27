@@ -3,17 +3,11 @@
 //! owner has the vault back. Leaving a freeze has to void them.
 extern crate std;
 
-use soroban_sdk::{testutils::Address as _, vec, Address, IntoVal, Val, Vec};
-use stellar_accounts::smart_account::SmartAccountStorageKey;
+use soroban_sdk::{testutils::Address as _, Address, IntoVal, Val, Vec};
 
-use crate::{
-    keys::{LAST_SKIPPING_RULE_ID, MAX_RULE_ID_SKIP},
-    test_utils::*,
-    *,
-};
+use crate::{test_utils::*, *};
 
 const VICTIM: u8 = 0x61;
-const OZ_RULE_NOT_FOUND: u32 = 3000;
 /// The host refused the authorization; the function never ran.
 const REFUSED: Result<(), u32> = Err(u32::MAX);
 
@@ -24,15 +18,6 @@ fn demo() -> Fixture {
         ..Setup::full()
     }
     .build()
-}
-
-fn next_rule_id(f: &Fixture) -> u32 {
-    f.e.as_contract(&f.vault, || {
-        f.e.storage()
-            .instance()
-            .get(&SmartAccountStorageKey::NextId)
-            .unwrap()
-    })
 }
 
 fn pay(f: &Fixture, rule: u32, to: &Address) -> Signed {
@@ -120,26 +105,30 @@ fn leaving_a_freeze_voids_every_earlier_owner_signature() {
         );
         assert_eq!(f.veto_cosigned(&f.recovery), Ok(()));
     };
+    let finalize: Route = |f| {
+        assert_eq!(f.recover_with_key(&TestKey::new(VICTIM)), Ok(()));
+        f.advance(12);
+        f.client().finalize_recovery();
+    };
     for (name, leave) in [
         ("unfreeze", unfreeze),
         ("solo veto", solo_veto),
         ("cosigned veto", cosigned_veto),
+        ("finalize", finalize),
     ] {
-        let f = demo();
+        let mut f = demo();
         let thief = Address::generate(&f.e);
-        let old_rule = f.owner_rule();
         let entries = stash(&f, &thief);
+        let epoch = f.client().get_auth_epoch();
         leave(&f);
         assert!(!f.client().is_frozen(), "{name}");
+        assert_ne!(f.client().get_auth_epoch(), epoch, "{name}");
 
         assert_all_refused(&f, &entries, name);
-        // Because the rule they name is gone.
-        assert_eq!(
-            f.check(&[old_rule], &[&f.owner], &[f.transfer(&thief, 1)]),
-            Err(OZ_RULE_NOT_FOUND),
-            "{name}"
-        );
         assert_eq!(f.balance(&thief), 0);
+        if name == "finalize" {
+            f.owner = TestKey::new(VICTIM);
+        }
         // A fresh signature works.
         assert!(f.queue_transfer(&f.dest, USDC).is_ok(), "{name}");
 
@@ -156,111 +145,63 @@ fn leaving_a_freeze_voids_every_earlier_owner_signature() {
     }
 }
 
+/// The thief who still had the phone when the panic landed, and signed after it.
 #[test]
-fn signing_ahead_for_the_next_rule_ids_does_not_work() {
+fn entries_signed_while_frozen_die_with_the_unfreeze() {
     let f = demo();
     let thief = Address::generate(&f.e);
-    let next = next_rule_id(&f);
-    // The ids the renewal would take if ids simply counted up.
-    let guesses: std::vec::Vec<Signed> = (next..next + 40).map(|id| pay(&f, id, &thief)).collect();
-    assert_eq!(f.panic_with_code(), Ok(()));
+    assert_eq!(f.owner_run("set_frozen", (true,).into_val(&f.e)), Ok(()));
+    let entries = stash(&f, &thief);
     assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
-    assert!(f.owner_rule() >= next + 40, "rule {}", f.owner_rule());
-    assert!(f.owner_rule() <= next + MAX_RULE_ID_SKIP);
-    assert_all_refused(&f, &guesses, "guessed ids");
+    assert_all_refused(&f, &entries, "signed while frozen");
     assert_eq!(f.balance(&thief), 0);
-}
-
-/// The documented limit, and the way out of it: whoever froze the vault last can
-/// read how far the ids will skip.
-#[test]
-fn an_owner_who_freezes_again_voids_entries_signed_after_the_thiefs_freeze() {
-    for freeze_again in [false, true] {
-        let f = demo();
-        let thief = Address::generate(&f.e);
-        assert_eq!(f.owner_run("set_frozen", (true,).into_val(&f.e)), Ok(()));
-        let skip: u32 = f.e.as_contract(&f.vault, || {
-            f.e.storage()
-                .instance()
-                .get(&crate::keys::DataKey::RuleIdSkip)
-                .unwrap()
-        });
-        let ahead = pay(&f, next_rule_id(&f) + skip, &thief);
-        if freeze_again {
-            assert_eq!(f.panic_with_code(), Ok(()));
-        }
-        assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
-        let want = if freeze_again { REFUSED } else { Ok(()) };
-        assert_eq!(f.submit(&ahead), want, "froze again: {freeze_again}");
-    }
-}
-
-/// Skipping must never use up the ids that unfreezing and recovery need.
-#[test]
-fn near_the_end_of_the_id_space_nothing_is_skipped_and_nothing_locks() {
-    let at = |f: &Fixture, id: u32| {
-        f.e.as_contract(&f.vault, || {
-            f.e.storage()
-                .instance()
-                .set(&SmartAccountStorageKey::NextId, &id);
-        });
-    };
-    let high = LAST_SKIPPING_RULE_ID + 1;
-    let victim = TestKey::new(VICTIM);
-
-    let f = demo();
-    at(&f, high);
-    assert_eq!(f.panic_with_code(), Ok(()));
-    assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
-    assert_eq!(f.owner_rule(), high);
     assert!(f.owner_send(USDC));
-
-    let f = demo();
-    at(&f, high);
-    assert_eq!(f.recover_with_key(&victim), Ok(()));
-    assert_eq!(f.veto(), Ok(()));
-    assert_eq!(f.owner_rule(), high);
-
-    let f = demo();
-    at(&f, high);
-    assert_eq!(f.recover_with_guardians(0, 1, &victim), Ok(()));
-    assert_eq!(f.veto_cosigned(&f.recovery), Ok(()));
-    assert_eq!(f.owner_rule(), high);
-
-    let f = demo();
-    at(&f, high);
-    assert_eq!(f.recover_with_key(&victim), Ok(()));
-    f.advance(12);
-    f.client().finalize_recovery();
-    assert!(f.send(f.owner_rule(), &victim, USDC));
-    assert_eq!(f.panic_with_code(), Ok(()));
 }
 
 #[test]
-fn rule_ids_are_never_reused() {
+fn the_epoch_changes_exactly_when_a_freeze_is_left() {
     let f = demo();
-    let mut highest = *f
-        .client()
-        .get_rules()
-        .keys()
-        .iter()
-        .collect::<std::vec::Vec<_>>()
-        .iter()
-        .max()
-        .unwrap();
-    for _ in 0..5 {
-        let before = f.client().get_rules();
-        assert_eq!(f.panic_with_code(), Ok(()));
-        assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
-        let added = f.rule_ids_since(&before);
-        // The owner rule and one unfreeze rule per factor, all new.
-        assert_eq!(added.len(), 5);
-        assert!(added.iter().all(|id| *id > highest), "{added:?}");
-        highest = added.into_iter().max().unwrap();
-    }
-    // Unfreezing an open vault renews nothing.
-    let rules = f.client().get_rules();
+    let mut epoch = f.client().get_auth_epoch();
+    let mut changed = || {
+        let now = f.client().get_auth_epoch();
+        let changed = now != epoch;
+        epoch = now;
+        changed
+    };
     assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
-    assert_eq!(f.client().get_rules(), rules);
-    assert_eq!(f.config().freeze_keys, vec![&f.e, f.freeze.key(&f.e)]);
+    assert!(!changed(), "unfreezing an open vault");
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert!(!changed(), "panic");
+    assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
+    assert!(changed(), "unfreeze");
+    assert_eq!(f.recover_with_key(&TestKey::new(VICTIM)), Ok(()));
+    assert!(!changed(), "a recovery starting");
+    assert_eq!(f.veto(), Ok(()));
+    assert!(changed(), "solo veto");
+}
+
+/// A signature over the host's payload alone, without the epoch, is worthless.
+#[test]
+fn a_signature_that_ignores_the_epoch_is_refused() {
+    use stellar_accounts::smart_account::{AuthDigestPreimage, AuthPayload};
+    let f = demo();
+    let hash = soroban_sdk::BytesN::from_array(&f.e, &[9; 32]);
+    let rule_ids = soroban_sdk::vec![&f.e, f.owner_rule()];
+    let digest = AuthDigestPreimage {
+        account: f.vault.clone(),
+        signature_payload: hash.clone(),
+        context_rule_ids: rule_ids.clone(),
+    }
+    .digest(&f.e)
+    .to_array();
+    let mut signers = soroban_sdk::Map::new(&f.e);
+    signers.set(f.signer(&f.owner), f.owner.sig_data(&f.e, &digest));
+    let payload = AuthPayload {
+        signers,
+        context_rule_ids: rule_ids,
+    };
+    assert!(f
+        .check_raw(&hash, payload, &[f.transfer(&f.dest, USDC)])
+        .is_err());
+    assert_eq!(f.owner_check(USDC), Ok(()));
 }

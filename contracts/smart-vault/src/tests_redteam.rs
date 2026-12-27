@@ -187,9 +187,8 @@ fn no_execution_order_strands_a_freeze_key() {
     }
 }
 
-/// A freeze key holder can keep redrawing the rule id skip, which changes what a
-/// pending unfreeze or cosigned veto will write. Removing the key uses no skip,
-/// works while frozen with a recovery pending, and ends it.
+/// A hostile freeze key holder can be removed while a recovery is pending, and
+/// the recovery then vetoed.
 #[test]
 fn a_hostile_freeze_key_can_be_removed_during_a_recovery_and_then_vetoed() {
     let f = demo().build();
@@ -213,4 +212,78 @@ fn a_hostile_freeze_key_can_be_removed_during_a_recovery_and_then_vetoed() {
         .any(|r| r == Role::Freeze));
     assert_eq!(f.veto_cosigned(g), Ok(()));
     assert!(!f.client().is_frozen());
+}
+
+/// Without a panic the owner key alone stops every recovery, so a second factor
+/// without a freeze key cannot be deployed. With one, the panic ends the loop.
+#[test]
+fn the_phone_thief_cannot_stop_a_recovery_after_the_panic_that_is_always_there() {
+    let deploy = std::panic::catch_unwind(|| {
+        Setup {
+            freeze: false,
+            ..demo()
+        }
+        .build();
+    });
+    assert!(deploy.is_err());
+
+    let f = demo().build();
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert_eq!(f.recover_with_key(&TestKey::new(0x50)), Ok(()));
+    assert_eq!(f.veto(), Err(VaultError::SoloVetoBlocked as u32));
+}
+
+/// A table of entries signed for every rule id the vault might use: none
+/// survives leaving a freeze, because the signed bytes cover the new epoch.
+#[test]
+fn a_table_of_presigned_entries_does_not_survive_an_unfreeze() {
+    let f = demo().build();
+    let thief = Address::generate(&f.e);
+    let next: u32 = f.e.as_contract(&f.vault, || {
+        f.e.storage()
+            .instance()
+            .get(&stellar_accounts::smart_account::SmartAccountStorageKey::NextId)
+            .unwrap()
+    });
+    let pay: Vec<soroban_sdk::Val> = (f.vault.clone(), thief.clone(), CAP).into_val(&f.e);
+    let table: std::vec::Vec<Signed> = (next..next + 64)
+        .chain([f.owner_rule()])
+        .map(|id| f.presign(id, &[&f.owner], &f.token, "transfer", pay.clone()))
+        .collect();
+
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
+
+    for entry in &table {
+        assert_eq!(f.submit(entry), Err(u32::MAX));
+    }
+    assert_eq!(f.balance(&thief), 0);
+}
+
+/// A guardians-only vault keeps its guardians, so the freeze code keeps working
+/// and nobody can enroll their own factors.
+#[test]
+fn a_cosigned_veto_never_disarms_the_freeze_code_or_opens_enrolment() {
+    let f = Setup {
+        recovery: false,
+        ..demo()
+    }
+    .build();
+    assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(0x60)), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    assert_eq!(f.config().guardians.len(), 3);
+    let mine = TestKey::new(0x61);
+    let mut recovery_key = Vec::new(&f.e);
+    recovery_key.push_back(mine.key(&f.e));
+    let protection = Protection {
+        recovery_key,
+        guardians: Vec::new(&f.e),
+        freeze_keys: Vec::new(&f.e),
+    };
+    assert_eq!(
+        f.owner_run("enroll_protection", (protection,).into_val(&f.e)),
+        Err(VaultError::AlreadyProtected as u32)
+    );
+    assert_eq!(f.panic_with_code(), Ok(()));
 }

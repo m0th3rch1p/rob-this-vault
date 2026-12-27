@@ -74,4 +74,7 @@ pub enum VaultError {
     QueuedItemExpired = 142,
     /// The co-signer is not a second factor independent of this recovery.
     CosignerNotIndependent = 143,
+    /// A second factor needs at least one freeze key: without a panic the owner
+    /// key alone can stop every recovery.
+    FreezeKeyRequired = 144,
 }

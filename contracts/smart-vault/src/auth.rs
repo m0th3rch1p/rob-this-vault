@@ -13,7 +13,7 @@
 use soroban_sdk::{
     auth::{Context, ContractContext},
     crypto::Hash,
-    BytesN, Env, Symbol, TryFromVal, Val, Vec,
+    Bytes, BytesN, Env, Symbol, TryFromVal, Val, Vec,
 };
 use stellar_accounts::smart_account::{do_check_auth, AuthPayload};
 
@@ -36,9 +36,13 @@ pub fn check(
     signatures: &AuthPayload,
     auth_contexts: &Vec<Context>,
 ) -> Result<(), VaultError> {
+    // What the signers signed is bound to the current epoch, so signatures from
+    // before the last freeze was left do not verify.
+    let mut bound = Bytes::from(keys::auth_epoch(e));
+    bound.extend_from_array(&signature_payload.to_array());
     // Traps with an OpenZeppelin error on any signature, signer, rule type,
     // expiry or length problem.
-    do_check_auth(e, signature_payload, signatures, auth_contexts)
+    do_check_auth(e, &e.crypto().sha256(&bound), signatures, auth_contexts)
         .map_err(|_| VaultError::UnknownRule)?;
 
     let roles = keys::roles(e);
