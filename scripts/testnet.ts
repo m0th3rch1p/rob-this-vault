@@ -429,7 +429,8 @@ async function main(): Promise<void> {
   const log = recorder(net);
   const collect = await collectScenario({ net }, log);
   const demo = await story({ net }, log);
-  await attacks({ net }, log);
+  // An attack run that cannot finish is a failure to report, not a reason to lose the rest of the run.
+  await attacks({ net }, log).catch((e: Error) => log.record({ step: "The other attacks ran to the end", ok: false, expected: "success", detail: e.message }));
   const production = publishing ? await productionVault(net, log) : null;
 
   await collect();
