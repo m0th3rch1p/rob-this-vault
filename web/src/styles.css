@@ -211,7 +211,9 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 .wiped ul { width: 100%; display: grid; gap: .5rem; }
 .wiped s { font-family: "Courier Prime", ui-monospace, monospace; font-weight: 700; font-size: 1.125rem; text-decoration-thickness: 3px; text-decoration-color: var(--red); }
 
-.pending li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.pending li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.pending .when { white-space: nowrap; color: var(--count); font-weight: 700; }
+.compact .pending h2 { font-size: .9375rem; }
 .record ol { margin-top: .5rem; border-top: 2px solid var(--fg); }
 .record li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .record .what { font-weight: 600; }
@@ -310,3 +312,6 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 .anyway summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; }
 .anyway form { margin-top: .5rem; }
 .notify { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; }
+/* Rule changes are one line each, so the freeze button stays near the top. */
+.leaving li.change { border-bottom: 1px solid var(--line); padding-block: .3rem; font-size: 1rem; line-height: 1.35; }
+.leaving li.change .when { font-size: 1rem; }

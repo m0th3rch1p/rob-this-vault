@@ -1,6 +1,10 @@
 import type { ActionId, Attempt, Outcome, VaultView } from "@maweng/orbit-sdk";
 
 export const money = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)}`;
+/** The engine words the queue with cents; round dollars read better without them. */
+export const itemLabel = (label: string) => label.replace(/\.00\b/g, "");
+/** Money first, then rule changes. */
+export const moneyFirst = <T extends { kind: string }>(items: T[]) => [...items].sort((a, b) => Number(b.kind === "transfer") - Number(a.kind === "transfer"));
 export const ledger = (n: number) => n.toLocaleString("en-US");
 
 export function about(ledgers: number, secondsPerLedger: number): string {

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Outcome, QueueItem, WatchAlert, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
-import { about, money, problemText } from "./copy";
+import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
 
 export interface WatchPort {
   watchVault: (address: string, onUpdate: (u: WatchUpdate) => void) => () => void;
@@ -120,8 +120,8 @@ function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchP
 function Waiting({ item, view }: { item: QueueItem; view: WatchView }) {
   const left = item.executableAtLedger - view.latestLedger;
   return (
-    <li>
-      <span class="what">{item.kind === "transfer" && item.usdCents !== null ? <strong class="sum">{money(item.usdCents)}</strong> : <strong>{item.label}</strong>}</span>
+    <li class={item.kind}>
+      <span class="what">{item.kind === "transfer" && item.usdCents !== null ? <strong class="sum">{money(item.usdCents)}</strong> : <strong>{itemLabel(item.label)}</strong>}</span>
       <span class="when">{left > 0 ? `in ${about(left, view.secondsPerLedger)}` : "can happen right now"}</span>
     </li>
   );
@@ -156,7 +156,7 @@ export function Watch({ address, port }: { address: string; port: WatchPort }) {
       });
       // A service worker is how phones show notifications; it exists only after the reader opted in.
       for (const alert of worker.current ? update.alerts : []) {
-        void worker.current!.showNotification(NOTICE[alert.kind], { body: alert.label, tag: alert.id, requireInteraction: true });
+        void worker.current!.showNotification(NOTICE[alert.kind], { body: itemLabel(alert.label), tag: alert.id, requireInteraction: true });
       }
     });
   }, [address, port, round, valid]);
@@ -212,7 +212,7 @@ export function Watch({ address, port }: { address: string; port: WatchPort }) {
             {(mode === "leaving" || mode === "changing") && (
               <section class="leaving" aria-label="Waiting to happen">
                 <ul>
-                  {view.queue.map((item) => <Waiting key={item.id} item={item} view={view} />)}
+                  {moneyFirst(view.queue).map((item) => <Waiting key={item.id} item={item} view={view} />)}
                 </ul>
                 <p class="ask">Is this you? If it is not, enter the panic code.</p>
                 <p class="small">No code? Call the owner now.</p>

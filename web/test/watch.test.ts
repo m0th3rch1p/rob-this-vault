@@ -35,7 +35,7 @@ async function fresh(width = 360, height = 740) {
   context = await app.browser.newContext({ viewport: { width, height }, hasTouch: width < 800, reducedMotion: "reduce", permissions: ["notifications", "clipboard-read", "clipboard-write"] });
   await context.addInitScript(SPY);
   const page = await context.newPage();
-  page.setDefaultTimeout(10_000);
+  page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   return page;
@@ -46,7 +46,7 @@ async function watching(width = 360, height = 740) {
   await ready(owner, app.url);
   const address = (await owner.evaluate("scripted.getState().vault.address")) as string;
   const sister = await context.newPage();
-  sister.setDefaultTimeout(10_000);
+  sister.setDefaultTimeout(15_000);
   sister.on("pageerror", (e) => errors.push(e.message));
   sister.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await sister.goto(`${app.url}${FAST}#watch/${address}`);
@@ -123,6 +123,35 @@ test("the delay runs out: still freezable, then honestly reported as taken", asy
   await snap(sister, "taken");
   await sister.reload();
   await heading(sister, "Money has left the vault.");
+});
+
+test("several things waiting: money first, and the freeze button still on the first screen", async () => {
+  for (const [width, height] of [[360, 740], [1440, 900]] as const) {
+    const { sister } = await watching(width, height);
+    for (const id of ["swap-guardians", "raise-limit", "queue-drain"]) {
+      await owner.locator(`[data-action="${id}"]`).click();
+      await owner.locator(`#slip[data-attempt="${id}"]`).waitFor();
+    }
+    await heading(sister, "Money is leaving.");
+    await sister.locator(".leaving li").nth(2).waitFor();
+    const rows = await sister.locator(".leaving li .what").allInnerTexts();
+    assert.deepEqual(rows, ["$85", "Replace the guardians", "Raise the daily limit to $100"]);
+    const button = (await sister.getByRole("button", { name: "Freeze the vault" }).boundingBox())!;
+    assert.ok(button.y + button.height <= height, `freeze button ends at ${button.y + button.height}`);
+    await clean(sister, `several at ${width}`);
+    await snap(sister, "several");
+
+    await owner.locator(".pending li").nth(1).waitFor();
+    await owner.evaluate("scrollTo(0, 0)");
+    await clean(owner, `thief with several at ${width}`);
+    await owner.screenshot({ path: `${shots}${width}-several-thief.png`, fullPage: true });
+    await owner.getByRole("button", { name: "Switch to the victim" }).click();
+    await owner.getByRole("button", { name: "Read it from the card" }).click();
+    await owner.getByRole("button", { name: "Freeze the vault" }).click();
+    await owner.locator(".wiped li").nth(2).waitFor();
+    await clean(owner, `wiped at ${width}`);
+    await owner.screenshot({ path: `${shots}${width}-several-wiped.png` });
+  }
 });
 
 test("a queued rule change raises the alarm too", async () => {

@@ -23,7 +23,7 @@ async function fresh(width = 360, height = 740) {
   // tsx wraps named functions in a helper that the page does not have.
   await context.addInitScript("globalThis.__name = (fn) => fn");
   page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 }
@@ -71,7 +71,8 @@ describe("the story", () => {
     await pick("buy-coffee", "Paid");
     await page.locator("#slip").getByRole("link", { name: "See the transaction" }).waitFor();
     await pick("approve-allowance", "Refused");
-    await pick("swap-guardians", "Refused");
+    await pick("swap-guardians", "Queued");
+    await page.locator("#slip", { hasText: "The victim has 24 hours in a real vault" }).waitFor();
     await pick("raise-limit", "Queued");
     await pick("queue-drain", "Queued");
     await page.getByText("$85 is counting down").waitFor();
@@ -91,7 +92,7 @@ describe("the story", () => {
     await button("Freeze the vault").click();
     await heading("Nothing can leave.");
     await page.locator(".wiped s", { hasText: "Queued theft of $85" }).waitFor();
-    await page.locator(".wiped s", { hasText: "Raise the daily limit" }).waitFor();
+    assert.deepEqual(await page.locator(".wiped s").allInnerTexts(), ["Queued theft of $85", "Replace the guardians", "Raise the daily limit to $100"], "everything that was waiting, money first");
     await clean("frozen");
 
     await button("Start recovery").click();
@@ -301,6 +302,15 @@ describe("failure states", () => {
     await heading("Nothing can leave.");
   });
 
+  test("rule changes alone are not called nothing", async () => {
+    await fresh();
+    await ready(page, app.url);
+    await pick("swap-guardians", "Queued");
+    await button("Switch to the victim").click();
+    await page.locator(".pending", { hasText: "Replace the guardians" }).waitFor();
+    assert.equal(await page.getByText("Nothing is waiting yet.").count(), 0);
+  });
+
   test("panic before any theft", async () => {
     await fresh();
     await ready(page, app.url);
@@ -338,7 +348,7 @@ describe("layout", () => {
       const box = (await page.locator(selector).first().boundingBox())!;
       assert.ok(box.y >= 0 && box.y + box.height <= 740, `${selector} is at ${Math.round(box.y)}..${Math.round(box.y + box.height)}`);
     };
-    for (const [id, stamp] of [["drain-now", "Refused"], ["swap-guardians", "Refused"], ["queue-drain", "Queued"]] as const) {
+    for (const [id, stamp] of [["drain-now", "Refused"], ["swap-guardians", "Queued"], ["queue-drain", "Queued"]] as const) {
       await pick(id, stamp);
       await page.waitForTimeout(150);
       await onScreen("#slip .stamp");

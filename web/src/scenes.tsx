@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ActionId, SetupStep } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { watchLink } from "./watch-link";
-import { CHOICES, RULES, SETUP, about, ledger, money, verdict } from "./copy";
+import { CHOICES, RULES, SETUP, about, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
 import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, latest, type Ctx } from "./parts";
 
@@ -240,7 +240,10 @@ export function Victim({ ctx }: { ctx: Ctx }) {
         <H1>Stop the theft.</H1>
         <p class="lede">Use the panic code on your card. It can only freeze, never move money.</p>
       </div>
-      <div class="desk-top">{queued ? <Countdown ctx={ctx} item={queued} /> : <p class="calm">Nothing is waiting yet. You can still freeze.</p>}</div>
+      <div class="desk-top">
+        {queued ? <Countdown ctx={ctx} item={queued} /> : <OtherQueue ctx={ctx} />}
+        {ctx.state.vault!.queue.length === 0 && <p class="calm">Nothing is waiting yet. You can still freeze.</p>}
+      </div>
       <section class="device laptop" aria-label="The borrowed laptop">
         <p class="device-top">Borrowed laptop</p>
         <form onSubmit={submit} noValidate>
@@ -255,6 +258,7 @@ export function Victim({ ctx }: { ctx: Ctx }) {
         <Button kind="quiet" disabled={!!ctx.busy} onClick={() => ctx.remember({ role: "thief" })}>Back to the thief</Button>
       </section>
       <div class="desk">
+        {queued && <OtherQueue ctx={ctx} />}
         <PaperCard ctx={ctx} />
       </div>
     </div>
@@ -278,9 +282,9 @@ export function Frozen({ ctx }: { ctx: Ctx }) {
           <section class="slip wiped" id="slip" tabIndex={-1} aria-label="What the freeze did">
             <h2>{wiped.length ? "Thrown out by the freeze" : "Nothing was waiting. Now nothing can."}</h2>
             <ul>
-              {wiped.map((item) => (
+              {moneyFirst(wiped).map((item) => (
                 <li key={item.id}>
-                  <s>{item.kind === "transfer" && item.usdCents !== null ? `Queued theft of ${money(item.usdCents)}` : item.label}</s>
+                  <s>{item.kind === "transfer" && item.usdCents !== null ? `Queued theft of ${money(item.usdCents)}` : itemLabel(item.label)}</s>
                   <span class="mark tone-refused">Wiped</span>
                 </li>
               ))}

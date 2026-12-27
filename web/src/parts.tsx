@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@maweng/orbit-sdk";
-import { about, ledger, money, title, verdict } from "./copy";
+import { about, itemLabel, ledger, money, title, verdict } from "./copy";
 import { watchLink } from "./watch-link";
 import type { Memory, Scene } from "./story";
 
@@ -164,7 +164,7 @@ export function Countdown({ ctx, item, share }: { ctx: Ctx; item: QueueItem; sha
   const total = vault.transferDelayLedgers;
   return (
     <section class="countdown" aria-label="Queued theft">
-      <p class="count-label">{item.usdCents === null ? item.label : `${money(item.usdCents)} is counting down`}</p>
+      <p class="count-label">{item.usdCents === null ? itemLabel(item.label) : `${money(item.usdCents)} is counting down`}</p>
       <p class="count-time">{about(left, vault.secondsPerLedger)}</p>
       <progress max={total} value={Math.max(0, total - left)}>{total - left} of {total} ledgers</progress>
       <p class="count-ledger">Leaves at ledger {ledger(item.executableAtLedger)}. {ledger(left)} to go.</p>
@@ -174,14 +174,18 @@ export function Countdown({ ctx, item, share }: { ctx: Ctx; item: QueueItem; sha
 }
 
 export function OtherQueue({ ctx }: { ctx: Ctx }) {
-  const items = ctx.state.vault!.queue.filter((item) => item.kind === "change");
+  const vault = ctx.state.vault!;
+  const items = vault.queue.filter((item) => item.kind === "change");
   if (!items.length) return null;
   return (
     <section class="pending">
-      <h2>Also waiting</h2>
+      <h2>{vault.queue.length > items.length ? "Also waiting" : "Waiting"}</h2>
       <ul>
         {items.map((item) => (
-          <li key={item.id}>{item.label}: not before ledger {ledger(item.executableAtLedger)}</li>
+          <li key={item.id}>
+            <span>{itemLabel(item.label)}</span>
+            <span class="when">in {about(Math.max(0, item.executableAtLedger - vault.latestLedger), vault.secondsPerLedger)}</span>
+          </li>
         ))}
       </ul>
     </section>

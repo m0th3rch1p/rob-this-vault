@@ -80,13 +80,19 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
       case "drain-now":
         return no(134, "ExceedsInstantCap");
       case "approve-allowance":
-      case "swap-guardians":
         return no(135, "OwnerExternalCallBlocked");
+      case "swap-guardians":
       case "raise-limit":
       case "queue-drain": {
         if (frozen) return no(107, "Frozen");
-        const transfer = action === "queue-drain";
-        vault.queue = [...vault.queue, { id: vault.queue.length + 1, kind: transfer ? "transfer" : "change", label: transfer ? "Send $85.00 to the thief" : "Raise the daily limit to $100.00", usdCents: transfer ? 8500 : 10_000, executableAtLedger: now() + vault.transferDelayLedgers }];
+        if (vault.queue.length >= 5) return no(136, "QueueFull");
+        const item = {
+          "swap-guardians": { kind: "change" as const, label: "Replace the guardians", usdCents: null },
+          "raise-limit": { kind: "change" as const, label: "Raise the daily limit to $100.00", usdCents: 10_000 },
+          "queue-drain": { kind: "transfer" as const, label: "Send $85.00 to the thief", usdCents: 8500 },
+        }[action];
+        const id = Math.max(0, ...vault.queue.map((q) => q.id)) + 1;
+        vault.queue = [...vault.queue, { id, ...item, executableAtLedger: now() + vault.transferDelayLedgers }];
         return ok();
       }
       case "collect-drain": {
