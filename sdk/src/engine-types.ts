@@ -1,0 +1,61 @@
+/** The only interface between the web app and the SDK. Frozen: see docs/SPEC.md. */
+export type OwnerKind = "passkey" | "browser-key";
+export type Actor = "owner" | "thief" | "victim" | "anyone";
+
+export type ActionId =
+  | "buy-coffee" | "drain-now" | "approve-allowance" | "swap-guardians" | "raise-limit" | "queue-drain"
+  | "panic-freeze" | "start-recovery" | "thief-veto" | "thief-spend-frozen" | "finalize-recovery" | "new-owner-spend";
+
+/** `ledger`: a transaction on the public ledger. `simulation`: the network refused before the ledger. */
+export type Proof =
+  | { kind: "ledger"; hash: string; url: string; succeeded: boolean }
+  | { kind: "simulation"; ledger: number };
+
+export type Outcome =
+  | { status: "accepted"; proof: Proof; sponsoredBy: string }
+  /** The contract said no. This is the product working. */
+  | { status: "refused"; code: number; name: string; proof: Proof }
+  /** The app or network failed. Never shown as a refusal. */
+  | { status: "problem"; reason: "cancelled" | "offline" | "rpc" | "faucet" | "timeout" | "not-ready" | "unknown"; detail: string; retryable: boolean };
+
+export interface QueueItem { id: number; kind: "transfer" | "change"; label: string; usdCents: number | null; executableAtLedger: number }
+
+export interface VaultView {
+  address: string; explorerUrl: string; ownerKind: OwnerKind;
+  balanceCents: number; capCents: number; instantRemainingCents: number;
+  freeze: "none" | "recovery" | "panic";
+  queue: QueueItem[];
+  recovery: { executableAtLedger: number } | null;
+  /** True once the thief's key is permanently revoked. */
+  originalOwnerRevoked: boolean;
+  productionDelays: boolean; transferDelayLedgers: number; recoveryDelayLedgers: number;
+  latestLedger: number; secondsPerLedger: number;
+}
+
+export type SetupStep = "make-keys" | "fund-fees" | "deploy" | "verify-config" | "add-dollars";
+export interface Attempt { id: string; action: ActionId; actor: Actor; at: number; outcome: Outcome }
+
+export interface EngineState {
+  phase: "empty" | "creating" | "ready";
+  setup: Array<{ step: SetupStep; status: "waiting" | "active" | "done" | "failed" }>;
+  vault: VaultView | null;
+  /** Shown to the judge once the vault exists: the code on the victim's paper card. */
+  panicCode: string | null;
+  busy: ActionId | null;
+  attempts: Attempt[];
+  connection: "ok" | "slow" | "offline";
+}
+
+export interface RobberyEngine {
+  getState(): EngineState;
+  subscribe(listener: (state: EngineState) => void): () => void;
+  passkeysAvailable(): Promise<boolean>;
+  /** Resumable: a failed step can be retried by calling it again. */
+  create(kind: OwnerKind): Promise<Outcome>;
+  /** `panic-freeze` needs `panicCode`. Every action is a real testnet call. */
+  attempt(action: ActionId, input?: { panicCode?: string }): Promise<Outcome>;
+  refresh(): Promise<void>;
+  /** Forgets this browser's vault and keys. */
+  reset(): Promise<void>;
+}
+/** sdk/src/index.ts exports `createRobberyEngine(options?: { storage?: Storage; fetch?: typeof fetch }): RobberyEngine`. */

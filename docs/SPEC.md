@@ -1,0 +1,103 @@
+# Rob This Vault: frozen build spec (v2 vault, SDK, web app)
+
+One sentence: **a thief has your unlocked phone and can sign; your savings still don't move.**
+Three features only: (1) capped instant spending with a timelock queue, (2) a panic code that freezes and wipes
+the queue, (3) recovery a thief cannot veto. Nothing else ships. Stellar testnet, unaudited, Apache-2.0.
+This file is the contract between agents. Do not change an interface here; report a conflict to the orchestrator.
+
+## 1. Contract: `contracts/smart-vault` (starts as a copy of the v1 vault)
+
+Constructor: `__constructor(owner: Key, verifiers: Verifiers, oracle: OracleConfig, policy: Policy, protection: Protection)`
+
+```
+Policy     { token: Address, instant_daily_cap: i128, transfer_delay_ledgers: u32, recovery_delay_ledgers: u32 }
+Protection { recovery_key: Vec<Key> /*0|1*/, guardians: Vec<Key> /*0|3*/, freeze_keys: Vec<Key> /*0..3*/ }
+FreezeKind  None=0 | RecoveryAuto=1 | Panic=2                (repr u32)
+QueuedTransfer { token, to: Address, amount: i128, executable_at_ledger: u32, expires_at_ledger: u32 }
+Change      SetRecoveryKey(Vec<Key>) | SetGuardians(Vec<Key>) | AddFreezeKey(Key) | RemoveFreezeKey(BytesN<65>)
+            | RaiseDailyCap(i128) | AddSession(SessionGrant) | SetOracle(OracleConfig)
+QueuedChange { change: Change, executable_at_ledger: u32, expires_at_ledger: u32 }
+Queue       { transfers: Map<u32, QueuedTransfer>, changes: Map<u32, QueuedChange> }
+VaultConfig = v1 fields + policy: Policy, freeze_kind: FreezeKind, lockdown_until_ledger: u32, production_delays: bool
+```
+Delays are immutable, each 6..=518_400 ledgers. `production_delays = transfer_delay >= 17_280 && recovery_delay >= 34_560`.
+Cap >= 0. Freeze keys require at least one second factor. All enrolled keys are distinct, well formed and unrevoked.
+
+| Function | Who | Effect |
+|---|---|---|
+| `queue_transfer(token, to, amount) -> u32` | Owner, not frozen | waits transfer_delay; max 5 |
+| `execute_transfer(id)` | anyone, after delay, not frozen, not expired | vault itself calls `token.transfer` |
+| `queue_change(change) -> u32` | Owner, not frozen | validated now and again at execution; max 5 |
+| `execute_change(id)` | anyone, same conditions | applies it |
+| `cancel_queued(id)` | Owner, not frozen | removes either kind |
+| `lower_daily_cap(new)` | Owner, not frozen | instant; must be lower |
+| `revoke_session(rule_id)` | Owner, not frozen | instant |
+| `enroll_protection(Protection)` | Owner, not frozen, ONLY while there are zero second factors | instant; must add at least one factor |
+| `set_frozen(true)` | Owner or freeze key | Panic, always wipes both queues and sessions |
+| `set_frozen(false)` | Owner + any second factor, no recovery pending | None |
+| `remove_freeze_key(key)` | Owner + second factor | instant, frozen or not |
+| `initiate_recovery(initiator, new_owner, possession_proof)` | recovery key, or 2 guardians | wipes queues and sessions; None becomes RecoveryAuto, Panic stays Panic |
+| `veto_recovery()` | Owner alone | see below |
+| `veto_recovery_cosigned(cosigner: BytesN<65>)` | Owner + that second factor, which must not have started the recovery | see below |
+| `finalize_recovery()` | anyone, after recovery_delay | rotates owner, revokes old key for good, None, clears queues, spends, lockdown |
+| views | anyone | `get_config, get_queue, get_sessions, get_rules, get_pending_recovery, is_frozen, is_revoked, instant_remaining() -> i128, recovery_challenge, verifier_of, extend_ttl` |
+
+Removed from v1: direct `add_freeze_key`, `set_recovery_key`, `set_guardians`, `add_session`, `set_oracle`.
+Queue ids come from one increasing counter. Items expire 120_960 ledgers after they become executable.
+
+**Owner allowlist in `__check_auth`** (Owner alone, not frozen). Own-contract calls pass only for the owner functions
+above. External: ONLY `policy.token` + `transfer` + exactly `(vault, to: Address, amount > 0)`, with rolling-24h owner spend
++ amount <= effective cap; recorded per context, so several contexts in one transaction add up. Effective cap is 0 while
+`ledger < lockdown_until`. Everything else (approve, burn, other tokens, other contracts, contract creation) is refused.
+Sessions keep v1 rules. A cosigned rule never widens external calls.
+
+**Veto rules.** An *independent factor* is a second factor that did not start this recovery: for RecoveryKey, any guardian;
+for Guardians(i,j), the recovery key or the third guardian.
+1. Solo veto is refused (#137) when freeze_kind == Panic and an independent factor exists.
+2. Solo veto under RecoveryAuto: unfreeze, and set `lockdown_until = now + transfer_delay` (instant cap 0). Revoke the initiating
+   credential only if another second factor will REMAIN enrolled afterwards. Otherwise keep it and block restarts for
+   `transfer_delay / 2` ledgers: shorter than any queued drain, so a real victim can always start again first.
+   (Vetoed guardians: the whole set is removed and the two initiators revoked, so "remain" then means the recovery key.)
+3. Solo veto under Panic with no independent factor (single-factor vault): credential kept, same wait, vault stays Panic-frozen.
+4. Cosigned veto: revoke the initiating credential, unfreeze, no lockdown. If that leaves no second factor,
+   `enroll_protection` is open again. (Owner + factor could already unfreeze, so this grants no new power and never strands funds.)
+
+Invariants to test: (I1) one owner signature never moves more than the cap in any 24h before the delay; (I2) owner alone can never
+reach a state where the owner alone gains a second factor before the delay; (I3) after any freeze both queues are empty; (I4) no reachable
+state leaves funds permanently stuck while the owner plus one enrolled factor, or a full recovery credential, is held by the honest side;
+(I5) solo action never removes the last second factor before the delay; (I6) a thief with only the owner key can never stop a recovery after a panic freeze
+in a vault with an independent factor.
+
+New errors (v1 codes 100-133 keep their meaning):
+134 ExceedsInstantCap, 135 OwnerExternalCallBlocked, 136 QueueFull, 137 SoloVetoBlocked, 138 QueuedItemNotFound, 139 InvalidPolicy,
+140 CapNotLower, 141 AlreadyProtected, 142 QueuedItemExpired, 143 CosignerNotIndependent. `TimelockNotExpired` (114) is reused for early execution.
+New events: TransferQueued{id,to,amount,executable_at_ledger}, TransferExecuted{id}, ChangeQueued{id,executable_at_ledger}, ChangeExecuted{id},
+QueuedCancelled{id}, QueueWiped{}, DailyCapChanged{cap}, OwnerSpend{to,amount,remaining}.
+
+## 2. Demo parameters
+Demo vault: 100 test USDC, instant cap 15 USDC, transfer_delay **120 ledgers (~10 min)**, recovery_delay **12 ledgers (~60 s)**.
+Transfer delay is long so the judge can panic before the drain matures. Always badged "Demo delays"; the production vault (17_280 / 34_560) is linked.
+Protection from birth: 1 recovery key, 3 guardians, 1 freeze key. No fake timers, no simulated results shown as real.
+
+## 3. Repo layout (this folder becomes the public repo root)
+```
+contracts/{smart-vault,p256-verifier,webauthn-verifier}  Cargo.toml  scripts/{Dockerfile,cargo.sh,verify.sh,testnet.ts,extend.ts}
+sdk/      @maweng/orbit-sdk: XDR, RPC, signing, passkeys, sponsorship, vault client, robbery engine
+web/      single-page app, esbuild, no framework runtime unless justified, static output web/dist
+docs/SPEC.md  THREAT-MODEL.md  DEPLOYMENT.md  README.md  AGENTS.md  demo.sh  .github/workflows/ci.yml  LICENSE (Apache-2.0)
+testnet-deployment.json   machine-readable evidence, written only by scripts/testnet.ts --publish
+```
+Node >= 22.12. Standalone npm workspace: nothing may import from outside `orbit/`. Plain English in all copy. No personal data, secrets, private paths or internal ticket ids.
+
+## 4. UX
+Read `sdk/src/engine-types.ts` for the only interface between web and SDK.
+
+Story: the judge owns the vault, then plays the thief, then the victim. One page, one vault, always one obvious next action.
+- **Opening:** headline "Rob this vault." Sub: "You have the victim's unlocked phone. You can sign anything. Try to take the $100." Primary: *Create the vault with a passkey*. Secondary: *No passkey? Use a browser key*. Working evidence links are visible without creating anything.
+- **Stage:** a balance that never hides, a clear statement of who you are right now (THIEF on the stolen phone / VICTIM on a borrowed laptop), and the vault's state. Role switch is an unmistakable change of the scene, not a tab.
+- **Thief attempts:** buy a $10 coffee (works, and says why that is acceptable), take $85, approve an allowance, swap the guardians, raise the limit, queue the $85. Each gives: what you tried, what the network answered, what it means in plain words, proof link.
+- **Victim:** enter the panic code: freeze lands, the queued theft visibly disappears. Start recovery to a new phone. Back to thief: veto is refused. Live ledger countdown. Finish: the new key owns the remaining $90, the old key is dead. End screen: money stolen ($10 coffee, at most the cap), money saved, every transaction, and "Rob it again".
+- Refusals are the product, so they must feel satisfying, not like app errors. Real app errors (network down, passkey cancelled, faucet slow) look different and always offer a next step.
+- Waiting is explained in place with real progress ("Waiting for ledger 6,461,300, 7 to go"). Never a bare spinner. Never blocks reading.
+- State survives reload (testnet keys in localStorage, stated in the UI). Everything keyboard usable, WCAG 2.2 AA, respects reduced motion, works at 360 px and 1440 px. First view useful in under 2 s.
+- Visual direction: a real point of view, not a dashboard template. Serious and physical (steel, paper, a phone in the wrong hand), restrained colour where the only loud moments are REFUSED and FROZEN. No crypto gradients, no glass cards, no emoji, no fake terminal. System or self-hosted open fonts only.
