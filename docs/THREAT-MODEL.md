@@ -24,10 +24,25 @@ The thief has your unlocked phone and can sign with the owner key. We do not try
 | Recovery waits (`recovery_delay`) | 34,560 ledgers, about 48 hours | 12 ledgers, about 1 minute |
 | Instant cap is zero after a solo veto (lockdown, equals `transfer_delay`) | about 24 hours | about 10 minutes |
 | A vetoed but kept credential cannot restart (`transfer_delay / 2`) | about 12 hours | about 5 minutes |
+| Guardians that are the only factor, after a co-signed veto (`2 * transfer_delay`) | about 48 hours | about 20 minutes |
 
 Alone, the owner key can: pay up to the cap, queue a transfer or a settings change, cancel queued items, lower the cap, revoke a session, freeze the vault, and (sometimes) veto a recovery. It cannot approve an allowance, call any other contract, or move another token.
 
 A panic freeze wipes every queued transfer and change and every session, and blocks all spending.
+
+Every vault with a second factor is deployed with a panic code. Without one, whoever has the phone could veto every recovery.
+
+## Signatures made in advance
+
+A thief with your phone for a few minutes can sign things and submit them later. Each signature can be made valid for weeks.
+
+Every signature covers the vault's **signing epoch**, a random value redrawn each time the vault leaves a freeze. So:
+
+- **You got your phone back: panic, then unfreeze.** Everything signed before is now worthless, including what was signed after the panic.
+- **You did not: recover to a new key.** A thief who still has the phone can read the new epoch and sign again.
+- **If the vault never leaves a freeze, earlier signatures stay good.** An instant payment signed in advance is still limited by the daily cap, and a queued transfer by the delay. A veto signed in advance still works against a later recovery unless you panic first.
+
+The epoch is not a secret. It comes from the network's random generator, so validators could predict it and anyone can read it afterwards. It only has to be unknown to the person holding the phone before you unfreeze.
 
 The demo delays are short so that a judge can watch the whole story. **The order is also different:** in production recovery (48 h) is slower than a queued transfer (24 h); in the demo it is faster. So in production, starting a recovery does not by itself outlast anything. What stops a queued theft at once is that freezing, or starting a recovery, empties the queue.
 
@@ -40,7 +55,7 @@ The demo delays are short so that a judge can watch the whole story. **The order
 | `O` | Up to the cap per 24 h. Can queue a larger transfer or a change that runs after `transfer_delay`. Can cancel your queued items, freeze the vault, and veto a recovery started without a panic freeze first. That veto can cost you one credential (the recovery key, or the whole guardian set), never the last one. | Panic freeze **first**, then recover: the attacker gets the cap for each day before the freeze and nothing more. **If nobody notices for one `transfer_delay` (24 h), the queued theft executes and the attacker wins.** |
 | `R` | Can start a recovery to a key of their own. This empties your queue and freezes the vault. | With your phone: veto it. `R` is revoked because the guardians remain, and your instant cap is zero for one `transfer_delay`. **Without your phone, or if you miss the `recovery_delay` window, the attacker takes the whole vault.** |
 | One `G` | Nothing on its own. | Replace the guardians (a queued change). |
-| `F` | Can freeze the vault, which also empties the queue and sessions. Cannot move money. | Unfreeze with the owner key and a second factor, then remove `F`. A nuisance. |
+| `F` | Can freeze the vault, which also empties the queue and sessions. Cannot move money. | With the owner key and a second factor, remove `F` (instant) and unfreeze, then queue a new code. Until the new one is in place (`transfer_delay`), whoever has the owner key can stop a recovery. A nuisance. |
 | `S` | Up to that session's daily cap, to its listed destinations, until it expires, is revoked, or the vault is frozen. These payments do not count against the owner's cap. | Revoke or freeze. |
 
 ## Two credentials compromised
@@ -52,11 +67,13 @@ The demo delays are short so that a judge can watch the whole story. **The order
 | `O` + `F` | The same as `O` alone. `F` is not a second factor, and you know the code too. |
 | `R` + `F` | The attacker freezes the vault and starts a recovery. Because the freeze is a panic and the guardians are independent of `R`, **your solo veto is refused.** You need your phone and one guardian to co-sign the veto within `recovery_delay` (48 h). If you cannot, the attacker takes the vault. The rule that stops a thief cuts both ways. |
 | `G` + `F` | A freeze you can undo. Same as `F`. |
-| `G` + `G` (guardian collusion), you have your phone | They start a recovery. If the vault is not panic-frozen, your solo veto cancels it, removes all three guardians and leaves `R`. If it is panic-frozen, you need the owner key with `R` or the third guardian. |
+| `G` + `G` (guardian collusion), you have your phone | They start a recovery. If the vault is not panic-frozen, your solo veto cancels it, removes all three guardians and leaves `R`. If it is panic-frozen, you need the owner key with `R` or the third guardian. In a vault with guardians only, co-sign with the third guardian: the guardians stay but cannot start again for `2 * transfer_delay`, so **queue replacement guardians at once** and execute them after `transfer_delay`. |
 | `G` + `G`, you do not have your phone | **They take the vault after `recovery_delay`.** Holding the recovery key does not help: it cannot veto, and a second recovery cannot start while one is pending. The only defence is to have started your own recovery first. |
 | `R` + `G` | As `R`; the attacker also removes one of your possible co-signers. |
 
 ## Vaults with only one second factor
+
+The **single-factor stalemate** is the one case where the honest side can be kept from the money for as long as the other side keeps acting. If the only second factor is a recovery key, a thief with the owner key can veto every recovery it starts, even after a panic. The money does not move; it also does not come back until the owner key and the recovery key are in the same hands.
 
 If the only second factor is a recovery key and it is stolen:
 
@@ -67,7 +84,7 @@ If the only second factor is a recovery key and it is stolen:
 
 Use at least two independent factors.
 
-A vault deployed with no second factor at all has only the cap and the delay. Whoever holds the owner key can enrol factors at once (`enroll_protection` is open only while there are none), so enrol at creation, as the demo does.
+**A vault deployed with no second factor at all is not protected against your phone's thief.** It has only the cap and the delay. It cannot be panic-frozen, and whoever holds the owner key can enrol their own factors at once (`enroll_protection` is open only while there are none), then freeze you out and recover the vault to their own key. Enrol at creation, as the demo does.
 
 ## STRIDE
 
@@ -78,6 +95,7 @@ A vault deployed with no second factor at all has only the cap and the delay. Wh
 | **Repudiation** | "I never queued that" | Every queue, execution, freeze, veto and owner spend emits an event | Events do not say which person held the phone. |
 | **Information disclosure** | Reading balances and keys | No personal data on-chain | Balances, keys, queued transfers and timings are public. |
 | **Denial of service** | Freeze spam, recovery spam, filling the queue (5 transfers, 5 changes) | Freeze is reversible with a second factor; vetoes revoke or delay the credential | See single-factor vaults above. A thief with the phone can freeze it or fill the queue. |
+| **Replay of old signatures** | Entries signed during a short theft, sent later | The signing epoch (above) | Signatures made while the vault never left a freeze stay valid until they expire. |
 | **Elevation of privilege** | The owner key alone gains a second factor or a wider rule | Adding factors, keys or sessions, raising the cap and changing the oracle all wait `transfer_delay`; external calls are limited to one token's `transfer` | After the delay, an unnoticed thief can do all of these. |
 
 ## Outside the contract

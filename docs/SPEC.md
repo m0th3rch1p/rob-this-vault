@@ -21,7 +21,8 @@ Queue       { transfers: Map<u32, QueuedTransfer>, changes: Map<u32, QueuedChang
 VaultConfig = v1 fields + policy: Policy, freeze_kind: FreezeKind, lockdown_until_ledger: u32, production_delays: bool
 ```
 Delays are immutable, each 6..=518_400 ledgers. `production_delays = transfer_delay >= 17_280 && recovery_delay >= 34_560`.
-Cap >= 0. Freeze keys require at least one second factor. All enrolled keys are distinct, well formed and unrevoked.
+Cap >= 0. Freeze keys require at least one second factor, and a second factor requires at least one freeze key at
+enrolment (without a panic the owner key alone can stop every recovery). All enrolled keys are distinct, well formed and unrevoked.
 
 | Function | Who | Effect |
 |---|---|---|
@@ -32,18 +33,27 @@ Cap >= 0. Freeze keys require at least one second factor. All enrolled keys are 
 | `cancel_queued(id)` | Owner, not frozen | removes either kind |
 | `lower_daily_cap(new)` | Owner, not frozen | instant; must be lower |
 | `revoke_session(rule_id)` | Owner, not frozen | instant |
-| `enroll_protection(Protection)` | Owner, not frozen, ONLY while there are zero second factors | instant; must add at least one factor |
+| `enroll_protection(Protection)` | Owner, not frozen, ONLY while there are zero second factors | instant; must add at least one factor and, with it, a freeze key |
 | `set_frozen(true)` | Owner or freeze key | Panic, always wipes both queues and sessions |
 | `set_frozen(false)` | Owner + any second factor, no recovery pending | None |
-| `remove_freeze_key(key)` | Owner + second factor | instant, frozen or not |
+| `remove_freeze_key(key)` | Owner + second factor | instant, frozen or not; may remove the last one (the way out of a stolen code; add a new one right after) |
 | `initiate_recovery(initiator, new_owner, possession_proof)` | recovery key, or 2 guardians | wipes queues and sessions; None becomes RecoveryAuto, Panic stays Panic |
 | `veto_recovery()` | Owner alone | see below |
 | `veto_recovery_cosigned(cosigner: BytesN<65>)` | Owner + that second factor, which must not have started the recovery | see below |
 | `finalize_recovery()` | anyone, after recovery_delay | rotates owner, revokes old key for good, None, clears queues, spends, lockdown |
-| views | anyone | `get_config, get_queue, get_sessions, get_rules, get_pending_recovery, is_frozen, is_revoked, instant_remaining() -> i128, recovery_challenge, verifier_of, extend_ttl` |
+| views | anyone | `get_config, get_queue, get_sessions, get_rules, get_pending_recovery, is_frozen, is_revoked, instant_remaining() -> i128, recovery_challenge, verifier_of, get_auth_epoch() -> BytesN<32>, extend_ttl` |
 
 Removed from v1: direct `add_freeze_key`, `set_recovery_key`, `set_guardians`, `add_session`, `set_oracle`.
 Queue ids come from one increasing counter. Items expire 120_960 ledgers after they become executable.
+The queue cannot add the first second factor to a vault with no freeze key, and cannot remove the last freeze key while
+a second factor is enrolled. Both are checked when queued and again when executed.
+
+**Signing epoch.** The instance holds 32 random bytes, drawn in the constructor and redrawn every time the vault leaves a
+freeze (unfreezing a frozen vault, a veto that unfreezes, finalize). `__check_auth` hands OpenZeppelin
+`sha256(epoch || signature_payload)` (64 bytes, in that order) for every role and session, so signers build the
+`AuthDigestPreimage` over that value and read `get_auth_epoch` before each signature. Every signature made before the
+last freeze was left is void. The entry that performs the unfreeze is checked before the redraw, so it succeeds.
+`recovery_challenge` is not bound to the epoch.
 
 **Owner allowlist in `__check_auth`** (Owner alone, not frozen). Own-contract calls pass only for the owner functions
 above. External: ONLY `policy.token` + `transfer` + exactly `(vault, to: Address, amount > 0)`, with rolling-24h owner spend
@@ -59,19 +69,23 @@ for Guardians(i,j), the recovery key or the third guardian.
    `transfer_delay / 2` ledgers: shorter than any queued drain, so a real victim can always start again first.
    (Vetoed guardians: the whole set is removed and the two initiators revoked, so "remain" then means the recovery key.)
 3. Solo veto under Panic with no independent factor (single-factor vault): credential kept, same wait, vault stays Panic-frozen.
-4. Cosigned veto: revoke the initiating credential, unfreeze, no lockdown. If that leaves no second factor,
-   `enroll_protection` is open again. (Owner + factor could already unfreeze, so this grants no new power and never strands funds.)
+4. Cosigned veto: revoke the initiating credential, unfreeze, no lockdown. If revoking would leave no second factor
+   (guardians only, co-signed by the third), keep the guardians and block restarts for `2 * transfer_delay`: time to
+   queue and execute replacement guardians before those two can start again and wipe the queue. The
+   `RecoveryVetoed` event then says `credential_revoked: false`. Only a new recovery key or new guardians end a wait early.
 
 Invariants to test: (I1) one owner signature never moves more than the cap in any 24h before the delay; (I2) owner alone can never
 reach a state where the owner alone gains a second factor before the delay; (I3) after any freeze both queues are empty; (I4) no reachable
-state leaves funds permanently stuck while the owner plus one enrolled factor, or a full recovery credential, is held by the honest side;
+state leaves funds permanently stuck while the owner plus one enrolled factor, or a full recovery credential, is held by the honest side
+(one exception, the single-factor stalemate: a vault whose only factor is a recovery key, against a thief who keeps vetoing
+under rule 3; the money does not move either way until the owner key and that factor are in the same hands);
 (I5) solo action never removes the last second factor before the delay; (I6) a thief with only the owner key can never stop a recovery after a panic freeze
 in a vault with an independent factor.
 
 New errors (v1 codes 100-133 keep their meaning):
 134 ExceedsInstantCap, 135 OwnerExternalCallBlocked, 136 QueueFull, 137 SoloVetoBlocked, 138 QueuedItemNotFound, 139 InvalidPolicy,
-140 CapNotLower, 141 AlreadyProtected, 142 QueuedItemExpired, 143 CosignerNotIndependent. `TimelockNotExpired` (114) is reused for early execution.
-New events: TransferQueued{id,to,amount,executable_at_ledger}, TransferExecuted{id}, ChangeQueued{id,executable_at_ledger}, ChangeExecuted{id},
+140 CapNotLower, 141 AlreadyProtected, 142 QueuedItemExpired, 143 CosignerNotIndependent, 144 FreezeKeyRequired. `TimelockNotExpired` (114) is reused for early execution.
+New events: TransferQueued{id,token,to,amount,executable_at_ledger}, TransferExecuted{id}, ChangeQueued{id,executable_at_ledger}, ChangeExecuted{id},
 QueuedCancelled{id}, QueueWiped{}, DailyCapChanged{cap}, OwnerSpend{to,amount,remaining}.
 
 ## 2. Demo parameters
