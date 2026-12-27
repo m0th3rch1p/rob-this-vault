@@ -22,7 +22,7 @@ const call: SignedCall = {
 
 /** A diagnostic event whose data is a contract error. */
 function errorEvent(code: number): string {
-  const w = new XdrWriter().u32(0).u32(0).u32(0).u32(2).u32(0).u32(0);
+  const w = new XdrWriter().u32(0).u32(0).u32(0).u32(2).u32(0).u32(1);
   writeScVal(w, sc.symbol("error"));
   w.u32(2).u32(0).u32(code);
   return toBase64(w.bytes());
