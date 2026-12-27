@@ -431,6 +431,8 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     if (generation !== mine) return outcome;
     const at = deps.now();
     patch({ attempts: [...store.get()!.attempts, { id: `${at}-${hex(4)}`, action, actor: ACTORS[action], at, outcome }].slice(-MAX_ATTEMPTS) });
+    // The answer is known now; re-reading the vault takes seconds more and must not hide it.
+    emit();
     if (outcome.status === "problem" && outcome.reason === "offline") connection = "offline";
     else {
       // A refresh already under way may have read the vault from before this action.

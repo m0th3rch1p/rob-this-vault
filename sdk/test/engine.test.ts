@@ -181,3 +181,14 @@ test("losing the network is shown as offline, not as a refusal", async () => {
   await engine.refresh();
   assert.equal(engine.getState().connection, "offline");
 });
+
+test("the answer is published before the vault is re-read", async () => {
+  const { engine } = harness();
+  await engine.create("browser-key");
+  const seen: Array<string | null> = [];
+  engine.subscribe((s) => s.attempts.length === 1 && seen.push(s.busy))();
+  const unsubscribe = engine.subscribe((s) => s.attempts.length === 1 && seen.push(s.busy));
+  await engine.attempt("buy-coffee");
+  unsubscribe();
+  assert.equal(seen[0], "buy-coffee", "listeners see the outcome while the action is still finishing");
+});
