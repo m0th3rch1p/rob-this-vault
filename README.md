@@ -46,8 +46,14 @@ Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute
 Filled from `testnet-deployment.json` by `scripts/render-evidence.mjs`; nothing here is typed by hand. Full run in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 <!-- BEGIN:evidence-contracts -->
-<!-- FILL:evidence-contracts -->
-No testnet run is recorded in this copy yet.
+| Contract | Id or wasm hash | Transaction |
+|---|---|---|
+| smart vault code | `dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b` | - |
+| passkey verifier | [`CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW`](https://stellar.expert/explorer/testnet/contract/CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW) | - |
+| P-256 verifier | [`CCLQARE4JWWELWUDPVFEVL6GCFUX53MA7CQ6RPDMDVGNORW3YUY4PVDN`](https://stellar.expert/explorer/testnet/contract/CCLQARE4JWWELWUDPVFEVL6GCFUX53MA7CQ6RPDMDVGNORW3YUY4PVDN) | - |
+| test dollar (USDC) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | - |
+| vault: demo | [`CAODXFXBC5KT2HVWYC3WF5756USDZ6UHKB6WEZXPV36QLHFL6FQIMRSZ`](https://stellar.expert/explorer/testnet/contract/CAODXFXBC5KT2HVWYC3WF5756USDZ6UHKB6WEZXPV36QLHFL6FQIMRSZ) | - |
+| vault: production | [`CBZKL4E53VLZF3NJTDVPXQACU57DJ4RJP2MC4Q67X6XOUTJ2Y3B2AUSU`](https://stellar.expert/explorer/testnet/contract/CBZKL4E53VLZF3NJTDVPXQACU57DJ4RJP2MC4Q67X6XOUTJ2Y3B2AUSU) | - |
 <!-- END:evidence-contracts -->
 
 ## How it fits together
