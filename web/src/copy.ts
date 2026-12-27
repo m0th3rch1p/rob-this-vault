@@ -97,7 +97,7 @@ export function verdict(attempt: Attempt, vault: VaultView): Verdict | null {
 
 export function problemText(outcome: Extract<Outcome, { status: "problem" }>): string {
   const text: Record<typeof outcome.reason, string> = {
-    cancelled: "The passkey prompt was closed. Nothing was sent.",
+    cancelled: "The passkey prompt was closed or ran out of time. Nothing was sent.",
     offline: "You are offline. Reconnect, then try again.",
     rpc: "The test network did not answer.",
     faucet: "The test-money tap is busy. Give it a few seconds.",

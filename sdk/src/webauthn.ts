@@ -109,7 +109,7 @@ const buffer = (b: Uint8Array): ArrayBuffer => new Uint8Array(b).buffer;
 
 function rethrow(e: unknown): never {
   const name = e instanceof Error ? e.name : "";
-  if (name === "NotAllowedError" || name === "AbortError") throw new PasskeyCancelled("The passkey request was cancelled.");
+  if (name === "NotAllowedError" || name === "AbortError") throw new PasskeyCancelled("The passkey request was cancelled or ran out of time.");
   throw e;
 }
 
@@ -142,7 +142,7 @@ export function browserPasskeys(
             pubKeyCredParams: [{ type: "public-key", alg: -7 }],
             authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
             attestation: "none",
-            timeout: 120_000,
+            timeout: 300_000,
           },
         }) as PublicKeyCredential | null;
       } catch (e) {
@@ -169,13 +169,13 @@ export function browserPasskeys(
                 challenge: buffer(digest),
                 allowCredentials: [{ type: "public-key", id: buffer(passkey.credentialId) }],
                 userVerification: "required",
-                timeout: 120_000,
+                timeout: 300_000,
               },
             }) as PublicKeyCredential | null;
           } catch (e) {
             rethrow(e);
           }
-          if (!credential) throw new PasskeyCancelled("The passkey request was cancelled.");
+          if (!credential) throw new PasskeyCancelled("The passkey request was cancelled or ran out of time.");
           const r = credential.response as AuthenticatorAssertionResponse;
           return webAuthnSigData({
             authenticatorData: new Uint8Array(r.authenticatorData),

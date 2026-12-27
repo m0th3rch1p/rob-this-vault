@@ -190,7 +190,7 @@ describe("failure states", () => {
     await page.goto(app.url + FAST + "&fail=passkey");
     await button("Create the vault with a passkey").click();
     await page.getByRole("heading", { name: "Setup did not finish" }).waitFor();
-    await page.getByText("The passkey prompt was closed.").first().waitFor();
+    await page.getByText("The passkey prompt was closed or ran out of time.").first().waitFor();
     await clean("cancelled");
     await button("Use a browser key instead").click();
     await heading("Your vault is ready");
