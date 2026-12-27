@@ -4,6 +4,7 @@
   "private": true,
   "description": "A thief has your unlocked phone and can sign; your savings still don't move. Stellar testnet, unaudited.",
   "license": "Apache-2.0",
+  "repository": "https://github.com/m0th3rch1p/rob-this-vault",
   "type": "module",
   "engines": {
     "node": ">=22.12"

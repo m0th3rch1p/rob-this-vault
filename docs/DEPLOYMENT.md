@@ -99,7 +99,7 @@ npm run build          # static files in web/dist
 
 Any static host works. `web/dist/_headers` holds the Content-Security-Policy and related headers in the format Cloudflare and Netlify read; `web/wrangler.jsonc` configures Cloudflare static assets. Other hosts need the same headers set by hand. Passkeys need HTTPS, or `localhost`.
 
-Live URL: <!-- FILL:live-url -->not yet published
+Live URL: <https://maweng-orbit.binasta.workers.dev>
 
 ## Demo and production delays
 

@@ -2,7 +2,7 @@
 
 **A thief has your unlocked phone and can sign. Your savings still don't move.**
 
-Live demo: <!-- FILL:live-url -->not yet published
+Live demo: <https://maweng-orbit.binasta.workers.dev>
 
 A Soroban smart account on Stellar **testnet** with a web game around it: you create a vault, play the thief who holds the phone, then play the victim. **Unaudited. Do not put real money in it.**
 
@@ -14,6 +14,12 @@ A Soroban smart account on Stellar **testnet** with a web game around it: you cr
 
 Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connection. No accounts, no secrets, no XLM of your own. Other modes: `./demo.sh testnet` (the same story in a terminal), `./demo.sh contracts` (contract checks, needs Docker), `./demo.sh --smoke`.
 
+| You are the thief | The panic code | The end |
+|---|---|---|
+| ![The thief tries to take $85 and the vault refuses](docs/images/refused.png) | ![The vault is frozen and the queued theft is wiped](docs/images/frozen.png) | ![The thief got $10, the owner kept $90](docs/images/ending.png) |
+
+Screens from a real run on testnet.
+
 ## Three mechanisms
 
 1. **Capped spending with a delay.** The phone alone can pay up to a daily cap. Anything bigger, and any change that would weaken the vault, is queued and waits about 24 hours.
@@ -22,18 +28,18 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 
 | The thief tries | What stops it | Proof |
 |---|---|---|
-| Buy a $10 coffee | Nothing. It is under the $15 daily cap, and that is the most an instant payment can cost | ledger transaction |
-| Send $85 at once | #134 ExceedsInstantCap | refusal |
-| Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | refusal |
-| Swap the guardians or raise the limit | Nothing changes yet: the vault has no instant function for it, so the thief can only queue a change that waits | queue transaction |
-| Queue the $85 | The panic code empties the queue | queue and freeze transactions |
-| Queue the $85 and nobody reacts | Nothing. After the delay the thief collects it, and the demo lets you watch that happen | ledger transaction |
-| Veto the victim's recovery after the panic | #137 SoloVetoBlocked | refusal |
-| Spend from the frozen vault | #107 Frozen | refusal |
-| Sign payments now and send them after the victim unfreezes | Every signature covers a random value that changes at each freeze and unfreeze, so the old ones no longer verify | refusal |
-| Keep using the old phone after recovery | The old key is revoked for good | refusal |
+| Buy a $10 coffee | Nothing. It is under the $15 daily cap, and that is the most an instant payment can cost | paid <!-- TX:Thief buys a $10 coffee -->[07309c67](https://stellar.expert/explorer/testnet/tx/07309c679b86d5c7132c79fbca7a5dbc345952ebf39696c0e1ffb480b62470aa)<!-- /TX --> |
+| Send $85 at once | #134 ExceedsInstantCap | failed <!-- TX:Thief takes $85 -->[26a1dfb8](https://stellar.expert/explorer/testnet/tx/26a1dfb85879a65540d347807f4957c386c5479af771733e1b89050b74d839a8)<!-- /TX --> |
+| Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | failed <!-- TX:Thief approves an allowance -->[6176a687](https://stellar.expert/explorer/testnet/tx/6176a6874fa044b4f108a7918d171e5ffd708d45fa19b0e408a88fa4d96c3e38)<!-- /TX --> |
+| Swap the guardians or raise the limit | Nothing changes yet: the vault has no instant function for it, so the thief can only queue a change that waits | queued <!-- TX:Thief queues new guardians -->[316fb302](https://stellar.expert/explorer/testnet/tx/316fb3020e0beeefcbd674ea9cc112e7dfd98317feefedd0e41e8f6ebb78a65a)<!-- /TX -->, <!-- TX:Thief queues a higher limit -->[8861a4c3](https://stellar.expert/explorer/testnet/tx/8861a4c3bc5ba5654042561b7dde1127fe934697226a66c56323dacd65fe42e4)<!-- /TX --> |
+| Queue the $85 | The panic code empties the queue | queued <!-- TX:Thief queues the $85 -->[3a6c5128](https://stellar.expert/explorer/testnet/tx/3a6c5128153ae38334f57d1dc686dca516df21c0ce2fd2346b1b2e30103108ac)<!-- /TX -->, wiped <!-- TX:Victim enters the panic code -->[aa322c87](https://stellar.expert/explorer/testnet/tx/aa322c87e4fb62163341ecbf3b54b7ee199a33f179413338c870fd537d303af0)<!-- /TX --> |
+| Queue the $85 and nobody reacts | Nothing. After the delay the thief collects it, and the demo lets you watch that happen | paid <!-- TX:After the delay the thief collects: this round is lost -->[b46f27a3](https://stellar.expert/explorer/testnet/tx/b46f27a3c412a56e02eddd6d822a42b28f154d94c4533b100f7f8c88ce5d71ee)<!-- /TX --> |
+| Veto the victim's recovery after the panic | #137 SoloVetoBlocked | failed <!-- TX:Thief tries to veto the recovery -->[78fc53d7](https://stellar.expert/explorer/testnet/tx/78fc53d73f7b0bc5e1d0e20bd9afc8d72f176dfa15a3688917f016c6c569d35a)<!-- /TX --> |
+| Spend from the frozen vault | #107 Frozen | failed <!-- TX:Thief spends while frozen -->[bf30a30b](https://stellar.expert/explorer/testnet/tx/bf30a30b74b336b03902f1e25c481a0a48b824ad5b10bf1bf9afc03ec458258d)<!-- /TX --> |
+| Sign payments now and send them after the victim unfreezes | Every signature covers a random value that changes at each freeze and unfreeze, so the old ones no longer verify | refused in simulation; a fresh signature works <!-- TX:A fresh signature for the same transfer works -->[4c789b6e](https://stellar.expert/explorer/testnet/tx/4c789b6e809099f33cd5c5fe992a5eec3f3af0bb2e289cf6357896b43893b364)<!-- /TX --> |
+| Keep using the old phone after recovery | The old key is revoked for good | recovered <!-- TX:Recovery finishes -->[60a379fb](https://stellar.expert/explorer/testnet/tx/60a379fb8d693fcbf1828d30f981b634191d922535d914e0e4476b0b83e3c6b5)<!-- /TX -->; the old key is then refused in simulation |
 
-"Refusal" means the contract rejected the call. Where the app can, it also submits the refused call so that it shows as a failed transaction; otherwise the proof is the network's simulation, which has no hash. The evidence table says which. Run `./demo.sh testnet` to reproduce the story.
+"Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 46 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults.
 
 In the demo, one browser holds every key and you act each person in turn. In real use the recovery key, the guardians and the panic code would be in other hands.
 
@@ -75,6 +81,9 @@ The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin
 
 People who keep savings in dollars on a phone, in places where a phone can be snatched while it is unlocked. Once the thief holds an unlocked phone, a wallet that trusts one signature has nothing left to check.
 
+- **The problem is real.** In Nairobi, people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations, and stolen phones are first used to take online loans and withdraw mobile money ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)). That report is about mobile money, not crypto wallets; dollars in a self-custody wallet add one more thing to take, with no bank to call.
+- **The idea is already accepted elsewhere.** Apple's [Stolen Device Protection](https://support.apple.com/120340) makes some security changes on an iPhone wait an hour. This vault applies a delay to the money itself, and the contract enforces it whatever the phone does.
+
 ## Compared with other work
 
 - [Mora](https://github.com/Jfash-cmd/mora), also a Full Orbit entry, holds a payment for a short window in which the sender can undo it. As we read it, it is aimed at mistakes and lookalike addresses; the undo belongs to the sender, so it is not a defence against someone who is using the sender's phone.
@@ -88,6 +97,8 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 | `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](Cargo.toml), all three contracts |
 | OpenZeppelin `stellar-accounts` 0.8.0 (October 2026) | [contracts/smart-vault](contracts/smart-vault) |
 | `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](scripts/Dockerfile) |
+
+**Why not `soroban-sdk` 30?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.
 
 Signature verification uses secp256r1, which is older than 2026. What is new here is the set of rules, not a new protocol primitive.
 

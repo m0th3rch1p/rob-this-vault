@@ -81,6 +81,7 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
       setNotice(null);
       followUp.current = false;
       scrollTo(0, 0);
+      getSelection()?.removeAllRanges();
       document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
     }
     lastScene.current = scene;
@@ -92,6 +93,8 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
     const slip = document.getElementById("slip");
     if (!slip) return;
     followUp.current = false;
+    // A double click on the button would otherwise leave the whole result highlighted.
+    getSelection()?.removeAllRanges();
     // On a phone the result and its next step take over the top of the screen.
     if (narrow()) scrollTo(0, 0);
     else slip.scrollIntoView({ block: "nearest" });

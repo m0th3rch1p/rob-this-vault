@@ -6,6 +6,9 @@
  *   node scripts/render-evidence.mjs           rewrite the tables
  *   node scripts/render-evidence.mjs --check   exit 1 if a table is out of date
  *
+ * A single link inside a sentence or table cell is written as
+ * `<!-- TX:step name -->...<!-- /TX -->`; the step must be in the recorded run and have a transaction.
+ *
  * testnet-deployment.json is written only by scripts/testnet.ts --publish:
  *
  *   {
@@ -75,7 +78,12 @@ export function render(text, data) {
     const body = data ? renderers[section](data) : missing(section);
     out = out.replace(pattern, (_, begin, end) => `${begin}${body}\n${end}`);
   }
-  return out;
+  if (!data) return out;
+  return out.replace(/(<!-- TX:(.+?) -->).*?(<!-- \/TX -->)/g, (_, begin, name, end) => {
+    const step = (data.steps ?? []).find((s) => s.step === name && s.ok && s.tx);
+    if (!step) throw new Error(`No recorded transaction for "${name}"`);
+    return `${begin}${txLink(step.tx)}${end}`;
+  });
 }
 
 export function run(root, { check = false } = {}) {
