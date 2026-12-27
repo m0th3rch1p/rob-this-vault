@@ -47,7 +47,6 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
     const stop = engine.subscribe(setState);
     setState(engine.getState());
     void engine.passkeysAvailable().then(setPasskeys, () => setPasskeys(false));
-    void engine.refresh().catch(() => {});
     const net = () => setOnline(navigator.onLine);
     addEventListener("online", net);
     addEventListener("offline", net);
@@ -67,16 +66,6 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
   }, [address, saved.address, stale, remember]);
 
   const scene = sceneFor(state, memory);
-
-  // Countdowns move only when a real ledger arrives, so ask while something is pending.
-  const waiting = !!state.vault && !state.vault.originalOwnerRevoked && (state.vault.queue.length > 0 || !!state.vault.recovery);
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setInterval(() => {
-      if (!inflight.current && document.visibilityState === "visible") void engine.refresh().catch(() => {});
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [waiting, engine]);
 
   const lastScene = useRef<Scene | null>(null);
   useEffect(() => {
@@ -123,13 +112,15 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
       const done = action === "finalize-recovery" && after.vault?.originalOwnerRevoked;
       const badCode =
         action === "panic-freeze" &&
-        (outcome.status === "refused" || (outcome.status === "problem" && (outcome.reason === "unknown" || outcome.reason === "not-ready")));
+        (outcome.status === "refused" || (outcome.status === "problem" && (outcome.reason === "not-ready" || /panic code/i.test(outcome.detail))));
       if (done && outcome.status !== "accepted") {
         setSaid("Recovery was already finished. The new phone owns the vault.");
       } else if (badCode) {
-        const text = "That code did not freeze the vault. Check it against the card.";
+        // The engine explains a mistyped or foreign code in its own words.
+        const why = outcome.status === "problem" && /panic code/i.test(outcome.detail) ? outcome.detail : "";
+        const text = `${why} That code did not freeze the vault. Check it against the card.`.trim();
         setSaid(text);
-        setNotice({ title: "Not frozen", text, detail: outcome.status === "problem" ? outcome.detail : `${outcome.status === "refused" ? outcome.name : ""}`, retry: null });
+        setNotice({ title: "Not frozen", text, detail: why || (outcome.status === "problem" ? outcome.detail : outcome.status === "refused" ? outcome.name : ""), retry: null });
       } else if (outcome.status === "problem") {
         const text = problemText(outcome);
         setSaid(`App problem, not a refusal. ${text}`);

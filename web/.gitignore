@@ -2,3 +2,4 @@ dist/
 dist-scripted/
 .shots/
 .meta*.json
+.meta-build-*/

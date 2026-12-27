@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ActionId, SetupStep } from "@maweng/orbit-sdk";
 import { CHOICES, RULES, SETUP, about, ledger, money, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
-import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, Record, Slip, latest, type Ctx } from "./parts";
+import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, latest, type Ctx } from "./parts";
 
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
@@ -12,6 +12,11 @@ export function Opening({ ctx }: { ctx: Ctx }) {
       <div class="pitch">
         <H1 class="dare">Rob this vault.</H1>
         <p class="lede">You have the victim’s unlocked phone. You can sign anything. Try to take the $100.</p>
+        <ol class="arc" aria-label="What you will do">
+          <li>Steal as the thief</li>
+          <li>Freeze as the victim</li>
+          <li>Take the vault back</li>
+        </ol>
         <div class="start">
           <Button disabled={!!ctx.busy} onClick={() => void ctx.create(browserOnly ? "browser-key" : "passkey")}>
             {starting ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}
@@ -21,7 +26,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
           ) : (
             <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
           )}
-          <p class="small">Takes under a minute. Test money only.</p>
+          <p class="small">About three minutes. Test money only.</p>
         </div>
         <NoticeBox ctx={ctx}>
           <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
@@ -32,6 +37,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
           <p class="handset-state">Unlocked</p>
           <p class="handset-label">Savings vault</p>
           <p class="handset-amount">$100.00</p>
+          <p class="handset-keys"><span>Send</span><span>Approve</span></p>
           <p class="handset-note">Signing enabled</p>
         </div>
       </div>
@@ -119,6 +125,13 @@ export function Thief({ ctx }: { ctx: Ctx }) {
       </div>
       <div class="desk-top">
         <NoticeBox ctx={ctx} />
+        {!mine && !queued && !ctx.notice && (
+          <section class="tray">
+            <h2>What this vault allows</h2>
+            <p><strong>{money(state.vault!.instantRemainingCents)}</strong> can leave right now. Anything bigger waits {about(state.vault!.transferDelayLedgers, state.vault!.secondsPerLedger)}.</p>
+            <p>Each attempt comes back here, stamped, with its proof.</p>
+          </section>
+        )}
         {mine && (
           <Slip ctx={ctx} attempt={mine}>
             {nextChoice ? (
@@ -183,22 +196,24 @@ export function Victim({ ctx }: { ctx: Ctx }) {
     void ctx.act("panic-freeze", { panicCode: code.trim() });
   };
   return (
-    <div class="stage">
+    <div class="stage compact">
       <div class="head">
         <H1>Stop the theft.</H1>
-        <p class="lede">Type the panic code from your card. It can only freeze. It cannot move money.</p>
+        <p class="lede">Use the panic code on your card. It can only freeze, never move money.</p>
       </div>
       <div class="desk-top">{queued ? <Countdown ctx={ctx} item={queued} /> : <p class="calm">Nothing is waiting yet. You can still freeze.</p>}</div>
       <section class="device laptop" aria-label="The borrowed laptop">
         <p class="device-top">Borrowed laptop</p>
         <form onSubmit={submit} noValidate>
           <label for="panic">Panic code</label>
-          <input
+          <textarea
             id="panic"
+            rows={3}
             value={code}
             autocomplete="off"
             autocapitalize="off"
             spellcheck={false}
+            onKeyDown={(e) => { if (e.key === "Enter") submit(e); }}
             aria-invalid={empty || undefined}
             aria-describedby={empty ? "panic-error" : undefined}
             onInput={(e) => { setCode(e.currentTarget.value); setEmpty(false); }}
@@ -228,19 +243,21 @@ export function Frozen({ ctx }: { ctx: Ctx }) {
       <div class="head">
         <p class="bigstamp">Frozen</p>
         <H1>Nothing can leave.</H1>
-        <p class="lede">Now move the vault to a new phone. Your recovery key starts a new owner. It takes 60 seconds here, 48 hours in a real vault.</p>
+        <p class="lede">Now move the vault to a new phone. It takes 60 seconds here, 48 hours in a real vault.</p>
       </div>
       <div class="desk-top">
-        {wiped.length > 0 && (
-          <section class="slip wiped" aria-label="Wiped by the freeze">
+        {panic && panic.outcome.status !== "problem" && (
+          <section class="slip wiped" id="slip" tabIndex={-1} aria-label="What the freeze did">
+            <h2>{wiped.length ? "Thrown out by the freeze" : "Nothing was waiting. Now nothing can."}</h2>
             <ul>
               {wiped.map((item) => (
                 <li key={item.id}>
-                  <s>{item.usdCents === null ? item.label : `Queued theft of ${money(item.usdCents)}`}</s>
+                  <s>{item.kind === "transfer" && item.usdCents !== null ? `Queued theft of ${money(item.usdCents)}` : item.label}</s>
                   <span class="mark tone-refused">Wiped</span>
                 </li>
               ))}
             </ul>
+            <ProofLine proof={panic.outcome.proof} />
           </section>
         )}
       </div>
@@ -252,7 +269,6 @@ export function Frozen({ ctx }: { ctx: Ctx }) {
         <NoticeBox ctx={ctx} />
       </section>
       <div class="desk">
-        {panic && <Slip ctx={ctx} attempt={panic} />}
         <Record ctx={ctx} />
       </div>
     </div>
@@ -285,11 +301,13 @@ export function Return({ ctx }: { ctx: Ctx }) {
   const last = latest(state);
   const done = (id: ActionId) => state.attempts.some((a) => a.action === id && a.outcome.status !== "problem");
   const suggested: ActionId | null = ready ? null : !done("thief-veto") ? "thief-veto" : !done("thief-spend-frozen") ? "thief-spend-frozen" : null;
+  const asking = (id: ActionId, label: string) => (ctx.busy === id ? "Asking the network…" : label);
   const thiefButton = (id: ActionId, label: string) => (
-    <Button kind={suggested === id ? "primary" : "secondary"} id={id} disabled={!!ctx.busy} onClick={() => void ctx.act(id)}>
-      {ctx.busy === id ? "Asking the network…" : label}
+    <Button kind={suggested === id && !latest(state)?.action.startsWith("thief") ? "primary" : "secondary"} id={id} disabled={!!ctx.busy} onClick={() => void ctx.act(id)}>
+      {asking(id, label)}
     </Button>
   );
+  const slip = last && last.action !== "start-recovery" && last.action !== "panic-freeze" ? last : undefined;
   return (
     <div class="stage">
       <div class="head">
@@ -297,24 +315,32 @@ export function Return({ ctx }: { ctx: Ctx }) {
         <p class="lede">Recovery has started. The phone still has its old key.</p>
       </div>
       <div class="desk-top">
-        <NoticeBox ctx={ctx} />
-        {last && last.action !== "start-recovery" && last.action !== "panic-freeze" && <Slip ctx={ctx} attempt={last} />}
-      </div>
-      <section class="device phone" aria-label="The stolen phone">
-        <p class="device-top">Stolen phone, old key</p>
-        {thiefButton("thief-veto", "Cancel the recovery")}
-        {thiefButton("thief-spend-frozen", "Spend $10")}
-      </section>
-      <div class="desk">
         <section class="countdown recovery" aria-label="Recovery countdown">
           <p class="count-label">{ready ? "The recovery delay is over" : "New phone takes over in"}</p>
           <p class="count-time">{ready ? "Ready" : about(left, vault.secondsPerLedger)}</p>
           <progress max={total} value={Math.max(0, total - left)}>{total - left} of {total} ledgers</progress>
           <p class="count-ledger">{ready ? `Passed ledger ${ledger(at)}.` : `Waiting for ledger ${ledger(at)}, ${ledger(left)} to go.`}</p>
-          <Button kind={suggested ? "secondary" : "primary"} disabled={!ready || !!ctx.busy} onClick={() => void ctx.act("finalize-recovery")}>
+          <Button kind={ready ? "primary" : "secondary"} disabled={!ready || !!ctx.busy} onClick={() => void ctx.act("finalize-recovery")}>
             {ctx.busy === "finalize-recovery" ? "Finishing…" : "Finish recovery"}
           </Button>
         </section>
+        <NoticeBox ctx={ctx} />
+        {slip && (
+          <Slip ctx={ctx} attempt={slip}>
+            {suggested && (
+              <Button next disabled={!!ctx.busy} onClick={() => void ctx.act(suggested)}>
+                {asking(suggested, suggested === "thief-veto" ? "Next: cancel the recovery" : "Next: try to spend $5")}
+              </Button>
+            )}
+          </Slip>
+        )}
+      </div>
+      <section class="device phone" aria-label="The stolen phone">
+        <p class="device-top">Stolen phone, old key</p>
+        {thiefButton("thief-veto", "Cancel the recovery")}
+        {thiefButton("thief-spend-frozen", "Spend $5")}
+      </section>
+      <div class="desk">
         <Record ctx={ctx} />
       </div>
     </div>

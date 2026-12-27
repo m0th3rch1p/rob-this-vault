@@ -75,7 +75,7 @@ export function ProofLine({ proof }: { proof: Proof }) {
   if (proof.kind === "ledger") {
     return (
       <p class="proof">
-        <a href={proof.url} target="_blank" rel="noreferrer">See the transaction</a>{" "}
+        <a href={proof.url} target="_blank" rel="noreferrer">{proof.succeeded ? "See the transaction" : "See the refused transaction"}</a>{" "}
         <span class="hash">{proof.hash.slice(0, 8)}…{proof.hash.slice(-4)}</span>
       </p>
     );

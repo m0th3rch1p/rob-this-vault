@@ -29,7 +29,7 @@ const TITLES: Record<ActionId, string> = {
   "panic-freeze": "Panic freeze",
   "start-recovery": "Start recovery",
   "thief-veto": "Thief cancels recovery",
-  "thief-spend-frozen": "Thief spends $10",
+  "thief-spend-frozen": "Thief spends $5",
   "finalize-recovery": "Finish recovery",
   "new-owner-spend": "New phone pays",
 };
@@ -59,6 +59,8 @@ export function verdict(attempt: Attempt, vault: VaultView): Verdict | null {
   const { action, outcome } = attempt;
   if (outcome.status === "problem") return null;
   if (outcome.status === "refused") {
+    // Someone else got there first: nothing left to finish.
+    if (action === "finalize-recovery" && outcome.code === 113) return { stamp: "Already done", tone: "accepted", sentence: "The recovery had already been finished." };
     const full = outcome.code === 136 ? "Too many things are already waiting in the queue." : undefined;
     return { stamp: "Refused", tone: "refused", sentence: full ?? REFUSED[action] ?? "The vault's rules do not allow this." };
   }

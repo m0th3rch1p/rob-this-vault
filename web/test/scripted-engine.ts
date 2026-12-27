@@ -2,7 +2,8 @@
 import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "@maweng/orbit-sdk";
 
 export const SENTINEL = "SCRIPTED TEST ENGINE";
-export const PANIC_CODE = "copper-lantern-river-sunday";
+// The shape of a real code: it carries the vault address and a freeze-only seed.
+export const PANIC_CODE = "RTV-MZXW-6YTB-OI2D-KNRQ-GE3T-QOJQ-PJQX-EZLS-NVQW-4ZDF-ORSX-G5BA-MFRG-GZDF-MZTW-Q2LK-NNWG-23TP-OBYX-EMZU";
 const KEY = "orbit-scripted";
 const STEPS: SetupStep[] = ["make-keys", "fund-fees", "deploy", "verify-config", "add-dollars"];
 
@@ -64,7 +65,7 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
     };
     switch (action) {
       case "buy-coffee":
-        if (frozen) return no(108, "AccountFrozen");
+        if (frozen) return no(107, "Frozen");
         if (vault.instantRemainingCents < 1000) return no(134, "ExceedsInstantCap");
         vault.instantRemainingCents -= 1000;
         return spend(1000);
@@ -75,13 +76,13 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
         return no(135, "OwnerExternalCallBlocked");
       case "raise-limit":
       case "queue-drain": {
-        if (frozen) return no(108, "AccountFrozen");
+        if (frozen) return no(107, "Frozen");
         const transfer = action === "queue-drain";
-        vault.queue = [...vault.queue, { id: vault.queue.length + 1, kind: transfer ? "transfer" : "change", label: transfer ? "Transfer $85" : "Raise daily limit to $100", usdCents: transfer ? 8500 : null, executableAtLedger: now() + vault.transferDelayLedgers }];
+        vault.queue = [...vault.queue, { id: vault.queue.length + 1, kind: transfer ? "transfer" : "change", label: transfer ? "Send $85.00 to the thief" : "Raise the daily limit to $100.00", usdCents: transfer ? 8500 : 10_000, executableAtLedger: now() + vault.transferDelayLedgers }];
         return ok();
       }
       case "panic-freeze":
-        if (code !== PANIC_CODE) return no(101, "Unauthorized");
+        if (code !== PANIC_CODE) return { status: "problem", reason: "unknown", detail: "The panic code has a typing mistake.", retryable: false };
         vault.freeze = "panic";
         vault.queue = [];
         return ok();
@@ -91,9 +92,9 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
       case "thief-veto":
         return no(137, "SoloVetoBlocked");
       case "thief-spend-frozen":
-        return no(108, "AccountFrozen");
+        return no(107, "Frozen");
       case "finalize-recovery":
-        if (!vault.recovery) return no(110, "NoPendingRecovery");
+        if (!vault.recovery) return no(113, "NoPendingRecovery");
         if (now() < vault.recovery.executableAtLedger) return no(114, "TimelockNotExpired");
         vault.recovery = null;
         vault.freeze = "none";
@@ -101,7 +102,7 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
         vault.originalOwnerRevoked = true;
         return ok();
       case "new-owner-spend":
-        return spend(1000);
+        return spend(500);
     }
   }
 
@@ -110,7 +111,13 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
     getState: () => (state.vault ? { ...state, vault: { ...state.vault, latestLedger: now() } } : state),
     subscribe(listener) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      const timer = setInterval(() => {
+        if (state.vault && !state.busy && (state.vault.queue.length || state.vault.recovery)) emit();
+      }, Math.min(ledgerMs, 4000));
+      return () => {
+        clearInterval(timer);
+        listeners.delete(listener);
+      };
     },
     passkeysAvailable: async () => !options.noPasskeys,
     async create(kind: OwnerKind) {

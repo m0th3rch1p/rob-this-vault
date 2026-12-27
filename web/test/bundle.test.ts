@@ -1,0 +1,51 @@
+// The shipped page must never contain, or be able to show, the scripted engine.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+// @ts-expect-error plain JS module
+import { buildWeb } from "../build.mjs";
+import { PANIC_CODE, SENTINEL } from "./scripted-engine";
+
+const web = fileURLToPath(new URL("..", import.meta.url));
+const read = async (dir: string) =>
+  (await Promise.all((await readdir(dir)).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => readFile(join(dir, f), "utf8")))).join("\n");
+
+test("the production build has no scripted engine and stays small", async () => {
+  const out = await mkdtemp(join(web, ".meta-build-"));
+  try {
+    const { metafile, gzip } = await buildWeb({ outdir: out });
+    const inputs = Object.keys(metafile.inputs);
+    assert.deepEqual(inputs.filter((path) => /(^|\/)test\//.test(path) && !path.includes("node_modules")), []);
+    assert.ok(inputs.some((path) => path.endsWith("sdk/src/engine.ts")), "the real engine is bundled");
+    const text = await read(out);
+    for (const marker of [SENTINEL, PANIC_CODE, "scripted", "example.invalid"]) assert.ok(!text.includes(marker), `found ${marker}`);
+    assert.ok(gzip < 150 * 1024, `${gzip} bytes of gzipped JavaScript`);
+    const app = await readFile(join(out, "app.js"));
+    assert.ok(gzipSync(app).length < 150 * 1024);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
+test("the scripted build says so on the page", async () => {
+  const out = await mkdtemp(join(web, ".meta-build-"));
+  try {
+    await buildWeb({ scripted: true, outdir: out });
+    assert.ok((await read(out)).includes(SENTINEL));
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
+test("nothing is loaded from another origin, and the policy limits connections", async () => {
+  const headers = await readFile(join(web, "public/_headers"), "utf8");
+  assert.match(headers, /default-src 'none'/);
+  assert.doesNotMatch(headers, /unsafe-(inline|eval)/);
+  const hosts = headers.match(/connect-src ([^;]+)/)![1]!.split(" ").filter((h) => h !== "'self'");
+  assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://soroban-testnet.stellar.org"]);
+  const html = await readFile(join(web, "public/index.html"), "utf8");
+  assert.doesNotMatch(html, /(src|href)="https?:/);
+});
