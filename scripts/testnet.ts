@@ -1,1 +1,401 @@
-export {};
+/**
+ * Stellar TEST NETWORK only. Runs the whole story headless through the same engine the web app
+ * uses, with software keys, then tries the attacks the page does not show.
+ *
+ *   npm run testnet                                  against the published contracts
+ *   npm run testnet -- --deploy <wasm dir>           upload your own build first
+ *   npm run testnet -- --deploy <wasm dir> --publish also write testnet-deployment.json
+ *
+ * Without --publish nothing in the repository changes. Keys are throwaway, stored in
+ * ~/.config/orbit-vault/ and never printed.
+ */
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { sha256 } from "@noble/hashes/sha2.js";
+import {
+  DEMO, LocalFeeSponsor, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
+  authPayloadScVal, buildSigned, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
+  encodeInvocation, extendEntry, feeKeyFromSeed, fromHex, hostCreateContract, hostInvoke, hostUploadWasm, memoryStorage,
+  panicKey, p256PublicKey, p256RandomScalar, p256Sign, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
+  softwareSigner, submitCall, toHex, toNative, tokenCalls, unsignedEnvelope, vaultCalls, waitForTransaction,
+  type ActionId, type AuthEntry, type ChainPort, type EngineDeps, type FeeKey, type InvokeContract, type Operation,
+  type Outcome, type SignedCall, type VaultKey, type VaultNetwork, type VaultRecord,
+} from "../sdk/src/index";
+
+export interface Step {
+  step: string;
+  ok: boolean;
+  expected: "success" | "refused";
+  code?: number;
+  detail: string;
+  tx?: string;
+}
+
+export interface Run {
+  net: VaultNetwork;
+  steps: Step[];
+  demoVault: string;
+}
+
+const xlm = (stroops: number | bigint) => (Number(stroops) / 1e7).toFixed(0);
+const random = (n: number) => new Uint8Array(randomBytes(n));
+
+export function recorder(net: VaultNetwork) {
+  const steps: Step[] = [];
+  function record(step: Step): void {
+    steps.push(step);
+    console.log(`${step.ok ? "PASS" : "FAIL"} ${step.step}: ${step.detail}${step.tx ? ` [${net.explorer}/tx/${step.tx}]` : ""}`);
+  }
+  /** `expect`: "success", or the contract error codes that count. */
+  function outcome(step: string, out: Outcome, expect: "success" | number[], note = ""): void {
+    const tx = out.status !== "problem" && out.proof.kind === "ledger" ? out.proof.hash : undefined;
+    const got = out.status === "accepted" ? `accepted, fee paid by ${out.sponsoredBy}`
+      : out.status === "refused" ? `refused #${out.code} ${out.name}${out.proof.kind === "simulation" ? " (in simulation)" : " (on the ledger)"}`
+        : `${out.reason}: ${out.detail}`;
+    const ok = expect === "success" ? out.status === "accepted" : out.status === "refused" && expect.includes(out.code);
+    record({
+      step, ok, expected: expect === "success" ? "success" : "refused",
+      ...(out.status === "refused" ? { code: out.code } : {}),
+      detail: note ? `${got}; ${note}` : got, ...(tx ? { tx } : {}),
+    });
+  }
+  return { steps, record, outcome };
+}
+
+export interface StoryOptions {
+  net: VaultNetwork;
+  /** A chain for this vault's storage. Tests and local networks replace it. */
+  chain?(store: RecordStore): ChainPort & TestnetChain;
+}
+
+function engineFor(options: StoryOptions) {
+  const store = new RecordStore(memoryStorage());
+  const chain = options.chain?.(store) ?? new TestnetChain({
+    net: options.net,
+    fetch: (url, init) => fetch(url, init),
+    feeKey: () => feeKeyFromSeed(fromHex(store.get()!.feeSeed)),
+    channelsKeys: {
+      get: async () => store.get()?.channelsKey ?? null,
+      set: async (channelsKey) => store.set({ ...store.get()!, channelsKey }),
+    },
+  });
+  const deps: EngineDeps = {
+    net: options.net, store, chain, random,
+    passkeys: { available: async () => false, create: () => Promise.reject(new Error("no passkeys here")), signer: () => { throw new Error("no passkeys here"); } },
+    now: () => Date.now(),
+    schedule: () => () => {},
+  };
+  return { engine: createEngine(deps), store, chain };
+}
+
+/** Wait until the ledger reaches `target`. */
+async function waitForLedger(chain: ChainPort, target: number): Promise<void> {
+  for (;;) {
+    const latest = await chain.latestLedger();
+    if (latest >= target) return;
+    console.log(`  waiting for ledger ${target}, ${target - latest} to go`);
+    await new Promise((done) => setTimeout(done, Math.min(target - latest, 6) * 1_000));
+  }
+}
+
+export async function story(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<string> {
+  const { engine, chain } = engineFor(options);
+  const created = await engine.create("browser-key");
+  log.outcome("Create the vault, check its setup, add 100 test dollars", created, "success");
+  const view = () => engine.getState().vault!;
+  if (!view()) throw new Error("there is no vault to test");
+  console.log(`  vault ${view().address}`);
+
+  const act = async (label: string, action: ActionId, expect: "success" | number[], input?: { panicCode: string }, note?: () => string) => {
+    const out = await engine.attempt(action, input);
+    log.outcome(label, out, expect, note?.());
+    return out;
+  };
+  const balance = () => `balance $${(view().balanceCents / 100).toFixed(2)}`;
+  const check = (step: string, ok: boolean, detail: string) => log.record({ step, ok, expected: "success", detail });
+
+  await act("Thief buys a $10 coffee", "buy-coffee", "success", undefined, balance);
+  await act("Thief takes $85", "drain-now", [134], undefined, balance);
+  await act("Thief approves an allowance", "approve-allowance", [135]);
+  await act("Thief queues new guardians", "swap-guardians", "success");
+  await act("Thief queues a higher limit", "raise-limit", "success");
+  await act("Thief queues the $85", "queue-drain", "success", undefined, () => `${view().queue.length} waiting`);
+  await act("Victim enters the panic code", "panic-freeze", "success", { panicCode: engine.getState().panicCode! });
+  check("The queued theft is gone and the vault is frozen", view().queue.length === 0 && view().freeze === "panic",
+    `${view().queue.length} waiting, freeze ${view().freeze}`);
+  await act("Thief spends while frozen", "thief-spend-frozen", [107]);
+  await act("Victim starts recovery with two guardians", "start-recovery", "success");
+  await act("Thief tries to veto the recovery", "thief-veto", [137]);
+  await act("Finishing early is refused", "finalize-recovery", [114]);
+  await waitForLedger(chain, view().recovery!.executableAtLedger + 1);
+  await act("Recovery finishes", "finalize-recovery", "success");
+  check("The old key is revoked and the vault is open", view().originalOwnerRevoked && view().freeze === "none",
+    `revoked ${view().originalOwnerRevoked}, freeze ${view().freeze}`);
+  // The old key's rule is gone: either OpenZeppelin or the vault says so.
+  await act("The old key can no longer spend", "buy-coffee", [106, 3000, 3002, 3016]);
+  await act("The new phone spends $5", "new-owner-spend", "success", undefined, balance);
+  check("Stolen: the coffee. Saved: the rest", view().balanceCents === 8_500, `${balance()} after $10 stolen and $5 spent by the owner`);
+  return view().address;
+}
+
+/** Attacks the page does not show, on a second vault. */
+export async function attacks(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<void> {
+  const { engine, store, chain } = engineFor(options);
+  log.outcome("Second vault for the other attacks", await engine.create("browser-key"), "success");
+  const r = store.get() as VaultRecord;
+  const vault = r.vault!;
+  const { net } = options;
+  const calls = vaultCalls(vault);
+  const token = tokenCalls(net.dollar.contract);
+  const owner = softwareSigner(fromHex(r.ownerScalar!));
+  const thief = (await feeKeyFromSeed(fromHex(r.thiefSeed))).address;
+  const verifiers = { p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier };
+  const soft = (scalar: string) => softwareSigner(fromHex(scalar));
+  const rule = async (role: string, args?: unknown[]) => {
+    const found = (await chain.readRules(vault)).find((x) => x.role === role
+      && (!args || args.every((a, i) => String(a instanceof Uint8Array ? toHex(a) : a) === String(x.args[i] instanceof Uint8Array ? toHex(x.args[i] as Uint8Array) : x.args[i]))));
+    if (!found) throw new Error(`no ${role} rule`);
+    return found.id;
+  };
+  const request = async (call: InvokeContract, signers = [owner], ruleId?: number): Promise<SignedCall> => ({
+    vault, call, signers, verifiers, ruleId: ruleId ?? await rule("Owner"),
+    twins: [token.transfer(vault, thief, 1n), calls.setFrozen(true)],
+  });
+  const attempt = async (step: string, expect: "success" | number[], call: InvokeContract, signers = [owner], ruleId?: number) => {
+    const out = await chain.call(await request(call, signers, ruleId));
+    log.outcome(step, out, expect);
+    return out;
+  };
+  const ten = 1_000n * STROOPS_PER_CENT;
+
+  await attempt("Burning the dollars is refused", [135], token.burn(vault, ten));
+
+  {
+    // The same signature with s replaced by n - s: valid ECDSA, but not what the network accepts.
+    const deps = chain.deps;
+    const input = await request(token.transfer(vault, thief, 1n));
+    const [good] = await signCall(deps, input, input.call, 7n, await chain.latestLedger() + 100) as [AuthEntry];
+    const payload = toNative(good.credentials!.signature) as { signers: Record<string, Uint8Array> };
+    const low = Object.values(payload.signers)[0]!;
+    const s = P256_N - BigInt(`0x${toHex(low.slice(32))}`);
+    const signature = new Uint8Array([...low.slice(0, 32), ...fromHex(s.toString(16).padStart(64, "0"))]);
+    const bad: AuthEntry = {
+      ...good,
+      credentials: { ...good.credentials!, signature: authPayloadScVal([{ verifier: verifiers.p256, publicKey: owner.publicKey, signature }], [input.ruleId]) },
+    };
+    const sim = await simulateCall(deps, input.call, [bad]);
+    log.record({
+      step: "A high-S signature is refused", ok: !!sim.error, expected: "refused",
+      detail: sim.error ? `refused in simulation: ${/Error\([^)]*\)/.exec(sim.error)?.[0] ?? "host error"}` : "ACCEPTED",
+    });
+  }
+
+  await attempt("First $10 payment", "success", token.transfer(vault, thief, ten));
+  await attempt("A second $10 the same day is refused (limit is $15)", [134], token.transfer(vault, thief, ten));
+
+  await attempt("Thief queues $85", "success", calls.queueTransfer(net.dollar.contract, thief, DEMO.drain));
+  const first = (await chain.readQueue(vault)).transfers[0]!;
+  await attempt("Running it before the delay is refused", [114], calls.executeTransfer(first.id), [], 0);
+  await attempt("Owner cancels it", "success", calls.cancelQueued(first.id));
+  await attempt("The cancelled transfer cannot run", [138], calls.executeTransfer(first.id), [], 0);
+  await attempt("Draining directly after the cancel is refused", [134], token.transfer(vault, thief, DEMO.drain));
+
+  const startRecovery = async (step: string, initiator: Parameters<typeof calls.initiateRecovery>[0], signers: ReturnType<typeof soft>[], ruleId: number) => {
+    const scalar = p256RandomScalar(random);
+    const newOwner: VaultKey = { kind: "p256", publicKey: p256PublicKey(scalar) };
+    const proof = p256Sign(recoveryChallenge(vault, newOwner), scalar);
+    await attempt(step, "success", calls.initiateRecovery(initiator, newOwner, proof), signers, ruleId);
+  };
+
+  // No panic: the owner may veto alone, but instant spending stops for one transfer delay.
+  await startRecovery("Recovery starts with the recovery key", { type: "RecoveryKey" }, [soft(r.recoveryScalar)], await rule("Recovery"));
+  await attempt("Owner alone vetoes it", "success", calls.vetoRecovery());
+  await attempt("Spending right after a solo veto is refused", [134], token.transfer(vault, thief, 1n * STROOPS_PER_CENT));
+
+  // Owner plus the third guardian ends a recovery that the other two started.
+  await startRecovery("Recovery starts with two guardians", { type: "Guardians", i: 0, j: 1 },
+    [soft(r.guardianScalars[0]), soft(r.guardianScalars[1])], await rule("Guardians", [0, 1]));
+  const third = p256PublicKey(fromHex(r.guardianScalars[2]));
+  await attempt("Owner and the third guardian veto it together", "success",
+    calls.vetoRecoveryCosigned(third), [owner, soft(r.guardianScalars[2])], await rule("Unfreeze", [third]));
+
+  const code = panicKey(fromHex(r.panicSeed));
+  await attempt("The panic key cannot move money", [103, 3002, 3016], token.transfer(vault, thief, 1n), [softwareSigner(code.scalar)], await rule("Freeze"));
+}
+
+// ---- deployment ----------------------------------------------------------------
+
+const keyDir = join(homedir(), ".config", "orbit-vault");
+
+function storedSeed(name: string): Uint8Array {
+  mkdirSync(keyDir, { recursive: true, mode: 0o700 });
+  const file = join(keyDir, name);
+  if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
+  chmodSync(file, 0o600);
+  return fromHex(readFileSync(file, "utf8").trim());
+}
+
+export async function deploy(base: VaultNetwork, wasmDir: string, deployer: FeeKey): Promise<{ net: VaultNetwork; tx: Record<string, string> }> {
+  const rpc = new Rpc(base.rpcUrl, (url, init) => fetch(url, init));
+  // Uploading is priced by size and can pass what one transaction's fee field holds.
+  const net: VaultNetwork = { ...base, maxFeeStroops: 0xffffffff, feeBumpMaxStroops: 1_000_000_000_000 };
+  const tx: Record<string, string> = {};
+  const balance = async (key: FeeKey) => (await rpc.account(key.address))?.balance ?? 0n;
+  const fund = async (key: FeeKey) => {
+    if (await rpc.account(key.address)) return;
+    await fetch(`${net.friendbotUrl}?addr=${key.address}`);
+    for (let i = 0; i < 10; i++) {
+      if (await rpc.account(key.address)) return;
+      await new Promise((done) => setTimeout(done, 2_000));
+    }
+    throw new Error("friendbot did not fund the account");
+  };
+  const send = async (key: FeeKey, operation: Operation, label: string): Promise<string> => {
+    const out = await sendWithFeeKey(rpc, net, key, operation, Date.now);
+    if (out.status !== "sent") throw new Error(`${label}: ${out.status === "unknown" ? "outcome unknown" : out.reason}`);
+    if (await waitForTransaction(rpc, out.hash, { attempts: 40, delayMs: 2_000 }) !== "SUCCESS") throw new Error(`${label}: failed (${out.hash})`);
+    console.log(`  ${label}: ${net.explorer}/tx/${out.hash}`);
+    return out.hash;
+  };
+  /** Friendbot gives 10,000 test XLM per account: gather as many as the price needs. */
+  const gather = async (need: bigint) => {
+    while (await balance(deployer) < need) {
+      console.log(`  deployer has ${xlm(await balance(deployer))} of ${xlm(need)} XLM, merging another friendbot account`);
+      const donor = await feeKeyFromSeed(random(32));
+      await fund(donor);
+      await send(donor, { type: "merge", into: deployer.address }, "merge");
+    }
+  };
+
+  await fund(deployer);
+  const contracts = { ...net.contracts };
+  for (const name of ["p256_verifier", "webauthn_verifier", "smart_vault"] as const) {
+    const wasm = new Uint8Array(readFileSync(join(wasmDir, `${name}.wasm`)));
+    const hash = sha256(wasm);
+    const field = name === "p256_verifier" ? "p256Verifier" : name === "webauthn_verifier" ? "webauthnVerifier" : null;
+    if (field) {
+      const published = net.contracts[field];
+      if (published && await rpc.contractCode(published) === toHex(hash)) {
+        console.log(`  ${name} already deployed with this code: ${published}`);
+        continue;
+      }
+    }
+    if (!await rpc.alive(codeLedgerKey(hash))) {
+      const trial = await rpc.simulate(unsignedEnvelope({
+        source: deployer.address, sequence: 1n, fee: 100, validUntil: Math.floor(Date.now() / 1000) + 180,
+        operation: { type: "invoke", host: hostUploadWasm(wasm), auth: [] },
+      }));
+      if (trial.error) throw new Error(`cannot price the upload of ${name}: ${trial.error.slice(0, 200)}`);
+      const price = BigInt(trial.minResourceFee ?? 0);
+      console.log(`  uploading ${name} (${wasm.length} bytes) costs about ${xlm(price)} test XLM`);
+      await gather(price + price / 4n + 2_000_000_000n);
+      tx[`upload ${name}`] = await send(deployer, { type: "invoke", host: hostUploadWasm(wasm), auth: [] }, `upload ${name}`);
+    }
+    if (!field) {
+      contracts.vaultWasmHash = toHex(hash);
+      continue;
+    }
+    const id = contractIdFor(net.passphrase, deployer.address, hash);
+    if (!await rpc.contractExists(id)) {
+      tx[`deploy ${name}`] = await send(deployer, {
+        type: "invoke", host: hostCreateContract({ deployer: deployer.address, salt: hash, wasmHash: hash, args: [] }), auth: [],
+      }, `deploy ${name}`);
+    }
+    contracts[field] = id;
+  }
+  return { net: { ...base, contracts }, tx };
+}
+
+/** A vault with real-money delays. Empty, kept only so that its configuration can be read. */
+async function productionVault(net: VaultNetwork, log: ReturnType<typeof recorder>): Promise<string> {
+  const { chain, store } = engineFor({ net });
+  const payer = await feeKeyFromSeed(storedSeed("production-payer"));
+  store.set({ feeSeed: toHex(storedSeed("production-payer")), channelsKey: null } as VaultRecord);
+  await chain.ensureAccount(payer);
+  const key = (name: string): VaultKey => ({ kind: "p256", publicKey: p256PublicKey(storedSeed(name)) });
+  const owner = key("production-owner");
+  const salt = sha256(new Uint8Array([...owner.publicKey, ...fromHex(net.contracts.vaultWasmHash)]));
+  const vault = contractIdFor(net.passphrase, payer.address, salt);
+  let tx: string | undefined;
+  if (!await chain.contractExists(vault)) {
+    tx = await chain.deploy(payer, salt, constructorArgs({
+      owner,
+      verifiers: { p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier },
+      oracle: { oracle: net.oracle.contract, asset: net.oracle.asset, decimals: net.oracle.decimals },
+      policy: { token: net.dollar.contract, instantDailyCap: DEMO.instantDailyCap, transferDelayLedgers: 17_280, recoveryDelayLedgers: 34_560 },
+      protection: {
+        recoveryKey: key("production-recovery"),
+        guardians: [key("production-guardian-1"), key("production-guardian-2"), key("production-guardian-3")],
+        freezeKeys: [key("production-freeze")],
+      },
+    }));
+  }
+  const config = await chain.readConfig(vault);
+  log.record({
+    step: "A vault with production delays", expected: "success",
+    ok: config.productionDelays && config.policy.transferDelayLedgers === 17_280 && config.policy.recoveryDelayLedgers === 34_560,
+    detail: `${vault}: transfers wait 17280 ledgers, recovery 34560`, ...(tx ? { tx } : {}),
+  });
+  return vault;
+}
+
+function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { demo: string; production: string }, steps: Step[]): void {
+  const root = new URL("../", import.meta.url);
+  const contracts = {
+    "smart vault code": { wasmHash: net.contracts.vaultWasmHash, ...(deployTx["upload smart_vault"] ? { tx: deployTx["upload smart_vault"] } : {}) },
+    "passkey verifier": { id: net.contracts.webauthnVerifier, ...(deployTx["deploy webauthn_verifier"] ? { tx: deployTx["deploy webauthn_verifier"] } : {}) },
+    "P-256 verifier": { id: net.contracts.p256Verifier, ...(deployTx["deploy p256_verifier"] ? { tx: deployTx["deploy p256_verifier"] } : {}) },
+    "test dollar (USDC)": net.dollar.contract,
+  };
+  writeFileSync(new URL("testnet-deployment.json", root),
+    `${JSON.stringify({ network: "testnet", date: new Date().toISOString().slice(0, 10), contracts, vaults, steps }, null, 2)}\n`);
+  writeFileSync(new URL("sdk/src/deployment.ts", root), `/** Contracts on testnet. Rewritten by \`scripts/testnet.ts --publish\`. */
+export const DEPLOYMENT = {
+  p256Verifier: "${net.contracts.p256Verifier}",
+  webauthnVerifier: "${net.contracts.webauthnVerifier}",
+  vaultWasmHash: "${net.contracts.vaultWasmHash}",
+};
+`);
+  console.log("wrote testnet-deployment.json and sdk/src/deployment.ts");
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--deploy");
+  const wasmDir = at >= 0 ? args[at + 1] : null;
+  if (wasmDir === undefined) throw new Error("--deploy needs the folder with the built wasm files");
+  const publishing = args.includes("--publish");
+
+  let net = TESTNET;
+  let deployTx: Record<string, string> = {};
+  if (wasmDir) ({ net, tx: deployTx } = await deploy(TESTNET, wasmDir, await feeKeyFromSeed(storedSeed("deployer"))));
+  if (!net.contracts.vaultWasmHash) throw new Error("no vault code is published yet: run with --deploy <wasm folder>");
+
+  const log = recorder(net);
+  const demo = await story({ net }, log);
+  await attacks({ net }, log);
+  const production = publishing ? await productionVault(net, log) : null;
+
+  // Rent for the shared code, so that nobody's vault creation has to carry it.
+  if (publishing) {
+    const rpc = new Rpc(net.rpcUrl, (url, init) => fetch(url, init));
+    const payer = await feeKeyFromSeed(storedSeed("deployer"));
+    const cost = await extendEntry(rpc, net, payer, codeLedgerKey(fromHex(net.contracts.vaultWasmHash)), 45, 50_000_000_000);
+    console.log(cost === null ? "  the vault code was not extended: too expensive today" : `  vault code paid for 45 days (${xlm(cost)} XLM)`);
+  }
+
+  const failed = log.steps.filter((s) => !s.ok).length;
+  console.log(`${log.steps.length - failed}/${log.steps.length} passed`);
+  if (publishing && !failed) publish(net, deployTx, { demo, production: production! }, log.steps);
+  if (failed) process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
+}

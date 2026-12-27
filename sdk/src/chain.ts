@@ -177,6 +177,7 @@ export class TestnetChain implements ChainPort {
   }
 
   async buyDollars(key: FeeKey, amount: bigint): Promise<void> {
+    await this.ensureTrustline(key);
     const short = amount - await this.dollars(key.address);
     if (short <= 0n) return;
     const price = await this.quote(short);
