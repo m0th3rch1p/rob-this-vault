@@ -6,7 +6,7 @@
  *   node scripts/render-evidence.mjs           rewrite the tables
  *   node scripts/render-evidence.mjs --check   exit 1 if a table is out of date
  *
- * testnet-deployment.json is written only by contracts/scripts/testnet.ts --publish:
+ * testnet-deployment.json is written only by scripts/testnet.ts --publish:
  *
  *   {
  *     "network": "testnet",

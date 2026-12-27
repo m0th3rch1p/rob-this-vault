@@ -95,14 +95,14 @@ case "${1:-}" in
     ;;
   testnet)
     need_node; install_if_needed
-    [ -f contracts/scripts/testnet.ts ] || die "contracts/scripts/testnet.ts is missing."
-    npx --no-install tsx contracts/scripts/testnet.ts "${@:2}"
+    [ -f scripts/testnet.ts ] || die "scripts/testnet.ts is missing."
+    npm run testnet -- "${@:2}"
     ;;
   contracts)
     command -v docker >/dev/null 2>&1 || die "Docker is needed for contract checks and is not installed."
     docker info >/dev/null 2>&1 || die "Docker is installed but the daemon is not reachable. Start it, or add your user to the docker group."
-    [ -x contracts/scripts/verify.sh ] || die "contracts/scripts/verify.sh is missing or not executable."
-    contracts/scripts/verify.sh
+    [ -x scripts/verify.sh ] || die "scripts/verify.sh is missing or not executable."
+    scripts/verify.sh
     ;;
   -h|--help)
     sed -n '2,6s/^# \{0,1\}//p' demo.sh
