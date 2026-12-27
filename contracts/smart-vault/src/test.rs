@@ -613,4 +613,45 @@ fn wasm_limits() {
             (Initiator::Guardians(0, 1),).into_val(&f.e),
         )],
     );
+
+    // What leaving a freeze costs, against the same call on an open vault, which
+    // renews nothing. A separate vault with short delays: waiting out long ones
+    // would let the test ledger archive the code, and count its restore.
+    let f = Setup {
+        wasm: true,
+        transfer_delay: 120,
+        recovery_delay: 12,
+        ..Setup::full()
+    }
+    .build();
+    f.add_session(&f.grant());
+    f.queue_transfer(&f.dest, 1).unwrap();
+    // The testnet minimum, so that rent for new rule entries is counted.
+    f.e.ledger()
+        .with_mut(|l| l.min_persistent_entry_ttl = 120_960);
+    let args = |frozen: bool| (frozen,).into_val(&f.e);
+    let unfreeze = |label: &str| {
+        let run = f.run(
+            f.unfreeze_rule(),
+            &[&f.owner, &f.recovery],
+            "set_frozen",
+            args(false),
+        );
+        assert_eq!(run, Ok(()));
+        let used = f.e.cost_estimate().resources();
+        assert!(used.instructions < CPU_LIMIT * 2, "{label}");
+        std::println!("{label}: {used:?}");
+        std::println!("{label}: {:?}", f.e.cost_estimate().fee());
+    };
+    unfreeze("unfreeze, open vault");
+    assert_eq!(f.panic_with_code(), Ok(()));
+    std::println!("panic freeze: {:?}", f.e.cost_estimate().resources());
+    std::println!("panic freeze: {:?}", f.e.cost_estimate().fee());
+    unfreeze("unfreeze, frozen vault");
+
+    assert_eq!(f.recover_with_key(&TestKey::new(40)), Ok(()));
+    f.advance(f.setup.recovery_delay);
+    f.client().finalize_recovery();
+    std::println!("finalize recovery: {:?}", f.e.cost_estimate().resources());
+    std::println!("finalize recovery: {:?}", f.e.cost_estimate().fee());
 }

@@ -120,7 +120,8 @@ fn i3_after_any_freeze_both_queues_are_empty() {
         assert!(f.client().get_sessions().is_empty());
     };
     let victim = TestKey::new(VICTIM);
-    let freezes: [&dyn Fn(&Fixture) -> Result<(), u32>; 4] = [
+    type Freeze<'a> = &'a dyn Fn(&Fixture) -> Result<(), u32>;
+    let freezes: [Freeze; 4] = [
         &|f| f.panic_with_code(),
         &|f| f.owner_run("set_frozen", (true,).into_val(&f.e)),
         &|f| f.recover_with_key(&victim),
@@ -172,7 +173,7 @@ fn i4_funds_are_never_stuck_for_the_honest_side() {
         }
         // Only the single-factor vault lets the thief try; see the attack tests
         // for how the victim starts again.
-        if recovery && guardians || !recovery {
+        if !recovery || guardians {
             assert_eq!(f.veto(), err(VaultError::SoloVetoBlocked));
         }
         f.advance(12);

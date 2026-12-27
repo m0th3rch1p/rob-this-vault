@@ -159,7 +159,12 @@ pub fn veto(e: &Env) -> Result<(), VaultError> {
         Initiator::Guardians(_, _) => keys::recovery_slot(e).is_some(),
     };
     let credential_revoked = !panic && factor_remains;
+    if !panic {
+        // Unfreezing: whatever the owner key signed before is void.
+        keys::replace_owner_rule(e);
+    }
     if credential_revoked {
+        // Also rebuilds the unfreeze rules.
         revoke_initiator(e, &pending.initiator);
     } else {
         // Half a transfer delay: shorter than any queued drain, so the real
@@ -169,6 +174,9 @@ pub fn veto(e: &Env) -> Result<(), VaultError> {
         e.storage().instance().set(&DataKey::RetryAfter, &at);
     }
     if !panic {
+        if !credential_revoked {
+            keys::sync_unfreeze_rules(e);
+        }
         policy::start_lockdown(e);
         freeze::apply(e, FreezeKind::None);
     }
@@ -191,6 +199,7 @@ pub fn veto_cosigned(e: &Env, cosigner: BytesN<65>) -> Result<(), VaultError> {
     }
     e.storage().instance().remove(&DataKey::Pending);
     e.storage().instance().remove(&DataKey::RetryAfter);
+    keys::replace_owner_rule(e);
     revoke_initiator(e, &pending.initiator);
     freeze::apply(e, FreezeKind::None);
     RecoveryVetoed {

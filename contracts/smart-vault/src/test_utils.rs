@@ -196,6 +196,14 @@ impl Setup {
     }
 }
 
+/// A signed entry and the call it authorizes.
+pub struct Signed {
+    entry: SorobanAuthorizationEntry,
+    contract: Address,
+    name: &'static str,
+    args: Vec<Val>,
+}
+
 pub struct Fixture {
     pub e: Env,
     pub vault: Address,
@@ -507,6 +515,22 @@ impl Fixture {
         nonce: i64,
         expiration: u32,
     ) {
+        let entry = self.entry(rule_ids, signers, contract, name, args, nonce, expiration);
+        self.e.set_auths(&[entry]);
+    }
+
+    /// A signed authorization entry, to submit now or weeks later.
+    #[allow(clippy::too_many_arguments)]
+    pub fn entry(
+        &self,
+        rule_ids: &[u32],
+        signers: &[&TestKey],
+        contract: &Address,
+        name: &str,
+        args: Vec<Val>,
+        nonce: i64,
+        expiration: u32,
+    ) -> SorobanAuthorizationEntry {
         let mut sc_args = std::vec::Vec::new();
         for arg in args.iter() {
             sc_args.push(ScVal::try_from_val(&self.e, &arg).unwrap());
@@ -532,7 +556,7 @@ impl Fixture {
             .sha256(&Bytes::from_slice(&self.e, &xdr))
             .to_bytes();
         let payload: Val = self.payload(rule_ids, signers, &hash).into_val(&self.e);
-        self.e.set_auths(&[SorobanAuthorizationEntry {
+        SorobanAuthorizationEntry {
             credentials: SorobanCredentials::Address(SorobanAddressCredentials {
                 address: ScAddress::from(&self.vault),
                 nonce,
@@ -540,7 +564,54 @@ impl Fixture {
                 signature: ScVal::try_from_val(&self.e, &payload).unwrap(),
             }),
             root_invocation: invocation,
-        }]);
+        }
+    }
+
+    /// Signs a call of `contract.name(args)` that stays valid for a long time.
+    pub fn presign(
+        &self,
+        rule: u32,
+        signers: &[&TestKey],
+        contract: &Address,
+        name: &'static str,
+        args: Vec<Val>,
+    ) -> Signed {
+        let entry = self.entry(
+            &[rule],
+            signers,
+            contract,
+            name,
+            args.clone(),
+            self.next_nonce(),
+            self.now() + 500_000,
+        );
+        Signed {
+            entry,
+            contract: contract.clone(),
+            name,
+            args,
+        }
+    }
+
+    /// Submits an entry made earlier. `Err` as for [`Fixture::call`].
+    pub fn submit(&self, signed: &Signed) -> Result<(), u32> {
+        self.e.set_auths(core::slice::from_ref(&signed.entry));
+        self.invoke(&signed.contract, signed.name, signed.args.clone())
+            .map(|_| ())
+    }
+
+    fn invoke(&self, contract: &Address, name: &str, args: Vec<Val>) -> Result<Val, u32> {
+        let out = self.e.try_invoke_contract::<Val, soroban_sdk::Error>(
+            contract,
+            &Symbol::new(&self.e, name),
+            args,
+        );
+        self.e.set_auths(&[]);
+        match out {
+            Ok(Ok(value)) => Ok(value),
+            Err(Ok(error)) if error.is_type(ScErrorType::Contract) => Err(error.get_code()),
+            _ => Err(u32::MAX),
+        }
     }
 
     fn next_nonce(&self) -> i64 {
@@ -568,17 +639,7 @@ impl Fixture {
             self.next_nonce(),
             self.now() + 100,
         );
-        let out = self.e.try_invoke_contract::<Val, soroban_sdk::Error>(
-            &self.vault,
-            &Symbol::new(&self.e, name),
-            args,
-        );
-        self.e.set_auths(&[]);
-        match out {
-            Ok(Ok(value)) => Ok(value),
-            Err(Ok(error)) if error.is_type(ScErrorType::Contract) => Err(error.get_code()),
-            _ => Err(u32::MAX),
-        }
+        self.invoke(&self.vault, name, args)
     }
 
     /// [`Fixture::call`] without the return value.

@@ -481,13 +481,17 @@ fn a_cosigned_veto_needs_an_independent_factor_that_really_signed() {
         f.check(
             &[f.unfreeze_rule_for(&f.guardians[2])],
             &[&f.owner, &f.guardians[2]],
-            &[borrowed.clone()]
+            core::slice::from_ref(&borrowed)
         ),
         err(VaultError::UnauthorizedUnfreezeRule)
     );
     // The factor alone, or the owner alone, is not enough.
     assert_eq!(
-        f.check(&[f.unfreeze_rule()], &[&f.recovery], &[borrowed.clone()]),
+        f.check(
+            &[f.unfreeze_rule()],
+            &[&f.recovery],
+            core::slice::from_ref(&borrowed)
+        ),
         Err(OZ_UNVALIDATED_CONTEXT)
     );
     assert_eq!(owner_asks(&f, borrowed), err(VaultError::Frozen));
@@ -791,7 +795,7 @@ fn constructor_rejects_a_bad_policy_and_bad_or_duplicate_keys() {
         out
     };
     let cases: [(&[Key], &[Key], &[Key]); 12] = [
-        (&[owner.clone()], &[], &[]),
+        (core::slice::from_ref(&owner), &[], &[]),
         (&[malformed], &[], &[]),
         (&[k(2), k(3)], &[], &[]),
         (&[], &[k(3), k(4)], &[]),
@@ -799,7 +803,7 @@ fn constructor_rejects_a_bad_policy_and_bad_or_duplicate_keys() {
         (&[], &[k(3), k(4), owner.clone()], &[]),
         (&[k(3)], &[k(3), k(4), k(5)], &[]),
         (&[k(2)], &[], &[k(2)]),
-        (&[k(2)], &[], &[owner]),
+        (&[k(2)], &[], core::slice::from_ref(&owner)),
         (&[k(2)], &[], &[k(6), k(6)]),
         (&[k(2)], &[], &[k(6), k(7), k(8), k(9)]),
         (&[], &[], &[k(6)]),

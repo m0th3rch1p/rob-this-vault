@@ -34,6 +34,8 @@ mod tests_attacks;
 mod tests_invariants;
 #[cfg(test)]
 mod tests_matrix;
+#[cfg(test)]
+mod tests_presigned;
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
@@ -125,6 +127,11 @@ impl SmartVault {
     // ---- freeze -----------------------------------------------------------
 
     /// `true`: owner or freeze key. `false`: owner plus a second factor.
+    ///
+    /// Leaving a freeze voids what the owner key signed earlier. But a thief
+    /// who still holds the phone after a panic can read how, and sign ahead. So
+    /// "I got my phone back" means: freeze again with the code, then unfreeze.
+    /// "I did not" means: recover to a new key.
     pub fn set_frozen(e: Env, frozen: bool) -> Result<(), VaultError> {
         freeze::set_frozen(&e, frozen)
     }
