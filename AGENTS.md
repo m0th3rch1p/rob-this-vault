@@ -1,0 +1,53 @@
+# Guide for judges and coding agents
+
+Testnet only, unaudited. No secrets are needed for anything on this page. Run commands from the repository root.
+
+## Commands
+
+| Command | Needs | What success looks like | Time |
+|---|---|---|---|
+| `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | TIME_DEMO |
+| `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | TIME_SMOKE |
+| `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | TIME_TEST |
+| `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | TIME_TESTNET |
+| `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | TIME_CONTRACTS |
+| `node scripts/check-repo.mjs` | Node | `Repository checks passed.` | seconds |
+
+If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot and a public RPC server; if one is slow or down, run it again.
+
+## Repository map
+
+| Path | What is in it |
+|---|---|
+| `contracts/smart-vault` | The vault: `__check_auth`, delay queue, freeze, recovery |
+| `contracts/p256-verifier`, `contracts/webauthn-verifier` | Stateless signature checks |
+| `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
+| `web/` | The single-page app; static output in `web/dist` |
+| `scripts/` | Contract toolchain (Docker), testnet run, evidence and repository checks |
+| `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
+| `testnet-deployment.json` | Machine-readable record of the published testnet run |
+
+## Verify each claim
+
+| Claim | How to check |
+|---|---|
+| One owner signature cannot move more than the cap before the delay | `__check_auth` in `contracts/smart-vault/src/auth.rs`; the testnet run's refused $85 transfer (#134) |
+| The owner key cannot approve an allowance or call another contract | the refused approve step (#135) |
+| Riskier settings wait | the public functions in `contracts/smart-vault/src/lib.rs`: there is no instant setter for guardians, recovery key or a higher cap |
+| A panic freeze empties the queue | the queued-then-frozen steps; call `get_queue` on the vault afterwards |
+| The thief cannot veto after a panic | the refused veto (#137) |
+| Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
+| No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |
+| The evidence is real | open the transaction links in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); compare with `testnet-deployment.json` |
+
+Read a vault yourself with stellar-cli:
+
+```sh
+stellar contract invoke --network testnet --source-account <any funded key> --id <vault id> --send no -- get_config
+```
+
+## Rules for coding agents
+
+- [docs/SPEC.md](docs/SPEC.md) and `sdk/src/engine-types.ts` are the interfaces. Do not change them without saying so.
+- Never write a transaction hash or contract id by hand. They come from `testnet-deployment.json` through `scripts/render-evidence.mjs`.
+- Do not use real funds or mainnet. Do not commit keys.

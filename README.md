@@ -1,0 +1,103 @@
+# Rob This Vault
+
+**A thief has your unlocked phone and can sign. Your savings still don't move.**
+
+Live demo: <!-- FILL:live-url -->not yet published
+
+A Soroban smart account on Stellar **testnet** with a web game around it: you create a vault, play the thief who holds the phone, then play the victim. **Unaudited. Do not put real money in it.**
+
+## Run it
+
+```sh
+./demo.sh
+```
+
+Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connection. No accounts, no secrets, no XLM of your own. Other modes: `./demo.sh testnet` (the same story in a terminal), `./demo.sh contracts` (contract checks, needs Docker), `./demo.sh --smoke`.
+
+## Three mechanisms
+
+1. **Capped spending with a delay.** The phone alone can pay up to a daily cap. Anything bigger, and any change that would weaken the vault, is queued and waits about 24 hours.
+2. **A panic code.** Entered on any other device, it freezes the vault and empties the queue.
+3. **Recovery the thief cannot veto.** A recovery key or 2 of 3 guardians move the vault to a new phone. After a panic freeze, the old phone alone cannot stop them.
+
+| The thief tries | What stops it | Proof |
+|---|---|---|
+| Buy a $10 coffee | Nothing. It is under the $15 daily cap, and that is the most an instant payment can cost | ledger transaction |
+| Send $85 at once | #134 ExceedsInstantCap | refusal |
+| Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | refusal |
+| Swap the guardians or raise the limit at once | There is no instant function for it; only a queued change that waits | refusal |
+| Queue the $85 and wait | The panic code empties the queue | queue and freeze transactions |
+| Veto the victim's recovery after the panic | #137 SoloVetoBlocked | refusal |
+| Spend from the frozen vault | The vault is frozen | refusal |
+| Keep using the old phone after recovery | The old key is revoked for good | refusal |
+
+"Refusal" means the network rejected the call. Many refusals happen in simulation, before the ledger, so they have no transaction hash; the evidence table says which. Run `./demo.sh testnet` to reproduce each one.
+
+Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute) and the app labels them. A production vault uses about 24 and 48 hours.
+
+## Contracts and evidence
+
+Filled from `testnet-deployment.json` by `scripts/render-evidence.mjs`; nothing here is typed by hand. Full run in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+<!-- BEGIN:evidence-contracts -->
+<!-- FILL:evidence-contracts -->
+No testnet run is recorded in this copy yet.
+<!-- END:evidence-contracts -->
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  P["Phone (owner key)"] --> W["web app + sdk"]
+  D["Other device (panic code)"] --> W
+  R["Recovery key or 2 guardians"] --> W
+  W --> S["Fee sponsor"] --> N["Stellar testnet"]
+  N --> V["Smart vault: __check_auth"]
+  V --> X["Verifier contracts (P-256, passkey)"]
+  V --> T["Test USDC token"]
+```
+
+The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin/stellar-contracts) for signers, context rules and signature verification. Its own `__check_auth` then only narrows what each rule may do; it never allows something OpenZeppelin refused. There is no admin key and no upgrade entry point.
+
+## Who it is for
+
+People who keep savings in dollars on a phone, in places where a phone can be snatched while it is unlocked. Once the thief holds an unlocked phone, a wallet that trusts one signature has nothing left to check.
+
+## Compared with other work
+
+- [Mora](https://github.com/Jfash-cmd/mora), also a Full Orbit entry, holds a payment for a short window in which the sender can undo it. As we read it, it is aimed at mistakes and lookalike addresses; the undo belongs to the sender, so it is not a defence against someone who is using the sender's phone.
+- [Tripwire](https://github.com/adidshaft/tripwire) protects a smart account against broken elliptic-curve signatures and has its own daily limit and lock. Its README lists stolen phones and leaked keys among the things it does not address.
+- [OpenZeppelin smart accounts](https://github.com/OpenZeppelin/stellar-contracts) provide signers, rules and policies. This project builds on them and adds the delay queue, the panic wipe and the veto rule.
+
+## What it uses from the 2026 Stellar stack
+
+| Piece | Where |
+|---|---|
+| `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](Cargo.toml), all three contracts |
+| OpenZeppelin `stellar-accounts` 0.8.0 (October 2026) | [contracts/smart-vault](contracts/smart-vault) |
+| `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](scripts/Dockerfile) |
+
+Signature verification uses secp256r1, which is older than 2026. What is new here is the set of rules, not a new protocol primitive.
+
+## Honest limits
+
+- Unaudited, testnet only.
+- The thief can still take the daily cap, every day, until the vault is frozen.
+- If nobody notices the theft for the length of the delay, the queued transfer goes through.
+- The owner key plus any one second factor (the recovery key or one guardian) is enough to defeat the vault.
+- Whoever holds the recovery key, or two guardians, can take the vault if you have lost your phone and do not act first.
+- The passkey verifier does not check the website origin on-chain.
+- Nothing notifies you; someone has to notice.
+
+All single-key and two-key cases are in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+
+## Not finished
+
+- No security audit and no mainnet deployment.
+- No alerting when something is queued.
+- No native mobile app in this repository; the demo is a web page that keeps testnet keys in the browser.
+- No mainnet fee sponsor.
+
+## More
+
+[AGENTS.md](AGENTS.md) (how to verify each claim) · [docs/SPEC.md](docs/SPEC.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/PROVENANCE.md](docs/PROVENANCE.md) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · Licence: [Apache-2.0](LICENSE)
