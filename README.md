@@ -39,7 +39,7 @@ Screens from a real run on testnet.
 | Sign payments now and send them after the victim unfreezes | Every signature covers a random value that changes at each freeze and unfreeze, so the old ones no longer verify | refused in simulation; a fresh signature works <!-- TX:A fresh signature for the same transfer works -->[4c789b6e](https://stellar.expert/explorer/testnet/tx/4c789b6e809099f33cd5c5fe992a5eec3f3af0bb2e289cf6357896b43893b364)<!-- /TX --> |
 | Keep using the old phone after recovery | The old key is revoked for good | recovered <!-- TX:Recovery finishes -->[60a379fb](https://stellar.expert/explorer/testnet/tx/60a379fb8d693fcbf1828d30f981b634191d922535d914e0e4476b0b83e3c6b5)<!-- /TX -->; the old key is then refused in simulation |
 
-"Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 46 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults.
+"Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 46 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults. The story was also played [on a physical Android phone with a real passkey](docs/DEPLOYMENT.md#the-same-story-on-a-physical-phone).
 
 In the demo, one browser holds every key and you act each person in turn. In real use the recovery key, the guardians and the panic code would be in other hands.
 

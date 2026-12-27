@@ -101,6 +101,21 @@ Any static host works. `web/dist/_headers` holds the Content-Security-Policy and
 
 Live URL: <https://maweng-orbit.binasta.workers.dev>
 
+## The same story on a physical phone
+
+On 27 December 2026 the author played the story on the live page with an Android 15 phone, Chrome and a real passkey. This run is separate from the scripted one above; the transactions were read back from the network's event log for [that vault](https://stellar.expert/explorer/testnet/contract/CDAG7IP2PR5E3MYNXELIM6HOZFULSWG5YJDZSAC2EH43WCQW3GJNWD74).
+
+| Step | Time (UTC) | Transaction |
+|---|---|---|
+| Vault created | 19:52:20 | [8bf57905](https://stellar.expert/explorer/testnet/tx/8bf579053afa00d5050ff15d86362357e604a4717a0070ceb75a1a255861c49d) |
+| Thief buys a $10 coffee, signed with the passkey | 19:53:25 | [95907112](https://stellar.expert/explorer/testnet/tx/959071122bf6da26cd9f954ed3806ce16dc96bd19b5e3bbc5d8a9d56d06438f2) |
+| Thief queues the $85, signed with the passkey | 19:53:55 | [367113e3](https://stellar.expert/explorer/testnet/tx/367113e35c07594836945b3efb56b8f4c4e923028d5da9b7576feebea986fd5a) |
+| Panic code freezes the vault and wipes the queue | 19:54:35 | [c756160a](https://stellar.expert/explorer/testnet/tx/c756160a16d055407332f61ea1289ee43722410937770d596b7097d6adc5f998) |
+| Recovery starts | 19:54:50 | [e951d1ff](https://stellar.expert/explorer/testnet/tx/e951d1ffa059778c5dec38144f40ea94341a02592429fffec784084057ecb83f) |
+| Recovery finishes, the old key is revoked | 19:57:45 | [d4104dc0](https://stellar.expert/explorer/testnet/tx/d4104dc08af5ac49e46c1882cc33dc189d1017015fbc820bedd71806aeaa3124) |
+
+In the same run the $85 instant transfer (#134), the veto after the panic (#137) and a $5 payment while frozen (#107) were refused in simulation, so they have no transaction. The vault ended open, with $90 in it. The phone run did not cover spending with the new key or the watch page's notification.
+
 ## Demo and production delays
 
 | | Demo | Production |
