@@ -7,7 +7,7 @@ import {
 import type { Outcome } from "./engine-types";
 import { contractErrorCode } from "./errors";
 import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
-import { Rpc, Unreachable, fetchJson, type FetchLike } from "./rpc";
+import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
 import { problem, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
 import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation } from "./tx";
@@ -104,7 +104,7 @@ export class TestnetChain implements ChainPort {
   async ensureAccount(key: FeeKey): Promise<void> {
     if (await this.rpc.account(key.address)) return;
     try {
-      await fetchJson(this.options.fetch, `${this.options.net.friendbotUrl}?addr=${key.address}`, {}, 45_000);
+      await getJson(this.options.fetch, `${this.options.net.friendbotUrl}?addr=${key.address}`, 45_000);
     } catch (e) {
       if (!(e instanceof Unreachable)) throw e;
     }
@@ -179,7 +179,7 @@ export class TestnetChain implements ChainPort {
     const units = `${amount / 10n ** BigInt(DOLLAR_DECIMALS)}.${String(amount % 10n ** BigInt(DOLLAR_DECIMALS)).padStart(DOLLAR_DECIMALS, "0")}`;
     const url = `${net.horizonUrl}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4`
       + `&destination_asset_code=${net.dollar.code}&destination_asset_issuer=${net.dollar.issuer}&destination_amount=${units}`;
-    const { body } = await fetchJson(fetch, url);
+    const { body } = await getJson(fetch, url);
     const records = (body as { _embedded?: { records?: Array<{ source_amount: string; path: unknown[] }> } } | null)?._embedded?.records;
     // Only the direct market is used, so that the purchase needs no intermediate assets.
     const direct = records?.find((r) => r.path.length === 0);

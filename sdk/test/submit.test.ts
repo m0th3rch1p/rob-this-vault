@@ -104,6 +104,18 @@ test("a software-key refusal is put on the ledger", async () => {
   }
 });
 
+test("a refusal whose send lost its connection is looked up, not sent again", async () => {
+  const d = await deps({
+    simulate: (n) => (n === 0 ? refusal : sized),
+    transaction: { status: "FAILED", diagnosticEventsXdr: [errorEvent(134)] },
+  }, []);
+  let sends = 0;
+  d.rpc.send = async () => { sends++; throw new Unreachable("dropped"); };
+  const out = await submitCall(d, { ...call, twins: [call.call] });
+  assert.equal(out.status === "refused" && out.proof.kind, "ledger");
+  assert.equal(sends, 1);
+});
+
 test("a transaction that failed for another reason is not offered as proof", async () => {
   const d = await deps({
     simulate: (n) => (n === 0 ? refusal : sized),

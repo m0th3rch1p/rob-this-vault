@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Rpc, RpcFault } from "../src/rpc";
+import { Rpc, RpcFault, TimedOut, Unreachable, fetchJson, getJson } from "../src/rpc";
 
 function busyThenOk(times: number) {
   let calls = 0;
@@ -21,4 +21,41 @@ test("a transaction is never sent twice", async () => {
   const { rpc, calls } = busyThenOk(1);
   await assert.rejects(rpc.send(new Uint8Array(1)), RpcFault);
   assert.equal(calls(), 1);
+});
+
+function dropThenOk(times: number) {
+  let calls = 0;
+  const fetchFn = async () => {
+    if (calls++ < times) throw new TypeError("Failed to fetch");
+    return { ok: true, status: 200, json: async () => ({ result: { sequence: 7 } }) };
+  };
+  return { fetchFn, rpc: new Rpc("http://rpc.invalid", fetchFn), calls: () => calls };
+}
+
+test("a dropped connection is asked again for a read, and given up on after three tries", async () => {
+  const once = dropThenOk(1);
+  assert.equal(await once.rpc.latestLedger(), 7);
+  assert.equal(once.calls(), 2);
+  const get = dropThenOk(1);
+  assert.equal((await getJson(get.fetchFn, "http://horizon.invalid")).status, 200);
+  const dead = dropThenOk(99);
+  await assert.rejects(dead.rpc.latestLedger(), Unreachable);
+  assert.equal(dead.calls(), 3);
+});
+
+test("a send is not repeated when the connection drops", async () => {
+  const { rpc, calls } = dropThenOk(1);
+  await assert.rejects(rpc.send(new Uint8Array(1)), Unreachable);
+  assert.equal(calls(), 1);
+});
+
+test("running out of time is not repeated", async () => {
+  let calls = 0;
+  const silent = (_: string, init?: { signal?: AbortSignal }) => new Promise<never>((_ok, no) => {
+    calls++;
+    init?.signal?.addEventListener("abort", () => no(new Error("aborted")));
+  });
+  await assert.rejects(fetchJson(silent, "http://x.invalid", {}, 5), TimedOut);
+  await assert.rejects(getJson(silent, "http://x.invalid", 5), TimedOut);
+  assert.equal(calls, 2);
 });

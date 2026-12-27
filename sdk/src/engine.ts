@@ -434,7 +434,8 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     // The answer is known now; re-reading the vault takes seconds more and must not hide it.
     emit();
     if (outcome.status === "problem" && outcome.reason === "offline") connection = "offline";
-    else {
+    // A mistyped code sent nothing, so there is nothing new to read.
+    else if (!(outcome.status === "problem" && outcome.reason === "wrong-code")) {
       // A refresh already under way may have read the vault from before this action.
       await refreshing;
       await refresh();

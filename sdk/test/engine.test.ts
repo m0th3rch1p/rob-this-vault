@@ -146,10 +146,14 @@ test("a mistyped or wrong code is wrong-code, never a refusal, and sends nothing
   await engine.create("browser-key");
   const code = engine.getState().panicCode!;
   const another = encodePanicCode(new Uint8Array(16).fill(9));
+  const published: Array<string | null> = [];
+  const stop = engine.subscribe((st) => published.push(st.busy));
   for (const panicCode of [undefined, "nonsense", `${code.slice(0, -1)}${code.endsWith("A") ? "B" : "A"}`, another]) {
     const out = await engine.attempt("panic-freeze", { panicCode });
     assert.equal(out.status === "problem" && out.reason, "wrong-code");
+    assert.equal(published.at(-1), null, "the button is free again at once");
   }
+  stop();
   assert.equal(chain.calls.length, 0);
   assert.equal((await engine.attempt("panic-freeze", { panicCode: code.toLowerCase().replaceAll("-", " ") })).status, "accepted");
 });

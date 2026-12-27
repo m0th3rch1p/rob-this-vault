@@ -152,9 +152,13 @@ async function landRefusal(
       sorobanData: data,
       operation: { type: "invoke", host: hostInvoke(input.call), auth: bad.map(encodeAuthEntry) },
     }, key);
-    const sent = await deps.rpc.send(signed.envelope);
-    if (sent.status !== "PENDING") return null;
     const hash = toHex(signed.hash);
+    try {
+      if ((await deps.rpc.send(signed.envelope)).status !== "PENDING") return null;
+    } catch (e) {
+      // It may have arrived all the same: look for it, never send it again.
+      if (!(e instanceof Unreachable)) throw e;
+    }
     const result = await waitFor(deps, hash);
     // The network disagreeing with its own simulation is reported as it happened.
     if (result.status === "SUCCESS") return { status: "accepted", proof: ledgerProof(deps.net, hash, true), sponsoredBy: "Throwaway fee account" };

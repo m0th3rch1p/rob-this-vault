@@ -8,7 +8,7 @@
 import { fromBase64, toBase64, toHex } from "./bytes";
 import { contractErrorCode } from "./errors";
 import type { VaultNetwork } from "./network";
-import { Rpc, Unreachable, fetchJson, type FetchLike, type Simulation } from "./rpc";
+import { Rpc, Unreachable, fetchJson, getJson, type FetchLike, type Simulation } from "./rpc";
 import { feeBumpEnvelope, signedEnvelope, unsignedEnvelope, type FeeKey, type Operation, type TxInput } from "./tx";
 import { decodeAuthEntry } from "./xdr";
 
@@ -227,7 +227,7 @@ export class ChannelsSponsor implements FeeSponsor {
     const stored = await this.keys.get();
     if (stored) return stored;
     if (!this.config.keyUrl) return null;
-    const { body } = await fetchJson(this.fetchFn, this.config.keyUrl, {}, 10_000);
+    const { body } = await getJson(this.fetchFn, this.config.keyUrl, 10_000);
     const key = (body as { apiKey?: unknown } | null)?.apiKey;
     if (typeof key !== "string" || !key) return null;
     await this.keys.set(key);

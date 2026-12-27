@@ -11,6 +11,8 @@ export type FetchLike = (url: string, init?: {
 export class Unreachable extends Error {}
 /** The server was reached and answered with something that is not a result. */
 export class RpcFault extends Unreachable {}
+/** No answer within the time allowed. Not repeated: the caller has waited long enough. */
+export class TimedOut extends Unreachable {}
 
 export async function fetchJson(fetchFn: FetchLike, url: string, init: Parameters<FetchLike>[1] = {}, timeoutMs = 20_000): Promise<{ status: number; body: unknown }> {
   const abort = new AbortController();
@@ -21,9 +23,30 @@ export async function fetchJson(fetchFn: FetchLike, url: string, init: Parameter
     try { body = await res.json(); } catch { /* not JSON */ }
     return { status: res.status, body };
   } catch (e) {
+    if (abort.signal.aborted) throw new TimedOut("no answer in time");
     throw new Unreachable(e instanceof Error ? e.message : "network request failed");
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** Pauses after a dropped connection, such as a phone changing networks. */
+const DROPPED_PAUSES_MS = [500, 1_500];
+const pauseFor = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** The connection broke, and the device does not know itself to be offline. */
+const dropped = (e: unknown): boolean => e instanceof Unreachable && !(e instanceof RpcFault) && !(e instanceof TimedOut)
+  && !(typeof navigator !== "undefined" && navigator.onLine === false);
+
+/** A GET that is safe to repeat, asked again when the connection drops. */
+export async function getJson(fetchFn: FetchLike, url: string, timeoutMs?: number): Promise<{ status: number; body: unknown }> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await fetchJson(fetchFn, url, {}, timeoutMs);
+    } catch (e) {
+      const pause = DROPPED_PAUSES_MS[tries];
+      if (pause === undefined || !dropped(e)) throw e;
+      await pauseFor(pause);
+    }
   }
 }
 
@@ -76,15 +99,16 @@ const RETRY_PAUSES_MS = [1_000, 3_000, 6_000];
 export class Rpc {
   constructor(private readonly url: string, private readonly fetchFn: FetchLike) {}
 
-  /** Reads are repeated while the server is busy. A transaction is never sent twice from here. */
+  /** Reads are repeated while the server is busy or the connection drops. A transaction is never sent twice from here. */
   async call<T>(method: string, params?: unknown): Promise<T> {
     for (let tries = 0; ; tries++) {
       try {
         return await this.once<T>(method, params);
       } catch (e) {
-        const pause = RETRY_PAUSES_MS[tries];
-        if (method === "sendTransaction" || pause === undefined || !(e instanceof RpcFault) || !BUSY.test(e.message)) throw e;
-        await new Promise((done) => setTimeout(done, pause));
+        const busy = e instanceof RpcFault && BUSY.test(e.message);
+        const pause = busy ? RETRY_PAUSES_MS[tries] : dropped(e) ? DROPPED_PAUSES_MS[tries] : undefined;
+        if (method === "sendTransaction" || pause === undefined) throw e;
+        await pauseFor(pause);
       }
     }
   }
