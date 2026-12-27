@@ -36,6 +36,8 @@ mod tests_invariants;
 mod tests_matrix;
 #[cfg(test)]
 mod tests_presigned;
+#[cfg(test)]
+mod tests_redteam;
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
