@@ -34,7 +34,6 @@ try {
   const watched = process.argv[process.argv.indexOf("--watch") + 1];
   if (process.argv.includes("--watch")) {
     await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/#watch/${watched}`);
-    await page.reload();
     await page.locator("h1", { hasNotText: "Checking the vault" }).waitFor({ timeout: 60_000 });
     await page.screenshot({ path: `${out}real-watch.png`, fullPage: true });
     console.log(await page.locator("main").innerText());
