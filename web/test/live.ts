@@ -313,11 +313,11 @@ const stories: Record<string, () => Promise<void>> = {
     await create(run, "browser", "Putting your vault");
     await click(page, "Hand the phone to the thief")();
     await run.context.setOffline(true);
-    await page.getByText("You are offline.").waitFor();
+    await page.locator("p.net", { hasText: "You are offline." }).waitFor();
     await run.shot(page, "offline");
     await act(run, "drain-now", choice(page, "drain-now"), { label: "offline-attempt", shootWait: false });
     await run.context.setOffline(false);
-    await page.getByText("You are offline.").waitFor({ state: "detached" });
+    await page.locator("p.net", { hasText: "You are offline." }).waitFor({ state: "detached" });
     await act(run, "drain-now", choice(page, "drain-now"), { label: "back-online" });
     await act(run, "approve-allowance", choice(page, "approve-allowance", true), { label: "double-allowance", shootWait: false });
     await act(run, "swap-guardians", choice(page, "swap-guardians", true), { label: "double-guardians", shootWait: false });

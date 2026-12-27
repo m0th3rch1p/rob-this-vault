@@ -167,7 +167,7 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
       } else {
         const text = outcome.status === "problem" ? problemText(outcome) : "The network rejected this setup step.";
         setSaid(`Setup did not finish. ${text}`);
-        setNotice({ title: "Setup did not finish", text: `${text} Nothing you did is lost.`, detail: outcome.status === "problem" ? outcome.detail : outcome.name, retry: null });
+        setNotice({ title: "Setup did not finish", text: /^Nothing |\. Nothing /.test(text) ? text : `${text} Nothing you did is lost.`, detail: outcome.status === "problem" ? outcome.detail : outcome.name, retry: null });
       }
     },
     [engine, remember],
