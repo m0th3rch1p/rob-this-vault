@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ActionId, Attempt, EngineState, Outcome, OwnerKind, RobberyEngine } from "@maweng/orbit-sdk";
 import { problemText, title, verdict } from "./copy";
 import { FRESH, type Memory, type Scene, sceneFor } from "./story";
@@ -74,7 +74,8 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
   const welcomed = useRef(scene);
   if (welcomed.current !== scene) returning.current = false;
   const lastScene = useRef<Scene | null>(null);
-  useEffect(() => {
+  // Before the screen is painted: a later focus move would take the cursor from someone already typing the panic code.
+  useLayoutEffect(() => {
     document.documentElement.dataset.time = NIGHT.includes(scene) ? "night" : "day";
     document.documentElement.dataset.scene = scene;
     if (lastScene.current && lastScene.current !== scene) {
