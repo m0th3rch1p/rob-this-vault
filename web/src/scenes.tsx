@@ -4,7 +4,7 @@ import { CodeField } from "./code-field";
 import { watchLink } from "./watch-link";
 import { CHOICES, RULES, SETUP, about, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
-import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, latest, type Ctx } from "./parts";
+import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, Asking, latest, type Ctx } from "./parts";
 
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
@@ -28,7 +28,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
           ) : (
             <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
           )}
-          <p class="small">About three minutes. Test money only.</p>
+          <p class="small">About five minutes. Test money only.</p>
         </div>
         <NoticeBox ctx={ctx}>
           <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
@@ -156,21 +156,22 @@ export function Thief({ ctx }: { ctx: Ctx }) {
   };
   const nextChoice = CHOICES.find((c) => c.id === next);
   return (
-    <div class={`stage ${mine ? "has-result" : ""}`}>
+    <div class={`stage ${mine || ctx.asking ? "has-result" : ""}`}>
       <div class="head">
         <H1>Take what you can.</H1>
         <p class="lede">The phone is unlocked. Every button signs for real.</p>
       </div>
       <div class="desk-top">
         <NoticeBox ctx={ctx} />
-        {!mine && !queued && !ctx.notice && (
+        {ctx.asking && <Asking action={ctx.asking} />}
+        {!mine && !queued && !ctx.notice && !ctx.asking && (
           <section class="tray">
             <h2>What this vault allows</h2>
             <p><strong>{money(state.vault!.instantRemainingCents)}</strong> can leave right now. Anything bigger waits {about(state.vault!.transferDelayLedgers, state.vault!.secondsPerLedger)}.</p>
             <p>Each attempt comes back here, stamped, with its proof.</p>
           </section>
         )}
-        {mine && (
+        {mine && !ctx.asking && (
           <Slip ctx={ctx} attempt={mine}>
             {nextChoice ? (
               <Button next disabled={!!ctx.busy} onClick={() => void ctx.act(nextChoice.id)}>
@@ -371,7 +372,8 @@ export function Return({ ctx }: { ctx: Ctx }) {
       </div>
       <div class="desk-top">
         <NoticeBox ctx={ctx} />
-        {last && (
+        {ctx.asking && ctx.asking !== "finalize-recovery" && <Asking action={ctx.asking} />}
+        {last && !ctx.asking && (
           <div class="result-slot">
             <Slip ctx={ctx} attempt={last}>
               {suggested ? (

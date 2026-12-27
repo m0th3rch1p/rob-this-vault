@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@maweng/orbit-sdk";
 import { about, itemLabel, ledger, money, title, verdict } from "./copy";
 import { watchLink } from "./watch-link";
@@ -23,6 +23,8 @@ export interface Ctx {
   create: (kind: OwnerKind) => Promise<void>;
   reset: () => Promise<void>;
   remember: (patch: Partial<Memory>) => void;
+  /** The action sent to the network that has no answer yet. */
+  asking: ActionId | null;
 }
 
 export function H1({ children, class: cls }: { children: ComponentChildren; class?: string }) {
@@ -121,6 +123,24 @@ export function Details({ attempt }: { attempt: Attempt }) {
 }
 
 export const latest = (state: EngineState) => [...state.attempts].reverse().find((a) => a.outcome.status !== "problem");
+
+/** What is being tried right now, until the network has answered. */
+export function Asking({ action }: { action: ActionId }) {
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    const since = Date.now();
+    const timer = setInterval(() => setWaited(Math.round((Date.now() - since) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <section class="slip asking" id="asking" data-asking={action} tabIndex={-1} aria-labelledby="asking-title">
+      <h2 id="asking-title">{title(action)}</h2>
+      <p class="stamp">Asking…</p>
+      <p class="meaning">Signed. Waiting for the network to say yes or no.</p>
+      <p class="waited">Usually a few seconds. <span aria-hidden="true">{waited} s so far.</span></p>
+    </section>
+  );
+}
 
 /** The physical result of one attempt: what was tried, the stamp, what it means, the proof. */
 export function Slip({ ctx, attempt, children }: { ctx: Ctx; attempt: Attempt; children?: ComponentChildren }) {

@@ -151,6 +151,9 @@ li.failed .tick { border-style: dashed; }
 .result.tone-waiting .stamp { color: var(--count); }
 .result.tone-accepted .stamp { color: var(--ink); border-style: double; border-width: 7px; }
 .slip.result { color: var(--ink); }
+.asking .stamp { color: var(--quiet); border-style: dashed; animation: asking 1.4s ease-in-out infinite alternate; }
+.asking .waited { color: var(--quiet); font-variant-numeric: tabular-nums; }
+@keyframes asking { to { opacity: .45; } }
 .meaning { font-size: 1.1875rem; font-weight: 600; line-height: 1.4; }
 .slip > .btn { align-self: stretch; }
 .slip > .btn.quiet { align-self: center; min-height: 2.75rem; }

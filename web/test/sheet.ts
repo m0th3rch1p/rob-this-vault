@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-const dir = fileURLToPath(new URL("../.shots/", import.meta.url));
+const dir = fileURLToPath(new URL(`../.shots/${process.env.SHOTS ?? ""}`, import.meta.url));
 const [prefix = "1440", name = `sheet-${prefix}.png`, columns = "4", width = "1600", only = ""] = process.argv.slice(2);
 const files = (await readdir(dir)).filter((f) => f.startsWith(`${prefix}-`) && !f.endsWith("-full.png") && (!only || new RegExp(only).test(f))).sort();
 const cells = await Promise.all(files.map(async (f) => `<figure><figcaption>${f}</figcaption><img src="data:image/png;base64,${(await readFile(dir + f)).toString("base64")}"></figure>`));

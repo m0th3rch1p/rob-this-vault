@@ -420,3 +420,37 @@ describe("layout", () => {
     await clean("frozen at 320");
   });
 });
+
+test("a wait names what is being tried and never shows the previous answer as pending", async () => {
+  await fresh();
+  await page.goto(app.url + "?stepMs=60&actionMs=1500&ledgerMs=600000");
+  await button("Create the vault with a passkey").click();
+  await button("Hand the phone to the thief").click();
+  await page.locator('[data-action="buy-coffee"]').click();
+  await page.locator('#slip[data-attempt="buy-coffee"]').waitFor();
+  await page.locator('[data-action="drain-now"]').click();
+  await page.locator('#asking[data-asking="drain-now"]').waitFor();
+  assert.equal(await page.locator("#slip").count(), 0, "the coffee result is not on screen while the drain is asked");
+  assert.match(await page.locator("#asking").innerText(), /Take \$85 now[\s\S]*Waiting for the network/i);
+  assert.ok(await page.locator("#asking").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight), "the wait is on screen");
+  await clean("asking");
+  await page.locator('#slip[data-attempt="drain-now"]').waitFor();
+  assert.equal(await page.locator("#asking").count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test("the welcome back line leaves at the next action", async () => {
+  await fresh();
+  await page.goto(app.url + "?stepMs=60&actionMs=60&ledgerMs=600000");
+  await button("Create the vault with a passkey").click();
+  await button("Hand the phone to the thief").click();
+  await pick("buy-coffee", "Paid");
+  await page.reload();
+  await page.getByText("Welcome back.").waitFor();
+  await pick("drain-now", "Refused");
+  assert.equal(await page.getByText("Welcome back.").count(), 0);
+  await page.reload();
+  await page.getByText("Welcome back.").waitFor();
+  await freeze();
+  assert.equal(await page.getByText("Welcome back.").count(), 0);
+});

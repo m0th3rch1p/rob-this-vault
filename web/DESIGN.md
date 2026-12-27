@@ -6,7 +6,7 @@ paper desk. Moving between them flips the whole page, so nobody can miss who the
 a slip of paper gets **stamped**. Only two things are allowed to be loud: REFUSED (stamp red) and FROZEN (cold blue).
 No cards-in-a-grid, no gradients, no glow, no emoji, no terminal.
 
-Judge budget is three minutes, so every screen has exactly one filled button.
+Judge budget is short, so every screen has exactly one filled button. A full run measured on testnet (2026-12-27) took about 3 to 3.5 minutes of machine time alone, so the opening says five.
 
 ## Type (self-hosted, OFL)
 - **Archivo** variable (weight and width). Headlines and stamps: condensed 62%, weight 900, caps only on stamps and h1.

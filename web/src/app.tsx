@@ -28,6 +28,8 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
   const [passkeys, setPasskeys] = useState<boolean | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const inflight = useRef(false);
+  /** The newest attempt when the running action was started: anything newer is its answer. */
+  const sentAfter = useRef<string | undefined>(undefined);
   /** Set when the judge's own action produced the newest slip, so focus can follow it. */
   const followUp = useRef(false);
   const returning = useRef(engine.getState().phase === "ready" && !!load().address);
@@ -68,6 +70,9 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
 
   const scene = sceneFor(state, memory);
 
+  // The welcome belongs to the screen the person came back to, and leaves with it or at their next action.
+  const welcomed = useRef(scene);
+  if (welcomed.current !== scene) returning.current = false;
   const lastScene = useRef<Scene | null>(null);
   useEffect(() => {
     document.documentElement.dataset.time = NIGHT.includes(scene) ? "night" : "day";
@@ -101,6 +106,8 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
     async (action: ActionId, input?: { panicCode?: string }) => {
       if (inflight.current) return;
       inflight.current = true;
+      returning.current = false;
+      sentAfter.current = engine.getState().attempts.at(-1)?.id;
       setPending(action);
       setNotice(null);
       setSaid(`${title(action)}. Asking the network.`);
@@ -182,7 +189,15 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
   }, [engine]);
 
   const busy = pending ?? state.busy;
-  const ctx: Ctx = { state, scene, memory, busy, notice, passkeys, act, create, reset, remember };
+  const asking = pending && pending !== "create" && state.attempts.at(-1)?.id === sentAfter.current ? pending : null;
+  useEffect(() => {
+    const waiting = asking && document.getElementById("asking");
+    if (!waiting) return;
+    if (narrow()) scrollTo(0, 0);
+    else waiting.scrollIntoView({ block: "nearest" });
+    waiting.focus({ preventScroll: true });
+  }, [asking]);
+  const ctx: Ctx = { state, scene, memory, busy, asking, notice, passkeys, act, create, reset, remember };
 
   return (
     <>
