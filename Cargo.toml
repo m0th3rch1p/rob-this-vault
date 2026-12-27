@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = ["contracts/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.91"
+publish = false
+
+[workspace.dependencies]
+# stellar-accounts 0.8.0 requires soroban-sdk ^28. SDK 30.x cannot be used with it.
+# Contracts built with SDK 28 run on protocol 30.
+soroban-sdk = "=28.0.0"
+stellar-accounts = "=0.8.0"
+p256 = { version = "=0.13.2", features = ["ecdsa"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
