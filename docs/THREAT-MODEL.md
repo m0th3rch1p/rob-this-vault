@@ -36,11 +36,14 @@ Every vault with a second factor is deployed with a panic code. Without one, who
 
 A thief with your phone for a few minutes can sign things and submit them later. Each signature can be made valid for weeks.
 
-Every signature covers the vault's **signing epoch**, a random value redrawn each time the vault leaves a freeze. So:
+Every signature covers the vault's **signing epoch**, a random value redrawn each time the vault goes from open to frozen (panic or recovery start) and each time it opens again. So:
 
 - **You got your phone back: panic, then unfreeze.** Everything signed before is now worthless, including what was signed after the panic.
 - **You did not: recover to a new key.** A thief who still has the phone can read the new epoch and sign again.
-- **If the vault never leaves a freeze, earlier signatures stay good.** An instant payment signed in advance is still limited by the daily cap, and a queued transfer by the delay. A veto signed in advance still works against a later recovery unless you panic first.
+- **A veto signed in advance is worthless.** Starting a recovery on an open vault voids it. The thief has to sign again, with the phone or the owner key still in hand.
+- **If the vault is never frozen, earlier signatures stay good.** An instant payment signed in advance is still limited by the daily cap, and a queued transfer by the delay.
+- **A second panic voids nothing.** While the vault stays frozen the epoch stays put, so the panic code cannot be used to keep cancelling your signatures. What was signed during the freeze dies when the vault opens.
+- **A freeze also voids your own unsent signatures.** A guardian who signed a recovery before a panic landed has to sign again.
 
 The epoch is not a secret. It comes from the network's random generator, so validators could predict it and anyone can read it afterwards. It only has to be unknown to the person holding the phone before you unfreeze.
 
@@ -95,7 +98,7 @@ Use at least two independent factors.
 | **Repudiation** | "I never queued that" | Every queue, execution, freeze, veto and owner spend emits an event | Events do not say which person held the phone. |
 | **Information disclosure** | Reading balances and keys | No personal data on-chain | Balances, keys, queued transfers and timings are public. |
 | **Denial of service** | Freeze spam, recovery spam, filling the queue (5 transfers, 5 changes) | Freeze is reversible with a second factor; vetoes revoke or delay the credential | See single-factor vaults above. A thief with the phone can freeze it or fill the queue. |
-| **Replay of old signatures** | Entries signed during a short theft, sent later | The signing epoch (above) | Signatures made while the vault never left a freeze stay valid until they expire. |
+| **Replay of old signatures** | Entries signed during a short theft, sent later | The signing epoch (above) | Signatures made while the vault is never frozen, or during a freeze that has not ended, stay valid until they expire. |
 | **Elevation of privilege** | The owner key alone gains a second factor or a wider rule | Adding factors, keys or sessions, raising the cap and changing the oracle all wait `transfer_delay`; external calls are limited to one token's `transfer` | After the delay, an unnoticed thief can do all of these. |
 
 ## Outside the contract

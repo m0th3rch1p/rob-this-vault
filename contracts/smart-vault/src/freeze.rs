@@ -32,11 +32,13 @@ pub fn require_unfrozen(e: &Env) -> Result<(), VaultError> {
 }
 
 pub fn apply(e: &Env, kind: FreezeKind) {
-    if kind == FreezeKind::None && is_frozen(e) {
+    let frozen = kind != FreezeKind::None;
+    // Only on a change between open and frozen. Redrawing on a repeated panic
+    // would let the holder of the panic code void the owner's signatures at will.
+    if frozen != is_frozen(e) {
         keys::draw_auth_epoch(e);
     }
     e.storage().instance().set(&DataKey::Freeze, &kind);
-    let frozen = kind != FreezeKind::None;
     if frozen {
         queue::wipe(e);
         session::clear(e);

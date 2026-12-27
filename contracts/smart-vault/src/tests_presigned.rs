@@ -1,6 +1,7 @@
 //! Pre-signed theft: with the phone in hand for a few minutes, a thief signs
 //! entries with the owner key that stay valid for weeks, to submit after the
-//! owner has the vault back. Leaving a freeze has to void them.
+//! owner has the vault back. Entering and leaving a freeze both have to void
+//! them.
 extern crate std;
 
 use soroban_sdk::{testutils::Address as _, Address, IntoVal, Val, Vec};
@@ -70,7 +71,7 @@ fn assert_all_refused(f: &Fixture, entries: &[Signed], when: &str) {
     }
 }
 
-/// The control: the entries are good signatures until the vault renews.
+/// The control: the entries are good signatures until a freeze is entered.
 #[test]
 fn old_entries_work_while_nothing_has_been_left() {
     let thief = |f: &Fixture| Address::generate(&f.e);
@@ -79,11 +80,17 @@ fn old_entries_work_while_nothing_has_been_left() {
         let entries = stash(&f, &thief(&f));
         assert_eq!(f.submit(&entries[index]), Ok(()), "entry {index}");
     }
-    // A veto signed before the recovery still works against it.
+}
+
+/// The thief who keeps a veto for the day the owner recovers.
+#[test]
+fn a_veto_signed_before_a_recovery_is_refused_against_it() {
     let f = demo();
-    let entries = stash(&f, &thief(&f));
+    let entries = stash(&f, &Address::generate(&f.e));
     assert_eq!(f.recover_with_key(&TestKey::new(VICTIM)), Ok(()));
-    assert_eq!(f.submit(&entries[5]), Ok(()));
+    assert_all_refused(&f, &entries, "signed before the recovery");
+    assert!(f.client().is_frozen());
+    assert_eq!(f.veto(), Ok(()), "a fresh veto");
 }
 
 #[test]
@@ -159,7 +166,7 @@ fn entries_signed_while_frozen_die_with_the_unfreeze() {
 }
 
 #[test]
-fn the_epoch_changes_exactly_when_a_freeze_is_left() {
+fn the_epoch_changes_exactly_when_a_freeze_is_entered_or_left() {
     let f = demo();
     let mut epoch = f.client().get_auth_epoch();
     let mut changed = || {
@@ -171,11 +178,32 @@ fn the_epoch_changes_exactly_when_a_freeze_is_left() {
     assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
     assert!(!changed(), "unfreezing an open vault");
     assert_eq!(f.panic_with_code(), Ok(()));
-    assert!(!changed(), "panic");
-    assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
-    assert!(changed(), "unfreeze");
+    assert!(changed(), "panic");
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert_eq!(f.owner_run("set_frozen", (true,).into_val(&f.e)), Ok(()));
+    assert!(!changed(), "a repeated panic");
     assert_eq!(f.recover_with_key(&TestKey::new(VICTIM)), Ok(()));
-    assert!(!changed(), "a recovery starting");
+    assert!(!changed(), "a recovery starting during a panic");
+    // Revokes the recovery key; the guardians remain.
+    assert_eq!(f.veto_cosigned(&f.guardians[0]), Ok(()));
+    assert!(changed(), "cosigned veto");
+
+    let victim = TestKey::new(VICTIM + 1);
+    assert_eq!(f.recover_with_guardians(0, 1, &victim), Ok(()));
+    assert!(changed(), "a recovery starting on an open vault");
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert!(!changed(), "a panic during a recovery");
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    assert!(changed(), "cosigned veto after the panic");
+
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert!(changed(), "panic again");
+    assert_eq!(f.unfreeze_with(&f.guardians[0]), Ok(()));
+    assert!(changed(), "unfreeze");
+
+    f.advance(240);
+    assert_eq!(f.recover_with_guardians(0, 1, &victim), Ok(()));
+    assert!(changed(), "a later recovery");
     assert_eq!(f.veto(), Ok(()));
     assert!(changed(), "solo veto");
 }

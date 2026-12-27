@@ -48,11 +48,13 @@ Queue ids come from one increasing counter. Items expire 120_960 ledgers after t
 The queue cannot add the first second factor to a vault with no freeze key, and cannot remove the last freeze key while
 a second factor is enrolled. Both are checked when queued and again when executed.
 
-**Signing epoch.** The instance holds 32 random bytes, drawn in the constructor and redrawn every time the vault leaves a
-freeze (unfreezing a frozen vault, a veto that unfreezes, finalize). `__check_auth` hands OpenZeppelin
+**Signing epoch.** The instance holds 32 random bytes, drawn in the constructor and redrawn every time the vault goes
+from open to frozen (panic, recovery start) or from frozen to open (unfreeze, a veto that unfreezes, finalize). A panic
+or recovery start on a vault that is already frozen does not redraw. `__check_auth` hands OpenZeppelin
 `sha256(epoch || signature_payload)` (64 bytes, in that order) for every role and session, so signers build the
 `AuthDigestPreimage` over that value and read `get_auth_epoch` before each signature. Every signature made before the
-last freeze was left is void. The entry that performs the unfreeze is checked before the redraw, so it succeeds.
+last such change is void, including a veto signed ahead of a recovery. The entry that causes the change is checked
+before the redraw, so it succeeds.
 `recovery_challenge` is not bound to the epoch.
 
 **Owner allowlist in `__check_auth`** (Owner alone, not frozen). Own-contract calls pass only for the owner functions

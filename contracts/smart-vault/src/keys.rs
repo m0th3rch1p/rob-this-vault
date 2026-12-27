@@ -269,8 +269,10 @@ fn set_owner(e: &Env, key: Key) {
 
 /// Draws a new signing epoch. Every signature covers the epoch, so this voids
 /// all signatures made before, by any key. It happens at deployment and each
-/// time the vault leaves a freeze: someone who held the phone for a few minutes
-/// may have signed entries that stay valid for weeks.
+/// time the vault goes from open to frozen or back: someone who held the phone
+/// for a few minutes may have signed entries that stay valid for weeks, among
+/// them a veto to use against a later recovery. A panic or a recovery on a
+/// vault that is already frozen does not redraw.
 ///
 /// Who can predict it: the network seeds this generator from the ledger being
 /// closed, so validators could, and anyone can read the value once the
