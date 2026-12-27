@@ -226,6 +226,14 @@ describe("failure states", () => {
     await page.locator("#slip .stamp", { hasText: "Refused" }).waitFor();
   });
 
+  test("the engine's own explanation is shown when it has one", async () => {
+    await fresh();
+    await ready(page, app.url);
+    await script("scripted.set({}); const real = scripted.attempt; scripted.attempt = async () => ({ status: 'problem', reason: 'not-ready', detail: 'That key is not enrolled in the vault any more.', retryable: false })");
+    await page.locator('[data-action="drain-now"]').click();
+    await page.locator(".problem", { hasText: "That key is not enrolled" }).waitFor();
+  });
+
   test("offline and slow are announced", async () => {
     await fresh();
     await ready(page, app.url);

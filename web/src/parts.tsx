@@ -236,10 +236,10 @@ export function Evidence() {
 
 export function Footer({ ctx }: { ctx: Ctx }) {
   const [confirming, setConfirming] = useState(false);
-  const { code } = __EVIDENCE__;
+  const { code, production } = __EVIDENCE__;
   return (
     <footer class="honesty">
-      <p>Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours.</p>
+      <p>Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours.{production && <> <a href={production} target="_blank" rel="noreferrer">See one with real delays</a>.</>}</p>
       <p>Test keys are stored in this browser.</p>
       {code && <p><a href={code} target="_blank" rel="noreferrer">Source code</a></p>}
       {ctx.state.phase !== "empty" && ctx.scene !== "ending" && (

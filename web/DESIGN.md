@@ -34,6 +34,7 @@ No meaning is colour only: every stamp is a word, every state has a label.
 - **360**: sticky bar (who you are, balance, vault state), then one column: h1, newest result slip, the choices, the record,
   the honesty strip. The slip's button is the next action, so nobody scrolls to find it.
 - **1440**: max 1180px. Left 7/12: the device you hold (phone or laptop). Right 5/12: the desk (result slip, queue, record).
+  As the thief the device is a narrow handset (25rem) and the desk takes the rest.
   Opening: headline left, the unlocked phone showing $100 right.
 - Targets 48px high. No horizontal scroll at 320 CSS px (equals 200% zoom on small screens).
 
@@ -48,7 +49,9 @@ Short, plain, second person. "Delay", never "timelock". Contract names and error
 ## Copy, beat by beat
 **1. Opening.** h1 "Rob this vault." Sub "You have the victim's unlocked phone. You can sign anything. Try to take the $100."
 Button "Create the vault with a passkey". Secondary "No passkey? Use a browser key". Note "Takes under a minute. Test money only."
-Phone: "UNLOCKED" / "Vault balance $100.00". Below: "Check it yourself" (deployment evidence, code).
+Three numbered steps: "Steal as the thief", "Freeze as the victim", "Take the vault back". Phone (decorative, no fake
+buttons): "Unlocked" / "Savings vault $100.00" / "Anyone holding this phone can sign." Below: "Check it yourself"
+(links read from testnet-deployment.json, and the source link).
 No passkey support: primary becomes "Create the vault with a browser key"; "This browser has no passkey support. A key kept in this browser stands in."
 
 **2. Creating.** h1 "Building your vault". "It is real, on the Stellar test network, so it takes a moment. Read the rules while you wait."
@@ -85,7 +88,7 @@ h1 "Frozen. Now move to a new phone." "Your recovery key starts a new owner. It 
 Button "Start recovery".
 
 **5. Thief again.** h1 "Your move, thief." "Recovery has started. The phone still has its old key."
-"Spend $10" / "Cancel the recovery". Refused spend: "Frozen means frozen. Not even coffee."
+"Spend $5" / "Cancel the recovery". Refused spend: "Frozen means frozen. Not even coffee."
 Refused veto: "After a panic, the old phone alone cannot cancel the recovery."
 Countdown: "Waiting for ledger N, K to go". Ready: button "Finish recovery".
 
@@ -103,6 +106,10 @@ How it works: "Small amounts leave at once, big ones wait. A panic code freezes 
 - **Slow:** "The test network is slow. Still waiting."
 - **Simulation proof:** "Refused by the network before the ledger (checked at ledger N). Nothing was recorded, so there is no transaction to open."
 - **Reload:** the scene is rebuilt from the vault's state, with "Welcome back. Your vault is where you left it."
+
+## As built
+Queue ids, amounts, the panic code and refusal proofs come from the engine. The panic code is long (about 100
+characters), so the card wraps it and "Read it from the card" fills it in.
 
 ## Honesty strip (every screen)
 "Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours."

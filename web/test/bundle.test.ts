@@ -1,12 +1,12 @@
 // The shipped page must never contain, or be able to show, the scripted engine.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 // @ts-expect-error plain JS module
-import { buildWeb } from "../build.mjs";
+import { buildWeb, readEvidence } from "../build.mjs";
 import { PANIC_CODE, SENTINEL } from "./scripted-engine";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
@@ -48,4 +48,23 @@ test("nothing is loaded from another origin, and the policy limits connections",
   assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://soroban-testnet.stellar.org"]);
   const html = await readFile(join(web, "public/index.html"), "utf8");
   assert.doesNotMatch(html, /(src|href)="https?:/);
+});
+
+test("evidence links come from the published deployment file, and only from it", async () => {
+  const root = await mkdtemp(join(web, ".meta-build-"));
+  try {
+    await writeFile(join(root, "package.json"), "{}");
+    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [] });
+    const id = (c: string) => `C${c.repeat(55)}`;
+    await writeFile(join(root, "testnet-deployment.json"), JSON.stringify({
+      contracts: { "passkey verifier": { id: id("A") } },
+      vaults: { demo: id("B"), production: id("D") },
+      steps: [{ step: "refused drain", ok: true, tx: "a".repeat(64) }, { step: "failed", ok: false, tx: "b".repeat(64) }, { step: "no tx", ok: true }],
+    }));
+    const { production, links } = await readEvidence(root);
+    assert.ok(production.endsWith(id("D")));
+    assert.deepEqual(links.map((l: { label: string }) => l.label), ["A vault like yours, with demo delays", "A vault with real delays: 24 and 48 hours", "Passkey verifier contract", "Recorded run: refused drain"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

@@ -37,8 +37,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
           <p class="handset-state">Unlocked</p>
           <p class="handset-label">Savings vault</p>
           <p class="handset-amount">$100.00</p>
-          <p class="handset-keys"><span>Send</span><span>Approve</span></p>
-          <p class="handset-note">Signing enabled</p>
+          <p class="handset-note">Anyone holding this phone can sign.</p>
         </div>
       </div>
       <Evidence />

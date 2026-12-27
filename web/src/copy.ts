@@ -96,7 +96,9 @@ export function problemText(outcome: Extract<Outcome, { status: "problem" }>): s
     "not-ready": "The app is not ready for that yet.",
     unknown: "Something broke on our side.",
   };
-  return text[outcome.reason];
+  // For these two the engine says what happened; show its sentence if it is one.
+  const own = (outcome.reason === "not-ready" || outcome.reason === "unknown") && /^[A-Z][^{}<>\n]{8,220}\.$/.test(outcome.detail);
+  return own ? outcome.detail : text[outcome.reason];
 }
 
 export const SETUP: Record<string, string> = {

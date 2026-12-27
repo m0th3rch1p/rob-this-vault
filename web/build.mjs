@@ -9,7 +9,9 @@ import { gzipSync } from "node:zlib";
 const here = dirname(fileURLToPath(import.meta.url));
 const require_ = (await import("node:module")).createRequire(import.meta.url);
 
-/** Public evidence, read at build time. Only what the publish script wrote; nothing is invented. */
+const EXPLORER = "https://stellar.expert/explorer/testnet";
+
+/** Public evidence, read at build time from what `scripts/testnet.ts --publish` wrote. Nothing is invented. */
 export async function readEvidence(root = resolve(here, "..")) {
   const links = [];
   let code = process.env.ORBIT_REPO_URL ?? null;
@@ -17,22 +19,19 @@ export async function readEvidence(root = resolve(here, "..")) {
   const repo = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
   if (!code && repo) code = repo.replace(/^git\+/, "").replace(/\.git$/, "");
   const file = join(root, "testnet-deployment.json");
+  let production = null;
   if (existsSync(file)) {
-    const seen = new Set();
-    const walk = (value, path) => {
-      if (typeof value === "string") {
-        const kind = /^C[A-Z2-7]{55}$/.test(value) ? "contract" : /^[0-9a-f]{64}$/.test(value) && /tx|transaction|proof|evidence/i.test(path) ? "tx" : null;
-        if (!kind || seen.has(value)) return;
-        seen.add(value);
-        const label = path.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]+/g, " ").replace(/\b\d+\b/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-        links.push({ label: label || kind, url: `https://stellar.expert/explorer/testnet/${kind}/${value}` });
-      } else if (value && typeof value === "object") {
-        for (const [key, child] of Object.entries(value)) walk(child, path ? `${path}.${key}` : key);
-      }
-    };
-    walk(JSON.parse(await readFile(file, "utf8")), "");
+    const { contracts = {}, vaults = {}, steps = [] } = JSON.parse(await readFile(file, "utf8"));
+    const contract = (label, id) => /^C[A-Z2-7]{55}$/.test(id ?? "") && links.push({ label, url: `${EXPLORER}/contract/${id}` });
+    contract("A vault like yours, with demo delays", vaults.demo);
+    if (/^C[A-Z2-7]{55}$/.test(vaults.production ?? "")) production = `${EXPLORER}/contract/${vaults.production}`;
+    contract("A vault with real delays: 24 and 48 hours", vaults.production);
+    contract("Passkey verifier contract", contracts["passkey verifier"]?.id);
+    for (const step of steps.filter((s) => s.ok !== false && /^[0-9a-f]{64}$/.test(s.tx ?? "")).slice(0, 4)) {
+      links.push({ label: `Recorded run: ${step.step}`, url: `${EXPLORER}/tx/${step.tx}` });
+    }
   }
-  return { code, links: links.slice(0, 8) };
+  return { code, production, links };
 }
 
 export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist") } = {}) {
