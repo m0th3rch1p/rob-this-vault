@@ -151,7 +151,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       panicSeed: hex(PANIC_SEED_BYTES),
       newOwnerScalar: scalarHex(),
       channelsKey: null, done: ["make-keys"], vault: null, deployHash: null, fundHash: null,
-      ownerRuleId: null, drainId: null, view: null, attempts: [],
+      drainId: null, view: null, attempts: [],
     };
     store.set(record);
     return record;
@@ -215,12 +215,11 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     "verify-config": async () => {
       const r = store.get()!;
       const vault = r.vault!;
-      const [config, queue, pending, rules] = await Promise.all([
-        chain.readConfig(vault), chain.readQueue(vault), chain.readPending(vault), chain.readRules(vault),
+      const [config, queue, pending] = await Promise.all([
+        chain.readConfig(vault), chain.readQueue(vault), chain.readPending(vault),
       ]);
       const wrong = wrongSetup(r, config, queue) ?? (pending ? "A recovery is already waiting on this vault. No money was sent to it." : null);
       if (wrong) throw new ChainProblem(problem("unknown", wrong, false));
-      patch({ ownerRuleId: ruleOf(rules, "Owner").id });
     },
     "add-dollars": async () => {
       const r = store.get()!;
@@ -386,16 +385,30 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     const calls = vaultCalls(vault);
     const token = tokenCalls(net.dollar.contract);
     const [shop, thief] = await Promise.all([feeKey(r.shopSeed), feeKey(r.thiefSeed)]);
-    const send = (call: InvokeContract, signers: VaultSigner[], ruleId: number) => {
+    /**
+     * The vault gives rules new ids when it leaves a freeze, so the id is read just before
+     * signing. `pick` is null for calls that need no signature.
+     */
+    const send = async (call: InvokeContract, signers: VaultSigner[], pick: ((rules: Rule[]) => Rule) | null): Promise<Outcome> => {
       // Refusals by software keys are also put on the ledger, sized from an accepted call.
       const small = token.transfer(vault, shop.address, 1n);
       const panic = calls.setFrozen(true);
-      return chain.call({
-        vault, call, signers, ruleId, verifiers: verifiers(),
-        twins: call.contract === vault ? [panic, small] : [small, panic],
-      });
+      const twins = call.contract === vault ? [panic, small] : [small, panic];
+      const current = async () => (pick ? pick(await chain.readRules(vault)).id : 0);
+      let ruleId = await current();
+      for (let tries = 0; ; tries++) {
+        const out = await chain.call({ vault, call, signers, ruleId, verifiers: verifiers(), twins });
+        if (out.status !== "refused" || !pick) return out;
+        const now = await current();
+        if (now === ruleId) return out;
+        // The rule changed under the signature: that says nothing about what the vault allows.
+        if (tries > 0) return problem("rpc", "The vault changed while this was being signed. Try again.");
+        ruleId = now;
+      }
     };
-    const asThief = (call: InvokeContract) => send(call, [ownerSigner(r)], r.ownerRuleId!);
+    const ownerRule = (rules: Rule[]) => ruleOf(rules, "Owner");
+    // After a recovery the old key still tries, against whatever the owner rule is now.
+    const asThief = (call: InvokeContract) => send(call, [ownerSigner(r)], ownerRule);
 
     switch (action) {
       case "buy-coffee": return asThief(token.transfer(vault, shop.address, DEMO.coffee));
@@ -418,7 +431,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
         // Anyone may execute a matured transfer: no key is involved.
         const id = store.get()!.drainId ?? await latestDrain(vault, thief.address);
         if (id === null) return problem("not-ready", "Nothing is queued for the thief yet.");
-        return send(calls.executeTransfer(id), [], 0);
+        return send(calls.executeTransfer(id), [], null);
       }
       case "thief-veto": return asThief(calls.vetoRecovery());
       case "thief-spend-frozen": return asThief(token.transfer(vault, thief.address, DEMO.smallSpend));
@@ -434,24 +447,21 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
         // A well-formed code for some other vault: ask the vault, and send nothing.
         const enrolled = (await chain.readConfig(vault)).freezeKeys.some((k) => same(k.publicKey, key.publicKey));
         if (!enrolled) return problem("wrong-code", "That code does not freeze this vault. Check the card.");
-        const rule = ruleOf(await chain.readRules(vault), "Freeze");
-        return send(calls.setFrozen(true), [softwareSigner(key.scalar)], rule.id);
+        return send(calls.setFrozen(true), [softwareSigner(key.scalar)], (rules) => ruleOf(rules, "Freeze"));
       }
       case "start-recovery": {
         const newOwner = softKey(r.newOwnerScalar);
         const proof = p256Sign(recoveryChallenge(vault, newOwner), fromHex(r.newOwnerScalar));
-        const rule = ruleOf(await chain.readRules(vault), "Guardians", [0, 1]);
         return send(calls.initiateRecovery({ type: "Guardians", i: 0, j: 1 }, newOwner, proof),
-          [soft(r.guardianScalars[0]), soft(r.guardianScalars[1])], rule.id);
+          [soft(r.guardianScalars[0]), soft(r.guardianScalars[1])], (rules) => ruleOf(rules, "Guardians", [0, 1]));
       }
-      case "finalize-recovery": return send(calls.finalizeRecovery(), [], 0);
+      case "finalize-recovery": return send(calls.finalizeRecovery(), [], null);
       case "new-owner-spend": {
         const config = await chain.readConfig(vault);
         if (!same(config.owner.publicKey, softKey(r.newOwnerScalar).publicKey)) {
           return problem("not-ready", "The new phone does not own the vault yet. Finish the recovery first.");
         }
-        const rule = ruleOf(await chain.readRules(vault), "Owner");
-        return send(token.transfer(vault, shop.address, DEMO.smallSpend), [soft(r.newOwnerScalar)], rule.id);
+        return send(token.transfer(vault, shop.address, DEMO.smallSpend), [soft(r.newOwnerScalar)], ownerRule);
       }
     }
   }

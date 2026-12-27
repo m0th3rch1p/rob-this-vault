@@ -69,9 +69,10 @@ export class FakeChain implements ChainPort {
     return { transfers: [{ id: 4, token: NET.dollar.contract, to, amount: DEMO.drain, executableAtLedger: 1120, expiresAtLedger: 9999 }], changes: [] };
   }
   async readPending(): Promise<PendingRecovery | null> { return null; }
+  ownerRuleId = 0;
   async readRules(): Promise<Rule[]> {
     return [
-      { id: 0, role: "Owner", args: [] }, { id: 3, role: "Guardians", args: [0, 1] }, { id: 7, role: "Freeze", args: [] },
+      { id: this.ownerRuleId, role: "Owner", args: [] }, { id: 3, role: "Guardians", args: [0, 1] }, { id: 7, role: "Freeze", args: [] },
     ];
   }
   async readRevoked(_vault: string, _key: Uint8Array) { return false; }

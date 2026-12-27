@@ -86,6 +86,46 @@ test("attempts are signed by the right keys and recorded across a reload", async
   assert.equal(reloaded.busy, null);
 });
 
+const refusedByRule = { status: "refused", code: 3000, name: "ContextRuleNotFound", proof: { kind: "simulation", ledger: 1 } } as const;
+
+test("a rule id that changed while signing is re-read and retried, not reported as a refusal", async () => {
+  const chain = new FakeChain();
+  const { engine } = harness({ chain });
+  await engine.create("browser-key");
+  chain.answer = (call) => {
+    if (call.ruleId === chain.ownerRuleId) return { status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } };
+    return refusedByRule;
+  };
+  await engine.attempt("buy-coffee");
+  chain.ownerRuleId = 9;
+  // The id is read afresh for every action.
+  assert.equal((await engine.attempt("buy-coffee")).status, "accepted");
+  assert.equal(chain.calls.at(-1)!.ruleId, 9);
+  // Changed between the read and the submission: one retry.
+  chain.answer = (call) => {
+    if (call.ruleId === 9) {
+      chain.ownerRuleId = 12;
+      return refusedByRule;
+    }
+    return { status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } };
+  };
+  const before = chain.calls.length;
+  assert.equal((await engine.attempt("buy-coffee")).status, "accepted");
+  assert.equal(chain.calls.length, before + 2);
+  // Still moving after the retry: a problem, never a refusal.
+  chain.answer = () => (chain.ownerRuleId++, refusedByRule);
+  assert.equal((await engine.attempt("buy-coffee")).status, "problem");
+});
+
+test("a refusal with an unchanged rule id is reported as it is", async () => {
+  const { engine, chain } = harness();
+  await engine.create("browser-key");
+  chain.answer = () => refusedByRule;
+  const before = chain.calls.length;
+  assert.equal((await engine.attempt("buy-coffee")).status, "refused");
+  assert.equal(chain.calls.length, before + 1);
+});
+
 test("a mistyped or wrong code is wrong-code, never a refusal, and sends nothing", async () => {
   const { engine, chain } = harness();
   await engine.create("browser-key");

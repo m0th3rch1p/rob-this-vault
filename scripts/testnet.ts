@@ -16,11 +16,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
-  DEMO, LocalFeeSponsor, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
-  authPayloadScVal, buildSigned, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
+  AUTH_LIFETIME_LEDGERS, DEMO, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
+  authPayloadScVal, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
   encodeInvocation, extendEntry, feeKeyFromSeed, fromHex, hostCreateContract, hostInvoke, hostUploadWasm, memoryStorage,
-  panicKey, p256PublicKey, p256RandomScalar, p256Sign, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
-  softwareSigner, submitCall, toHex, toNative, tokenCalls, unsignedEnvelope, vaultCalls, waitForTransaction,
+  panicKey, p256PublicKey, p256RandomScalar, p256Sign, randomNonce, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
+  softwareSigner, toHex, toNative, tokenCalls, unsignedEnvelope, vaultCalls, waitForTransaction,
   type ActionId, type AuthEntry, type ChainPort, type EngineDeps, type FeeKey, type InvokeContract, type Operation,
   type Outcome, type SignedCall, type VaultKey, type VaultNetwork, type VaultRecord,
 } from "../sdk/src/index";
@@ -135,7 +135,7 @@ export async function story(options: StoryOptions, log: ReturnType<typeof record
   check("The old key is revoked and the vault is open", view().originalOwnerRevoked && view().freeze === "none",
     `revoked ${view().originalOwnerRevoked}, freeze ${view().freeze}`);
   // The old key's rule is gone: either OpenZeppelin or the vault says so.
-  await act("The old key can no longer spend", "buy-coffee", [106, 3000, 3002, 3016]);
+  await act("The old key can no longer spend", "buy-coffee", [106, 3000, 3002, 3003, 3016]);
   await act("The new phone spends $5", "new-owner-spend", "success", undefined, balance);
   check("Stolen: the coffee. Saved: the rest", view().balanceCents === 8_500, `${balance()} after $10 stolen and $5 spent by the owner`);
   return view().address;
@@ -189,6 +189,27 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
     return out;
   };
   const ten = 1_000n * STROOPS_PER_CENT;
+
+  {
+    // A signature collected before a freeze must be worthless after it.
+    const deps = chain.deps;
+    const spend = token.transfer(vault, thief, 1n * STROOPS_PER_CENT);
+    const input = await request(spend);
+    const old = await signCall(deps, input, spend, randomNonce(random), await chain.latestLedger() + AUTH_LIFETIME_LEDGERS);
+    const before = await simulateCall(deps, spend, old);
+    if (before.error) throw new Error(`the pre-signed transfer was not valid to begin with: ${before.error.slice(0, 120)}`);
+    await attempt("Panic freeze with the freeze key", "success", calls.setFrozen(true), [softwareSigner(panicKey(fromHex(r.panicSeed)).scalar)], await rule("Freeze"));
+    const recovery = p256PublicKey(fromHex(r.recoveryScalar));
+    await attempt("Owner and the recovery key unfreeze", "success", calls.setFrozen(false), [owner, soft(r.recoveryScalar)], await rule("Unfreeze", [recovery]));
+    const sim = await simulateCall(deps, spend, old);
+    const code = sim.error ? contractErrorCode(sim.error) : null;
+    log.record({
+      step: "A transfer signed before the freeze is refused afterwards", ok: code !== null, expected: "refused",
+      ...(code === null ? {} : { code }),
+      detail: sim.error ? `refused #${code} (in simulation)` : "ACCEPTED",
+    });
+    await attempt("A fresh signature for the same transfer works", "success", spend);
+  }
 
   await attempt("Burning the dollars is refused", [135], token.burn(vault, ten));
 
