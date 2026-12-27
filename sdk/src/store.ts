@@ -1,0 +1,76 @@
+/** Everything this browser remembers about its one testnet vault. Test keys only. */
+import type { Attempt, OwnerKind, SetupStep, VaultView } from "./engine-types";
+
+export const STORAGE_KEY = "orbit.vault.v2";
+
+export interface VaultRecord {
+  version: 2;
+  kind: OwnerKind;
+  /** Hex secrets of throwaway testnet keys. */
+  feeSeed: string;
+  shopSeed: string;
+  thiefSeed: string;
+  recoveryScalar: string;
+  guardianScalars: [string, string, string];
+  panicSeed: string;
+  newOwnerScalar: string;
+  ownerScalar: string | null;
+  passkey: { credentialId: string; publicKey: string } | null;
+  channelsKey: string | null;
+  done: SetupStep[];
+  vault: string | null;
+  deployHash: string | null;
+  fundHash: string | null;
+  /** The first owner's context rule, kept so that the old key can still try after it is revoked. */
+  ownerRuleId: number | null;
+  /** The last view read, so a reload has something to show at once. */
+  view: VaultView | null;
+  attempts: Attempt[];
+}
+
+export interface KeyValue {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export function memoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+    clear: () => map.clear(),
+    key: (i: number) => [...map.keys()][i] ?? null,
+    get length() { return map.size; },
+  };
+}
+
+export class RecordStore {
+  private current: VaultRecord | null;
+
+  constructor(private readonly storage: KeyValue) {
+    this.current = null;
+    try {
+      const raw = storage.getItem(STORAGE_KEY);
+      const parsed = raw ? (JSON.parse(raw) as VaultRecord) : null;
+      if (parsed?.version === 2) this.current = parsed;
+    } catch {
+      // Unreadable or blocked storage: start empty.
+    }
+  }
+
+  get(): VaultRecord | null {
+    return this.current;
+  }
+
+  set(record: VaultRecord | null): void {
+    this.current = record;
+    try {
+      if (record) this.storage.setItem(STORAGE_KEY, JSON.stringify(record));
+      else this.storage.removeItem(STORAGE_KEY);
+    } catch {
+      // A full or blocked store: the vault still works until the page is closed.
+    }
+  }
+}

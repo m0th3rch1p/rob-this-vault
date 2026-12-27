@@ -1,0 +1,198 @@
+/** The network as the engine sees it. Tests replace this whole interface. */
+import { fromBase64 } from "./bytes";
+import {
+  decodeAmount, decodeBool, decodeConfig, decodePending, decodeQueue, decodeRules, tokenCalls,
+  type PendingRecovery, type Queue, type Rule, type VaultConfig,
+} from "./contract";
+import type { Outcome } from "./engine-types";
+import { contractErrorCode } from "./errors";
+import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
+import { Rpc, Unreachable, fetchJson, type FetchLike } from "./rpc";
+import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
+import { problem, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
+import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation } from "./tx";
+import { decodeScVal, sc, type ScVal } from "./xdr";
+
+/** A step that could not be done, already worded for the person. */
+export class ChainProblem extends Error {
+  constructor(readonly problem: Problem) {
+    super(problem.detail);
+  }
+}
+
+export interface ChainPort {
+  latestLedger(): Promise<number>;
+  /** Friendbot, unless the account already exists. */
+  ensureAccount(key: FeeKey): Promise<void>;
+  ensureTrustline(key: FeeKey): Promise<void>;
+  contractExists(contract: string): Promise<boolean>;
+  /** Returns the transaction hash. */
+  deploy(key: FeeKey, salt: Uint8Array, args: ScVal[]): Promise<string>;
+  readConfig(vault: string): Promise<VaultConfig>;
+  readQueue(vault: string): Promise<Queue>;
+  readPending(vault: string): Promise<PendingRecovery | null>;
+  readRules(vault: string): Promise<Rule[]>;
+  readRevoked(vault: string, publicKey: Uint8Array): Promise<boolean>;
+  readInstantRemaining(vault: string): Promise<bigint>;
+  /** Dollars held, in stroops. 0 where there is no line yet. */
+  dollars(address: string): Promise<bigint>;
+  /** Buys test dollars with friendbot XLM until `key` holds `amount`. */
+  buyDollars(key: FeeKey, amount: bigint): Promise<void>;
+  /** Returns the transaction hash. */
+  sendDollars(key: FeeKey, to: string, amount: bigint): Promise<string>;
+  call(input: SignedCall): Promise<Outcome>;
+}
+
+export interface TestnetChainOptions {
+  net: VaultNetwork;
+  fetch: FetchLike;
+  feeKey(): Promise<FeeKey>;
+  channelsKeys: ChannelsKeyStore;
+  now?: () => number;
+  random?: (n: number) => Uint8Array;
+  sleep?: (ms: number) => Promise<void>;
+  poll?: { attempts: number; delayMs: number };
+}
+
+export const randomBytes = (n: number): Uint8Array => crypto.getRandomValues(new Uint8Array(n));
+
+export class TestnetChain implements ChainPort {
+  readonly deps: LedgerDeps;
+
+  constructor(private readonly options: TestnetChainOptions) {
+    const rpc = new Rpc(options.net.rpcUrl, options.fetch);
+    const now = options.now ?? Date.now;
+    const sponsors: FeeSponsor[] = [];
+    if (options.net.channels) sponsors.push(new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys, 45_000));
+    sponsors.push(new LocalFeeSponsor(rpc, options.net, () => options.feeKey(), now));
+    this.deps = {
+      rpc, net: options.net, sponsors, now,
+      feeKey: () => options.feeKey(),
+      random: options.random ?? randomBytes,
+      sleep: options.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))),
+      poll: options.poll ?? { attempts: 30, delayMs: 1_500 },
+    };
+  }
+
+  private get rpc(): Rpc {
+    return this.deps.rpc;
+  }
+
+  private async view(contract: string, fn: string, args: ScVal[] = []): Promise<ScVal> {
+    const source = (await this.options.feeKey()).address;
+    const sim = await this.rpc.simulate(unsignedEnvelope({
+      source, sequence: 0n, fee: 100, validUntil: 0,
+      operation: { type: "invoke", host: hostInvoke({ contract, fn, args }), auth: [] },
+    }));
+    const xdr = sim.results?.[0]?.xdr;
+    if (sim.error || xdr === undefined) {
+      const code = sim.error ? contractErrorCode(sim.error) : null;
+      throw new ChainProblem(problem("rpc", `The network could not read ${fn}${code === null ? "" : ` (code ${code})`}.`));
+    }
+    return decodeScVal(fromBase64(xdr));
+  }
+
+  latestLedger(): Promise<number> {
+    return this.rpc.latestLedger();
+  }
+
+  async ensureAccount(key: FeeKey): Promise<void> {
+    if (await this.rpc.account(key.address)) return;
+    try {
+      await fetchJson(this.options.fetch, `${this.options.net.friendbotUrl}?addr=${key.address}`, {}, 45_000);
+    } catch (e) {
+      if (!(e instanceof Unreachable)) throw e;
+    }
+    for (let i = 0; i < 5; i++) {
+      if (await this.rpc.account(key.address)) return;
+      await this.deps.sleep(2_000);
+    }
+    throw new ChainProblem(problem("faucet", "The test network faucet did not create an account. Try again in a minute."));
+  }
+
+  private async send(key: FeeKey, operation: Operation, what: string): Promise<string> {
+    const out = await sendWithFeeKey(this.rpc, this.options.net, key, operation, this.deps.now);
+    if (out.status === "rejected" || out.status === "unavailable") throw new ChainProblem(problem("rpc", `${what} did not go through. ${out.reason}`));
+    if (!out.hash) throw new ChainProblem(problem("timeout", `${what} is not confirmed yet.`));
+    const result = await waitFor(this.deps, out.hash);
+    if (result.status === "SUCCESS") return out.hash;
+    throw new ChainProblem(result.status === "FAILED"
+      ? problem("rpc", `${what} failed on the network. Try again.`)
+      : problem("timeout", `${what} is not confirmed yet. Try again in a moment.`));
+  }
+
+  async ensureTrustline(key: FeeKey): Promise<void> {
+    if (await this.rpc.trustline(key.address, this.options.net.dollar)) return;
+    await this.send(key, { type: "trust", asset: this.options.net.dollar }, "Preparing the dollar account");
+  }
+
+  contractExists(contract: string): Promise<boolean> {
+    return this.rpc.contractExists(contract);
+  }
+
+  deploy(key: FeeKey, salt: Uint8Array, args: ScVal[]): Promise<string> {
+    const hash = this.options.net.contracts.vaultWasmHash;
+    if (!hash) throw new ChainProblem(problem("not-ready", "The vault code is not published on testnet yet.", false));
+    const wasmHash = Uint8Array.from(hash.match(/../g)!.map((h) => parseInt(h, 16)));
+    return this.send(key, { type: "invoke", host: hostCreateContract({ deployer: key.address, salt, wasmHash, args }), auth: [] }, "Creating the vault");
+  }
+
+  async readConfig(vault: string): Promise<VaultConfig> {
+    return decodeConfig(await this.view(vault, "get_config"));
+  }
+  async readQueue(vault: string): Promise<Queue> {
+    return decodeQueue(await this.view(vault, "get_queue"));
+  }
+  async readPending(vault: string): Promise<PendingRecovery | null> {
+    return decodePending(await this.view(vault, "get_pending_recovery"));
+  }
+  async readRules(vault: string): Promise<Rule[]> {
+    return decodeRules(await this.view(vault, "get_rules"));
+  }
+  async readRevoked(vault: string, publicKey: Uint8Array): Promise<boolean> {
+    return decodeBool(await this.view(vault, "is_revoked", [sc.bytes(publicKey)]));
+  }
+  async readInstantRemaining(vault: string): Promise<bigint> {
+    return decodeAmount(await this.view(vault, "instant_remaining"));
+  }
+
+  async dollars(address: string): Promise<bigint> {
+    if (address.startsWith("G")) return (await this.rpc.trustline(address, this.options.net.dollar))?.balance ?? 0n;
+    return decodeAmount(await this.view(this.options.net.dollar.contract, "balance", [sc.address(address)]));
+  }
+
+  /** What `amount` costs in XLM stroops right now, or null where the testnet exchange cannot sell it. */
+  private async quote(amount: bigint): Promise<bigint | null> {
+    const { net, fetch } = this.options;
+    const units = `${amount / 10n ** BigInt(DOLLAR_DECIMALS)}.${String(amount % 10n ** BigInt(DOLLAR_DECIMALS)).padStart(DOLLAR_DECIMALS, "0")}`;
+    const url = `${net.horizonUrl}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4`
+      + `&destination_asset_code=${net.dollar.code}&destination_asset_issuer=${net.dollar.issuer}&destination_amount=${units}`;
+    const { body } = await fetchJson(fetch, url);
+    const records = (body as { _embedded?: { records?: Array<{ source_amount: string; path: unknown[] }> } } | null)?._embedded?.records;
+    // Only the direct market is used, so that the purchase needs no intermediate assets.
+    const direct = records?.find((r) => r.path.length === 0);
+    if (!direct) return null;
+    const [whole = "0", part = ""] = direct.source_amount.split(".");
+    return BigInt(whole) * 10_000_000n + BigInt(part.padEnd(7, "0").slice(0, 7));
+  }
+
+  async buyDollars(key: FeeKey, amount: bigint): Promise<void> {
+    const short = amount - await this.dollars(key.address);
+    if (short <= 0n) return;
+    const price = await this.quote(short);
+    if (price === null) {
+      throw new ChainProblem(problem("faucet", "The test network exchange is not selling test dollars right now. Try again later."));
+    }
+    // A fifth on top, so that a moving price does not fail the purchase.
+    await this.send(key, { type: "buyWithXlm", asset: this.options.net.dollar, amount: short, maxXlm: price + price / 5n + 10_000_000n }, "Buying test dollars");
+  }
+
+  sendDollars(key: FeeKey, to: string, amount: bigint): Promise<string> {
+    const call = tokenCalls(this.options.net.dollar.contract).transfer(key.address, to, amount);
+    return this.send(key, { type: "invoke", host: hostInvoke(call), auth: [] }, "Adding test dollars");
+  }
+
+  call(input: SignedCall): Promise<Outcome> {
+    return submitCall(this.deps, input);
+  }
+}

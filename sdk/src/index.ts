@@ -1,38 +1,32 @@
-import type { EngineState, Outcome, RobberyEngine } from "./engine-types";
+/** @maweng/orbit-sdk. `createRobberyEngine` is all the web app needs. */
+import { browserDeps } from "./browser-deps";
+import { createEngine } from "./engine";
+import type { RobberyEngine } from "./engine-types";
 
 export type * from "./engine-types";
+export * from "./auth";
+export * from "./bytes";
+export * from "./chain";
+export * from "./contract";
+export * from "./engine";
+export * from "./errors";
+export * from "./footprint";
+export * from "./network";
+export * from "./p256";
+export * from "./panic";
+export * from "./rpc";
+export * from "./sponsor";
+export * from "./store";
+export * from "./submit";
+export * from "./tx";
+export * from "./webauthn";
+export * from "./xdr";
 
 export interface EngineOptions {
   storage?: Storage;
   fetch?: typeof fetch;
 }
 
-const EMPTY: EngineState = {
-  phase: "empty",
-  setup: [],
-  vault: null,
-  panicCode: null,
-  busy: null,
-  attempts: [],
-  connection: "ok",
-};
-
-const NOT_READY: Outcome = {
-  status: "problem",
-  reason: "not-ready",
-  detail: "The vault engine is not built yet.",
-  retryable: false,
-};
-
-/** Placeholder: keeps the interface importable while the engine is built. It never reports a result. */
-export function createRobberyEngine(_options: EngineOptions = {}): RobberyEngine {
-  return {
-    getState: () => EMPTY,
-    subscribe: () => () => {},
-    passkeysAvailable: async () => false,
-    create: async () => NOT_READY,
-    attempt: async () => NOT_READY,
-    refresh: async () => {},
-    reset: async () => {},
-  };
+export function createRobberyEngine(options: EngineOptions = {}): RobberyEngine {
+  return createEngine(browserDeps(options));
 }
