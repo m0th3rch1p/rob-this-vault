@@ -2,8 +2,11 @@
 extern crate std;
 
 use soroban_sdk::{
-    contract, contractimpl, symbol_short, testutils::Address as _, token::TokenClient, Address,
-    Env, IntoVal, TryFromVal, Vec,
+    contract, contractimpl, symbol_short,
+    testutils::{storage::Instance as _, Address as _, Ledger as _},
+    token::TokenClient,
+    xdr::ToXdr as _,
+    Address, Env, IntoVal, TryFromVal, Vec,
 };
 
 use crate::{test_utils::*, *};
@@ -286,4 +289,148 @@ fn a_cosigned_veto_never_disarms_the_freeze_code_or_opens_enrolment() {
         Err(VaultError::AlreadyProtected as u32)
     );
     assert_eq!(f.panic_with_code(), Ok(()));
+}
+
+/// Every bounded collection at its largest: 5 sessions with 8 destinations and
+/// a full history each, a full owner history, both queues, 3 freeze keys.
+fn largest_state() -> Fixture {
+    let f = Setup {
+        wasm: true,
+        ..demo()
+    }
+    .build();
+    for seed in [20, 21] {
+        f.apply_change(Change::AddFreezeKey(TestKey::new(seed).key(&f.e)));
+    }
+    let mut grant = f.grant();
+    for _ in 1..MAX_DESTINATIONS {
+        grant.destinations.push_front(Address::generate(&f.e));
+    }
+    let mut sessions = std::vec::Vec::new();
+    for seed in 0..MAX_SESSIONS as u8 {
+        let mut g = grant.clone();
+        g.key = TestKey::new(50 + seed).key(&f.e);
+        sessions.push((f.add_session(&g), TestKey::new(50 + seed)));
+    }
+    f.set_price(PEG, f.e.ledger().timestamp());
+    for (rule, key) in &sessions {
+        for _ in 0..MAX_SPENDS_PER_WINDOW {
+            let pay = f.transfer(&f.dest, 1);
+            assert_eq!(f.check(&[*rule], &[key], &[pay]), Ok(()));
+        }
+    }
+    for _ in 0..MAX_SPENDS_PER_WINDOW {
+        assert_eq!(f.owner_check(1), Ok(()));
+    }
+    for n in 0..MAX_QUEUED as u8 {
+        f.queue_transfer(&f.dest, 1).unwrap();
+        let mut next = Vec::new(&f.e);
+        for k in 0..3 {
+            next.push_back(TestKey::new(100 + 3 * n + k).key(&f.e));
+        }
+        f.queue_change(Change::SetGuardians(next)).unwrap();
+    }
+    f
+}
+
+fn report(f: &Fixture, label: &str) {
+    // Read the meter before `as_contract` overwrites it.
+    let used = f.e.cost_estimate().resources();
+    let size = f.e.as_contract(&f.vault, || {
+        f.e.storage().instance().all().to_xdr(&f.e).len()
+    });
+    std::println!("{label}: instance {size} B, {used:?}");
+    // The host's bookkeeping of observed auths shares one budget with everything
+    // before it; the per-call limits are enforced separately.
+    f.e.cost_estimate().budget().reset_unlimited();
+}
+
+/// The test host enforces the mainnet per-transaction limits on every call, so
+/// passing means each way out fits in one transaction with the largest state.
+#[test]
+#[ignore = "needs the built wasm files"]
+fn wasm_limits_hold_for_the_largest_state() {
+    let new = TestKey::new(0x70);
+
+    let f = largest_state();
+    report(&f, "largest state");
+    let queued = f.client().get_queue().changes.keys().first().unwrap();
+    f.advance(120);
+    f.client().execute_change(&queued);
+    report(&f, "execute SetGuardians");
+    f.client().extend_ttl();
+    report(&f, "extend_ttl");
+
+    let f = largest_state();
+    assert_eq!(f.panic_with_code(), Ok(()));
+    report(&f, "panic freeze");
+    assert_eq!(f.unfreeze_with(&f.recovery), Ok(()));
+    report(&f, "unfreeze");
+
+    let f = largest_state();
+    assert_eq!(f.recover_with_guardians(0, 1, &new), Ok(()));
+    report(&f, "initiate by guardians");
+    assert_eq!(f.veto_cosigned(&f.recovery), Ok(()));
+    report(&f, "cosigned veto");
+
+    let f = largest_state();
+    assert_eq!(f.recover_with_key(&new), Ok(()));
+    report(&f, "initiate by key");
+    assert_eq!(f.veto(), Ok(()));
+    report(&f, "solo veto");
+
+    let f = largest_state();
+    assert_eq!(f.recover_with_guardians(0, 1, &new), Ok(()));
+    f.advance(12);
+    f.client().finalize_recovery();
+    report(&f, "finalize");
+}
+
+/// Long after every entry's rent has run out, the whole recovery story still
+/// works, and revoked keys are still revoked. (The network restores archived
+/// persistent entries before a call; it never reads them as absent.)
+#[test]
+fn an_archived_vault_can_still_be_recovered_and_vetoed() {
+    let f = demo().build();
+    let idle = f.e.ledger().get().min_persistent_entry_ttl + 100;
+    f.advance(idle);
+    assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(0x71)), Ok(()));
+    f.advance(idle);
+    assert_eq!(f.veto_cosigned(&f.recovery), Ok(()));
+    f.advance(idle);
+    let new = TestKey::new(0x72);
+    assert_eq!(f.recover_with_key(&new), Ok(()));
+    f.advance(idle);
+    f.client().finalize_recovery();
+    f.advance(idle);
+    assert!(f.client().is_revoked(&f.owner.public(&f.e)));
+    assert!(f.send(f.owner_rule(), &new, USDC));
+}
+
+/// The wait after a co-signed veto is longer than the transfer delay, so a
+/// queued theft can mature inside it. The freeze code still stops it.
+#[test]
+fn the_freeze_code_still_works_while_restarts_are_blocked() {
+    let f = Setup {
+        recovery: false,
+        ..demo()
+    }
+    .build();
+    assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(0x73)), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    let thief = Address::generate(&f.e);
+    let drain = f.queue_transfer(&thief, FUNDS).unwrap();
+    f.advance(120);
+    assert_eq!(
+        f.recover_with_guardians(0, 1, &TestKey::new(0x74)),
+        Err(VaultError::RecoveryTooSoon as u32)
+    );
+    assert_eq!(f.panic_with_code(), Ok(()));
+    assert_eq!(
+        code(f.client().try_execute_transfer(&drain)),
+        err(VaultError::Frozen)
+    );
+    f.advance(120);
+    assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(0x74)), Ok(()));
+    assert_eq!(f.veto(), Err(VaultError::SoloVetoBlocked as u32));
 }
