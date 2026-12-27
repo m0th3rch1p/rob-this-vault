@@ -23,6 +23,8 @@ export interface VaultRecord {
   fundHash: string | null;
   /** The first owner's context rule, kept so that the old key can still try after it is revoked. */
   ownerRuleId: number | null;
+  /** The thief's queued transfer, once there is one. */
+  drainId: number | null;
   /** The last view read, so a reload has something to show at once. */
   view: VaultView | null;
   attempts: Attempt[];

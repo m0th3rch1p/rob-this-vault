@@ -22,6 +22,7 @@ export class FakeChain implements ChainPort {
   /** Operation name to the number of times it should fail. */
   failures = new Map<string, number>();
   config: VaultConfig | null = null;
+  queuedForThief = false;
   balances = new Map<string, bigint>();
   calls: SignedCall[] = [];
   answer: (call: SignedCall) => Outcome = () => ({ status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } });
@@ -60,7 +61,13 @@ export class FakeChain implements ChainPort {
     return "deploy-hash";
   }
   async readConfig() { this.step("get_config"); return this.tamper(this.config!); }
-  async readQueue(): Promise<Queue> { return { transfers: [], changes: [] }; }
+  async readQueue(): Promise<Queue> {
+    if (!this.queuedForThief) return { transfers: [], changes: [] };
+    // The thief is whoever the last queued call named.
+    const queued = [...this.calls].reverse().find((c) => c.call.fn === "queue_transfer")!;
+    const to = toNative(queued.call.args[1]!) as string;
+    return { transfers: [{ id: 4, token: NET.dollar.contract, to, amount: DEMO.drain, executableAtLedger: 1120, expiresAtLedger: 9999 }], changes: [] };
+  }
   async readPending(): Promise<PendingRecovery | null> { return null; }
   async readRules(): Promise<Rule[]> {
     return [

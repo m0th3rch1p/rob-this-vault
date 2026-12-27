@@ -14,7 +14,7 @@ test("creating checks the vault before any money moves", async () => {
   assert.ok(state.setup.every((s) => s.status === "done"));
   assert.equal(state.vault!.balanceCents, 10_000);
   assert.ok(chain.log.indexOf("get_config") < chain.log.indexOf("send"));
-  assert.equal(decodePanicCode(state.panicCode!).contractId, state.vault!.address);
+  assert.equal(decodePanicCode(state.panicCode!).length, 16);
 });
 
 for (const failing of ["account", "trustline", "deploy", "get_config", "buy", "send"]) {
@@ -86,16 +86,32 @@ test("attempts are signed by the right keys and recorded across a reload", async
   assert.equal(reloaded.busy, null);
 });
 
-test("a panic code with a mistake or for another vault sends nothing", async () => {
+test("a mistyped or wrong code is wrong-code, never a refusal, and sends nothing", async () => {
   const { engine, chain } = harness();
   await engine.create("browser-key");
   const code = engine.getState().panicCode!;
-  const elsewhere = encodePanicCode("CCLQARE4JWWELWUDPVFEVL6GCFUX53MA7CQ6RPDMDVGNORW3YUY4PVDN", decodePanicCode(code).seed);
-  for (const panicCode of [undefined, "nonsense", `${code.slice(0, -1)}${code.endsWith("A") ? "B" : "A"}`, elsewhere]) {
+  const another = encodePanicCode(new Uint8Array(16).fill(9));
+  for (const panicCode of [undefined, "nonsense", `${code.slice(0, -1)}${code.endsWith("A") ? "B" : "A"}`, another]) {
     const out = await engine.attempt("panic-freeze", { panicCode });
-    assert.equal(out.status, "problem");
+    assert.equal(out.status === "problem" && out.reason, "wrong-code");
   }
   assert.equal(chain.calls.length, 0);
+  assert.equal((await engine.attempt("panic-freeze", { panicCode: code.toLowerCase().replaceAll("-", " ") })).status, "accepted");
+});
+
+test("collecting runs the thief's queued transfer with no signature", async () => {
+  const chain = new FakeChain();
+  const { engine } = harness({ chain });
+  await engine.create("browser-key");
+  const early = await engine.attempt("collect-drain");
+  assert.equal(early.status === "problem" && early.reason, "not-ready");
+  chain.queuedForThief = true;
+  await engine.attempt("queue-drain");
+  chain.answer = () => ({ status: "refused", code: 114, name: "TimelockNotExpired", proof: { kind: "simulation", ledger: 1 } });
+  assert.equal((await engine.attempt("collect-drain")).status, "refused");
+  const last = chain.calls.at(-1)!;
+  assert.deepEqual([last.call.fn, last.signers.length], ["execute_transfer", 0]);
+  assert.equal(engine.getState().attempts.at(-1)!.actor, "thief");
 });
 
 test("the new owner cannot spend before the recovery is finished", async () => {

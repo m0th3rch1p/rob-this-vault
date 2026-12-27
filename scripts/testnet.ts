@@ -141,6 +141,25 @@ export async function story(options: StoryOptions, log: ReturnType<typeof record
   return view().address;
 }
 
+/**
+ * The round the thief wins: nobody presses panic and the delay runs out. Started first and
+ * finished last, so that the ten-minute wait passes while the other steps run.
+ */
+export async function collectScenario(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<() => Promise<void>> {
+  const { engine, chain } = engineFor(options);
+  log.outcome("Vault for the unanswered theft", await engine.create("browser-key"), "success");
+  log.outcome("Thief queues the $85 and nobody answers", await engine.attempt("queue-drain"), "success");
+  log.outcome("Collecting before the delay is refused", await engine.attempt("collect-drain"), [114]);
+  return async () => {
+    const item = engine.getState().vault!.queue.find((q) => q.kind === "transfer");
+    if (!item) throw new Error("the queued transfer is not there");
+    await waitForLedger(chain, item.executableAtLedger + 1);
+    log.outcome("After the delay the thief collects: this round is lost", await engine.attempt("collect-drain"), "success");
+    const left = engine.getState().vault!.balanceCents;
+    log.record({ step: "Without the panic code the $85 is gone", ok: left === 1_500, expected: "success", detail: `balance $${(left / 100).toFixed(2)}` });
+  };
+}
+
 /** Attacks the page does not show, on a second vault. */
 export async function attacks(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<void> {
   const { engine, store, chain } = engineFor(options);
@@ -375,9 +394,12 @@ async function main(): Promise<void> {
   if (!net.contracts.vaultWasmHash) throw new Error("no vault code is published yet: run with --deploy <wasm folder>");
 
   const log = recorder(net);
+  const collect = await collectScenario({ net }, log);
   const demo = await story({ net }, log);
   await attacks({ net }, log);
   const production = publishing ? await productionVault(net, log) : null;
+
+  await collect();
 
   // Rent for the shared code, so that nobody's vault creation has to carry it.
   if (publishing) {

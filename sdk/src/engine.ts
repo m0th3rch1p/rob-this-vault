@@ -39,7 +39,7 @@ const MAX_BACKOFF_MS = 45_000;
 
 const ACTORS: Record<ActionId, Actor> = {
   "buy-coffee": "thief", "drain-now": "thief", "approve-allowance": "thief", "swap-guardians": "thief",
-  "raise-limit": "thief", "queue-drain": "thief", "panic-freeze": "victim", "start-recovery": "victim",
+  "raise-limit": "thief", "queue-drain": "thief", "collect-drain": "thief", "panic-freeze": "victim", "start-recovery": "victim",
   "thief-veto": "thief", "thief-spend-frozen": "thief", "finalize-recovery": "anyone", "new-owner-spend": "victim",
 };
 
@@ -84,7 +84,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       })) : [],
       vault: ready(r) ? r.view : null,
       // Never shown for a vault whose setup has not been checked.
-      panicCode: r?.vault && r.done.includes("verify-config") ? encodePanicCode(r.vault, fromHex(r.panicSeed)) : null,
+      panicCode: r?.vault && r.done.includes("verify-config") ? encodePanicCode(fromHex(r.panicSeed)) : null,
       busy,
       attempts: r?.attempts ?? [],
       connection,
@@ -151,7 +151,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       panicSeed: hex(PANIC_SEED_BYTES),
       newOwnerScalar: scalarHex(),
       channelsKey: null, done: ["make-keys"], vault: null, deployHash: null, fundHash: null,
-      ownerRuleId: null, view: null, attempts: [],
+      ownerRuleId: null, drainId: null, view: null, attempts: [],
     };
     store.set(record);
     return record;
@@ -376,6 +376,11 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
 
   // ---- actions ----------------------------------------------------------------
 
+  async function latestDrain(vault: string, thief: string): Promise<number | null> {
+    const transfers = (await chain.readQueue(vault)).transfers.filter((t) => t.to === thief);
+    return transfers.at(-1)?.id ?? null;
+  }
+
   async function perform(action: ActionId, r: VaultRecord & { vault: string }, input?: { panicCode?: string }): Promise<Outcome> {
     const vault = r.vault;
     const calls = vaultCalls(vault);
@@ -400,19 +405,35 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       case "swap-guardians":
         return asThief(calls.queueChange({ type: "SetGuardians", keys: [scalarHex(), scalarHex(), scalarHex()].map(softKey) }));
       case "raise-limit": return asThief(calls.queueChange({ type: "RaiseDailyCap", cap: DEMO.raisedCap }));
-      case "queue-drain": return asThief(calls.queueTransfer(net.dollar.contract, thief.address, DEMO.drain));
+      case "queue-drain": {
+        const out = await asThief(calls.queueTransfer(net.dollar.contract, thief.address, DEMO.drain));
+        if (out.status === "accepted") {
+          // Remembered so that collecting asks for this very transfer, even after it is wiped.
+          const mine = await latestDrain(vault, thief.address).catch(() => null);
+          if (mine !== null) patch({ drainId: mine });
+        }
+        return out;
+      }
+      case "collect-drain": {
+        // Anyone may execute a matured transfer: no key is involved.
+        const id = store.get()!.drainId ?? await latestDrain(vault, thief.address);
+        if (id === null) return problem("not-ready", "Nothing is queued for the thief yet.");
+        return send(calls.executeTransfer(id), [], 0);
+      }
       case "thief-veto": return asThief(calls.vetoRecovery());
       case "thief-spend-frozen": return asThief(token.transfer(vault, thief.address, DEMO.smallSpend));
       case "panic-freeze": {
-        if (!input?.panicCode?.trim()) return problem("not-ready", "Type the panic code first.");
-        let parsed: ReturnType<typeof decodePanicCode>;
+        if (!input?.panicCode?.trim()) return problem("wrong-code", "Type the panic code from the card.");
+        let seed: Uint8Array;
         try {
-          parsed = decodePanicCode(input.panicCode);
+          seed = decodePanicCode(input.panicCode);
         } catch (e) {
-          return problem("unknown", (e as Error).message);
+          return problem("wrong-code", (e as Error).message);
         }
-        if (parsed.contractId !== vault) return problem("unknown", "That panic code belongs to a different vault.");
-        const key = panicKey(parsed.seed);
+        const key = panicKey(seed);
+        // A well-formed code for some other vault: ask the vault, and send nothing.
+        const enrolled = (await chain.readConfig(vault)).freezeKeys.some((k) => same(k.publicKey, key.publicKey));
+        if (!enrolled) return problem("wrong-code", "That code does not freeze this vault. Check the card.");
         const rule = ruleOf(await chain.readRules(vault), "Freeze");
         return send(calls.setFrozen(true), [softwareSigner(key.scalar)], rule.id);
       }
