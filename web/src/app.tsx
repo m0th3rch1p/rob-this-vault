@@ -122,9 +122,10 @@ export function App({ engine, banner }: { engine: RobberyEngine; banner: string 
       if (done && outcome.status !== "accepted") {
         setSaid("Recovery was already finished. The new phone owns the vault.");
       } else if (badCode) {
-        const text = "That code did not freeze the vault. Check it against the card.";
-        setSaid(text);
-        setNotice({ title: "Not frozen", text, detail: outcome.status === "problem" ? outcome.detail : outcome.status === "refused" ? outcome.name : "", retry: null });
+        // The engine says what is wrong with a code (too short, a typing mistake, another vault).
+        const text = outcome.status === "problem" && /^[A-Z].{8,200}\.$/.test(outcome.detail) ? outcome.detail : "That code did not freeze the vault. Check it against the card.";
+        setSaid(`Not frozen. ${text}`);
+        setNotice({ title: "Not frozen", text, detail: outcome.status === "refused" ? outcome.name : "", retry: null });
       } else if (outcome.status === "problem") {
         const text = problemText(outcome);
         setSaid(`App problem, not a refusal. ${text}`);
