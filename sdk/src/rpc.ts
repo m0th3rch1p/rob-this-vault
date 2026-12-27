@@ -69,10 +69,27 @@ export interface TrustLine {
   authorized: boolean;
 }
 
+/** Answers that only mean the server was busy. */
+const BUSY = /processing limit|too many requests|rate limit|latency .* too high|answered (429|502|503|504)/i;
+const RETRY_PAUSES_MS = [1_000, 3_000, 6_000];
+
 export class Rpc {
   constructor(private readonly url: string, private readonly fetchFn: FetchLike) {}
 
+  /** Reads are repeated while the server is busy. A transaction is never sent twice from here. */
   async call<T>(method: string, params?: unknown): Promise<T> {
+    for (let tries = 0; ; tries++) {
+      try {
+        return await this.once<T>(method, params);
+      } catch (e) {
+        const pause = RETRY_PAUSES_MS[tries];
+        if (method === "sendTransaction" || pause === undefined || !(e instanceof RpcFault) || !BUSY.test(e.message)) throw e;
+        await new Promise((done) => setTimeout(done, pause));
+      }
+    }
+  }
+
+  private async once<T>(method: string, params?: unknown): Promise<T> {
     const { status, body } = await fetchJson(this.fetchFn, this.url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

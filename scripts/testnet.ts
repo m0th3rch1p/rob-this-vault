@@ -91,6 +91,17 @@ function engineFor(options: StoryOptions) {
   return { engine: createEngine(deps), store, chain };
 }
 
+/** Creation is resumable: a slow step on a busy network is simply run again. */
+async function createVault(engine: ReturnType<typeof createEngine>, log: ReturnType<typeof recorder>, step: string): Promise<void> {
+  let out = await engine.create("browser-key");
+  for (let tries = 1; tries < 4 && out.status === "problem" && out.retryable; tries++) {
+    console.log(`  ${out.detail} Trying again.`);
+    out = await engine.create("browser-key");
+  }
+  log.outcome(step, out, "success");
+  if (engine.getState().phase !== "ready") throw new Error("there is no vault to test");
+}
+
 /** Wait until the ledger reaches `target`. */
 async function waitForLedger(chain: ChainPort, target: number): Promise<void> {
   for (;;) {
@@ -103,10 +114,8 @@ async function waitForLedger(chain: ChainPort, target: number): Promise<void> {
 
 export async function story(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<string> {
   const { engine, chain } = engineFor(options);
-  const created = await engine.create("browser-key");
-  log.outcome("Create the vault, check its setup, add 100 test dollars", created, "success");
+  await createVault(engine, log, "Create the vault, check its setup, add 100 test dollars");
   const view = () => engine.getState().vault!;
-  if (!view()) throw new Error("there is no vault to test");
   console.log(`  vault ${view().address}`);
 
   const act = async (label: string, action: ActionId, expect: "success" | number[], input?: { panicCode: string }, note?: () => string) => {
@@ -147,7 +156,7 @@ export async function story(options: StoryOptions, log: ReturnType<typeof record
  */
 export async function collectScenario(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<() => Promise<void>> {
   const { engine, chain } = engineFor(options);
-  log.outcome("Vault for the unanswered theft", await engine.create("browser-key"), "success");
+  await createVault(engine, log, "Vault for the unanswered theft");
   log.outcome("Thief queues the $85 and nobody answers", await engine.attempt("queue-drain"), "success");
   log.outcome("Collecting before the delay is refused", await engine.attempt("collect-drain"), [114]);
   return async () => {
@@ -163,7 +172,7 @@ export async function collectScenario(options: StoryOptions, log: ReturnType<typ
 /** Attacks the page does not show, on a second vault. */
 export async function attacks(options: StoryOptions, log: ReturnType<typeof recorder>): Promise<void> {
   const { engine, store, chain } = engineFor(options);
-  log.outcome("Second vault for the other attacks", await engine.create("browser-key"), "success");
+  await createVault(engine, log, "Second vault for the other attacks");
   const r = store.get() as VaultRecord;
   const vault = r.vault!;
   const { net } = options;
