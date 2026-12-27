@@ -1,0 +1,213 @@
+/** Soroban JSON-RPC over an injected `fetch`. Only public chain data goes through here. */
+import { decodeStrKey, fromBase64, toBase64, toHex } from "./bytes";
+import { writeAsset } from "./tx";
+import { XdrReader, XdrWriter, diagnosticContractError, readScVal, writeAddress, writeScVal, type ScVal } from "./xdr";
+
+export type FetchLike = (url: string, init?: {
+  method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal;
+}) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+
+/** The network could not be asked. Nothing is known about what happened. */
+export class Unreachable extends Error {}
+/** The server was reached and answered with something that is not a result. */
+export class RpcFault extends Unreachable {}
+
+export async function fetchJson(fetchFn: FetchLike, url: string, init: Parameters<FetchLike>[1] = {}, timeoutMs = 20_000): Promise<{ status: number; body: unknown }> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  try {
+    const res = await fetchFn(url, { ...init, signal: abort.signal });
+    let body: unknown = null;
+    try { body = await res.json(); } catch { /* not JSON */ }
+    return { status: res.status, body };
+  } catch (e) {
+    throw new Unreachable(e instanceof Error ? e.message : "network request failed");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface Simulation {
+  error?: string;
+  latestLedger: number;
+  minResourceFee?: string;
+  transactionData?: string;
+  results?: Array<{ auth?: string[]; xdr: string }>;
+  restorePreamble?: { minResourceFee: string; transactionData: string };
+  events?: string[];
+}
+
+export interface TxStatus {
+  status: "SUCCESS" | "FAILED" | "NOT_FOUND";
+  latestLedger: number;
+  oldestLedger?: number;
+  ledger?: number;
+  createdAt?: string | number;
+  /** Base64 diagnostic events, where the server keeps them. */
+  diagnosticEventsXdr?: string[];
+}
+
+export interface SendResult {
+  status: "PENDING" | "DUPLICATE" | "TRY_AGAIN_LATER" | "ERROR";
+  hash: string;
+  latestLedger: number;
+}
+
+export interface ContractEvent {
+  ledger: number;
+  ledgerClosedAt: string;
+  txHash: string;
+  id: string;
+  topics: ScVal[];
+  value: ScVal;
+}
+
+/** An account's line for one issued asset. `room` is what it can still take in. */
+export interface TrustLine {
+  balance: bigint;
+  room: bigint;
+  authorized: boolean;
+}
+
+export class Rpc {
+  constructor(private readonly url: string, private readonly fetchFn: FetchLike) {}
+
+  async call<T>(method: string, params?: unknown): Promise<T> {
+    const { status, body } = await fetchJson(this.fetchFn, this.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }),
+    });
+    const parsed = body as { result?: T; error?: { message?: string } } | null;
+    if (!parsed || parsed.result === undefined) {
+      throw new RpcFault(parsed?.error?.message ?? `network answered ${status}`);
+    }
+    return parsed.result;
+  }
+
+  latestLedger(): Promise<number> {
+    return this.call<{ sequence: number }>("getLatestLedger").then((r) => r.sequence);
+  }
+
+  /** `error` always starts with the vault's or token's own error when the events name one. */
+  async simulate(transaction: Uint8Array): Promise<Simulation> {
+    const sim = await this.call<Simulation>("simulateTransaction", { transaction: toBase64(transaction) });
+    if (sim.error && !/^HostError: Error\(Contract,/.test(sim.error)) {
+      const code = diagnosticContractError((sim.events ?? []).map(fromBase64));
+      if (code !== null) sim.error = `Error(Contract, #${code}) ${sim.error}`;
+    }
+    return sim;
+  }
+
+  send(transaction: Uint8Array): Promise<SendResult> {
+    return this.call<SendResult>("sendTransaction", { transaction: toBase64(transaction) });
+  }
+
+  getTransaction(hash: string): Promise<TxStatus> {
+    return this.call<TxStatus>("getTransaction", { hash });
+  }
+
+  private async entry(key: Uint8Array): Promise<{ xdr: Uint8Array; latestLedger: number } | { xdr: null; latestLedger: number }> {
+    const r = await this.call<{ entries?: Array<{ xdr: string }>; latestLedger: number }>("getLedgerEntries", { keys: [toBase64(key)] });
+    const first = r.entries?.[0];
+    return { xdr: first ? fromBase64(first.xdr) : null, latestLedger: r.latestLedger };
+  }
+
+  /** Whether an entry is there and still within its paid-for life. */
+  async alive(key: Uint8Array): Promise<boolean> {
+    const r = await this.call<{ entries?: Array<{ liveUntilLedgerSeq?: number }>; latestLedger: number }>("getLedgerEntries", { keys: [toBase64(key)] });
+    const first = r.entries?.[0];
+    return !!first && (first.liveUntilLedgerSeq === undefined || first.liveUntilLedgerSeq >= r.latestLedger);
+  }
+
+  /** Whether a contract and the code it runs are both live, so that it can be used. */
+  async contractAlive(contract: string, wasmHash: Uint8Array): Promise<boolean> {
+    const code = new XdrWriter().u32(7).opaque(wasmHash).bytes();
+    const [instance, wasm] = await Promise.all([this.alive(this.contractDataKey(contract, { t: "instanceKey" }, 1)), this.alive(code)]);
+    return instance && wasm;
+  }
+
+  /** null when the account does not exist yet. */
+  async account(address: string): Promise<{ sequence: bigint; balance: bigint } | null> {
+    // LedgerKey ACCOUNT = 0; an account ScAddress is (0, keyType 0, key).
+    const w = new XdrWriter().u32(0);
+    const raw = writeAddress(new XdrWriter(), address).bytes().slice(4);
+    const { xdr } = await this.entry(w.raw(raw).bytes());
+    if (!xdr) return null;
+    const r = new XdrReader(xdr);
+    r.u32(); // entry type
+    r.u32(); // public key type
+    r.opaque(32);
+    const balance = r.i64();
+    return { balance, sequence: r.i64() };
+  }
+
+  /** null when the account has no line for this asset. */
+  async trustline(address: string, asset: { code: string; issuer: string }): Promise<TrustLine | null> {
+    // LedgerKey TRUSTLINE = 1: the account, then the asset.
+    const w = new XdrWriter().u32(1).u32(0).opaque(decodeStrKey(address).payload);
+    const { xdr } = await this.entry(writeAsset(w, asset).bytes());
+    if (!xdr) return null;
+    const r = new XdrReader(xdr);
+    r.u32(); // entry type
+    r.u32(); // public key type
+    r.opaque(32);
+    r.u32(); // asset type
+    r.opaque(4);
+    r.u32(); // issuer key type
+    r.opaque(32);
+    const balance = r.i64();
+    const limit = r.i64();
+    const authorized = (r.u32() & 1) === 1;
+    // Version 1 adds what open offers have already claimed.
+    const buying = r.u32() === 1 ? r.i64() : 0n;
+    return { balance, room: limit - balance - buying, authorized };
+  }
+
+  private contractDataKey(contract: string, key: ScVal, durability: 0 | 1): Uint8Array {
+    const w = new XdrWriter().u32(6);
+    writeAddress(w, contract);
+    writeScVal(w, key);
+    return w.u32(durability).bytes();
+  }
+
+  async contractExists(contract: string): Promise<boolean> {
+    const { xdr } = await this.entry(this.contractDataKey(contract, { t: "instanceKey" }, 1));
+    return xdr !== null;
+  }
+
+  /** Hex hash of the code a contract runs, or null where there is no such contract. */
+  async contractCode(contract: string): Promise<string | null> {
+    const { xdr } = await this.entry(this.contractDataKey(contract, { t: "instanceKey" }, 1));
+    if (!xdr) return null;
+    // LedgerEntryData (type, ext, contract, key, durability), then the instance: its code hash.
+    const at = 4 + 4 + 36 + 4 + 4 + 4 + 4;
+    return xdr.length >= at + 32 ? toHex(xdr.subarray(at, at + 32)) : null;
+  }
+
+  /** Whether an authorization nonce has been consumed. Only meaningful before its expiry ledger. */
+  async nonceUsed(contract: string, nonce: bigint): Promise<{ used: boolean; latestLedger: number }> {
+    const { xdr, latestLedger } = await this.entry(this.contractDataKey(contract, { t: "nonceKey", v: nonce }, 0));
+    return { used: xdr !== null, latestLedger };
+  }
+
+  async events(input: { startLedger: number; contract: string }): Promise<{ events: ContractEvent[]; latestLedger: number; oldestLedger: number }> {
+    const r = await this.call<{ events?: Array<{ ledger: number; ledgerClosedAt: string; txHash: string; id: string; topic: string[]; value: string }>; latestLedger: number; oldestLedger?: number }>(
+      "getEvents",
+      { startLedger: input.startLedger, filters: [{ type: "contract", contractIds: [input.contract] }], pagination: { limit: 1000 } },
+    );
+    return {
+      latestLedger: r.latestLedger,
+      oldestLedger: r.oldestLedger ?? input.startLedger,
+      events: (r.events ?? []).map((e) => ({
+        ledger: e.ledger,
+        ledgerClosedAt: e.ledgerClosedAt,
+        txHash: e.txHash,
+        id: e.id,
+        topics: e.topic.map((t) => readScVal(new XdrReader(fromBase64(t)))),
+        value: readScVal(new XdrReader(fromBase64(e.value))),
+      })),
+    };
+  }
+}
+
