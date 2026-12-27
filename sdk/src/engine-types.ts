@@ -60,3 +60,15 @@ export interface RobberyEngine {
   reset(): Promise<void>;
 }
 /** sdk/src/index.ts exports `createRobberyEngine(options?: { storage?: Storage; fetch?: typeof fetch }): RobberyEngine`. */
+
+/** Read-only, needs no key: what a trusted person sees through a watch link. */
+export interface WatchView {
+  address: string; explorerUrl: string; balanceCents: number; capCents: number;
+  freeze: "none" | "recovery" | "panic"; queue: QueueItem[]; recovery: { executableAtLedger: number } | null;
+  latestLedger: number; secondsPerLedger: number; checkedAt: number;
+}
+export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "recovery-started"; id: string; label: string; executableAtLedger: number | null };
+export type WatchUpdate =
+  | { status: "ok"; view: WatchView; /** New since the previous update; on the first one, everything already waiting. */ alerts: WatchAlert[] }
+  | { status: "problem"; reason: "not-a-vault" | "offline" | "rpc"; detail: string };
+/** sdk/src/index.ts exports `watchVault(address: string, onUpdate: (u: WatchUpdate) => void, options?: { fetch?: typeof fetch; intervalMs?: number }): () => void`. */

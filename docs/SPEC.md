@@ -103,3 +103,8 @@ Story: the judge owns the vault, then plays the thief, then the victim. One page
 - Waiting is explained in place with real progress ("Waiting for ledger 6,461,300, 7 to go"). Never a bare spinner. Never blocks reading.
 - State survives reload (testnet keys in localStorage, stated in the UI). Everything keyboard usable, WCAG 2.2 AA, respects reduced motion, works at 360 px and 1440 px. First view useful in under 2 s.
 - Visual direction: a real point of view, not a dashboard template. Serious and physical (steel, paper, a phone in the wrong hand), restrained colour where the only loud moments are REFUSED and FROZEN. No crypto gradients, no glass cards, no emoji, no fake terminal. System or self-hosted open fonts only.
+
+## 5. Watch link
+A delay only helps if someone notices. `/#watch/<vault address>` is a read-only page a trusted person keeps open: balance, freeze state, anything
+queued with its countdown, and an opt-in browser notification when something new is queued, the vault freezes or a recovery starts. It holds no key and can move
+nothing. If that person also holds the panic code they can freeze from the same page. Limits, stated in the UI: the page must stay open, and it is not a push service.
