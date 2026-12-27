@@ -259,6 +259,8 @@ export class ChannelsSponsor implements FeeSponsor {
       await input.onHash?.(hash);
       return { status: "sent", hash };
     }
+    // A call that changes nothing is answered without a transaction.
+    if (body?.success === true && body.data?.status === "readonly") return { status: "unavailable", reason: "nothing to submit" };
     // A client error means the service refused the request before submitting anything.
     if (response.status >= 400 && response.status < 500 && response.status !== 408) {
       const code = body?.data?.code;
