@@ -40,27 +40,10 @@ build() {
   [ -f web/dist/index.html ] || die "the build finished but web/dist/index.html is missing."
 }
 
-# A static file server with no dependencies. `exec` so that $! is the server itself.
+# web/serve.mjs serves web/dist with the same security headers as the static host.
+# `exec` so that $! is the server itself.
 serve() {
-  exec node -e '
-    const http = require("node:http"), fs = require("node:fs"), path = require("node:path");
-    const root = path.resolve("web/dist"), port = Number(process.argv[1]);
-    const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
-      ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
-      ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
-    http.createServer((req, res) => {
-      let file;
-      try { file = path.join(root, decodeURIComponent(new URL(req.url, "http://localhost").pathname)); }
-      catch { res.writeHead(400).end(); return; }
-      if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
-      if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
-      fs.readFile(file, (err, body) => {
-        if (err) { res.writeHead(404).end("Not found"); return; }
-        res.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream",
-          "cache-control": "no-store" }).end(body);
-      });
-    }).listen(port, "127.0.0.1", () => console.log("Rob This Vault: http://localhost:" + port + "  (Ctrl+C to stop)"));
-  ' "$PORT"
+  PORT="$PORT" exec node web/serve.mjs
 }
 
 stop_server() {

@@ -1,0 +1,96 @@
+# Threat model
+
+**Unaudited. Stellar testnet only. Do not put real money in it.**
+
+This describes the version 2 vault in `contracts/smart-vault`. The design is frozen in [SPEC.md](SPEC.md).
+
+## Starting assumption
+
+The thief has your unlocked phone and can sign with the owner key. We do not try to stop the signature. We limit what that one signature can do before you have time to react.
+
+## What is protected, and from whom
+
+- **Asset:** the vault's balance of one token (`policy.token`).
+- **Honest side:** the owner, the holders of the recovery key, the guardians and the panic code.
+- **Attackers:** a thief with the phone; a thief who also has one other credential; dishonest guardians; a dishonest deployer, fee sponsor, token issuer or web host.
+- **Trusted:** Stellar consensus, the OpenZeppelin `stellar-accounts` library, the two verifier contracts chosen at deployment, and the token contract.
+
+## The rules that matter
+
+| Rule | Production vault | Demo vault |
+|---|---|---|
+| Owner alone can send at once | up to the daily cap, in any rolling 24 hours | 15 test USDC |
+| Larger transfers and risky settings wait (`transfer_delay`) | 17,280 ledgers, about 24 hours | 120 ledgers, about 10 minutes |
+| Recovery waits (`recovery_delay`) | 34,560 ledgers, about 48 hours | 12 ledgers, about 1 minute |
+| Instant cap is zero after a solo veto (lockdown, equals `transfer_delay`) | about 24 hours | about 10 minutes |
+| A vetoed but kept credential cannot restart (`transfer_delay / 2`) | about 12 hours | about 5 minutes |
+
+Alone, the owner key can: pay up to the cap, queue a transfer or a settings change, cancel queued items, lower the cap, revoke a session, freeze the vault, and (sometimes) veto a recovery. It cannot approve an allowance, call any other contract, or move another token.
+
+A panic freeze wipes every queued transfer and change and every session, and blocks all spending.
+
+The demo delays are short so that a judge can watch the whole story. **The order is also different:** in production recovery (48 h) is slower than a queued transfer (24 h); in the demo it is faster. So in production, starting a recovery does not by itself outlast anything. What stops a queued theft at once is that freezing, or starting a recovery, empties the queue.
+
+## One credential compromised
+
+`O` owner key (the phone), `R` recovery key, `G` one guardian, `F` panic (freeze) code, `S` session key. A protected vault here has one `R`, three guardians and one `F`, like the demo vault.
+
+| Stolen | What the attacker gets | How it ends |
+|---|---|---|
+| `O` | Up to the cap per 24 h. Can queue a larger transfer or a change that runs after `transfer_delay`. Can cancel your queued items, freeze the vault, and veto one recovery that was started before any panic freeze. | Panic freeze, then recover: the attacker gets the cap for each day before the freeze and nothing more. **If nobody notices for one `transfer_delay` (24 h), the queued theft executes and the attacker wins.** |
+| `R` | Can start a recovery to a key of their own. This empties your queue and freezes the vault. | With your phone: veto it. `R` is revoked because the guardians remain, and your instant cap is zero for one `transfer_delay`. **Without your phone, or if you miss the `recovery_delay` window, the attacker takes the whole vault.** |
+| One `G` | Nothing on its own. | Replace the guardians (a queued change). |
+| `F` | Can freeze the vault, which also empties the queue and sessions. Cannot move money. | Unfreeze with the owner key and a second factor, then remove `F`. A nuisance. |
+| `S` | Up to that session's daily cap, to its listed destinations, until it expires, is revoked, or the vault is frozen. These payments do not count against the owner's cap. | Revoke or freeze. |
+
+## Two credentials compromised
+
+| Stolen | Outcome |
+|---|---|
+| `O` + `R` | **Vault lost.** The pair can unfreeze, remove the panic code and cancel any guardian recovery with a co-signed veto. Large transfers still wait one `transfer_delay`, and nothing the honest side can do stops them. |
+| `O` + one `G` | **Vault lost**, the same way. A single dishonest guardian who also has your phone is enough, because one second factor plus the owner key can unfreeze and can co-sign a veto. |
+| `O` + `F` | The same as `O` alone. `F` is not a second factor, and you know the code too. |
+| `R` + `F` | The attacker freezes the vault and starts a recovery. Because the freeze is a panic and the guardians are independent of `R`, **your solo veto is refused.** You need your phone and one guardian to co-sign the veto within `recovery_delay` (48 h). If you cannot, the attacker takes the vault. The rule that stops a thief cuts both ways. |
+| `G` + `F` | A freeze you can undo. Same as `F`. |
+| `G` + `G` (guardian collusion), you have your phone | They start a recovery. If the vault is not panic-frozen, your solo veto cancels it, removes all three guardians and leaves `R`. If it is panic-frozen, you need the owner key with `R` or the third guardian. |
+| `G` + `G`, you do not have your phone | **They take the vault after `recovery_delay`.** Holding the recovery key does not help: it cannot veto, and a second recovery cannot start while one is pending. The only defence is to have started your own recovery first. |
+| `R` + `G` | As `R`; the attacker also removes one of your possible co-signers. |
+
+## Vaults with only one second factor
+
+If the only second factor is a recovery key and it is stolen:
+
+- With or without the panic code, you can keep vetoing, but the key cannot be revoked (that would leave you no way out). The attacker can start again after `transfer_delay / 2`.
+- **If the attacker has the panic code too, the vault stays frozen.** Without your own copy of the recovery key you cannot unfreeze it. The attacker wins the first time you miss a `recovery_delay` window.
+- Even without the panic code, an attacker who restarts every time can keep your money from moving: each restart empties the queue, and each veto sets your instant cap to zero for a full `transfer_delay`, which is longer than the restart block.
+- If you still hold a copy of the recovery key, this becomes a race that you can win: whichever side starts first after the block cannot be stopped by the other unless that side also has the owner key.
+
+Use at least two independent factors.
+
+A vault deployed with no second factor at all has only the cap and the delay. Whoever holds the owner key can enrol factors at once (`enroll_protection` is open only while there are none), so enrol at creation, as the demo does.
+
+## STRIDE
+
+| Threat | Example | What limits it | What does not |
+|---|---|---|---|
+| **Spoofing** | Someone signs as the owner or a guardian | secp256r1 signatures checked by fixed verifier contracts; OpenZeppelin context rules; revoked keys stay revoked | The passkey verifier **does not check the origin or relying party id on-chain.** A signature obtained by a phishing page is not rejected for that reason; browsers enforce the origin, the contract does not. |
+| **Tampering** | Changing the recipient or amount after signing | The signature covers the authorization payload and the selected rules; no admin key, no upgrade entry point | A tampered web page can ask you to sign something else. Check what you sign. |
+| **Repudiation** | "I never queued that" | Every queue, execution, freeze, veto and owner spend emits an event | Events do not say which person held the phone. |
+| **Information disclosure** | Reading balances and keys | No personal data on-chain | Balances, keys, queued transfers and timings are public. |
+| **Denial of service** | Freeze spam, recovery spam, filling the queue (5 transfers, 5 changes) | Freeze is reversible with a second factor; vetoes revoke or delay the credential | See single-factor vaults above. A thief with the phone can freeze it or fill the queue. |
+| **Elevation of privilege** | The owner key alone gains a second factor or a wider rule | Adding factors, keys or sessions, raising the cap and changing the oracle all wait `transfer_delay`; external calls are limited to one token's `transfer` | After the delay, an unnoticed thief can do all of these. |
+
+## Outside the contract
+
+- **Nothing warns you.** This project ships no notification or watcher service. The delay only helps if you notice, or if someone watching the chain tells you.
+- **Token issuer.** The issuer of the token keeps its own powers, such as freezing or clawing back balances, depending on the asset's flags. The vault cannot prevent them.
+- **Ledger speed.** Delays are counted in ledgers, not seconds. The hours above assume about 5 seconds per ledger. If the network closes ledgers faster, which recent protocol work allows for, the wall-clock delay gets shorter.
+- **Fee sponsor.** A sponsor can refuse or delay your transactions. Anyone can submit them with their own fee account.
+- **Deployer.** Whoever creates a vault chooses its keys, verifiers, token, oracle and delays. Read `get_config` before funding.
+- **Web app.** The demo keeps testnet keys in the browser's localStorage. Any script running on the same origin, or anyone with the unlocked browser, can read them. The demo also shows you the panic code on screen; a real user would keep it away from the phone.
+- **Storage archival.** Soroban archives entries whose rent runs out. They must be restored before use; `extend_ttl` is open to anyone.
+- **Phone lock.** Whether the key asks for a fingerprint or PIN is a property of the device and the client, not of the contract. We assume the thief passes it.
+
+## Not audited
+
+No third party has reviewed the contracts, the SDK or the web app. Tests show the cases we thought of. See [SECURITY.md](../SECURITY.md) to report one we did not.
