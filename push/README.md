@@ -64,7 +64,8 @@ npm run build && npm run test:push -w web
 
 Creates a vault on testnet, turns alerts on in Google Chrome, closes the page, queues the $85 theft and waits for the
 notification to come through Google's push servers. On 28 December 2026 it arrived 5 seconds after the theft was
-queued from a local page, and 13 seconds from the live page. A check runs every 20 seconds, so expect up to about 25.
+queued from a local page, and 13 seconds from the live page; after the last change 15 seconds, and 4 after an alarm PIN
+(`ALARM=1`). A check runs every 20 seconds, so expect up to about 25.
 
 ## Limits
 

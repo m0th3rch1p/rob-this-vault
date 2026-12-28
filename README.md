@@ -10,7 +10,7 @@
 
 A Soroban smart account on Stellar **testnet** with a web game around it. You create a vault with $100 in test dollars, play the thief who holds the phone, then play the victim. Every step is a real transaction with a link; the screens above are from a real run. **Unaudited. Do not put real money in it.**
 
-**In one minute:** open the [live page](https://maweng-orbit.binasta.workers.dev) in any browser, press "Create the vault" (about 20 seconds, no account and no wallet needed), hand the phone to the thief, and try to take the $85.
+**In one minute:** open the [live page](https://maweng-orbit.binasta.workers.dev) in any browser, press "Create the vault" (about 25 seconds, no account and no wallet needed), hand the phone to the thief, and try to take the $85.
 
 ## Run it
 
@@ -86,7 +86,7 @@ What it cannot do: the cover lasts as long as the delay, because then the money 
 
 **Watch link.** A delay only helps if someone notices. The vault owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. If that person also has the panic code, they can freeze the vault from there. The link itself holds no key.
 
-**Alerts with the page closed.** That person can also turn on alerts. A small service ([push/](push)) checks the vault about every 20 seconds and sends a notification through the browser's own push service, even when the page is closed. No app, no account, no phone number. In our four tests in Chrome on a computer the alert arrived 2 to 13 seconds after the theft was queued; `npm run test:push -w web` repeats it.
+**Alerts with the page closed.** That person can also turn on alerts. A small service ([push/](push)) checks the vault about every 20 seconds and sends a notification through the browser's own push service, even when the page is closed. No app, no account, no phone number. In our six tests in Chrome on a computer the alert arrived 2 to 15 seconds after the theft was queued or the alarm PIN was used; `npm run test:push -w web` repeats it.
 
 ## Contracts and evidence
 
