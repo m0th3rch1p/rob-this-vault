@@ -28,24 +28,26 @@ Screens from a real run on testnet.
 
 | The thief tries | What stops it | Proof |
 |---|---|---|
-| Buy a $10 coffee | Nothing. It is under the $15 daily cap, and that is the most an instant payment can cost | paid <!-- TX:Thief buys a $10 coffee -->[07309c67](https://stellar.expert/explorer/testnet/tx/07309c679b86d5c7132c79fbca7a5dbc345952ebf39696c0e1ffb480b62470aa)<!-- /TX --> |
-| Send $85 at once | #134 ExceedsInstantCap | failed <!-- TX:Thief takes $85 -->[26a1dfb8](https://stellar.expert/explorer/testnet/tx/26a1dfb85879a65540d347807f4957c386c5479af771733e1b89050b74d839a8)<!-- /TX --> |
-| Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | failed <!-- TX:Thief approves an allowance -->[6176a687](https://stellar.expert/explorer/testnet/tx/6176a6874fa044b4f108a7918d171e5ffd708d45fa19b0e408a88fa4d96c3e38)<!-- /TX --> |
-| Swap the guardians or raise the limit | Nothing changes yet: the vault has no instant function for it, so the thief can only queue a change that waits | queued <!-- TX:Thief queues new guardians -->[316fb302](https://stellar.expert/explorer/testnet/tx/316fb3020e0beeefcbd674ea9cc112e7dfd98317feefedd0e41e8f6ebb78a65a)<!-- /TX -->, <!-- TX:Thief queues a higher limit -->[8861a4c3](https://stellar.expert/explorer/testnet/tx/8861a4c3bc5ba5654042561b7dde1127fe934697226a66c56323dacd65fe42e4)<!-- /TX --> |
-| Queue the $85 | The panic code empties the queue | queued <!-- TX:Thief queues the $85 -->[3a6c5128](https://stellar.expert/explorer/testnet/tx/3a6c5128153ae38334f57d1dc686dca516df21c0ce2fd2346b1b2e30103108ac)<!-- /TX -->, wiped <!-- TX:Victim enters the panic code -->[aa322c87](https://stellar.expert/explorer/testnet/tx/aa322c87e4fb62163341ecbf3b54b7ee199a33f179413338c870fd537d303af0)<!-- /TX --> |
-| Queue the $85 and nobody reacts | Nothing. After the delay the thief collects it, and the demo lets you watch that happen | paid <!-- TX:After the delay the thief collects: this round is lost -->[b46f27a3](https://stellar.expert/explorer/testnet/tx/b46f27a3c412a56e02eddd6d822a42b28f154d94c4533b100f7f8c88ce5d71ee)<!-- /TX --> |
-| Veto the victim's recovery after the panic | #137 SoloVetoBlocked | failed <!-- TX:Thief tries to veto the recovery -->[78fc53d7](https://stellar.expert/explorer/testnet/tx/78fc53d73f7b0bc5e1d0e20bd9afc8d72f176dfa15a3688917f016c6c569d35a)<!-- /TX --> |
-| Spend from the frozen vault | #107 Frozen | failed <!-- TX:Thief spends while frozen -->[bf30a30b](https://stellar.expert/explorer/testnet/tx/bf30a30b74b336b03902f1e25c481a0a48b824ad5b10bf1bf9afc03ec458258d)<!-- /TX --> |
-| Sign payments now and send them after the victim unfreezes | Every signature covers a random value that changes at each freeze and unfreeze, so the old ones no longer verify | refused in simulation; a fresh signature works <!-- TX:A fresh signature for the same transfer works -->[4c789b6e](https://stellar.expert/explorer/testnet/tx/4c789b6e809099f33cd5c5fe992a5eec3f3af0bb2e289cf6357896b43893b364)<!-- /TX --> |
-| Keep using the old phone after recovery | The old key is revoked for good | recovered <!-- TX:Recovery finishes -->[60a379fb](https://stellar.expert/explorer/testnet/tx/60a379fb8d693fcbf1828d30f981b634191d922535d914e0e4476b0b83e3c6b5)<!-- /TX -->; the old key is then refused in simulation |
+| Buy a $10 coffee | Nothing. It is under the $15 daily cap, and that is the most an instant payment can cost | paid <!-- TX:Thief buys a $10 coffee -->[16ca33e3](https://stellar.expert/explorer/testnet/tx/16ca33e3127bb40ab767b2eac91930db494027203fbb144e6b94abb53fa7070f)<!-- /TX --> |
+| Send $85 at once | #134 ExceedsInstantCap | failed <!-- TX:Thief takes $85 -->[7599f2fa](https://stellar.expert/explorer/testnet/tx/7599f2fad4810dd64d16aa783ed0e4be3fc4673eb9e1db9dc6ef789a93d68199)<!-- /TX --> |
+| Approve an allowance to drain later | #135 OwnerExternalCallBlocked: only `transfer` of the one token is allowed | failed <!-- TX:Thief approves an allowance -->[e23fc5e1](https://stellar.expert/explorer/testnet/tx/e23fc5e16cbbfbc8458c14e7047e4268a18a59ef783e81c2623dee0bc00f31a7)<!-- /TX --> |
+| Swap the guardians or raise the limit | Nothing changes yet: the vault has no instant function for it, so the thief can only queue a change that waits | queued <!-- TX:Thief queues new guardians -->[331983b3](https://stellar.expert/explorer/testnet/tx/331983b35306a417bbebdcf1b8083066c6465bf02d90893eb3fb11f96462010f)<!-- /TX -->, <!-- TX:Thief queues a higher limit -->[662dd6c9](https://stellar.expert/explorer/testnet/tx/662dd6c9a13c9472286d298ab325dfa0188e967b17e6ae4f7bd08995e663bbe7)<!-- /TX --> |
+| Queue the $85 | The panic code empties the queue | queued <!-- TX:Thief queues the $85 -->[01c25557](https://stellar.expert/explorer/testnet/tx/01c25557ccb278ed56099d938181016494daaf3131fdc4c9fadf66d0d00e5a5e)<!-- /TX -->, wiped <!-- TX:Victim enters the panic code -->[7c765b5c](https://stellar.expert/explorer/testnet/tx/7c765b5c99b9d02ac9b1137c38d1a6e51ae3c3138e5c0e5af592610300d3bae6)<!-- /TX --> |
+| Queue the $85 and nobody reacts | Nothing. After the delay the thief collects it, and the demo lets you watch that happen | paid <!-- TX:After the delay the thief collects: this round is lost -->[499ae24f](https://stellar.expert/explorer/testnet/tx/499ae24ff5bd2233634603e8993e546b23e7234a387ca4d082fe959d0b9f736e)<!-- /TX --> |
+| Veto the victim's recovery after the panic | #137 SoloVetoBlocked | failed <!-- TX:Thief tries to veto the recovery -->[8b56d805](https://stellar.expert/explorer/testnet/tx/8b56d8055ab8178b687f4d09e3c054fc697eb57019b4776d0e79f3adfc7f004a)<!-- /TX --> |
+| Spend from the frozen vault | #107 Frozen | failed <!-- TX:Thief spends while frozen -->[771765df](https://stellar.expert/explorer/testnet/tx/771765df0d88b1ebfe620c0408533ea1101c2a6dfb8b0895bb7c6b127b54b7c4)<!-- /TX --> |
+| Sign payments now and send them after the victim unfreezes | Every signature covers a random value that changes at each freeze and unfreeze, so the old ones no longer verify | refused in simulation; a fresh signature works <!-- TX:A fresh signature for the same transfer works -->[30446561](https://stellar.expert/explorer/testnet/tx/304465619d7f64e61c8013f4636782eeeb4a92b3ebd2e926f19d149f16a9b43e)<!-- /TX --> |
+| Keep using the old phone after recovery | The old key is revoked for good | recovered <!-- TX:Recovery finishes -->[652c9498](https://stellar.expert/explorer/testnet/tx/652c9498afc9d200463de977e58960167e25b4a4256fac3a02ee5089fb1838dc)<!-- /TX -->; the old key is then refused in simulation |
 
-"Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 46 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults. The story was also played [on a physical Android phone with a real passkey](docs/DEPLOYMENT.md#the-same-story-on-a-physical-phone).
+"Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 47 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults. The story was also played [on a physical Android phone with a real passkey](docs/DEPLOYMENT.md#the-same-story-on-a-physical-phone).
 
 In the demo, one browser holds every key and you act each person in turn. In real use the recovery key, the guardians and the panic code would be in other hands.
 
 Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute) and the app labels them. A production vault uses about 24 and 48 hours.
 
 **Watch link.** A delay only helps if someone notices. The vault owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. If that person also has the panic code, they can freeze the vault from there. The link itself holds no key.
+
+**Alerts with the page closed.** That person can also turn on alerts. A small service ([push/](push)) checks the vault about every 20 seconds and sends a notification through the browser's own push service, even when the page is closed. No app, no account, no phone number. In our test the alert arrived 5 seconds after the theft was queued; `npm run test:push -w web` repeats it.
 
 ## Contracts and evidence
 
@@ -56,11 +58,19 @@ Filled from `testnet-deployment.json` by `scripts/render-evidence.mjs`; nothing 
 |---|---|---|
 | smart vault code | `dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b` | - |
 | passkey verifier | [`CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW`](https://stellar.expert/explorer/testnet/contract/CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW) | - |
-| P-256 verifier | [`CCLQARE4JWWELWUDPVFEVL6GCFUX53MA7CQ6RPDMDVGNORW3YUY4PVDN`](https://stellar.expert/explorer/testnet/contract/CCLQARE4JWWELWUDPVFEVL6GCFUX53MA7CQ6RPDMDVGNORW3YUY4PVDN) | - |
+| software key verifier (P-256 and ML-DSA-65) | [`CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4`](https://stellar.expert/explorer/testnet/contract/CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4) | [2512b62b](https://stellar.expert/explorer/testnet/tx/2512b62b9b14170a47212c2127a310f9ded81f529b0e1e2d81c97d9f3ee7b862) |
 | test dollar (USDC) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | - |
-| vault: demo | [`CAODXFXBC5KT2HVWYC3WF5756USDZ6UHKB6WEZXPV36QLHFL6FQIMRSZ`](https://stellar.expert/explorer/testnet/contract/CAODXFXBC5KT2HVWYC3WF5756USDZ6UHKB6WEZXPV36QLHFL6FQIMRSZ) | - |
-| vault: production | [`CBZKL4E53VLZF3NJTDVPXQACU57DJ4RJP2MC4Q67X6XOUTJ2Y3B2AUSU`](https://stellar.expert/explorer/testnet/contract/CBZKL4E53VLZF3NJTDVPXQACU57DJ4RJP2MC4Q67X6XOUTJ2Y3B2AUSU) | - |
+| vault: demo | [`CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5`](https://stellar.expert/explorer/testnet/contract/CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5) | - |
+| vault: production | [`CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY`](https://stellar.expert/explorer/testnet/contract/CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY) | - |
 <!-- END:evidence-contracts -->
+
+## A quantum computer is just another thief
+
+The vault already assumes that someone else can sign with the phone's key. It does not matter whether they grabbed the phone or computed the key: they get the daily cap, and the rest waits.
+
+That only holds if the keys that take the vault back cannot be computed too. So the recovery key, the guardians and the panic code sign with **ML-DSA-65**, the post-quantum signature that Protocol 30 added. The vault stores only a hash of each of those public keys. The phone keeps P-256, because that is what passkeys and phone security chips offer today.
+
+What this does not do: Stellar's own transactions and validators still use Ed25519, and someone who can compute the phone's key can go on spending the daily cap until you freeze the vault.
 
 ## How it fits together
 
@@ -69,9 +79,10 @@ flowchart LR
   P["Phone (owner key)"] --> W["web app + sdk"]
   D["Other device (panic code)"] --> W
   R["Recovery key or 2 guardians"] --> W
+  V -. "read every 20 s" .-> P["Alert service"] -. "push" .-> D
   W --> S["Fee sponsor"] --> N["Stellar testnet"]
   N --> V["Smart vault: __check_auth"]
-  V --> X["Verifier contracts (P-256, passkey)"]
+  V --> X["Verifier contracts (P-256, passkey, ML-DSA-65)"]
   V --> T["Test USDC token"]
 ```
 
@@ -86,6 +97,7 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 
 ## Compared with other work
 
+- [PullCord](https://github.com/orjinameh/Pullcord), also a Full Orbit entry, is the closest to this one: it also delays large transfers and freezes a stolen key. Both projects send alerts (theirs through Telegram) and both use Protocol 30's post-quantum signatures. The main difference is what the backup key can do. As its README says, whoever gets the rescue key file can empty the vault with it alone, and without that file there is no recovery. Here the panic code can only freeze, never move money, and a recovery key or 2 of 3 guardians can bring the vault back.
 - [Mora](https://github.com/Jfash-cmd/mora), also a Full Orbit entry, holds a payment for a short window in which the sender can undo it. As we read it, it is aimed at mistakes and lookalike addresses; the undo belongs to the sender, so it is not a defence against someone who is using the sender's phone.
 - [Tripwire](https://github.com/adidshaft/tripwire) protects a smart account against broken elliptic-curve signatures and has its own daily limit and lock. Its README lists stolen phones and leaked keys among the things it does not address.
 - [OpenZeppelin smart accounts](https://github.com/OpenZeppelin/stellar-contracts) provide signers, rules and policies. This project builds on them and adds the delay queue, the panic wipe and the veto rule.
@@ -94,13 +106,14 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 
 | Piece | Where |
 |---|---|
-| `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](Cargo.toml), all three contracts |
+| `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](Cargo.toml), the vault and the passkey verifier |
 | OpenZeppelin `stellar-accounts` 0.8.0 (October 2026) | [contracts/smart-vault](contracts/smart-vault) |
+| Protocol 30 `ml_dsa_65_verify` through `soroban-sdk` 30.1.0 (December 2026) | [contracts/hybrid-verifier](contracts/hybrid-verifier) |
 | `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](scripts/Dockerfile) |
 
-**Why not `soroban-sdk` 30?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.
+**Why not `soroban-sdk` 30 everywhere?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.
 
-Signature verification uses secp256r1, which is older than 2026. What is new here is the set of rules, not a new protocol primitive.
+The timelock, the guardians and the daily cap are old ideas. What is new here is the set of rules, and treating a quantum computer as one more thief.
 
 ## Honest limits
 
@@ -110,14 +123,14 @@ Signature verification uses secp256r1, which is older than 2026. What is new her
 - The owner key plus any one second factor (the recovery key or one guardian) is enough to defeat the vault.
 - Whoever holds the recovery key, or two guardians, can take the vault if you have lost your phone and do not act first.
 - The passkey verifier does not check the website origin on-chain.
-- Someone has to notice. The watch page warns a person you trust, but only while it is open; there is no push service.
+- Someone has to notice. Alerts depend on one small service and on the browser's push service, and either can be late or down. They last 7 days unless the watch page is opened again.
 
 All single-key and two-key cases are in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
 
 ## Not finished
 
 - No security audit and no mainnet deployment.
-- No push alerts: the watch page works only while it is open.
+- Alerts have been tested in Chrome on a computer. On an iPhone they need the page on the Home Screen, which we have not tested.
 - No native mobile app in this repository; the demo is a web page that keeps testnet keys in the browser.
 - No mainnet fee sponsor.
 

@@ -11,6 +11,7 @@ Stellar Hacks: Full Orbit ran from 14 to 29 December 2026. The dates below come 
 | 21 December | First client code for the vault (signature preimage) |
 | 22 December | First commit of the version 1 vault contracts, and the client that drives them |
 | 27 December | Version 2: the specification, daily cap, delay queue, new veto rules, SDK and web app |
+| 28 December | Post-quantum backup keys, closed-page alerts |
 
 Version 2 starts from a copy of the version 1 vault contract and its client, both written in the week above. The daily cap, the delay queue, the narrowed owner permissions and the new veto rules are version 2.
 
@@ -23,7 +24,8 @@ The code and documents were written with AI coding assistants (Claude), directed
 | Piece | Used for | Licence |
 |---|---|---|
 | OpenZeppelin `stellar-accounts` 0.8.0 | Signers, context rules, secp256r1 and WebAuthn verification | MIT |
-| `soroban-sdk` 28.0.0, `stellar-cli` 30.1.0 | Contracts and builds | Apache-2.0 |
+| `soroban-sdk` 28.0.0 and 30.1.0, `stellar-cli` 30.1.0 | Contracts and builds | Apache-2.0 |
+| `@noble/curves`, `@noble/hashes`, `@noble/ed25519`, `@noble/post-quantum` | Keys and signatures in the client | MIT |
 | RustCrypto `p256` | Signing in contract tests | Apache-2.0 or MIT |
 | Preact | Web interface | MIT |
 | Archivo, Courier Prime (via Fontsource) | Self-hosted fonts | SIL OFL 1.1 |

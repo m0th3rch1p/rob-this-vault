@@ -1,0 +1,215 @@
+// Closed-page alerts on the watch page: which kind the reader got, and that it says so.
+// The browser's push service and ours are stand-ins; the page, its policy and sw.js are real.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { BrowserContext, Page } from "playwright-core";
+import { audit } from "./audit";
+import { FAST, ready, start } from "./harness";
+
+const SERVICE = "https://rob-this-vault-push.binasta.workers.dev";
+const KEY = `B${"A".repeat(86)}`;
+const BUTTON = "Notify me when something changes";
+const CLOSED = "Alerts are on, even when this page is closed.";
+
+let app: Awaited<ReturnType<typeof start>>;
+let context: BrowserContext;
+let owner: Page;
+/** What the page told the service, and how the service answers next. */
+let sent: Array<{ path: string; body: any }> = [];
+let service: number | "down" = 200;
+const errors: string[] = [];
+const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
+
+before(async () => {
+  app = await start({ push: { url: SERVICE, key: KEY } });
+  await mkdir(shots, { recursive: true });
+});
+after(() => app?.stop());
+
+/** A push service in the browser that hands out one subscription, and a count of what the page itself shows. */
+const SPY = `
+  globalThis.__name = (fn) => fn;
+  window.asked = 0;
+  window.shown = [];
+  const real = Notification.requestPermission.bind(Notification);
+  Notification.requestPermission = () => { window.asked++; return window.answer ? Promise.resolve(window.answer) : real(); };
+  ServiceWorkerRegistration.prototype.showNotification = function (title, options) { window.shown.push(title + " | " + options.body); return Promise.resolve(); };
+  const made = () => ({
+    endpoint: "https://fcm.googleapis.com/fcm/send/stand-in",
+    options: { applicationServerKey: Uint8Array.from(atob("${KEY}="), (c) => c.charCodeAt(0)).buffer },
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "p", auth: "a" } }; },
+    unsubscribe: async () => { localStorage.removeItem("stand-in"); return true; },
+  });
+  if (window.PushManager) {
+    PushManager.prototype.getSubscription = async () => (localStorage.getItem("stand-in") ? made() : null);
+    PushManager.prototype.subscribe = async (options) => {
+      window.subscribedWith = { visible: options.userVisibleOnly, key: options.applicationServerKey.length };
+      localStorage.setItem("stand-in", "1");
+      return made();
+    };
+  }
+`;
+
+async function watching(options: { userAgent?: string; script?: string; width?: number } = {}) {
+  await context?.close();
+  sent = [];
+  service = 200;
+  context = await app.browser.newContext({
+    viewport: { width: options.width ?? 360, height: 740 }, hasTouch: true, reducedMotion: "reduce", permissions: ["notifications"], userAgent: options.userAgent,
+  });
+  await context.route(`${SERVICE}/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === "POST") sent.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
+    if (service === "down") return route.abort();
+    await route.fulfill({ status: service, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" });
+  });
+  await context.addInitScript(SPY + (options.script ?? ""));
+  owner = await context.newPage();
+  owner.setDefaultTimeout(15_000);
+  await ready(owner, app.url);
+  const address = (await owner.evaluate("scripted.getState().vault.address")) as string;
+  const sister = await context.newPage();
+  sister.setDefaultTimeout(15_000);
+  sister.on("pageerror", (e) => errors.push(e.message));
+  // A refused or cut-off request is logged by the browser itself and is what these tests stage.
+  sister.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  await sister.goto(`${app.url}${FAST}#watch/${address}`);
+  await sister.getByRole("heading", { level: 1, name: "Nothing is leaving." }).waitFor();
+  return { sister, address };
+}
+
+const clean = async (page: Page, where: string) => assert.deepEqual(await audit(page, true), [], where);
+const snap = (page: Page, name: string) => page.screenshot({ path: `${shots}${page.viewportSize()!.width}-watch-${name}.png`, fullPage: true });
+const paths = () => sent.map((s) => s.path);
+const drain = async (sister: Page) => {
+  await owner.locator('[data-action="queue-drain"]').click();
+  await sister.getByRole("heading", { level: 1, name: "Money is leaving." }).waitFor();
+};
+
+test("closed-page alerts: asked on the tap, renewed on return, stopped on request", async () => {
+  const { sister, address } = await watching();
+  await sister.getByText("Alerts can reach you even when this page is closed.").waitFor();
+  assert.equal(await sister.evaluate("window.asked"), 0, "never asks on load");
+  assert.deepEqual(paths(), []);
+  await clean(sister, "off");
+
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText(CLOSED).waitFor();
+  await sister.getByText("They last 7 days.").waitFor();
+  assert.equal(await sister.evaluate("window.asked"), 1);
+  assert.deepEqual(await sister.evaluate("window.subscribedWith"), { visible: true, key: 65 });
+  assert.deepEqual(sent, [{ path: "/subscribe", body: { vault: address, subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/stand-in", keys: { p256dh: "p", auth: "a" } } } }]);
+  await clean(sister, "push on");
+  await snap(sister, "push-on");
+
+  await drain(sister);
+  await sister.waitForTimeout(600);
+  assert.deepEqual(await sister.evaluate("window.shown"), [], "the service worker shows the pushed one: the page must not add a second");
+
+  await sister.reload();
+  await sister.getByText(CLOSED).waitFor();
+  assert.equal(await sister.evaluate("window.asked"), 0, "renewing needs no prompt");
+  assert.deepEqual(paths(), ["/subscribe", "/subscribe"]);
+
+  await sister.getByRole("button", { name: "Stop alerts" }).click();
+  await sister.getByRole("button", { name: BUTTON }).waitFor();
+  assert.deepEqual(sent.at(-1), { path: "/unsubscribe", body: { vault: address, endpoint: "https://fcm.googleapis.com/fcm/send/stand-in" } });
+  assert.equal(await sister.evaluate("localStorage.getItem('stand-in')"), null, "no other vault uses it");
+  await sister.reload();
+  await sister.getByRole("button", { name: BUTTON }).waitFor();
+  assert.equal(sent.length, 3, "stopped stays stopped");
+});
+
+test("an unreachable service falls back to the open page, and says so", async () => {
+  const { sister } = await watching({ width: 320 });
+  service = "down";
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("Notifications are on.").waitFor();
+  await sister.getByText("The alert service did not answer. Keep this page open.").waitFor();
+  assert.equal(await sister.getByText(CLOSED).count(), 0);
+  await drain(sister);
+  await sister.waitForFunction("window.shown.length === 1");
+  await clean(sister, "fallback");
+  await snap(sister, "push-unreachable");
+  await sister.getByRole("button", { name: "Stop alerts" }).click();
+  await sister.getByRole("button", { name: BUTTON }).waitFor();
+});
+
+test("a full vault is told apart from a silent service", async () => {
+  const { sister } = await watching();
+  service = 409;
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("No more closed-page alerts can be added for this vault.").waitFor();
+  await clean(sister, "full");
+});
+
+test("stopping is not claimed when the service could not be told", async () => {
+  const { sister } = await watching();
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText(CLOSED).waitFor();
+  await sister.evaluate(`localStorage.setItem("orbit-push:another-vault", "1")`);
+  service = "down";
+  await sister.getByRole("button", { name: "Stop alerts" }).click();
+  await sister.getByText("Could not stop the alerts.").waitFor();
+  await sister.getByText(CLOSED).waitFor();
+  assert.equal(await sister.evaluate("localStorage.getItem('stand-in')"), "1", "the other vault still needs it");
+  service = 200;
+  await sister.getByRole("button", { name: "Stop alerts" }).click();
+  await sister.getByRole("button", { name: BUTTON }).waitFor();
+});
+
+test("a refused permission is said plainly and nothing is sent", async () => {
+  const { sister } = await watching({ script: `window.answer = "denied";` });
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("Notifications are blocked in this browser.").waitFor();
+  assert.deepEqual(paths(), []);
+});
+
+test("the Home Screen is mentioned on an iPhone that needs it, and nowhere else", async () => {
+  const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  const inSafari = await watching({ userAgent, script: "delete window.PushManager;" });
+  await inSafari.sister.getByText("On an iPhone, alerts need this page on your Home Screen.").waitFor();
+  assert.equal(await inSafari.sister.getByRole("button", { name: BUTTON }).count(), 0);
+  await clean(inSafari.sister, "iPhone in Safari");
+  await snap(inSafari.sister, "iphone");
+
+  const installed = await watching({ userAgent, script: `Object.defineProperty(navigator, "standalone", { value: true });` });
+  await installed.sister.getByRole("button", { name: BUTTON }).waitFor();
+  assert.equal(await installed.sister.getByText("Home Screen").count(), 0);
+
+  const elsewhere = await watching({ script: "delete window.PushManager;" });
+  await elsewhere.sister.getByRole("button", { name: BUTTON }).click();
+  await elsewhere.sister.getByText("Notifications are on.").waitFor();
+  assert.equal(await elsewhere.sister.getByText("Home Screen").count(), 0);
+});
+
+test("the real service worker shows a push with no page involved", async () => {
+  const { sister, address } = await watching();
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText(CLOSED).waitFor();
+  const devtools = await context.newCDPSession(sister);
+  const registration = new Promise<string>((found) => devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations[0] && found(e.registrations[0].registrationId)));
+  await devtools.send("ServiceWorker.enable");
+  await devtools.send("ServiceWorker.deliverPushMessage", {
+    origin: app.url, registrationId: await registration, data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }),
+  });
+  const shown = `navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((all) => all.map((n) => n.title + " | " + n.body))`;
+  // Polled from here: an in-page predicate that returns a promise would count as true before it settles.
+  let titles: string[] = [];
+  for (let i = 0; i < 100 && !titles.length; i++) {
+    titles = (await sister.evaluate(shown)) as string[];
+    if (!titles.length) await sister.waitForTimeout(100);
+  }
+  assert.deepEqual(titles, [`Money is leaving the vault | $85 is waiting to leave. Open to stop it. Vault ${address.slice(0, 4)}…${address.slice(-4)}.`]);
+});
+
+test("the manifest loads under the policy, and nothing else went wrong", async () => {
+  const { sister } = await watching();
+  const devtools = await context.newCDPSession(sister);
+  const manifest = await devtools.send("Page.getAppManifest");
+  assert.deepEqual(manifest.errors, []);
+  assert.match(manifest.data ?? "", /standalone/);
+  assert.deepEqual(errors, []);
+});

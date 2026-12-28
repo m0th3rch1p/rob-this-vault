@@ -1,0 +1,266 @@
+// The Durable Object's logic against an in-memory store, clock, chain and push service.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Hub, LIMITS, type VaultRecord } from "../src/hub";
+import { calm, endpointOf, device, vaultAddress, world, ORIGIN } from "./fake";
+
+const VAULT = vaultAddress(0);
+const theft = { id: 3, cents: 8500, at: 1100 };
+
+async function watched(patch = {}) {
+  const w = await world();
+  w.rpc.vaults.set(VAULT, calm(patch));
+  assert.equal((await w.subscribe(VAULT)).status, 200);
+  const vault = w.rpc.vaults.get(VAULT)!;
+  return { ...w, vault, record: () => w.store.data.get(`vault:${VAULT}`) as VaultRecord | undefined };
+}
+
+test("state that was already there is not news, but money already waiting is, once", async () => {
+  const w = await watched({ freeze: 2, recovery: 2000, changes: [1] });
+  assert.deepEqual(await w.kinds(), []);
+  assert.deepEqual(await w.kinds(), []);
+
+  const t = await watched({ transfers: [theft] });
+  assert.deepEqual(await t.tick(), [{ to: endpointOf(1), kind: "transfer-queued", amount: 8500, vault: VAULT }]);
+  assert.deepEqual(await t.kinds(), []);
+  await t.subscribe(VAULT);
+  assert.deepEqual(await t.kinds(), [], "renewing does not repeat it");
+});
+
+test("a theft from queue to collection, then a freeze and a recovery", async () => {
+  const w = await watched();
+  w.vault.transfers = [theft];
+  assert.deepEqual(await w.kinds(), ["transfer-queued"]);
+  assert.deepEqual(await w.kinds(), []);
+  w.rpc.ledger = 1100;
+  Object.assign(w.vault, { transfers: [], cents: 1500 });
+  assert.deepEqual(await w.kinds(), ["collected"]);
+  w.vault.changes = [5];
+  assert.deepEqual(await w.kinds(), ["change-queued"]);
+  Object.assign(w.vault, { changes: [], freeze: 2 });
+  assert.deepEqual(await w.kinds(), ["frozen"]);
+  w.vault.recovery = 2000;
+  assert.deepEqual(await w.kinds(), ["recovery-started"]);
+  Object.assign(w.vault, { recovery: null, freeze: 0, owner: 7 });
+  assert.deepEqual(await w.kinds(), ["recovered"]);
+  w.vault.freeze = 2;
+  assert.deepEqual(await w.kinds(), ["frozen"], "a new freeze is new news");
+});
+
+test("failed, malformed, missing, archived and older answers neither lose nor repeat an alert", async () => {
+  const w = await watched();
+  w.vault.transfers = [theft];
+  for (const broken of ["down", { body: null }, { body: { result: { latestLedger: 2000, entries: [] } } }] as const) {
+    w.rpc.broken = broken;
+    assert.deepEqual(await w.kinds(), []);
+    assert.equal(w.store.alarmAt, w.clock.now + LIMITS.pollMs, "the chain goes on");
+  }
+  w.rpc.broken = null;
+  w.vault.liveUntil = 1;
+  assert.deepEqual(await w.kinds(), [], "archived");
+  delete w.vault.liveUntil;
+  assert.deepEqual(await w.kinds(), ["transfer-queued"]);
+
+  // A lagging server: the vault as it was before the queue, at an earlier ledger.
+  w.vault.transfers = [];
+  w.rpc.ledger = 500;
+  assert.deepEqual(await w.kinds(), []);
+  w.rpc.ledger = 1200;
+  w.vault.transfers = [theft];
+  assert.deepEqual(await w.kinds(), [], "still the same item");
+});
+
+test("an alert the push service did not take is sent again, a delivered one is not", async () => {
+  const w = await watched();
+  w.answers.set(endpointOf(1), "down");
+  w.vault.freeze = 2;
+  assert.deepEqual(await w.kinds(), ["frozen"]);
+  assert.equal(w.record()!.subscribers[0]!.outbox.length, 1);
+  w.answers.set(endpointOf(1), 500);
+  assert.deepEqual(await w.kinds(), ["frozen"]);
+  assert.deepEqual(await w.kinds(), [], "backing off");
+  w.answers.delete(endpointOf(1));
+  assert.deepEqual(await w.kinds(), ["frozen"]);
+  assert.deepEqual(await w.kinds(), []);
+  assert.equal(w.record()!.subscribers[0]!.outbox.length, 0);
+});
+
+test("a message survives a restart of the object", async () => {
+  const w = await watched({ transfers: [theft] });
+  await new Hub(w.deps).alarm();
+  assert.deepEqual((await w.opened()).map((m) => m.kind), ["watching", "transfer-queued"]);
+});
+
+test("someone joining does not swallow news for those already watching", async () => {
+  const w = await watched();
+  w.vault.freeze = 2;
+  w.rpc.ledger += 1;
+  await w.subscribe(VAULT, 2);
+  assert.deepEqual((await w.tick()).map((m) => [m.to, m.kind]), [[endpointOf(1), "frozen"]]);
+});
+
+test("one stale alert is dropped after a day", async () => {
+  const w = await watched();
+  w.answers.set(endpointOf(1), 500);
+  w.vault.freeze = 2;
+  await w.tick();
+  assert.deepEqual(await w.kinds(LIMITS.messageMs + 1), []);
+  assert.equal(w.record()!.subscribers[0]!.outbox.length, 0);
+});
+
+test("a subscription the push service calls gone is deleted, and the alarm stops with the last one", async () => {
+  for (const status of [404, 410]) {
+    const w = await watched();
+    w.answers.set(endpointOf(1), status);
+    w.vault.freeze = 2;
+    await w.tick();
+    assert.equal(w.record(), undefined);
+    assert.equal(w.store.alarmAt, null);
+  }
+});
+
+test("subscriptions expire after seven days unless renewed", async () => {
+  const w = await watched();
+  await w.subscribe(VAULT, 2);
+  await w.tick(LIMITS.lifetimeMs - 100_000);
+  await w.subscribe(VAULT, 2);
+  await w.tick(200_000);
+  assert.deepEqual(w.record()!.subscribers.map((s) => s.endpoint), [endpointOf(2)]);
+  await w.tick(LIMITS.lifetimeMs);
+  assert.equal(w.record(), undefined);
+  assert.equal(w.store.alarmAt, null);
+});
+
+test("the alarm runs only while someone is subscribed", async () => {
+  const w = await world();
+  w.rpc.vaults.set(VAULT, calm());
+  assert.equal(w.store.alarmAt, null);
+  await w.subscribe(VAULT);
+  assert.equal(w.store.alarmAt, w.clock.now + LIMITS.pollMs);
+  assert.equal((await w.post("/unsubscribe", { vault: VAULT, endpoint: endpointOf(1) })).status, 200);
+  assert.equal(w.store.alarmAt, null);
+  assert.equal(w.store.data.size, 0, "nothing is kept");
+  const calls = w.rpc.calls.length;
+  await w.hub.alarm();
+  assert.equal(w.store.alarmAt, null);
+  assert.equal(w.rpc.calls.length, calls);
+});
+
+test("only a browser that can be reached gets a place, and it is told so once", async () => {
+  const w = await world();
+  w.rpc.vaults.set(VAULT, calm());
+  for (const answer of [404, 410, 403, 500, "down"] as const) {
+    w.answers.set(endpointOf("made-up"), answer);
+    const refused = await w.subscribe(VAULT, "made-up");
+    assert.deepEqual([refused.status, refused.body!.error], [502, "undeliverable"]);
+  }
+  assert.equal(w.store.data.size, 0);
+  const from = w.pushes.length;
+  assert.equal((await w.subscribe(VAULT)).status, 200);
+  assert.equal((await w.subscribe(VAULT)).status, 200);
+  assert.deepEqual((await w.opened(from)).map((m) => m.kind), ["watching"]);
+});
+
+test("twenty per vault and five hundred in all", async () => {
+  const w = await world();
+  for (let v = 0; v <= 100; v++) w.rpc.vaults.set(vaultAddress(v), calm());
+  const { json } = await device(endpointOf("any"));
+  const add = (v: number, n: number) => w.post("/subscribe", { vault: vaultAddress(v), subscription: { ...json, endpoint: endpointOf(`${v}-${n}`) } });
+  for (let n = 0; n < LIMITS.perVault; n++) assert.equal((await add(0, n)).status, 200);
+  const extra = await add(0, LIMITS.perVault);
+  assert.deepEqual([extra.status, extra.body!.error], [409, "vault-full"]);
+  assert.equal((await add(0, 0)).status, 200, "renewing is always possible");
+  for (let v = 1; v < LIMITS.total / LIMITS.perVault; v++) for (let n = 0; n < LIMITS.perVault; n++) await add(v, n);
+  const over = await add(100, 0);
+  assert.deepEqual([over.status, over.body!.error], [409, "full"]);
+});
+
+test("one alarm sends no more than its budget, and the rest follow", async () => {
+  const w = await world();
+  for (let v = 0; v < 12; v++) {
+    w.rpc.vaults.set(vaultAddress(v), calm({ transfers: [theft] }));
+    for (let n = 0; n < 5; n++) await w.subscribe(vaultAddress(v), `${v}-${n}`);
+  }
+  assert.equal((await w.tick()).length, LIMITS.sendsPerAlarm);
+  assert.equal((await w.tick()).length, 60 - LIMITS.sendsPerAlarm);
+  assert.equal((await w.tick()).length, 0);
+});
+
+test("only real vaults of this app can be watched", async () => {
+  const w = await world();
+  const { json } = await device(endpointOf(1));
+  const ask = (vault: unknown) => w.post("/subscribe", { vault, subscription: json });
+  for (const vault of ["nonsense", `C${"B".repeat(55)}`, VAULT.slice(0, -1) + (VAULT.endsWith("A") ? "B" : "A"), "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5", 7, undefined]) {
+    assert.equal((await ask(vault)).body!.error, "bad-vault", String(vault));
+  }
+  assert.equal(w.rpc.calls.length, 0, "a bad address costs no network call");
+  assert.equal((await ask(VAULT)).body!.error, "not-a-vault");
+  w.rpc.broken = "down";
+  const down = await ask(VAULT);
+  assert.deepEqual([down.status, down.body!.error], [503, "unavailable"]);
+  assert.equal(w.store.data.size, 0);
+});
+
+test("push endpoints are limited to the browser vendors", async () => {
+  const w = await world();
+  w.rpc.vaults.set(VAULT, calm());
+  const { json } = await device(endpointOf(1));
+  const ask = (patch: object) => w.post("/subscribe", { vault: VAULT, subscription: { ...json, ...patch } });
+  for (const endpoint of [
+    "http://fcm.googleapis.com/x", "https://example.org/x", "https://fcm.googleapis.com.evil.example/x", "https://evilfcm.googleapis.com/x",
+    "https://fcm.googleapis.com:8443/x", `https://user${"@"}fcm.googleapis.com/x`, "https://push.apple.com/x", "https://evil.example/.push.apple.com",
+    "https://127.0.0.1/x", "https://localhost/x", `https://fcm.googleapis.com/${"a".repeat(2100)}`, "not a url",
+  ]) assert.equal((await ask({ endpoint })).body!.error, "bad-subscription", endpoint);
+  for (const keys of [{}, { p256dh: json.keys.p256dh, auth: "short" }, { p256dh: "B".repeat(87), auth: json.keys.auth }]) {
+    assert.equal((await ask({ keys })).body!.error, "bad-subscription", JSON.stringify(keys));
+  }
+  for (const host of ["updates.push.services.mozilla.com", "web.push.apple.com", "db5p.notify.windows.com"]) {
+    assert.equal((await ask({ endpoint: `https://${host}/x` })).status, 200, host);
+  }
+});
+
+test("oversized and unreadable bodies are refused", async () => {
+  const w = await world();
+  assert.equal((await w.post("/subscribe", "x".repeat(LIMITS.bodyBytes + 1))).status, 413);
+  for (const body of ["", "{", "null", "[]"]) assert.equal((await w.post("/subscribe", body)).status, 400, body);
+  assert.equal((await w.post("/unsubscribe", { vault: VAULT, endpoint: "https://example.org" })).body!.error, "bad-endpoint");
+});
+
+test("only the app and localhost may call from a page", async () => {
+  const w = await world();
+  for (const origin of [ORIGIN, "http://localhost:8788", "http://localhost"]) {
+    assert.equal((await w.post("/unsubscribe", { vault: VAULT, endpoint: endpointOf(1) }, { origin })).headers.get("Access-Control-Allow-Origin"), origin);
+  }
+  for (const origin of ["https://evil.example", "https://localhost:8788", "http://localhost.evil.example", "null", null]) {
+    const answer = await w.post("/unsubscribe", { vault: VAULT, endpoint: endpointOf(1) }, { origin });
+    assert.deepEqual([answer.status, answer.headers.get("Access-Control-Allow-Origin")], [403, null], String(origin));
+  }
+  const preflight = async (origin: string) => w.hub.handle(new Request("https://push.example/subscribe", { method: "OPTIONS", headers: { Origin: origin } }), "1.2.3.4");
+  assert.equal((await preflight(ORIGIN)).status, 204);
+  assert.equal((await preflight("https://evil.example")).status, 403);
+});
+
+test("one caller is slowed down, and no address is stored", async () => {
+  const w = await world();
+  w.rpc.vaults.set(VAULT, calm());
+  const { json } = await device(endpointOf(1));
+  const ask = (ip: string) => w.post("/subscribe", { vault: VAULT, subscription: json }, { ip });
+  for (let i = 0; i < LIMITS.requestsPerMinute; i++) assert.equal((await ask("2001:db8:1:2::1")).status, 200);
+  assert.equal((await ask("2001:db8:1:2:ffff::9")).status, 429, "the same /64");
+  assert.equal((await ask("203.0.113.9")).status, 200);
+  assert.doesNotMatch(JSON.stringify([...w.store.data]), /2001|203\.0\.113/);
+  w.clock.now += 60_000;
+  assert.equal((await ask("2001:db8:1:2::1")).status, 200);
+});
+
+test("without its secrets the service says so, and health answers either way", async () => {
+  const w = await world();
+  const health = async (hub: Hub) => (await hub.handle(new Request("https://push.example/health"), "x")).json() as Promise<{ configured: boolean }>;
+  assert.equal((await health(w.hub)).configured, true);
+  w.deps.secrets = {};
+  const bare = new Hub(w.deps);
+  assert.equal((await health(bare)).configured, false);
+  const { json } = await device(endpointOf(1));
+  const answer = await w.post("/subscribe", { vault: VAULT, subscription: json }, { to: bare });
+  assert.deepEqual([answer.status, answer.body!.error], [503, "not-configured"]);
+});

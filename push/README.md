@@ -1,0 +1,77 @@
+# Closed-page alerts
+
+A Cloudflare Worker (`rob-this-vault-push`) that sends a Web Push when something happens to a watched vault, so the
+watcher does not need the page open. It holds no vault key and cannot move or freeze anything.
+
+About every 20 seconds, and only while someone is subscribed, it reads the watched vaults from testnet (up to 100
+ledger entries per call) and notifies on: transfer queued, rule change queued, recovery started, frozen, queued money
+collected, unfrozen, and recovered. What was already true when you subscribed is not news, except money already
+waiting to leave.
+
+## Public contract
+
+| Call | Body | Answers |
+|---|---|---|
+| `POST /subscribe` | `{vault, subscription}` (`subscription` is `PushSubscription.toJSON()`) | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-vault`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `not-a-vault`; 409 `vault-full`, `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
+| `POST /unsubscribe` | `{vault, endpoint}` | 200 `{ok}`, also when there was nothing to remove |
+| `GET /health` | | 200 `{ok, configured, lastCheck}` |
+
+The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` is `transfer-queued`, `change-queued`,
+`recovery-started`, `frozen`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
+`web/public/sw.js` turns it into words and opens `/#watch/<vault>` on a tap.
+
+## What it stores
+
+For each watched vault: its last seen state (owner public key, freeze state, queued items, balance, recovery) and, per
+subscriber, the push endpoint, its two browser keys, an expiry, and alerts not yet delivered. All of it is deleted on
+unsubscribe, after 7 days without renewal, or when the push service answers 404 or 410.
+
+It writes no logs, and Workers observability is off so that endpoints are not traced. IP addresses are counted for
+rate limiting as salted hashes held in memory, never stored.
+
+## Deploy
+
+Needs a Cloudflare account. Run from the repository root. The key file must be outside the repository.
+
+```sh
+node push/scripts/vapid.mjs ~/vapid.key        # prints the public key; keep it for the web build
+cd push
+npx wrangler deploy
+npx wrangler secret put VAPID_PRIVATE_KEY < ~/vapid.key
+npx wrangler secret put VAPID_SUBJECT          # a contact the push services may use: an https: or mailto: address
+curl https://rob-this-vault-push.binasta.workers.dev/health     # expect "configured":true
+cd ..
+npm run build                                  # after putting the address and public key in web/push.json
+cd web && npx wrangler deploy
+```
+
+`ORBIT_PUSH_URL` and `ORBIT_PUSH_KEY` in the environment replace the two values in `web/push.json`. With both empty the web app is built without closed-page alerts and the watch page warns only
+while it is open. A half or wrong setting stops the build. A new key pair makes browsers subscribe again the next time
+their watch page is opened.
+
+## Check it for real
+
+```sh
+npm run build && npm run test:push -w web
+```
+
+Creates a vault on testnet, turns alerts on in Google Chrome, closes the page, queues the $85 theft and waits for the
+notification to come through Google's push servers. On 28 December 2026 it arrived 5 seconds after the theft was
+queued. A check runs every 20 seconds, so expect up to about 25.
+
+## Limits
+
+- 20 subscriptions per vault, 500 in all, 30 requests a minute per address, 4 KB per request.
+- Only the push services of Google, Mozilla, Apple and Microsoft are accepted as endpoints.
+- Calls from a page are accepted from the live demo and from `http://localhost`.
+- One alarm sends at most 40 messages; the rest follow 20 seconds later.
+- An alert the push service does not take is retried for a day.
+- A new subscriber gets a place only after a first message ("Alerts are on") was accepted by its push service, so
+  made-up subscriptions take none. Someone with 20 real browser profiles could still fill a vault's places before the
+  real watcher subscribes; the page then says so. Nobody who already has a place can be pushed out while they renew it.
+- It looks at the current state, not at history: something queued and finished entirely while the testnet could not be
+  read is missed.
+- A collected payment is recognised by the queue entry going and the balance falling. A deposit in the same 20 seconds
+  can hide it. Tokens other than the test dollar are announced when queued, not when collected.
+- Delivery depends on the browser and its push service. A phone may delay or drop it.
+- 20-second checks of hundreds of vaults would exceed Cloudflare's free plan.

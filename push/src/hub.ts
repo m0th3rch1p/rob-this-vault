@@ -1,0 +1,353 @@
+/**
+ * The service itself: subscriptions, the last state of each watched vault, and the messages still to
+ * be delivered. A vault's state and its outboxes are one record, so an alert is queued in the same
+ * write that remembers the state it came from: none is lost, none is queued twice.
+ */
+import type { VaultNetwork } from "../../sdk/src/network";
+import type { FetchLike } from "../../sdk/src/rpc";
+import { readVaults } from "./chain";
+import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
+import { allowedEndpoint, allowedOrigin, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
+import { deliver, loadVapid, type PushFetch, type Vapid } from "./webpush";
+
+export const LIMITS = {
+  perVault: 20,
+  total: 500,
+  bodyBytes: 4096,
+  lifetimeMs: 7 * 24 * 3600_000,
+  pollMs: 20_000,
+  requestsPerMinute: 30,
+  /** Keeps one alarm inside the subrequest limit of the smallest plan; the rest go next time. */
+  sendsPerAlarm: 40,
+  /** An undelivered alert older than this is no longer news. */
+  messageMs: 24 * 3600_000,
+  outbox: 30,
+} as const;
+
+/** The parts of Durable Object storage used here. */
+export interface Store {
+  get<T>(key: string): Promise<T | undefined>;
+  put<T>(key: string, value: T): Promise<void>;
+  delete(key: string): Promise<unknown>;
+  list<T>(options: { prefix: string }): Promise<Map<string, T>>;
+  getAlarm(): Promise<number | null>;
+  setAlarm(at: number): Promise<void>;
+  deleteAlarm(): Promise<void>;
+}
+
+interface Message extends Alert { id: string; createdAt: number; attempts: number; notBefore: number }
+export interface Subscriber extends Subscription { expiresAt: number; outbox: Message[] }
+export interface VaultRecord { state: VaultState; subscribers: Subscriber[] }
+
+export interface HubDeps {
+  store: Store;
+  net: VaultNetwork;
+  rpcFetch: FetchLike;
+  pushFetch: PushFetch;
+  now(): number;
+  secrets: { privateKey?: string; subject?: string };
+}
+
+const PREFIX = "vault:";
+const message = (alert: Alert, now: number): Message =>
+  ({ ...alert, id: crypto.randomUUID(), createdAt: now, attempts: 0, notBefore: now });
+
+export class Hub {
+  private turn: Promise<unknown> = Promise.resolve();
+  private vapid: Promise<Vapid | null> | null = null;
+  /** Lives only in memory, with a salt that is never stored: addresses are not kept. */
+  private readonly rates = new Map<string, { from: number; count: number }>();
+  private readonly salt = crypto.getRandomValues(new Uint8Array(16));
+  private lastCheck: number | null = null;
+
+  constructor(private readonly deps: HubDeps) {}
+
+  /** Reading a record and writing it back happens one at a time. No network call is made inside. */
+  private locked<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.turn.then(work);
+    this.turn = next.catch(() => {});
+    return next;
+  }
+
+  private keys(): Promise<Vapid | null> {
+    const { privateKey, subject } = this.deps.secrets;
+    return (this.vapid ??= privateKey && subject ? loadVapid(privateKey, subject).catch(() => null) : Promise.resolve(null));
+  }
+
+  private records(): Promise<Map<string, VaultRecord>> {
+    return this.deps.store.list<VaultRecord>({ prefix: PREFIX });
+  }
+
+  private async save(key: string, record: VaultRecord): Promise<void> {
+    if (record.subscribers.length) await this.deps.store.put(key, record);
+    else await this.deps.store.delete(key);
+  }
+
+  private live(record: VaultRecord): Subscriber[] {
+    return record.subscribers.filter((s) => s.expiresAt > this.deps.now());
+  }
+
+  /** Moves a record to a newer state and queues what that means for everyone already on it. */
+  private advance(record: VaultRecord, next: VaultState): boolean {
+    const before = record.state;
+    if (next.ledger < before.ledger || !changed(before, next)) return false;
+    const alerts = alertsBetween(before, next);
+    const now = this.deps.now();
+    for (const subscriber of record.subscribers) {
+      subscriber.outbox = [...subscriber.outbox, ...alerts.map((a) => message(a, now))].slice(-LIMITS.outbox);
+    }
+    record.state = next;
+    return true;
+  }
+
+  private async wake(at: number): Promise<void> {
+    const set = await this.deps.store.getAlarm();
+    if (set === null || set > at) await this.deps.store.setAlarm(at);
+  }
+
+  private async limited(ip: string): Promise<boolean> {
+    const now = this.deps.now();
+    const bucket = await hashed(this.salt, rateBucket(ip));
+    if (this.rates.size > 5_000) this.rates.clear();
+    const seen = this.rates.get(bucket);
+    if (!seen || now - seen.from >= 60_000) {
+      this.rates.set(bucket, { from: now, count: 1 });
+      return false;
+    }
+    seen.count += 1;
+    return seen.count > LIMITS.requestsPerMinute;
+  }
+
+  async handle(request: Request, ip: string): Promise<Response> {
+    const origin = request.headers.get("Origin");
+    const path = new URL(request.url).pathname;
+    const reply = (status: number, body: object | null) => new Response(body ? JSON.stringify(body) : null, {
+      status,
+      headers: {
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        "Cache-Control": "no-store",
+        Vary: "Origin",
+        ...(allowedOrigin(origin) ? {
+          "Access-Control-Allow-Origin": origin!,
+          "Access-Control-Allow-Methods": "GET, POST",
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Max-Age": "86400",
+        } : {}),
+      },
+    });
+    const fail = (status: number, error: string) => reply(status, { ok: false, error });
+
+    if (request.method === "OPTIONS") return reply(allowedOrigin(origin) ? 204 : 403, null);
+    if (path === "/health" && request.method === "GET") {
+      if (await this.limited(ip)) return fail(429, "rate");
+      await this.locked(async () => {
+        if ((await this.records()).size) await this.wake(this.deps.now() + LIMITS.pollMs);
+      });
+      return reply(200, { ok: true, configured: (await this.keys()) !== null, lastCheck: this.lastCheck });
+    }
+    if (path !== "/subscribe" && path !== "/unsubscribe") return fail(404, "not-found");
+    if (request.method !== "POST") return fail(405, "method");
+    // The page is the only caller, and a browser always names it.
+    if (!allowedOrigin(origin)) return fail(403, "origin");
+    if (await this.limited(ip)) return fail(429, "rate");
+    const text = await readLimited(request, LIMITS.bodyBytes);
+    if (text === null) return fail(413, "too-large");
+    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown };
+    try {
+      body = JSON.parse(text) ?? {};
+    } catch {
+      return fail(400, "bad-request");
+    }
+    const vault = body.vault;
+    if (!isVaultAddress(vault)) return fail(400, "bad-vault");
+    if (path === "/unsubscribe") {
+      const endpoint = allowedEndpoint(body.endpoint);
+      if (!endpoint) return fail(400, "bad-endpoint");
+      await this.remove(vault, endpoint);
+      return reply(200, { ok: true });
+    }
+    const subscription = await parseSubscription(body.subscription);
+    if (!subscription) return fail(400, "bad-subscription");
+    const vapid = await this.keys();
+    if (!vapid) return fail(503, "not-configured");
+
+    const state = (await readVaults(this.deps.net, this.deps.rpcFetch, [{ vault, balance: true }])).get(vault);
+    if (state === undefined) return fail(503, "unavailable");
+    if (state === null) return fail(404, "not-a-vault");
+    // A place is only for a browser that can really be reached, or made-up ones would fill them all.
+    // It also shows the watcher, at once, that alerts arrive.
+    const record = await this.deps.store.get<VaultRecord>(PREFIX + vault);
+    const known = record && this.live(record).some((s) => s.endpoint === subscription.endpoint);
+    if (!known) {
+      if (record && this.live(record).length >= LIMITS.perVault) return fail(409, "vault-full");
+      const hello = await deliver(this.deps.pushFetch, vapid, subscription, { kind: "watching", amount: null, vault }, this.deps.now());
+      if (hello !== "sent") return fail(502, "undeliverable");
+    }
+    const added = await this.add(vault, subscription, state);
+    return typeof added === "string" ? fail(409, added) : reply(200, { ok: true, expiresAt: added });
+  }
+
+  private add(vault: string, subscription: Subscription, state: VaultState): Promise<number | "vault-full" | "full"> {
+    return this.locked(async () => {
+      const now = this.deps.now();
+      const key = PREFIX + vault;
+      const record = await this.deps.store.get<VaultRecord>(key) ?? { state, subscribers: [] };
+      record.subscribers = this.live(record);
+      // Whoever was already watching hears about what this fresh look found.
+      this.advance(record, state);
+      const expiresAt = now + LIMITS.lifetimeMs;
+      const known = record.subscribers.find((s) => s.endpoint === subscription.endpoint);
+      if (known) {
+        Object.assign(known, subscription, { expiresAt });
+      } else {
+        if (record.subscribers.length >= LIMITS.perVault) return "vault-full";
+        let total = 0;
+        for (const other of (await this.records()).values()) total += this.live(other).length;
+        if (total >= LIMITS.total) return "full";
+        // The one thing from before that is still worth an alert: money already waiting to leave.
+        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).map((a) => message(a, now)) });
+      }
+      await this.save(key, record);
+      await this.wake(record.subscribers.some((s) => s.outbox.length) ? now : now + LIMITS.pollMs);
+      return expiresAt;
+    });
+  }
+
+  private remove(vault: string, endpoint: string): Promise<void> {
+    return this.locked(async () => {
+      const key = PREFIX + vault;
+      const record = await this.deps.store.get<VaultRecord>(key);
+      if (!record) return;
+      record.subscribers = this.live(record).filter((s) => s.endpoint !== endpoint);
+      await this.save(key, record);
+      if (!(await this.records()).size) await this.deps.store.deleteAlarm();
+    });
+  }
+
+  /** One round: forget the expired, look at every watched vault, send what is waiting. */
+  async alarm(): Promise<void> {
+    // First, so that nothing that goes wrong below can end the chain.
+    await this.deps.store.setAlarm(this.deps.now() + LIMITS.pollMs);
+    try {
+      await this.poll();
+    } catch {
+      /* the next round looks again, from the same remembered state */
+    }
+    try {
+      await this.flush();
+    } catch {
+      /* what was not marked as sent stays in the outbox */
+    }
+    await this.locked(async () => {
+      if (!(await this.records()).size) await this.deps.store.deleteAlarm();
+    });
+  }
+
+  private async poll(): Promise<void> {
+    const wanted = await this.locked(async () => {
+      const list: Array<{ vault: string; balance: boolean }> = [];
+      for (const [key, record] of await this.records()) {
+        const live = this.live(record);
+        if (live.length !== record.subscribers.length) await this.save(key, { ...record, subscribers: live });
+        if (live.length) list.push({ vault: key.slice(PREFIX.length), balance: record.state.transfers.length > 0 });
+      }
+      return list;
+    });
+    if (!wanted.length) return;
+    const found = await readVaults(this.deps.net, this.deps.rpcFetch, wanted);
+    if (found.size) this.lastCheck = this.deps.now();
+    for (const [vault, state] of found) {
+      // Missing or archived: keep what is known and look again.
+      if (!state) continue;
+      await this.locked(async () => {
+        const key = PREFIX + vault;
+        const record = await this.deps.store.get<VaultRecord>(key);
+        if (!record) return;
+        if (this.advance(record, state)) await this.save(key, record);
+      });
+    }
+  }
+
+  private async flush(): Promise<void> {
+    const vapid = await this.keys();
+    if (!vapid) return;
+    const now = this.deps.now();
+    const due: Array<{ vault: string; subscriber: Subscriber }> = [];
+    for (const [key, record] of await this.records()) {
+      for (const subscriber of this.live(record)) {
+        if (subscriber.outbox.some((m) => m.notBefore <= now)) due.push({ vault: key.slice(PREFIX.length), subscriber });
+      }
+    }
+    // Longest waiting first, so a failing service cannot keep the others out.
+    due.sort((a, b) => a.subscriber.outbox[0]!.notBefore - b.subscriber.outbox[0]!.notBefore);
+    let budget: number = LIMITS.sendsPerAlarm;
+    while (due.length && budget > 0) {
+      // Six at a time is what a worker may hold open.
+      const batch = due.splice(0, Math.min(6, budget));
+      budget -= await this.sendBatch(vapid, batch, budget);
+    }
+  }
+
+  private async sendBatch(vapid: Vapid, batch: Array<{ vault: string; subscriber: Subscriber }>, budget: number): Promise<number> {
+    let used = 0;
+    await Promise.all(batch.map(async ({ vault, subscriber }) => {
+      for (const item of subscriber.outbox) {
+        const now = this.deps.now();
+        if (item.notBefore > now) return;
+        const stale = now - item.createdAt > LIMITS.messageMs;
+        if (!stale && used >= budget) return;
+        if (!stale) used += 1;
+        const result = stale
+          ? "drop"
+          : await deliver(this.deps.pushFetch, vapid, subscriber, { kind: item.kind, amount: item.amount, vault }, now);
+        await this.settle(vault, subscriber.endpoint, item.id, result);
+        if (result === "gone" || result === "retry") return;
+      }
+    }));
+    // At least one, so that a batch of stale messages cannot loop for ever.
+    return Math.max(1, used);
+  }
+
+  private settle(vault: string, endpoint: string, id: string, result: "sent" | "gone" | "drop" | "retry"): Promise<void> {
+    return this.locked(async () => {
+      const key = PREFIX + vault;
+      const record = await this.deps.store.get<VaultRecord>(key);
+      const subscriber = record?.subscribers.find((s) => s.endpoint === endpoint);
+      if (!record || !subscriber) return;
+      if (result === "gone") record.subscribers = record.subscribers.filter((s) => s !== subscriber);
+      else if (result === "retry") {
+        for (const item of subscriber.outbox) {
+          if (item.id !== id) continue;
+          item.attempts += 1;
+          item.notBefore = this.deps.now() + Math.min(LIMITS.pollMs * 2 ** (item.attempts - 1), 15 * 60_000);
+        }
+      } else subscriber.outbox = subscriber.outbox.filter((m) => m.id !== id);
+      await this.save(key, record);
+    });
+  }
+}
+
+/** The body as text, or null once it is longer than allowed, whatever its headers claimed. */
+async function readLimited(request: Request, limit: number): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    all.set(part, at);
+    at += part.length;
+  }
+  return new TextDecoder().decode(all);
+}

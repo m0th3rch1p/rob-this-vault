@@ -97,7 +97,7 @@ Protection from birth: 1 recovery key, 3 guardians, 1 freeze key. No fake timers
 
 ## 3. Repo layout (this folder becomes the public repo root)
 ```
-contracts/{smart-vault,p256-verifier,webauthn-verifier}  Cargo.toml  scripts/{Dockerfile,cargo.sh,verify.sh,testnet.ts,extend.ts}
+contracts/{smart-vault,hybrid-verifier,webauthn-verifier,p256-verifier}  Cargo.toml  scripts/{Dockerfile,cargo.sh,verify.sh,testnet.ts,extend.ts}
 sdk/      @maweng/orbit-sdk: XDR, RPC, signing, passkeys, sponsorship, vault client, robbery engine
 web/      single-page app, esbuild, no framework runtime unless justified, static output web/dist
 docs/SPEC.md  THREAT-MODEL.md  DEPLOYMENT.md  README.md  AGENTS.md  demo.sh  .github/workflows/ci.yml  LICENSE (Apache-2.0)
@@ -121,6 +121,6 @@ Story: the judge owns the vault, then plays the thief, then the victim. One page
 - Visual direction: a real point of view, not a dashboard template. Serious and physical (steel, paper, a phone in the wrong hand), restrained colour where the only loud moments are REFUSED and FROZEN. No crypto gradients, no glass cards, no emoji, no fake terminal. System or self-hosted open fonts only.
 
 ## 5. Watch link
-A delay only helps if someone notices. `/#watch/<vault address>` is a read-only page a trusted person keeps open: balance, freeze state, anything
+A delay only helps if someone notices. `/#watch/<vault address>` is a read-only page for a trusted person: balance, freeze state, anything
 queued with its countdown, and an opt-in browser notification when something new is queued, the vault freezes or a recovery starts. It holds no key and can move
-nothing. If that person also holds the panic code they can freeze from the same page. Limits, stated in the UI: the page must stay open, and it is not a push service.
+nothing. If that person also holds the panic code they can freeze from the same page. With the page closed, alerts come from the service in `push/` through Web Push. Where that is not possible the page says that it must stay open.

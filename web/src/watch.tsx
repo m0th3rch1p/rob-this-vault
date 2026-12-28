@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Outcome, QueueItem, WatchAlert, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
+import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
 
 export interface WatchPort {
   watchVault: (address: string, onUpdate: (u: WatchUpdate) => void) => () => void;
@@ -11,6 +12,8 @@ export interface WatchPort {
 
 /** A sleeping phone stops checking; past this, old news is not shown as the state of things. */
 const STALE_MS = 45_000;
+/** Renews closed-page alerts while the page is open, and notices when the service stops answering. */
+const RENEW_MS = 5 * 60_000;
 
 type Seen = { sum: number; balance: number; taken: boolean } | null;
 type Mode = "leaving" | "taken" | "changing" | "frozen" | "recovering" | "calm";
@@ -57,18 +60,56 @@ const NOTICE: Record<WatchAlert["kind"], string> = {
   "recovery-started": "The vault is moving to a new phone",
 };
 
-type Alerts = "off" | "on" | "blocked" | "unsupported";
+/** `push` arrives with the page closed; `page` only while it is open. */
+type Alerts = { is: "off" | "working" | "push" | "blocked" | "unsupported" | "home-screen" } | { is: "page"; why: Shortfall };
 
-function Notifications({ state, ask }: { state: Alerts; ask: () => void }) {
+const OPEN_ONLY = "Keep this page open. It can only warn you while it is open. It is not a push service.";
+
+function Notifications({ state, pushes, stuck, ask, stop }: { state: Alerts; pushes: boolean; stuck: boolean; ask: () => void; stop: () => void }) {
+  const stopButton = <button type="button" class="btn quiet" onClick={stop}>Stop alerts</button>;
   return (
     <section class="notify">
-      {state === "off" && <button type="button" class="btn secondary" onClick={ask}>Notify me when something changes</button>}
-      {state === "on" && <p><strong>Notifications are on.</strong></p>}
-      {state === "blocked" && <p><strong>Notifications are blocked in this browser.</strong> Look at this page now and then.</p>}
-      {state === "unsupported" && <p><strong>This browser cannot send notifications from a web page.</strong> Look at this page now and then.</p>}
-      <p class="small">Keep this page open. It can only warn you while it is open. It is not a push service.</p>
+      {(state.is === "off" || state.is === "working") && (
+        <>
+          <button type="button" class="btn secondary" aria-disabled={state.is === "working" || undefined} onClick={ask}>
+            {state.is === "working" ? "Turning alerts on…" : "Notify me when something changes"}
+          </button>
+          <p class="small">{pushes ? "Alerts can reach you even when this page is closed." : OPEN_ONLY}</p>
+        </>
+      )}
+      {state.is === "push" && (
+        <>
+          <p><strong>Alerts are on, even when this page is closed.</strong></p>
+          <p class="small">They last 7 days. Opening this page again renews them.</p>
+          {stopButton}
+        </>
+      )}
+      {state.is === "page" && (
+        <>
+          <p><strong>Notifications are on.</strong></p>
+          <p class="small">
+            {state.why === "unreachable" && "The alert service did not answer. "}
+            {state.why === "full" && "No more closed-page alerts can be added for this vault. "}
+            {OPEN_ONLY}
+          </p>
+          {stopButton}
+        </>
+      )}
+      {state.is === "blocked" && <p><strong>Notifications are blocked in this browser.</strong> Look at this page now and then.</p>}
+      {state.is === "unsupported" && <p><strong>This browser cannot send notifications from a web page.</strong> Look at this page now and then.</p>}
+      {state.is === "home-screen" && (
+        <p><strong>On an iPhone, alerts need this page on your Home Screen.</strong> Tap Share, then Add to Home Screen, and open it from there.</p>
+      )}
+      {stuck && <p class="small" role="alert">Could not stop the alerts. Check your connection and try again.</p>}
     </section>
   );
+}
+
+function initialAlerts(pushes: boolean): Alerts {
+  const can = "Notification" in window && !!navigator.serviceWorker;
+  if (needsHomeScreen() && (!can || (pushes && !canPush()))) return { is: "home-screen" };
+  if (!can) return { is: "unsupported" };
+  return { is: Notification.permission === "denied" ? "blocked" : "off" };
 }
 
 function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchPort; onFrozen: () => void }) {
@@ -127,7 +168,7 @@ function Waiting({ item, view }: { item: QueueItem; view: WatchView }) {
   );
 }
 
-export function Watch({ address, port }: { address: string; port: WatchPort }) {
+export function Watch({ address, port, push = null }: { address: string; port: WatchPort; push?: Push | null }) {
   const valid = /^C[A-Z2-7]{55}$/.test(address);
   const [view, setView] = useState<WatchView | null>(null);
   const [problem, setProblem] = useState<Extract<WatchUpdate, { status: "problem" }> | null>(null);
@@ -135,8 +176,13 @@ export function Watch({ address, port }: { address: string; port: WatchPort }) {
   const [now, setNow] = useState(Date.now());
   const [round, setRound] = useState(0);
   const [froze, setFroze] = useState(false);
-  const [alerts, setAlerts] = useState<Alerts>(() => (!("Notification" in window) || !navigator.serviceWorker ? "unsupported" : Notification.permission === "denied" ? "blocked" : "off"));
+  const [alerts, setAlerts] = useState<Alerts>(() => initialAlerts(!!push));
+  const [stuck, setStuck] = useState(false);
   const worker = useRef<ServiceWorkerRegistration | null>(null);
+  /** Set while this page shows notifications itself. With push on, the service worker does, once. */
+  const shows = useRef(false);
+  /** Counts taps on "Stop alerts", so that an answer still on its way cannot turn them back on. */
+  const stops = useRef(0);
 
   useEffect(() => {
     if (!valid) return;
@@ -155,8 +201,8 @@ export function Watch({ address, port }: { address: string; port: WatchPort }) {
         return next;
       });
       // A service worker is how phones show notifications; it exists only after the reader opted in.
-      for (const alert of worker.current ? update.alerts : []) {
-        void worker.current!.showNotification(NOTICE[alert.kind], { body: itemLabel(alert.label), tag: alert.id, requireInteraction: true });
+      for (const alert of shows.current ? update.alerts : []) {
+        void worker.current!.showNotification(NOTICE[alert.kind], { body: itemLabel(alert.label), tag: alert.id, requireInteraction: true, data: { vault: address } });
       }
     });
   }, [address, port, round, valid]);
@@ -166,16 +212,61 @@ export function Watch({ address, port }: { address: string; port: WatchPort }) {
     return () => clearInterval(timer);
   }, []);
 
-  const ask = async () => {
+  /** Permission is granted: get the worker, then push if there is any, else notify from the page. */
+  const turnOn = async () => {
+    const round = stops.current;
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") return setAlerts(permission === "denied" ? "blocked" : "off");
       await navigator.serviceWorker.register("/sw.js");
-      worker.current = await navigator.serviceWorker.ready;
-      setAlerts("on");
+      const registration = await navigator.serviceWorker.ready;
+      const result = push ? await startPush(push, registration, address) : null;
+      if (round !== stops.current) {
+        // Stopped while the answer was on its way.
+        if (push && result === "on") await stopPush(push, registration, address);
+        return;
+      }
+      worker.current = registration;
+      shows.current = result !== "on";
+      setAlerts(result === "on" ? { is: "push" } : { is: "page", why: result });
     } catch {
-      setAlerts("unsupported");
+      setAlerts({ is: "unsupported" });
     }
+  };
+
+  // Asked for on an earlier visit: renew without a tap.
+  useEffect(() => {
+    if (valid && push && alerts.is === "off" && wantsPush(address) && Notification.permission === "granted") {
+      setAlerts({ is: "working" });
+      void turnOn();
+    }
+  }, []);
+
+  const wanted = !!push && (alerts.is === "push" || (alerts.is === "page" && alerts.why !== null));
+  useEffect(() => {
+    if (!wanted) return;
+    const timer = setInterval(() => void turnOn(), RENEW_MS);
+    return () => clearInterval(timer);
+  }, [wanted]);
+
+  const ask = async () => {
+    if (alerts.is !== "off") return;
+    setStuck(false);
+    try {
+      // The first thing after the tap: a browser only asks while it still counts as one.
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") return setAlerts({ is: permission === "denied" ? "blocked" : "off" });
+    } catch {
+      return setAlerts({ is: "unsupported" });
+    }
+    setAlerts({ is: "working" });
+    await turnOn();
+  };
+
+  const stop = async () => {
+    stops.current += 1;
+    setStuck(false);
+    if (push && worker.current && !await stopPush(push, worker.current, address)) return setStuck(true);
+    shows.current = false;
+    setAlerts({ is: "off" });
   };
 
   const notVault = !valid || problem?.reason === "not-a-vault";
@@ -244,7 +335,7 @@ export function Watch({ address, port }: { address: string; port: WatchPort }) {
               <div><dt>In the vault</dt><dd>{money(view.balanceCents)}</dd></div>
               <div><dt>Can leave without waiting</dt><dd>{frozenNow ? "Nothing" : `Up to ${money(view.capCents)} a day`}</dd></div>
             </dl>
-            <Notifications state={alerts} ask={() => void ask()} />
+            <Notifications state={alerts} pushes={!!push && canPush()} stuck={stuck} ask={() => void ask()} stop={() => void stop()} />
             <p class="small">
               Checked at {new Date(view.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.{" "}
               <a href={view.explorerUrl} target="_blank" rel="noreferrer">This vault on the network explorer</a>

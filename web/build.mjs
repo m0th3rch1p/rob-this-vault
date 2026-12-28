@@ -43,7 +43,25 @@ export async function readEvidence(root = resolve(here, "..")) {
   return { code, production, links, highlights };
 }
 
-export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist"), evidenceRoot = undefined } = {}) {
+/**
+ * Where closed-page alerts come from, or null: then the watch page only warns while it is open.
+ * web/push.json names the deployed service and its public key; the environment can replace them.
+ * A half or wrong setting stops the build, so that it cannot ship looking as if it worked.
+ */
+export async function readPush(env = process.env) {
+  const url = env.ORBIT_PUSH_URL?.replace(/\/+$/, "");
+  const key = env.ORBIT_PUSH_KEY;
+  if (!url && !key) return null;
+  if (!url || !key) throw new Error("ORBIT_PUSH_URL and ORBIT_PUSH_KEY go together");
+  if (!/^B[A-Za-z0-9_-]{86}$/.test(key)) throw new Error("ORBIT_PUSH_KEY is not the public key that push/scripts/vapid.mjs prints");
+  const headers = await readFile(join(here, "public/_headers"), "utf8");
+  if (!headers.match(/connect-src ([^;]+)/)[1].split(" ").includes(url)) throw new Error("ORBIT_PUSH_URL is not allowed by connect-src in web/public/_headers");
+  return { url, key };
+}
+
+export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist"), evidenceRoot = undefined, push = undefined } = {}) {
+  // Tests pass `push` themselves; the scripted page never picks one up from the environment.
+  const alerts = push !== undefined ? push : scripted ? null : await readPush({ ...JSON.parse(await readFile(join(here, "push.json"), "utf8")), ...process.env });
   await rm(outdir, { recursive: true, force: true });
   await mkdir(join(outdir, "fonts"), { recursive: true });
   const evidence = await readEvidence(evidenceRoot);
@@ -57,7 +75,7 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
     platform: "browser",
     jsx: "automatic",
     jsxImportSource: "preact",
-    define: { "process.env.NODE_ENV": '"production"', global: "globalThis", __EVIDENCE__: JSON.stringify(evidence) },
+    define: { "process.env.NODE_ENV": '"production"', global: "globalThis", __EVIDENCE__: JSON.stringify(evidence), __PUSH__: JSON.stringify(alerts) },
     outdir,
     metafile: true,
     legalComments: "none",

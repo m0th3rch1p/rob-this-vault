@@ -49,6 +49,14 @@ The epoch is not a secret. It comes from the network's random generator, so vali
 
 The demo delays are short so that a judge can watch the whole story. **The order is also different:** in production recovery (48 h) is slower than a queued transfer (24 h); in the demo it is faster. So in production, starting a recovery does not by itself outlast anything. What stops a queued theft at once is that freezing, or starting a recovery, empties the queue.
 
+## A quantum computer
+
+Someone who can compute private keys from public ones can sign as the phone, because its P-256 key is public on the ledger. That is the thief of this document, without the theft: capped, delayed, and shut out by a panic freeze.
+
+The recovery key, the guardians and the panic code are ML-DSA-65 keys, checked by the host function of Protocol 30. The vault stores `0x04 || 0xff * 32 || sha256(public key)`, which can never be a P-256 point, so no one can present a computed P-256 key in their place.
+
+Limits: a panic code carries 128 bits of randomness. The new phone key after a recovery is P-256 again, so the same attacker is again a thief with the daily cap. The network's own transaction signatures are Ed25519 and outside this contract. A vault created by another client may enrol P-256 backup keys; the contract accepts both.
+
 ## One credential compromised
 
 `O` owner key (the phone), `R` recovery key, `G` one guardian, `F` panic (freeze) code, `S` session key. A protected vault here has one `R`, three guardians and one `F`, like the demo vault.
@@ -93,7 +101,7 @@ Use at least two independent factors.
 
 | Threat | Example | What limits it | What does not |
 |---|---|---|---|
-| **Spoofing** | Someone signs as the owner or a guardian | secp256r1 signatures checked by fixed verifier contracts; OpenZeppelin context rules; revoked keys stay revoked | The passkey verifier **does not check the origin or relying party id on-chain.** A signature obtained by a phishing page is not rejected for that reason; browsers enforce the origin, the contract does not. |
+| **Spoofing** | Someone signs as the owner or a guardian | secp256r1 (phone) and ML-DSA-65 (backup keys) signatures checked by fixed verifier contracts; OpenZeppelin context rules; revoked keys stay revoked | The passkey verifier **does not check the origin or relying party id on-chain.** A signature obtained by a phishing page is not rejected for that reason; browsers enforce the origin, the contract does not. |
 | **Tampering** | Changing the recipient or amount after signing | The signature covers the authorization payload and the selected rules; no admin key, no upgrade entry point | A tampered web page can ask you to sign something else. Check what you sign. |
 | **Repudiation** | "I never queued that" | Every queue, execution, freeze, veto and owner spend emits an event | Events do not say which person held the phone. |
 | **Information disclosure** | Reading balances and keys | No personal data on-chain | Balances, keys, queued transfers and timings are public. |
@@ -103,7 +111,8 @@ Use at least two independent factors.
 
 ## Outside the contract
 
-- **Someone has to be watching.** The delay only helps if somebody notices. The watch page (`/#watch/<vault address>`) shows anyone you trust what is waiting to leave, and can raise a browser notification, but only while it is open. There is no push service.
+- **Someone has to be watching.** The delay only helps if somebody notices. The watch page (`/#watch/<vault address>`) shows anyone you trust what is waiting to leave, and can send alerts to that person with the page closed.
+- **Alert service.** It reads public ledger data and holds no vault key, so it cannot move or freeze anything. It can fail or stay silent, and it knows which browsers watch which vault. A new watcher gets a place only once a first message was accepted by its push service; someone with 20 real browser profiles could still fill a vault's 20 places before the real watcher turns alerts on. The page then says so. Set alerts up when you create the vault, not after a theft.
 - **Token issuer.** The issuer of the token keeps its own powers, such as freezing or clawing back balances, depending on the asset's flags. The vault cannot prevent them.
 - **Ledger speed.** Delays are counted in ledgers, not seconds. The hours above assume about 5 seconds per ledger. If the network closes ledgers faster, which recent protocol work allows for, the wall-clock delay gets shorter.
 - **Fee sponsor.** A sponsor can refuse or delay your transactions. Anyone can submit them with their own fee account.

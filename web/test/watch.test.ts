@@ -206,7 +206,7 @@ test("the two ways in: the paper card and the queued theft, neither a step in th
   owner = await fresh();
   await owner.goto(app.url + FAST);
   await owner.getByRole("button", { name: "Create the vault with a passkey" }).click();
-  await owner.getByRole("button", { name: "Someone you trust can watch this vault. Copy link" }).click();
+  await owner.getByRole("button", { name: "Someone you trust can get alerts about this vault. Copy link" }).click();
   await owner.getByRole("button", { name: "Watch link copied" }).waitFor();
   const next = (await owner.getByRole("button", { name: "Hand the phone to the thief" }).boundingBox())!;
   assert.ok(next.y + next.height <= 740, `the link must not push the next step off a phone screen: ${next.y + next.height}`);

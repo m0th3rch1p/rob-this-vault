@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 // @ts-expect-error plain JS module
-import { buildWeb, readEvidence } from "../build.mjs";
+import { buildWeb, readEvidence, readPush } from "../build.mjs";
 import { PANIC_CODE, SENTINEL } from "./scripted-engine";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
@@ -45,7 +45,7 @@ test("nothing is loaded from another origin, and the policy limits connections",
   assert.match(headers, /default-src 'none'/);
   assert.doesNotMatch(headers, /unsafe-(inline|eval)/);
   const hosts = headers.match(/connect-src ([^;]+)/)![1]!.split(" ").filter((h) => h !== "'self'");
-  assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://soroban-testnet.stellar.org"]);
+  assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://rob-this-vault-push.binasta.workers.dev", "https://soroban-testnet.stellar.org"]);
   const html = await readFile(join(web, "public/index.html"), "utf8");
   assert.doesNotMatch(html, /(src|href)="https?:/);
 });
@@ -68,4 +68,15 @@ test("evidence links come from the published deployment file, and only from it",
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("closed-page alerts are built in only when both settings are there and allowed", async () => {
+  const url = "https://rob-this-vault-push.binasta.workers.dev";
+  const key = `B${"A".repeat(86)}`;
+  assert.equal(await readPush({}), null);
+  assert.deepEqual(await readPush({ ORBIT_PUSH_URL: `${url}/`, ORBIT_PUSH_KEY: key }), { url, key });
+  await assert.rejects(readPush({ ORBIT_PUSH_URL: url }), /go together/);
+  await assert.rejects(readPush({ ORBIT_PUSH_KEY: key }), /go together/);
+  await assert.rejects(readPush({ ORBIT_PUSH_URL: url, ORBIT_PUSH_KEY: "nope" }), /public key/);
+  await assert.rejects(readPush({ ORBIT_PUSH_URL: "https://elsewhere.example", ORBIT_PUSH_KEY: key }), /connect-src/);
 });

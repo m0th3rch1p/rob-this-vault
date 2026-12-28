@@ -22,9 +22,12 @@ Times are from a developer machine and depend on the network. If the port is bus
 | Path | What is in it |
 |---|---|
 | `contracts/smart-vault` | The vault: `__check_auth`, delay queue, freeze, recovery |
-| `contracts/p256-verifier`, `contracts/webauthn-verifier` | Stateless signature checks |
+| `contracts/hybrid-verifier` | Checks the phone's P-256 key and the ML-DSA-65 backup keys; soroban-sdk 30, its own workspace |
+| `contracts/webauthn-verifier` | Checks passkey signatures |
+| `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
 | `web/` | The single-page app; static output in `web/dist` |
+| `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
 | `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
@@ -39,8 +42,11 @@ Times are from a developer machine and depend on the network. If the port is bus
 | A queued transfer cannot run early, and a cancelled one cannot run | the testnet run's second vault (#114, #138) |
 | A panic freeze empties the queue | the queued-then-frozen steps; call `get_queue` on the vault afterwards |
 | The thief cannot veto after a panic | the refused veto (#137) |
+| Backup keys are post-quantum | `ml_dsa_65_verify` in `contracts/hybrid-verifier/src/lib.rs`; `get_config` on a vault shows backup keys starting `04ffff…`; the run's damaged-signature step |
 | The panic key cannot move money | the testnet run's second vault |
+| Alerts arrive with the page closed | `npm run build && npm run test:push -w web`: real Chrome, real push servers, a real queued theft on testnet |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
+| The deployed vault is this source | `./demo.sh contracts` rebuilds it and compares the hash with the published one; so does the contracts job in CI |
 | No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |
 | The evidence is real | open the transaction links in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); compare with `testnet-deployment.json` |
 

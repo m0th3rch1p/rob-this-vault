@@ -1,0 +1,203 @@
+/** A stand-in for testnet, a push service, a browser's keys and Durable Object storage. */
+import { concat, toBase64, utf8 } from "../../sdk/src/bytes";
+import { balanceLedgerKey, instanceLedgerKey } from "../../sdk/src/instance";
+import { TESTNET, type VaultNetwork } from "../../sdk/src/network";
+import { XdrWriter, sc, writeAddress, writeScVal, type ScVal } from "../../sdk/src/xdr";
+import { encodeStrKey } from "../../sdk/src/bytes";
+import { Hub, type Store } from "../src/hub";
+import { fromBase64Url, toBase64Url } from "../src/validate";
+import { loadVapid } from "../src/webpush";
+
+export const HASH = "ab".repeat(32);
+export const NET: VaultNetwork = { ...TESTNET, contracts: { ...TESTNET.contracts, vaultWasmHash: HASH } };
+export const DOLLAR = NET.dollar.contract;
+export const ORIGIN = "https://maweng-orbit.binasta.workers.dev";
+export const vaultAddress = (n: number): string => {
+  const payload = new Uint8Array(32);
+  new DataView(payload.buffer).setUint32(0, n + 1);
+  return encodeStrKey("contract", payload);
+};
+
+export interface FakeVault {
+  owner: number;
+  freeze: 0 | 1 | 2;
+  transfers: Array<{ id: number; cents: number; at: number; token?: string }>;
+  changes: number[];
+  recovery: number | null;
+  cents: number;
+  hash?: string;
+  liveUntil?: number;
+}
+export const calm = (patch: Partial<FakeVault> = {}): FakeVault =>
+  ({ owner: 1, freeze: 0, transfers: [], changes: [], recovery: null, cents: 10_000, ...patch });
+
+const stroops = (cents: number) => sc.i128(BigInt(cents) * 100_000n);
+const key = (n: number) => sc.struct({ kind: sc.u32(0), public_key: sc.bytes(Uint8Array.from({ length: 65 }, (_, i) => (i ? n : 4))) });
+const map = (entries: Array<[number, ScVal]>): ScVal => ({ t: "map", v: entries.map(([id, v]) => [sc.u32(id), v]) });
+
+function entry(contract: string, value: (w: XdrWriter) => void, at: ScVal): Uint8Array {
+  const w = new XdrWriter().u32(6).u32(0);
+  writeAddress(w, contract);
+  writeScVal(w, at).u32(1);
+  value(w);
+  return w.bytes();
+}
+
+export function instanceEntry(address: string, vault: FakeVault): Uint8Array {
+  const storage: Array<[string, ScVal]> = [
+    ["Owner", sc.struct({ key: key(vault.owner), rule_id: sc.u32(0) })],
+    ["Policy", sc.struct({ token: sc.address(DOLLAR) })],
+  ];
+  if (vault.freeze) storage.push(["Freeze", sc.u32(vault.freeze)]);
+  if (vault.transfers.length || vault.changes.length) {
+    storage.push(["Queue", sc.struct({
+      transfers: map(vault.transfers.map((t) => [t.id, sc.struct({
+        token: sc.address(t.token ?? DOLLAR), to: sc.address(vaultAddress(999)), amount: stroops(t.cents),
+        executable_at_ledger: sc.u32(t.at), expires_at_ledger: sc.u32(t.at + 120_960),
+      })])),
+      changes: map(vault.changes.map((id) => [id, sc.struct({
+        change: sc.vec([sc.symbol("RaiseDailyCap"), stroops(10_000)]), executable_at_ledger: sc.u32(5000), expires_at_ledger: sc.u32(9000),
+      })])),
+    })]);
+  }
+  if (vault.recovery !== null) {
+    storage.push(["Pending", sc.struct({ new_owner: key(7), initiator: sc.vec([sc.symbol("RecoveryKey")]), executable_at_ledger: sc.u32(vault.recovery) })]);
+  }
+  return entry(address, (w) => {
+    w.u32(19).u32(0).opaque(Uint8Array.from((vault.hash ?? HASH).match(/../g)!, (h) => parseInt(h, 16)));
+    w.u32(1).u32(storage.length);
+    for (const [name, value] of storage) writeScVal(writeScVal(w, sc.vec([sc.symbol(name)])), value);
+  }, { t: "instanceKey" });
+}
+
+export const balanceEntry = (address: string, cents: number): Uint8Array =>
+  entry(DOLLAR, (w) => writeScVal(w, sc.struct({ amount: stroops(cents), authorized: sc.bool(true), clawback: sc.bool(false) })),
+    sc.vec([sc.symbol("Balance"), sc.address(address)]));
+
+export class FakeRpc {
+  vaults = new Map<string, FakeVault>();
+  ledger = 1000;
+  /** How many keys each call asked for. */
+  calls: number[] = [];
+  /** Overrides the next answers: "down", or a body of the test's choosing. */
+  broken: "down" | { body: unknown } | null = null;
+
+  fetch = async (_url: string, init?: { body?: string }) => {
+    const { params } = JSON.parse(init!.body!) as { params: { keys: string[] } };
+    this.calls.push(params.keys.length);
+    if (this.broken === "down") return { ok: false, status: 500, json: async () => ({ error: { message: "out of order" } }) };
+    if (this.broken) {
+      const { body } = this.broken;
+      return { ok: true, status: 200, json: async () => body };
+    }
+    const all = new Map<string, { xdr: string; liveUntilLedgerSeq: number }>();
+    for (const [address, vault] of this.vaults) {
+      const liveUntilLedgerSeq = vault.liveUntil ?? this.ledger + 1000;
+      all.set(toBase64(instanceLedgerKey(address)), { xdr: toBase64(instanceEntry(address, vault)), liveUntilLedgerSeq });
+      all.set(toBase64(balanceLedgerKey(DOLLAR, address)), { xdr: toBase64(balanceEntry(address, vault.cents)), liveUntilLedgerSeq });
+    }
+    const entries = params.keys.filter((k) => all.has(k)).map((k) => ({ key: k, ...all.get(k)! }));
+    return { ok: true, status: 200, json: async () => ({ result: { entries, latestLedger: this.ledger } }) };
+  };
+}
+
+export class FakeStore implements Store {
+  data = new Map<string, unknown>();
+  alarmAt: number | null = null;
+  async get<T>(k: string) { return structuredClone(this.data.get(k)) as T | undefined; }
+  async put<T>(k: string, v: T) { this.data.set(k, structuredClone(v)); }
+  async delete(k: string) { this.data.delete(k); }
+  async list<T>({ prefix }: { prefix: string }) {
+    return new Map([...this.data].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v) as T]));
+  }
+  async getAlarm() { return this.alarmAt; }
+  async setAlarm(at: number) { this.alarmAt = at; }
+  async deleteAlarm() { this.alarmAt = null; }
+}
+
+/** A browser's side of one subscription: its keys, and how it opens what it is sent. */
+export async function device(endpoint: string) {
+  const keys = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]) as CryptoKeyPair;
+  const publicKey = new Uint8Array(await crypto.subtle.exportKey("raw", keys.publicKey) as ArrayBuffer);
+  const auth = crypto.getRandomValues(new Uint8Array(16));
+  return {
+    subscription: { endpoint, p256dh: toBase64Url(publicKey), auth: toBase64Url(auth) },
+    json: { endpoint, expirationTime: null, keys: { p256dh: toBase64Url(publicKey), auth: toBase64Url(auth) } },
+    open: (body: Uint8Array) => decrypt(body, keys.privateKey, publicKey, auth),
+  };
+}
+
+export async function decrypt(body: Uint8Array, privateKey: CryptoKey, publicKey: Uint8Array, auth: Uint8Array): Promise<string> {
+  const salt = body.slice(0, 16);
+  const sender = body.slice(21, 21 + body[20]!);
+  const hkdf = async (s: Uint8Array, ikm: Uint8Array, info: Uint8Array, n: number) => new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt: s as BufferSource, info: info as BufferSource },
+    await crypto.subtle.importKey("raw", ikm as BufferSource, "HKDF", false, ["deriveBits"]), n * 8));
+  const theirs = await crypto.subtle.importKey("raw", sender, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: theirs }, privateKey, 256));
+  const ikm = await hkdf(auth, shared, concat(utf8("WebPush: info\0"), publicKey, sender), 32);
+  const cek = await crypto.subtle.importKey("raw", await hkdf(salt, ikm, utf8("Content-Encoding: aes128gcm\0"), 16) as BufferSource, "AES-GCM", false, ["decrypt"]);
+  const iv = await hkdf(salt, ikm, utf8("Content-Encoding: nonce\0"), 12);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv as BufferSource }, cek, body.slice(21 + body[20]!)));
+  if (plain.at(-1) !== 2) throw new Error("no last-record delimiter");
+  return new TextDecoder().decode(plain.slice(0, -1));
+}
+
+export async function vapidSecret(): Promise<string> {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]) as CryptoKeyPair;
+  return toBase64Url(new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey) as ArrayBuffer));
+}
+export { loadVapid, fromBase64Url };
+
+export const endpointOf = (n: number | string) => `https://fcm.googleapis.com/fcm/send/device-${n}`;
+
+export async function world() {
+  const rpc = new FakeRpc();
+  const store = new FakeStore();
+  const secret = await vapidSecret();
+  const clock = { now: 1_800_000_000_000 };
+  const pushes: Array<{ url: string; init: RequestInit }> = [];
+  /** Endpoint to the status its push service answers with; "down" throws. */
+  const answers = new Map<string, number | "down">();
+  const devices = new Map<string, Awaited<ReturnType<typeof device>>>();
+  const deps = {
+    store, net: NET, rpcFetch: rpc.fetch,
+    pushFetch: async (url: string, init: RequestInit) => {
+      pushes.push({ url, init });
+      const status = answers.get(url) ?? 201;
+      if (status === "down") throw new Error("connection refused");
+      return { status };
+    },
+    now: () => clock.now,
+    secrets: { privateKey: secret, subject: "https://example.org" } as { privateKey?: string; subject?: string },
+  };
+  const hub = new Hub(deps);
+  let caller = 0;
+  const post = async (path: string, body: unknown, options: { ip?: string; origin?: string | null; to?: Hub } = {}) => {
+    const origin = options.origin === undefined ? ORIGIN : options.origin;
+    const response = await (options.to ?? hub).handle(new Request(`https://push.example${path}`, {
+      method: "POST", headers: origin ? { Origin: origin } : {}, body: typeof body === "string" ? body : JSON.stringify(body),
+    }), options.ip ?? `10.0.${caller >> 8}.${caller++ & 255}`);
+    const text = await response.text();
+    return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) as { ok: boolean; error?: string; expiresAt?: number } : null };
+  };
+  const subscribe = async (vault: string, n: number | string = 1) => {
+    const endpoint = endpointOf(n);
+    const dev = devices.get(endpoint) ?? await device(endpoint);
+    devices.set(endpoint, dev);
+    return post("/subscribe", { vault, subscription: dev.json });
+  };
+  /** One alarm, one ledger later; returns what reached each device. */
+  const tick = async (ms = 20_000) => {
+    clock.now += ms;
+    rpc.ledger += 4;
+    const from = pushes.length;
+    await hub.alarm();
+    return opened(from);
+  };
+  const opened = (from = 0) => Promise.all(pushes.slice(from).map(async (p) => ({
+    to: p.url, ...JSON.parse(await devices.get(p.url)!.open(p.init.body as Uint8Array)) as { kind: string; amount: number | null; vault: string },
+  })));
+  const kinds = async (ms?: number) => (await tick(ms)).map((m) => m.kind);
+  return { rpc, store, clock, pushes, answers, deps, hub, post, subscribe, tick, kinds, opened };
+}

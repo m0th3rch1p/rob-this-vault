@@ -130,8 +130,11 @@ Reader: a sister or friend, not technical, on a phone. The headline is the whole
   owner now.", then the form. In the calm state the form hides behind "Freeze it anyway".
 - Stale (a failed check, or none for 45 s): a calm or frozen headline is replaced by "Cannot check right now."; an alarm
   stays. A dashed note says how old the information is.
-- Notifications only after a tap on "Notify me when something changes". "Keep this page open. It can only warn you while
-  it is open. It is not a push service." A tiny service worker shows them, because phones require one; it caches nothing.
+- Notifications only after a tap on "Notify me when something changes". The page then says which kind the reader got:
+  "Alerts are on, even when this page is closed." (Web Push, renewed for 7 days on each visit), or "Notifications are
+  on." with "Keep this page open." and, if push was expected, why not. "Stop alerts" is a quiet button.
+- With push on, only the service worker notifies, so nothing is shown twice. It caches nothing.
+- On an iPhone outside the Home Screen the button gives way to how to add the page there.
 - Entry points, neither a step in the story: the paper card ("Someone you trust can watch this vault.", copy link) and
   the queued theft ("What your sister sees", new tab).
 - "Money has left" is only known to a page that saw the payment waiting; a page opened afterwards shows the balance.

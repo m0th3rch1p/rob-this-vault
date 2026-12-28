@@ -13,7 +13,7 @@ if (watched === null) {
 } else {
   // A watcher holds no key, so no engine and no stored vault are touched.
   const port = { watchVault, freezeWithCode };
-  render(<>{banner && <p class="devbanner">{banner}</p>}<Watch address={watched} port={port} /></>, root);
+  render(<>{banner && <p class="devbanner">{banner}</p>}<Watch address={watched} port={port} push={__PUSH__} /></>, root);
 }
 // A watch link pasted into an open tab only changes the fragment.
 addEventListener("hashchange", () => {

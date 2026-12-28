@@ -8,9 +8,9 @@ import { buildWeb } from "../build.mjs";
 // @ts-expect-error plain JS modules
 import { serve } from "../serve.mjs";
 
-export async function start(options: { evidenceRoot?: string } = {}) {
+export async function start(options: { evidenceRoot?: string; push?: { url: string; key: string } } = {}) {
   const custom = options.evidenceRoot ? join(options.evidenceRoot, "dist") : undefined;
-  const { outdir } = await buildWeb({ scripted: true, outdir: custom, evidenceRoot: options.evidenceRoot });
+  const { outdir } = await buildWeb({ scripted: true, outdir: custom, evidenceRoot: options.evidenceRoot, push: options.push });
   const server = await serve({ dir: outdir, port: 0 });
   const url = `http://localhost:${(server.address() as AddressInfo).port}`;
   const system = process.env.CHROME ?? "/usr/bin/google-chrome";

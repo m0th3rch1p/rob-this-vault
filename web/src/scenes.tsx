@@ -104,7 +104,7 @@ function Share({ address }: { address: string }) {
   };
   return (
     <div class="share">
-      <Button kind="quiet" onClick={() => void copy()}>{copied === "yes" ? "Watch link copied" : "Someone you trust can watch this vault. Copy link"}</Button>
+      <Button kind="quiet" onClick={() => void copy()}>{copied === "yes" ? "Watch link copied" : "Someone you trust can get alerts about this vault. Copy link"}</Button>
       {copied === "no" && <a href={link} target="_blank" rel="noreferrer" class="break">{link}</a>}
       <p class="sr" role="status">{copied === "yes" ? "Watch link copied." : ""}</p>
     </div>
@@ -438,6 +438,7 @@ export function Ending({ ctx }: { ctx: Ctx }) {
       <section class="how">
         <h2>How it works</h2>
         <p>Small amounts leave at once; big ones wait. A panic code freezes the vault and wipes the queue. After a panic, the thief’s key cannot block your recovery.</p>
+        <p>The panic code and the recovery keys are post-quantum. A quantum computer that could forge the phone’s key would be one more thief: small amounts at once, the rest waits, and your panic code still stops it.</p>
         <p><a href={vault.explorerUrl} target="_blank" rel="noreferrer">This vault on the network explorer</a></p>
         {__EVIDENCE__.code && <p><a href={__EVIDENCE__.code} target="_blank" rel="noreferrer">Read the code</a></p>}
       </section>
