@@ -47,7 +47,7 @@ Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute
 
 **Watch link.** A delay only helps if someone notices. The vault owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. If that person also has the panic code, they can freeze the vault from there. The link itself holds no key.
 
-**Alerts with the page closed.** That person can also turn on alerts. A small service ([push/](push)) checks the vault about every 20 seconds and sends a notification through the browser's own push service, even when the page is closed. No app, no account, no phone number. In our test the alert arrived 5 seconds after the theft was queued; `npm run test:push -w web` repeats it.
+**Alerts with the page closed.** That person can also turn on alerts. A small service ([push/](push)) checks the vault about every 20 seconds and sends a notification through the browser's own push service, even when the page is closed. No app, no account, no phone number. In our two tests the alert arrived 5 and 13 seconds after the theft was queued; `npm run test:push -w web` repeats it.
 
 ## Contracts and evidence
 
