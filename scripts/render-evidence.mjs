@@ -39,7 +39,7 @@ import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "survey"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -76,6 +76,10 @@ const renderers = {
     ...phone.steps.map((s) => `| ${cell(s.step)} | ${cell(s.time)} | ${txLink(s.tx)} |`)].join("\n") : missing("phone")),
   separate: ({ separate }) => scenario("separate", separate),
   allowance: ({ allowance }) => scenario("allowance", allowance),
+  survey: ({ survey: s }) => (s ? [`Between ledgers ${s.ledgers.first} and ${s.ledgers.last}, about a week up to ${cell(s.date)}, ${s.accounts} smart accounts on Stellar mainnet announced their rules. `
+    + `We could read ${s.readable} of them. **In ${s.oneKey}, one key can send everything at once, with no limit and no wait.** `
+    + `They run ${s.programs} different programs, and in ${s.programsWithOneKey} of those at least one account is set up like that. One program alone has ${s.largestProgram} of the accounts, and only ${s.holdingNow} of all of them hold USDC or XLM now, so many may be tests. `
+    + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
   forced: ({ forced }) => (forced ? [`Vault of the owner with the PIN: ${link(forced.vaults.pin)}. Vault of the owner with the alarm PIN: ${link(forced.vaults.alarm)}.`, "",
     ...table(forced.steps), "",
     `Seconds until the phone answered the $85 payment, round by round: ${forced.seconds.pin.join(", ")} with the PIN; ${forced.seconds.alarmPin.join(", ")} with the alarm PIN.`].join("\n") : missing("forced")),
@@ -91,9 +95,10 @@ const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run 
 export function render(text, data) {
   let out = text;
   for (const section of SECTIONS) {
-    const pattern = new RegExp(`(<!-- BEGIN:evidence-${section} -->\\n)[\\s\\S]*?(<!-- END:evidence-${section} -->)`, "g");
+    const pattern = new RegExp(`( *)(<!-- BEGIN:evidence-${section} -->\\n)[\\s\\S]*?(<!-- END:evidence-${section} -->)`, "g");
     const body = data ? renderers[section](data) : missing(section);
-    out = out.replace(pattern, (_, begin, end) => `${begin}${body}\n${end}`);
+    // Inside a list the marker is indented, and what it holds has to be as well.
+    out = out.replace(pattern, (_, indent, begin, end) => `${indent}${begin}${body.replace(/^(?=.)/gm, indent)}\n${indent}${end}`);
   }
   if (!data) return out;
   return out.replace(/(<!-- TX:(.+?) -->).*?(<!-- \/TX -->)/g, (_, begin, name, end) => {
@@ -105,7 +110,8 @@ export function render(text, data) {
 
 export function run(root, { check = false } = {}) {
   const source = join(root, "testnet-deployment.json");
-  const data = existsSync(source) ? JSON.parse(readFileSync(source, "utf8")) : null;
+  const counted = join(root, "smart-accounts-survey.json");
+  const data = existsSync(source) ? { ...JSON.parse(readFileSync(source, "utf8")), survey: existsSync(counted) ? JSON.parse(readFileSync(counted, "utf8")) : null } : null;
   const stale = [];
   for (const target of TARGETS) {
     const file = join(root, target);

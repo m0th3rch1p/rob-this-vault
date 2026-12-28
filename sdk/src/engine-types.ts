@@ -1,4 +1,6 @@
 /** The only interface between the web app and the SDK. Frozen: see docs/SPEC.md. */
+import type { Outfit } from "./chain";
+
 export type OwnerKind = "passkey" | "browser-key";
 export type Actor = "owner" | "thief" | "victim" | "anyone";
 
@@ -48,12 +50,19 @@ export interface EngineState {
   connection: "ok" | "slow" | "offline";
 }
 
+export interface CreateOptions {
+  /** Hex public key that the alarm PIN will freeze with. */
+  alarmKey?: string;
+  /** Accounts to open and fill together with the others. */
+  also?: Outfit[];
+}
+
 export interface RobberyEngine {
   getState(): EngineState;
   subscribe(listener: (state: EngineState) => void): () => void;
   passkeysAvailable(): Promise<boolean>;
   /** Resumable: a failed step can be retried by calling it again. */
-  create(kind: OwnerKind, options?: { /** Hex public key that the alarm PIN will freeze with. */ alarmKey?: string }): Promise<Outcome>;
+  create(kind: OwnerKind, options?: CreateOptions): Promise<Outcome>;
   /** `collect-drain` runs the queued $85 once its delay has passed: the thief wins that round.
    *  `panic-freeze` needs `panicCode`; spaces, dashes and case are ignored, and a bad one is a `wrong-code` problem. Every action is a real testnet call. */
   attempt(action: ActionId, input?: { panicCode?: string }): Promise<Outcome>;

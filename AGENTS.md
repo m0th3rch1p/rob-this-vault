@@ -29,7 +29,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
@@ -51,7 +51,8 @@ Times are from a developer machine and depend on the network. If the port is bus
 | The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |
 | With the alarm PIN the phone looks as it does with the normal PIN, and the vault is frozen | `sdk/test/forced.test.ts` (random demands), `web/test/forced.test.ts` (every change of the screen and its pixels), `npx tsx scripts/forced.ts` on testnet (about 3 minutes) |
 | Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
-| The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/test/exposure.test.ts`; try any address at `/#check` |
+| The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts` and their tests; try any address at `/#check` |
+| Most new smart accounts on mainnet let one key send everything | `npx tsx scripts/survey.ts` counts them again from public data (about 3 minutes); the published totals are in `smart-accounts-survey.json` |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
 | The deployed vault is this source | `./demo.sh contracts` rebuilds it and compares the hash with the published one; so does the contracts job in CI |
 | No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |

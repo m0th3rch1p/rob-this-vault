@@ -1,5 +1,5 @@
 /** A stand-in for testnet that keeps just enough state for the engine's transitions. */
-import { ChainProblem, type ChainPort } from "../src/chain";
+import { ChainProblem, type ChainPort, type Outfit } from "../src/chain";
 import type { PendingRecovery, Queue, Rule, VaultConfig, VaultKey } from "../src/contract";
 import { createEngine, DEMO, type EngineDeps } from "../src/engine";
 import type { Outcome } from "../src/engine-types";
@@ -42,7 +42,7 @@ export class FakeChain implements ChainPort {
 
   async latestLedger() { return 1000; }
   async ensureAccount() { this.step("account"); }
-  async ensureTrustline() { this.step("trustline"); }
+  async outfit(_bank: unknown, _wanted: Outfit[]) { this.step("outfit"); }
   async contractExists() { return this.config !== null; }
   code: string | null = NET.contracts.vaultWasmHash;
   async codeHash() { return this.code; }
@@ -96,7 +96,6 @@ export class FakeChain implements ChainPort {
     return this.calls.some((c) => c.call.fn === "set_frozen" && toNative(c.call.args[0]!) === true && c.signers.some((s) => same(s.publicKey, key)));
   }
   async dollars(address: string) { return this.balances.get(address) ?? 0n; }
-  async buyDollars(_key: { address: string }, _amount: bigint) { this.step("buy"); }
   async sendDollars(_key: unknown, to: string, amount: bigint) {
     this.step("send");
     this.balances.set(to, (this.balances.get(to) ?? 0n) + amount);
@@ -122,9 +121,9 @@ export class Ledger extends FakeChain {
     this.answer = (call) => this.settle(call);
   }
 
-  override async buyDollars(key: { address: string }, amount: bigint) {
-    await super.buyDollars(key, amount);
-    this.balances.set(key.address, amount);
+  override async outfit(bank: unknown, wanted: Outfit[]) {
+    await super.outfit(bank, wanted);
+    for (const { key, dollars } of wanted) if ((this.balances.get(key.address) ?? 0n) < dollars) this.balances.set(key.address, dollars);
   }
   override async sendDollars(key: { address: string }, to: string, amount: bigint) {
     const held = this.balances.get(key.address) ?? 0n;

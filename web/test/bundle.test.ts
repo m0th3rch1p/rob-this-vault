@@ -54,7 +54,7 @@ test("evidence links come from the published deployment file, and only from it",
   const root = await mkdtemp(join(web, ".meta-build-"));
   try {
     await writeFile(join(root, "package.json"), "{}");
-    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [] });
+    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], survey: null });
     const id = (c: string) => `C${c.repeat(55)}`;
     await writeFile(join(root, "testnet-deployment.json"), JSON.stringify({
       contracts: { "passkey verifier": { id: id("A") } },

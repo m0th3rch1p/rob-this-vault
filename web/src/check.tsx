@@ -11,6 +11,7 @@ export interface CheckPort {
 }
 
 const SHOWN = 4;
+const { survey } = __EVIDENCE__;
 /** Rounded down, so that it never shows more than is there. */
 export const amount = ({ units, code }: Holding) => {
   const whole = (units / 10_000_000n).toLocaleString("en-US");
@@ -19,18 +20,19 @@ export const amount = ({ units, code }: Holding) => {
 };
 const wait = (seconds: number) => (seconds >= 7200 ? `${Math.round(seconds / 3600)} hours` : `${Math.round(seconds / 60)} minutes`);
 
-function words({ verdict: v, holdings }: WalletCheck): { title: string; text: string; bad: boolean } {
+function words({ verdict: v, holdings, smart }: WalletCheck): { title: string; text: string; bad: boolean } {
   if (v.kind === "vault") {
     return v.frozen
       ? { title: "Nothing. It is frozen.", text: "This is a vault from this app, and its panic code was used.", bad: false }
       : { title: `At most ${money(v.atOnceCents)} at once.`, text: `This is a vault from this app. Anything bigger waits ${wait(v.delaySeconds)}, and a panic code stops it.`, bad: false };
   }
+  if (v.kind === "own-rules") return { title: "Part of it cannot be seen.", text: "This is a smart account with a rule that only its makers can explain. The ledger shows that the rule is there, not what it lets a thief do. Ask them the three questions below.", bad: false };
   if (v.kind === "contract") return { title: "We cannot tell.", text: "This is a contract with its own rules. Ask who made it the three questions below.", bad: false };
   if (v.kind === "locked") return { title: "Nothing.", text: "The keys on this account are not enough to send money, even together.", bad: false };
   if (v.kind === "several-keys") return { title: "Nothing, with one key.", text: `Sending takes ${v.needed} of its ${v.keys} keys. That helps only if they are not all on the same phone, which nobody can see from here.`, bad: false };
   return holdings.length
-    ? { title: "Everything. At once.", text: v.keys > 1 ? `It has ${v.keys} keys, but one of them can send all this alone.` : "One key can send all this, with no limit and no wait.", bad: true }
-    : { title: "Everything you put in.", text: "It is empty now. One key can send whatever arrives, with no limit and no wait.", bad: true };
+    ? { title: "Everything. At once.", text: `${smart ? "This is a smart account, but its rules do not change that. " : ""}${v.keys > 1 ? `It has ${v.keys} keys, and one of them can send all this alone, with no limit and no wait.` : "One key can send all this, with no limit and no wait."}`, bad: true }
+    : { title: "Everything you put in.", text: `It is empty now. ${smart ? "It is a smart account, but its rules let one" : "One"} key ${smart ? "" : "can "}send whatever arrives, with no limit and no wait.`, bad: true };
 }
 
 export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
@@ -104,6 +106,9 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
         </div>
         {found && found.verdict.kind !== "vault" && (
           <section class="three">
+            {say?.bad && survey && (
+              <p class="lede">You are not alone. We read {survey.readable} smart accounts set up on Stellar mainnet in the week before {new Date(survey.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. In {survey.oneKey} of them, one key can send everything at once.</p>
+            )}
             <h2>Three questions for any wallet</h2>
             <ol class="steps">
               <li>Is there a limit on what one unlocked phone can send?</li>

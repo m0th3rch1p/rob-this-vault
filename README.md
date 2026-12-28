@@ -2,9 +2,15 @@
 
 **A thief has your unlocked phone and can sign. Your savings still don't move.**
 
-Live demo: <https://maweng-orbit.binasta.workers.dev>
+**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check)
 
-A Soroban smart account on Stellar **testnet** with a web game around it: you create a vault, play the thief who holds the phone, then play the victim. **Unaudited. Do not put real money in it.**
+| You are the thief | The panic code | The end |
+|---|---|---|
+| ![The thief tries to take $85 and the vault refuses](docs/images/refused.png) | ![The vault is frozen and the queued theft is wiped](docs/images/frozen.png) | ![The thief got $10, the owner kept $90](docs/images/ending.png) |
+
+A Soroban smart account on Stellar **testnet** with a web game around it. You create a vault with $100 in test dollars, play the thief who holds the phone, then play the victim. Every step is a real transaction with a link; the screens above are from a real run. **Unaudited. Do not put real money in it.**
+
+**In one minute:** open the [live page](https://maweng-orbit.binasta.workers.dev) in any browser, press "Create the vault" (about 20 seconds, no account and no wallet needed), hand the phone to the thief, and try to take the $85.
 
 ## Run it
 
@@ -13,12 +19,6 @@ A Soroban smart account on Stellar **testnet** with a web game around it: you cr
 ```
 
 Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connection. No accounts, no secrets, no XLM of your own. Works on Linux and macOS. Other modes: `./demo.sh verify` (checks our evidence against the public ledger in about 15 seconds), `./demo.sh testnet` (the same story in a terminal), `./demo.sh contracts` (contract checks, needs Docker), `./demo.sh --smoke`.
-
-| You are the thief | The panic code | The end |
-|---|---|---|
-| ![The thief tries to take $85 and the vault refuses](docs/images/refused.png) | ![The vault is frozen and the queued theft is wiped](docs/images/frozen.png) | ![The thief got $10, the owner kept $90](docs/images/ending.png) |
-
-Screens from a real run on testnet.
 
 ## For the judges
 
@@ -29,7 +29,7 @@ Screens from a real run on testnet.
 | | [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced): type your alarm PIN, and only your sister's screen changes | 2 minutes |
 | | [Check your own wallet](https://maweng-orbit.binasta.workers.dev/#check): how much could a thief with your unlocked phone take from it? | 30 seconds |
 | Innovation | [A panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [an alarm PIN that hides inside the delay](#what-if-they-force-you); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 2 minutes |
-| Market fit | [Who it is for](#who-it-is-for) and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
+| Market fit | [Who it is for, with a count of real smart accounts on mainnet](#who-it-is-for), and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
 | Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts` | 2 to 15 minutes |
 
 What does not work yet is under [Honest limits](#honest-limits) and [Not finished](#not-finished).
@@ -82,7 +82,7 @@ The tests compare the two phones pixel by pixel, and play 80 random sets of dema
 
 What it cannot do: the cover lasts as long as the delay, because then the money does not come. The freeze is public, so a robber who looks up the vault on the ledger can see it. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
 
-**How much could a thief take from your wallet?** The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. It cannot see where keys are kept, and for a contract wallet that is not ours it says that it cannot tell.
+**How much could a thief take from your wallet?** The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. It reads the rules, limits and thresholds of [OpenZeppelin smart accounts](sdk/src/smart-account.ts) too, on both networks. It cannot see where keys are kept, and where a contract decides in its own way it says that it cannot tell.
 
 **Watch link.** A delay only helps if someone notices. The vault owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. If that person also has the panic code, they can freeze the vault from there. The link itself holds no key.
 
@@ -132,7 +132,16 @@ The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin
 People who keep savings in dollars on a phone, in places where a phone can be snatched while it is unlocked. Once the thief holds an unlocked phone, a wallet that trusts one signature has nothing left to check.
 
 - **The problem is real.** In Nairobi, people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations, and stolen phones are first used to take online loans and withdraw mobile money ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)). That report is about mobile money, not crypto wallets; dollars in a self-custody wallet add one more thing to take, with no bank to call.
+- **Smart wallets do not solve it by default.** They can have limits and extra keys, but somebody has to set them up. We counted:
+
+  <!-- BEGIN:evidence-survey -->
+  Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
+  <!-- END:evidence-survey -->
 - **The idea is already accepted elsewhere.** Apple's [Stolen Device Protection](https://support.apple.com/120340) makes some security changes on an iPhone wait an hour. This vault applies a delay to the money itself, and the contract enforces it whatever the phone does.
+
+## Put it in your own wallet
+
+The game is one client of the vault. A wallet that already has a passkey can use the vault without it: [scripts/your-wallet.ts](scripts/your-wallet.ts) makes a vault, pays, queues, watches it from another device and freezes it with the paper code, in about 60 lines. It runs on testnet in about a minute with `npx tsx scripts/your-wallet.ts`. The SDK is in [sdk/](sdk) under Apache-2.0; it is not on npm yet.
 
 ## Compared with other work
 

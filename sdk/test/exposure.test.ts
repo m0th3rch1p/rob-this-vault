@@ -57,6 +57,12 @@ test("secrets are recognised, and never leave the device", async () => {
   assert.deepEqual(asked, []);
 });
 
+test("a server that never answers is given up on", async () => {
+  const silent = () => new Promise<never>(() => {});
+  const out = await checkWallet(G, { fetch: silent, limitMs: 20 });
+  assert.ok(!("verdict" in out) && /did not answer/.test(out.detail));
+});
+
 test("mainnet first, then testnet; no answer is never read as safe", async () => {
   const asked: string[] = [];
   const answering = (mainnet: number, testnet: number) => async (url: string) => {

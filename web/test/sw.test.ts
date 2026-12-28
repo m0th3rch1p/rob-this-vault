@@ -38,9 +38,10 @@ test("every kind of push has its own words, with the amount where there is one",
   for (const kind of ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "collected", "unfrozen", "recovered"]) {
     await w.push(JSON.stringify({ kind, amount: kind === "collected" ? 8550 : null, vault: VAULT }));
   }
-  assert.equal(new Set(w.shown.map((n) => n.title)).size, 8);
+  assert.equal(new Set(w.shown.map((n) => n.title)).size, 9);
   assert.equal(w.shown[1]!.options.body, "A payment is waiting to leave. Open to stop it. Vault CAAA…AAAA.");
-  assert.equal(w.shown[5]!.options.body, "$85.50 left when its delay ran out. Vault CAAA…AAAA.");
+  assert.match(w.shown[5]!.options.body, /^Someone may be forcing the owner to pay\. Do not call/);
+  assert.equal(w.shown[6]!.options.body, "$85.50 left when its delay ran out. Vault CAAA…AAAA.");
   assert.equal(w.shown[0]!.options.data.vault, VAULT);
   assert.doesNotMatch(JSON.stringify(w.shown), /!/);
 });

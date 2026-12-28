@@ -10,7 +10,7 @@ import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
 import { problem, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
-import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation } from "./tx";
+import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation, type PlainOperation } from "./tx";
 import { frozenBy } from "./who-froze";
 import { decodeScVal, sc, toNative, type ScVal } from "./xdr";
 
@@ -21,11 +21,18 @@ export class ChainProblem extends Error {
   }
 }
 
+/** An account to prepare. `dollars` in stroops. */
+export interface Outfit { key: FeeKey; dollars: bigint }
+
 export interface ChainPort {
   latestLedger(): Promise<number>;
   /** Friendbot, unless the account already exists. */
   ensureAccount(key: FeeKey): Promise<void>;
-  ensureTrustline(key: FeeKey): Promise<void>;
+  /**
+   * One transaction, paid by `bank`, after which every account wanted exists, can hold dollars and has at least
+   * `dollars` of them. `bank` must exist. What is already there is left out, so it is safe to repeat.
+   */
+  outfit(bank: FeeKey, wanted: Outfit[]): Promise<void>;
   contractExists(contract: string): Promise<boolean>;
   /** Hex hash of the code a contract runs, or null where there is none. */
   codeHash(contract: string): Promise<string | null>;
@@ -42,8 +49,6 @@ export interface ChainPort {
   frozenBy(vault: string, publicKey: Uint8Array): Promise<boolean | null>;
   /** Dollars held, in stroops. 0 where there is no line yet. */
   dollars(address: string): Promise<bigint>;
-  /** Buys test dollars with friendbot XLM until `key` holds `amount`. */
-  buyDollars(key: FeeKey, amount: bigint): Promise<void>;
   /** Returns the transaction hash. */
   sendDollars(key: FeeKey, to: string, amount: bigint): Promise<string>;
   call(input: SignedCall): Promise<Outcome>;
@@ -64,8 +69,14 @@ export interface TestnetChainOptions {
 
 export const randomBytes = (n: number): Uint8Array => crypto.getRandomValues(new Uint8Array(n));
 
+/** Pauses before the faucet is asked again. */
+const FAUCET_PAUSES_MS = [2_000, 5_000, 10_000, 0];
+/** Enough for an account's reserves and years of fees. Friendbot gives a thousand times more. */
+const POCKET_XLM = 10n * 10_000_000n;
+
 export class TestnetChain implements ChainPort {
   readonly deps: LedgerDeps;
+  private readonly opening = new Map<string, Promise<void>>();
 
   constructor(private readonly options: TestnetChainOptions) {
     const rpc = new Rpc(options.net.rpcUrl, options.fetch);
@@ -104,16 +115,34 @@ export class TestnetChain implements ChainPort {
     return this.rpc.latestLedger();
   }
 
-  async ensureAccount(key: FeeKey): Promise<void> {
-    if (await this.rpc.account(key.address)) return;
-    try {
-      await getJson(this.options.fetch, `${this.options.net.friendbotUrl}?addr=${key.address}`, 45_000);
-    } catch (e) {
-      if (!(e instanceof Unreachable)) throw e;
+  /** Asked for twice at once, an account is still requested once. */
+  ensureAccount(key: FeeKey): Promise<void> {
+    let opening = this.opening.get(key.address);
+    if (!opening) {
+      opening = this.openAccount(key.address).finally(() => this.opening.delete(key.address));
+      this.opening.set(key.address, opening);
     }
-    for (let i = 0; i < 5; i++) {
-      if (await this.rpc.account(key.address)) return;
-      await this.deps.sleep(2_000);
+    return opening;
+  }
+
+  private async openAccount(address: string): Promise<void> {
+    if (await this.rpc.account(address)) return;
+    for (const pause of FAUCET_PAUSES_MS) {
+      let status = 0;
+      try {
+        ({ status } = await getJson(this.options.fetch, `${this.options.net.friendbotUrl}?addr=${address}`, 45_000));
+      } catch (e) {
+        if (!(e instanceof Unreachable)) throw e;
+      }
+      // Too many people ask at times. Any other answer may mean that the account is there, or will be in a moment.
+      if (status !== 429 && status < 500) {
+        for (let i = 0; i < 5; i++) {
+          if (await this.rpc.account(address)) return;
+          await this.deps.sleep(1_500);
+        }
+      }
+      await this.deps.sleep(pause);
+      if (await this.rpc.account(address)) return;
     }
     throw new ChainProblem(problem("faucet", "The test network faucet did not create an account. Try again in a minute."));
   }
@@ -127,11 +156,6 @@ export class TestnetChain implements ChainPort {
     throw new ChainProblem(result.status === "FAILED"
       ? problem("rpc", `${what} failed on the network. Try again.`)
       : problem("timeout", `${what} is not confirmed yet. Try again in a moment.`));
-  }
-
-  async ensureTrustline(key: FeeKey): Promise<void> {
-    if (await this.rpc.trustline(key.address, this.options.net.dollar)) return;
-    await this.send(key, { type: "trust", asset: this.options.net.dollar }, "Preparing the dollar account");
   }
 
   contractExists(contract: string): Promise<boolean> {
@@ -199,16 +223,23 @@ export class TestnetChain implements ChainPort {
     return BigInt(whole) * 10_000_000n + BigInt(part.padEnd(7, "0").slice(0, 7));
   }
 
-  async buyDollars(key: FeeKey, amount: bigint): Promise<void> {
-    await this.ensureTrustline(key);
-    const short = amount - await this.dollars(key.address);
-    if (short <= 0n) return;
-    const price = await this.quote(short);
-    if (price === null) {
+  async outfit(bank: FeeKey, wanted: Outfit[]): Promise<void> {
+    const asset = this.options.net.dollar;
+    const missing = await Promise.all(wanted.map(async ({ key, dollars }) => {
+      const [account, line] = await Promise.all([key.address === bank.address || this.rpc.account(key.address), this.rpc.trustline(key.address, asset)]);
+      return { key, account: !!account, line: !!line, short: dollars - (line?.balance ?? 0n) };
+    }));
+    const prices = await Promise.all(missing.map(({ short }) => (short > 0n ? this.quote(short) : 0n)));
+    if (prices.includes(null)) {
       throw new ChainProblem(problem("faucet", "The test network exchange is not selling test dollars right now. Try again later."));
     }
-    // A fifth on top, so that a moving price does not fail the purchase.
-    await this.send(key, { type: "buyWithXlm", asset: this.options.net.dollar, amount: short, maxXlm: price + price / 5n + 10_000_000n }, "Buying test dollars");
+    const steps = missing.flatMap(({ key, account, line, short }, i): Array<{ op: PlainOperation; by?: FeeKey }> => [
+      ...(account ? [] : [{ op: { type: "create" as const, address: key.address, xlm: POCKET_XLM } }]),
+      ...(line ? [] : [{ op: { type: "trust" as const, asset }, by: key }]),
+      // A fifth on top, so that a moving price does not fail the purchase.
+      ...(short > 0n ? [{ op: { type: "buyWithXlm" as const, asset, amount: short, maxXlm: prices[i]! + prices[i]! / 5n + 10_000_000n, to: key.address } }] : []),
+    ]);
+    if (steps.length) await this.send(bank, { type: "batch", steps }, "Buying test dollars");
   }
 
   sendDollars(key: FeeKey, to: string, amount: bigint): Promise<string> {

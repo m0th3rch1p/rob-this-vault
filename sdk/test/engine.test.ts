@@ -17,10 +17,11 @@ test("creating checks the vault before any money moves", async () => {
   assert.equal(decodePanicCode(state.panicCode!).length, 16);
 });
 
-for (const failing of ["account", "trustline", "deploy", "get_config", "buy", "send"]) {
+for (const failing of ["account", "outfit", "deploy", "get_config", "send"]) {
   test(`creation resumes after "${failing}" fails`, async () => {
     const chain = new FakeChain();
-    chain.failures.set(failing, 1);
+    // The faucet is asked twice for two accounts: first while the prompt is open, where a failure is not final.
+    chain.failures.set(failing, failing === "account" ? 4 : 1);
     const first = harness({ chain });
     const out = await first.engine.create("browser-key");
     assert.equal(out.status, "problem");
@@ -51,7 +52,7 @@ for (const [field, tamper] of Object.entries(tampers)) {
     const out = await engine.create("browser-key");
     assert.equal(out.status, "problem");
     assert.match(out.status === "problem" ? out.detail : "", new RegExp(`${field}.*No money`));
-    assert.ok(!chain.log.includes("send") && !chain.log.includes("buy"));
+    assert.ok(!chain.log.includes("send"));
     assert.equal(engine.getState().panicCode, null);
     assert.equal((await engine.create("browser-key")).status, "problem");
     assert.ok(!chain.log.includes("send"));

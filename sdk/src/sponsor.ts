@@ -88,7 +88,7 @@ export async function buildSigned(
     sequence: account.sequence + 1n,
     validUntil: Math.floor(now() / 1000) + TX_VALID_SECONDS,
   };
-  let fee = INCLUSION_FEE * 10;
+  let fee = INCLUSION_FEE * 10 * (operation.type === "batch" ? operation.steps.length : 1);
   let sorobanData: Uint8Array | undefined;
   let op = operation;
   if (operation.type === "invoke") {

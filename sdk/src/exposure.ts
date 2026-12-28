@@ -1,7 +1,7 @@
 /**
  * How much could someone take from a wallet if they can sign with one of its keys? Reads public data only.
  * It answers what the ledger can prove and says so where it cannot: where keys are kept is not on the ledger,
- * and neither are the rules of a contract wallet this app does not know.
+ * and neither is what a contract this app does not know will allow.
  */
 import { decodeStrKey, fromBase64, toBase64 } from "./bytes";
 import { TestnetChain } from "./chain";
@@ -11,6 +11,7 @@ import { MAINNET_READ, TESTNET, TESTNET_NATIVE_CONTRACT } from "./network";
 import { centsOf } from "./queue-items";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { problem } from "./submit";
+import { accountPower, readAccountRules } from "./smart-account";
 import { feeKeyFromSeed } from "./tx";
 
 /** The part of Horizon's account answer that is used. */
@@ -35,6 +36,8 @@ export type WalletVerdict =
   | { kind: "locked" }
   /** A vault of this app, whose rules are known. */
   | { kind: "vault"; atOnceCents: number; delaySeconds: number; frozen: boolean }
+  /** A smart account with a rule that cannot be read from outside. */
+  | { kind: "own-rules" }
   /** Some other contract. */
   | { kind: "contract" };
 
@@ -45,6 +48,8 @@ export interface WalletCheck {
   verdict: WalletVerdict;
   /** What could be sent: dollars first, then XLM, then the rest. */
   holdings: Holding[];
+  /** An OpenZeppelin smart account: a contract whose rules say which keys may do what. */
+  smart: boolean;
   /** Pool shares are held too; they are not counted. */
   poolShares: boolean;
 }
@@ -95,8 +100,8 @@ export function judge(account: HorizonAccount, dollar: { code: string; issuer: s
 }
 
 const NETWORKS = [
-  { name: "mainnet", horizonUrl: MAINNET_READ.horizonUrl, rpcUrls: MAINNET_READ.rpcUrls, explorer: MAINNET_READ.explorer, dollar: MAINNET_READ.dollar, native: MAINNET_READ.nativeContract },
-  { name: "testnet", horizonUrl: TESTNET.horizonUrl, rpcUrls: [TESTNET.rpcUrl], explorer: TESTNET.explorer, dollar: TESTNET.dollar, native: TESTNET_NATIVE_CONTRACT },
+  { name: "mainnet", horizonUrl: MAINNET_READ.horizonUrl, rpcUrls: MAINNET_READ.rpcUrls, explorer: MAINNET_READ.explorer, dollar: MAINNET_READ.dollar, native: MAINNET_READ.nativeContract, others: MAINNET_READ.others },
+  { name: "testnet", horizonUrl: TESTNET.horizonUrl, rpcUrls: [TESTNET.rpcUrl], explorer: TESTNET.explorer, dollar: TESTNET.dollar, native: TESTNET_NATIVE_CONTRACT, others: [] },
 ] as const;
 type Network = (typeof NETWORKS)[number];
 
@@ -104,7 +109,7 @@ async function account(net: Network, address: string, fetchFn: FetchLike): Promi
   const { status, body } = await getJson(fetchFn, `${net.horizonUrl}/accounts/${address}`);
   if (status === 404) return null;
   if (status !== 200 || !Array.isArray((body as HorizonAccount | null)?.signers)) throw new Unreachable(`network answered ${status}`);
-  return { address, network: net.name, explorerUrl: `${net.explorer}/account/${address}`, ...judge(body as HorizonAccount, net.dollar) };
+  return { address, network: net.name, explorerUrl: `${net.explorer}/account/${address}`, smart: false, ...judge(body as HorizonAccount, net.dollar) };
 }
 
 async function contract(net: Network, address: string, fetchFn: FetchLike): Promise<WalletCheck | null> {
@@ -114,24 +119,38 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
       const rpc = new Rpc(url, fetchFn);
       const code = await rpc.contractCode(address);
       if (code === null) return null;
-      const read = async (token: string): Promise<bigint> => {
-        const answer = await rpc.call<{ entries?: Array<{ xdr: string }> }>("getLedgerEntries", { keys: [toBase64(balanceLedgerKey(token, address))] });
-        const xdr = answer.entries?.[0]?.xdr;
-        return xdr ? decodeBalanceEntry(fromBase64(xdr)) : 0n;
-      };
-      const [dollars, native] = await Promise.all([read(net.dollar.contract), read(net.native)]);
+      const assets = [net.dollar, { code: "XLM", issuer: null, contract: net.native }, ...net.others];
+      const keys = assets.map((a) => toBase64(balanceLedgerKey(a.contract, address)));
+      const { entries = [] } = await rpc.call<{ entries?: Array<{ key: string; xdr: string }> }>("getLedgerEntries", { keys });
+      const held = keys.map((key) => entries.find((e) => e.key === key)).map((e) => (e ? decodeBalanceEntry(fromBase64(e.xdr)) : 0n));
+      let holdings = ordered(assets.map(({ code, issuer }, i) => ({ code, issuer, units: held[i]! })), net.dollar);
       let verdict: WalletVerdict = { kind: "contract" };
+      let smart = false;
       if (net.name === "testnet" && code === TESTNET.contracts.vaultWasmHash) {
         // Reads only: this key is never funded.
         const chain = new TestnetChain({ net: TESTNET, fetch: fetchFn, feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)), channelsKeys: { get: async () => null, set: async () => {} } });
         const { policy, freezeKind } = await chain.readConfig(address);
         const frozen = freezeKind !== "none";
-        verdict = { kind: "vault", frozen, delaySeconds: policy.transferDelayLedgers * TESTNET.ledgerSeconds, atOnceCents: frozen ? 0 : Math.min(centsOf(policy.instantDailyCap), centsOf(dollars)) };
+        verdict = { kind: "vault", frozen, delaySeconds: policy.transferDelayLedgers * TESTNET.ledgerSeconds, atOnceCents: frozen ? 0 : Math.min(centsOf(policy.instantDailyCap), centsOf(held[0]!)) };
+      } else {
+        const rules = await readAccountRules(rpc, address);
+        smart = rules !== null;
+        const power = rules && accountPower(rules, address, assets.filter((_, i) => held[i]! > 0n).map((a) => a.contract));
+        const keyCount = new Set(rules?.flatMap((r) => r.signers.map((s) => s.id))).size;
+        if (power?.kind === "one" && power.address === null) verdict = { kind: "one-key", keys: keyCount };
+        else if (power?.kind === "one" && power.address?.startsWith("G")) {
+          // An ordinary account signs for it: what that account asks for is what this one asks for.
+          const signer = await account(net, power.address, fetchFn);
+          verdict = signer ? signer.verdict : { kind: "own-rules" };
+        } else if (power?.kind === "several") verdict = { kind: "several-keys", needed: power.needed, keys: power.keys };
+        else if (power?.kind === "tokens") {
+          verdict = { kind: "one-key", keys: keyCount };
+          const open = assets.filter((a) => power.tokens.includes(a.contract));
+          holdings = holdings.filter((h) => open.some((a) => a.code === h.code && a.issuer === h.issuer));
+        } else if (power) verdict = { kind: "own-rules" };
       }
       return {
-        address, network: net.name, explorerUrl: `${net.explorer}/contract/${address}`, verdict, poolShares: false,
-        holdings: ordered([{ code: net.dollar.code, issuer: net.dollar.issuer, units: dollars }, { code: "XLM", issuer: null, units: native }], net.dollar),
-      };
+        address, network: net.name, explorerUrl: `${net.explorer}/contract/${address}`, verdict, smart, poolShares: false, holdings };
     } catch (e) {
       failure = e;
     }
@@ -139,8 +158,8 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
   throw failure;
 }
 
-/** Looks on the real network first, then on testnet. */
-export async function checkWallet(input: string, deps: { fetch?: FetchLike } = {}): Promise<WalletCheck | Extract<Outcome, { status: "problem" }>> {
+/** Looks on the real network first, then on testnet. Gives up after `limitMs`, so that a busy server does not keep anyone waiting. */
+export async function checkWallet(input: string, deps: { fetch?: FetchLike; limitMs?: number } = {}): Promise<WalletCheck | Extract<Outcome, { status: "problem" }>> {
   const address = input.trim().toUpperCase();
   let kind: string | null = null;
   try {
@@ -148,13 +167,17 @@ export async function checkWallet(input: string, deps: { fetch?: FetchLike } = {
   } catch { /* said below */ }
   if (kind !== "account" && kind !== "contract") return problem("not-ready", "That is not a Stellar address. It starts with G or C and has 56 characters.", false);
   const fetchFn: FetchLike = deps.fetch ?? ((url, init) => fetch(url, init));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Unreachable("too slow")), deps.limitMs ?? 30_000); });
   try {
     for (const net of NETWORKS) {
-      const found = await (kind === "account" ? account : contract)(net, address, fetchFn);
+      const found = await Promise.race([(kind === "account" ? account : contract)(net, address, fetchFn), late]);
       if (found) return found;
     }
   } catch {
     return problem("rpc", "The Stellar network did not answer. Try again in a minute.");
+  } finally {
+    clearTimeout(timer);
   }
   return problem("not-ready", "This address has never been used, on mainnet or on testnet.", false);
 }

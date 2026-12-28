@@ -40,7 +40,10 @@ export async function readEvidence(root = resolve(here, "..")) {
       if (step) highlights.push({ stamp, tone, label, url: `${EXPLORER}/tx/${step.tx}` });
     }
   }
-  return { code, production, links, highlights };
+  const counted = join(root, "smart-accounts-survey.json");
+  // Written by scripts/survey.ts.
+  const survey = existsSync(counted) ? JSON.parse(await readFile(counted, "utf8")) : null;
+  return { code, production, links, highlights, survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey } };
 }
 
 /**

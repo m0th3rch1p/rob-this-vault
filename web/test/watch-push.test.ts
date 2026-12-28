@@ -231,6 +231,8 @@ test("the real service worker shows a push with no page involved", async () => {
   let newest = 0;
   devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations.forEach((r) => { if (!r.isDeleted) newest = Math.max(newest, Number(r.registrationId)); }));
   await devtools.send("ServiceWorker.enable");
+  // They are named soon after, all together; on a busy machine that can take a while.
+  for (let i = 0; i < 100 && !newest; i++) await sister.waitForTimeout(100);
   await sister.waitForTimeout(300);
   await devtools.send("ServiceWorker.deliverPushMessage", {
     origin: app.url, registrationId: String(newest), data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }),

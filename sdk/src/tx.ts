@@ -50,29 +50,52 @@ export function assetContractId(passphrase: string, asset: { code: string; issue
   return encodeStrKey("contract", sha256(w.bytes()));
 }
 
+/** The operations that can share a transaction. */
+export type PlainOperation =
+  | { type: "create"; address: string; xlm: bigint }
+  | { type: "trust"; asset: { code: string; issuer: string } }
+  /** `to` receives what the source account pays for. */
+  | { type: "buyWithXlm"; asset: { code: string; issuer: string }; amount: bigint; maxXlm: bigint; to: string };
+
 export type Operation =
   | { type: "invoke"; host: Uint8Array; auth: Uint8Array[] }
-  | { type: "trust"; asset: { code: string; issuer: string } }
-  | { type: "buyWithXlm"; asset: { code: string; issuer: string }; amount: bigint; maxXlm: bigint }
+  /** All of them happen or none does. `by` is the account an operation acts for, where that is not the one paying. */
+  | { type: "batch"; steps: Array<{ op: PlainOperation; by?: FeeKey }> }
   | { type: "restore" }
   | { type: "extend"; ledgers: number }
   /** Moves the whole XLM balance into another account and removes this one. */
   | { type: "merge"; into: string };
 
-function writeOperation(w: XdrWriter, op: Operation, source: string): void {
-  w.u32(0); // no per-operation source account
+const writeAccount = (w: XdrWriter, address: string): XdrWriter => w.u32(0).opaque(decodeStrKey(address).payload);
+
+function writePlainOperation(w: XdrWriter, op: PlainOperation, by?: string): void {
+  if (by) writeAccount(w.u32(1), by);
+  else w.u32(0);
   switch (op.type) {
-    case "invoke":
-      w.u32(24).raw(op.host).u32(op.auth.length);
-      for (const a of op.auth) w.raw(a);
+    case "create":
+      writeAccount(w.u32(0), op.address).u64(op.xlm);
       return;
     case "trust":
       writeAsset(w.u32(6), op.asset).u64(0x7fffffffffffffffn);
       return;
     case "buyWithXlm":
       writeAsset(w.u32(2), null).u64(op.maxXlm);
-      w.u32(0).opaque(decodeStrKey(source).payload);
-      writeAsset(w, op.asset).u64(op.amount).u32(0);
+      writeAsset(writeAccount(w, op.to), op.asset).u64(op.amount).u32(0);
+      return;
+  }
+}
+
+function writeOperations(w: XdrWriter, op: Operation): void {
+  if (op.type === "batch") {
+    w.u32(op.steps.length);
+    for (const step of op.steps) writePlainOperation(w, step.op, step.by?.address);
+    return;
+  }
+  w.u32(1).u32(0); // one operation, by the transaction's own account
+  switch (op.type) {
+    case "invoke":
+      w.u32(24).raw(op.host).u32(op.auth.length);
+      for (const a of op.auth) w.raw(a);
       return;
     case "restore":
       w.u32(26).u32(0);
@@ -102,8 +125,7 @@ function writeTransaction(t: TxInput): Uint8Array {
   w.u32(0).opaque(decodeStrKey(t.source).payload).u32(t.fee).u64(t.sequence);
   w.u32(1).u64(0n).u64(BigInt(t.validUntil)); // time bounds
   w.u32(0); // no memo
-  w.u32(1);
-  writeOperation(w, t.operation, t.source);
+  writeOperations(w, t.operation);
   if (t.sorobanData) w.u32(1).raw(t.sorobanData);
   else w.u32(0);
   return w.bytes();
@@ -117,10 +139,12 @@ export function unsignedEnvelope(t: TxInput): Uint8Array {
 export async function signedEnvelope(passphrase: string, t: TxInput, key: FeeKey): Promise<{ envelope: Uint8Array; hash: Uint8Array }> {
   const body = writeTransaction(t);
   const hash = sha256(concat(networkId(passphrase), Uint8Array.of(0, 0, 0, 2), body));
-  const signature = await ed25519Sign(hash, key.seed);
-  const hint = decodeStrKey(key.address).payload.slice(28);
-  const envelope = new XdrWriter().u32(2).raw(body).u32(1).opaque(hint).varOpaque(signature).bytes();
-  return { envelope, hash };
+  // Everyone the transaction acts for signs it, once.
+  const others = t.operation.type === "batch" ? t.operation.steps.flatMap((s) => (s.by && s.by.address !== key.address ? [s.by] : [])) : [];
+  const signers = [...new Map([key, ...others].map((k) => [k.address, k])).values()];
+  const w = new XdrWriter().u32(2).raw(body).u32(signers.length);
+  for (const k of signers) w.opaque(decodeStrKey(k.address).payload.slice(28)).varOpaque(await ed25519Sign(hash, k.seed));
+  return { envelope: w.bytes(), hash };
 }
 
 /**

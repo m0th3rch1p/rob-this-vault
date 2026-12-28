@@ -110,17 +110,6 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     return out;
   }
 
-  /** One day's limit in an account that only the two PINs open. Best effort: without it, small payments wait. */
-  async function fillPocket(seed: Uint8Array): Promise<void> {
-    try {
-      const pocket = await feeKeyFromSeed(seed);
-      await chain.ensureAccount(pocket);
-      await chain.buyDollars(pocket, DEMO.instantDailyCap);
-    } catch {
-      // The vault does not depend on it.
-    }
-  }
-
   async function send(cents: number, opened: { alarm: Uint8Array | null; pocket: Uint8Array }): Promise<Omit<Receipt, "id" | "at"> & { shown: number } | Problem> {
     const r = vaultOf();
     const { vault } = r;
@@ -174,9 +163,9 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       // Sealing is slow on purpose. It runs beside the passkey prompt, which has to come right after the tap,
       // and is done long before there is a vault.
       const [made] = await Promise.all([
-        engine.create(kind, { alarmKey }),
+        // One day's limit goes to an account that only the two PINs open.
+        engine.create(kind, { alarmKey, also: [{ key: await feeKeyFromSeed(seeds.pocket), dollars: DEMO.instantDailyCap }] }),
         sealPins(pins.pin, pins.alarm, seeds, deps.random, deps.pinRounds).then((box) => save({ box, alarmKey, receipts: [], shown: null })),
-        fillPocket(seeds.pocket),
       ]);
       return made;
     },

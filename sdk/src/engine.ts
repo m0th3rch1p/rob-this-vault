@@ -2,12 +2,12 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { VaultSigner } from "./auth";
 import { concat, fromHex, toHex, utf8 } from "./bytes";
-import { ChainProblem, type ChainPort } from "./chain";
+import { ChainProblem, type ChainPort, type Outfit } from "./chain";
 import {
   constructorArgs, recoveryChallenge, tokenCalls, vaultCalls,
   type Policy, type Protection, type Queue, type Rule, type VaultConfig, type VaultKey, type Verifiers,
 } from "./contract";
-import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "./engine-types";
+import type { CreateOptions, ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "./engine-types";
 import { panicFreeze } from "./freeze";
 import { STROOPS_PER_CENT, type VaultNetwork } from "./network";
 import { p256RandomScalar, p256Sign } from "./p256";
@@ -133,7 +133,16 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
 
   // ---- creation ---------------------------------------------------------------
 
+  /** More accounts to prepare with the others. Only for this visit: their keys are not in the record. */
+  let also: Outfit[] = [];
+  /** The two accounts the faucet fills. A passkey prompt that was closed leaves them for the next try. */
+  let opened: { feeSeed: string; shopSeed: string } | null = null;
+
   async function makeKeys(kind: OwnerKind, alarmKey?: string): Promise<VaultRecord> {
+    opened ??= { feeSeed: hex(32), shopSeed: hex(32) };
+    // They need nothing from the owner, so the faucet works while the passkey prompt is open. The next step
+    // asks again, and reports what went wrong here.
+    for (const seed of [opened.feeSeed, opened.shopSeed]) void feeKey(seed).then((key) => chain.ensureAccount(key)).catch(() => {});
     let passkey: VaultRecord["passkey"] = null;
     if (kind === "passkey") {
       const made = await deps.passkeys.create("Rob This Vault owner");
@@ -145,7 +154,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     const record: VaultRecord = {
       version: 3, kind, passkey,
       ownerScalar: kind === "browser-key" ? scalarHex() : null,
-      feeSeed: hex(32), shopSeed: hex(32), thiefSeed: hex(32),
+      ...opened, thiefSeed: hex(32),
       cards,
       recoverySeed: toHex(cardKeySeed("recovery", fromHex(cards.recovery))),
       guardianSeeds: [guardianSeed(0), guardianSeed(1), guardianSeed(2)],
@@ -155,6 +164,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       drainId: null, view: null, attempts: [],
     };
     store.set(record);
+    opened = null;
     return record;
   }
 
@@ -185,33 +195,43 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     return failed.length ? `The vault on the network does not match what was asked for (${failed.join(", ")}). No money was sent to it.` : null;
   }
 
+  async function deployVault(): Promise<void> {
+    const r = store.get()!;
+    const fee = await feeKey(r.feeSeed);
+    const owner = ownerKey(r);
+    const salt = sha256(concat(utf8("orbit-vault-v2"), owner.publicKey));
+    const vault = contractIdFor(net.passphrase, fee.address, salt);
+    patch({ vault });
+    if (await chain.contractExists(vault)) return;
+    const args = constructorArgs({
+      owner, verifiers: verifiers(),
+      oracle: { oracle: net.oracle.contract, asset: net.oracle.asset, decimals: net.oracle.decimals },
+      policy: policy(), protection: protection(r),
+    });
+    try {
+      patch({ deployHash: await chain.deploy(fee, salt, args) });
+    } catch (e) {
+      // A deployment whose answer was lost may still have happened.
+      if (!await chain.contractExists(vault)) throw e;
+    }
+  }
+
+  /** The dollars for the vault, and everyone who will be paid. The money stays here until the vault was checked. */
+  async function fillShop(others: Outfit[] = []): Promise<void> {
+    const r = store.get()!;
+    const [shop, thief] = await Promise.all([r.shopSeed, r.thiefSeed].map(feeKey));
+    await chain.outfit(shop!, [{ key: shop!, dollars: DEMO.balance }, { key: thief!, dollars: 0n }, ...others]);
+  }
+
   const runners: Record<Exclude<SetupStep, "make-keys">, () => Promise<void>> = {
     "fund-fees": async () => {
       const r = store.get()!;
-      const [fee, shop, thief] = await Promise.all([r.feeSeed, r.shopSeed, r.thiefSeed].map(feeKey));
-      await Promise.all([fee!, shop!, thief!].map((k) => chain.ensureAccount(k)));
-      // Different accounts, so their sequence numbers do not clash.
-      await Promise.all([shop!, thief!].map((k) => chain.ensureTrustline(k)));
+      await Promise.all([r.feeSeed, r.shopSeed].map(async (seed) => chain.ensureAccount(await feeKey(seed))));
     },
+    // Two transactions side by side. They come from different accounts, so their sequence numbers do not clash.
     deploy: async () => {
-      const r = store.get()!;
-      const fee = await feeKey(r.feeSeed);
-      const owner = ownerKey(r);
-      const salt = sha256(concat(utf8("orbit-vault-v2"), owner.publicKey));
-      const vault = contractIdFor(net.passphrase, fee.address, salt);
-      patch({ vault });
-      if (await chain.contractExists(vault)) return;
-      const args = constructorArgs({
-        owner, verifiers: verifiers(),
-        oracle: { oracle: net.oracle.contract, asset: net.oracle.asset, decimals: net.oracle.decimals },
-        policy: policy(), protection: protection(r),
-      });
-      try {
-        patch({ deployHash: await chain.deploy(fee, salt, args) });
-      } catch (e) {
-        // A deployment whose answer was lost may still have happened.
-        if (!await chain.contractExists(vault)) throw e;
-      }
+      const both = await Promise.allSettled([deployVault(), fillShop(also)]);
+      for (const one of both) if (one.status === "rejected") throw one.reason;
     },
     "verify-config": async () => {
       const r = store.get()!;
@@ -224,11 +244,11 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     },
     "add-dollars": async () => {
       const r = store.get()!;
-      const fee = await feeKey(r.feeSeed);
       const short = DEMO.balance - await chain.dollars(r.vault!);
       if (short > 0n) {
-        await chain.buyDollars(fee, short);
-        patch({ fundHash: await chain.sendDollars(fee, r.vault!, short) });
+        // The shop lends the money it bought while the vault was made.
+        await fillShop();
+        patch({ fundHash: await chain.sendDollars(await feeKey(r.shopSeed), r.vault!, short) });
       }
       await refreshView();
     },
@@ -243,7 +263,8 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     };
   }
 
-  async function runCreate(kind: OwnerKind, alarmKey?: string): Promise<Outcome> {
+  async function runCreate(kind: OwnerKind, { alarmKey, also: extra = [] }: CreateOptions = {}): Promise<Outcome> {
+    also = extra;
     const mine = generation;
     failedStep = null;
     let step: SetupStep = "make-keys";
@@ -465,7 +486,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     create(kind, options) {
       const r = store.get();
       if (ready(r)) return Promise.resolve(created(r));
-      creating ??= runCreate(kind, options?.alarmKey);
+      creating ??= runCreate(kind, options);
       return creating;
     },
     attempt,

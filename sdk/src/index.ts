@@ -1,4 +1,4 @@
-/** @maweng/orbit-sdk. `createRobberyEngine` is all the web app needs. */
+/** @maweng/orbit-sdk. The web app starts from `createRobberyEngine` and `createForced`; scripts/your-wallet.ts shows the parts without a story. */
 import { browserDeps, defaultStorage } from "./browser-deps";
 import { createEngine } from "./engine";
 import { FORCED_VAULT_KEY, createForcedPhone, type ForcedPhone } from "./forced";
