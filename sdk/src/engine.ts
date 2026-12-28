@@ -12,7 +12,7 @@ import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, S
 import { panicFreeze } from "./freeze";
 import { STROOPS_PER_CENT, type VaultNetwork } from "./network";
 import { p256PublicKey, p256RandomScalar, p256Sign } from "./p256";
-import { PANIC_SEED_BYTES, encodePanicCode, panicSigner } from "./panic";
+import { PANIC_SEED_BYTES, cardKeySeed, encodePanicCode, panicSigner } from "./panic";
 import { centsOf as cents, queueItems } from "./queue-items";
 import { callWithRule, ruleOf } from "./rules";
 import type { RecordStore, VaultRecord } from "./store";
@@ -87,6 +87,10 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       vault: ready(r) ? r.view : null,
       // Never shown for a vault whose setup has not been checked.
       panicCode: r?.vault && r.done.includes("verify-config") ? encodePanicCode(fromHex(r.panicSeed)) : null,
+      helperCodes: r?.cards && r.vault && r.done.includes("verify-config") ? {
+        recovery: encodePanicCode(fromHex(r.cards.recovery)),
+        guardians: r.cards.guardians.map((seed) => encodePanicCode(fromHex(seed))),
+      } : null,
       busy,
       attempts: r?.attempts ?? [],
       connection,
@@ -147,12 +151,16 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       const made = await deps.passkeys.create("Rob This Vault owner");
       passkey = { credentialId: toBase64Url(made.credentialId), publicKey: toHex(made.publicKey) };
     }
+    const card = () => hex(PANIC_SEED_BYTES);
+    const cards = { recovery: card(), guardians: [card(), card(), card()] as [string, string, string] };
+    const guardianSeed = (i: 0 | 1 | 2) => toHex(cardKeySeed("guardian", fromHex(cards.guardians[i])));
     const record: VaultRecord = {
       version: 3, kind, passkey,
       ownerScalar: kind === "browser-key" ? scalarHex() : null,
       feeSeed: hex(32), shopSeed: hex(32), thiefSeed: hex(32),
-      recoverySeed: hex(32),
-      guardianSeeds: [hex(32), hex(32), hex(32)],
+      cards,
+      recoverySeed: toHex(cardKeySeed("recovery", fromHex(cards.recovery))),
+      guardianSeeds: [guardianSeed(0), guardianSeed(1), guardianSeed(2)],
       panicSeed: hex(PANIC_SEED_BYTES),
       newOwnerScalar: scalarHex(),
       channelsKey: null, done: ["make-keys"], vault: null, deployHash: null, fundHash: null,

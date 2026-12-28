@@ -107,7 +107,7 @@ export function watchWith(deps: WatchDeps, address: string, onUpdate: (u: WatchU
 }
 
 /** No owner key: simulations name a public account, and a fee account is made only if the relayer cannot pay. */
-function keylessChain(fetchFn: FetchLike): TestnetChain {
+export function keylessChain(fetchFn: FetchLike): TestnetChain {
   let payer: Promise<FeeKey> | null = null;
   let channelsKey: string | null = null;
   const chain: TestnetChain = new TestnetChain({

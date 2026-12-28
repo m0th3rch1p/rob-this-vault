@@ -70,11 +70,13 @@ export class FakeChain implements ChainPort {
     const to = toNative(queued.call.args[1]!) as string;
     return { transfers: [{ id: 4, token: NET.dollar.contract, to, amount: DEMO.drain, executableAtLedger: 1120, expiresAtLedger: 9999 }], changes: [] };
   }
-  async readPending(): Promise<PendingRecovery | null> { return null; }
+  pending: PendingRecovery | null = null;
+  async readPending(): Promise<PendingRecovery | null> { return this.pending; }
   ownerRuleId = 0;
   async readRules(): Promise<Rule[]> {
     return [
-      { id: this.ownerRuleId, role: "Owner", args: [] }, { id: 3, role: "Guardians", args: [0, 1] }, { id: 7, role: "Freeze", args: [] },
+      { id: this.ownerRuleId, role: "Owner", args: [] }, { id: 3, role: "Guardians", args: [0, 1] }, { id: 4, role: "Guardians", args: [0, 2] },
+      { id: 5, role: "Guardians", args: [1, 2] }, { id: 6, role: "Recovery", args: [] }, { id: 7, role: "Freeze", args: [] },
     ];
   }
   epoch = new Uint8Array(32).fill(1);

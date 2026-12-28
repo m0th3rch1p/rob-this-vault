@@ -49,3 +49,14 @@ export const TESTNET: VaultNetwork = {
   feeBumpMaxStroops: 10_000_000_000,
   ledgerSeconds: 5,
 };
+
+/** Public servers of the real network. Only ever read from, by the wallet check: nothing here can send. */
+export const MAINNET_READ = {
+  horizonUrl: "https://horizon.stellar.org",
+  /** The second is asked when the first does not answer. */
+  rpcUrls: ["https://mainnet.sorobanrpc.com", "https://rpc.lightsail.network"],
+  explorer: "https://stellar.expert/explorer/public",
+  dollar: { code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN", contract: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75" },
+  nativeContract: "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+} as const;
+export const TESTNET_NATIVE_CONTRACT = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";

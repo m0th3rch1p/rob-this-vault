@@ -13,6 +13,8 @@ export interface VaultRecord {
   recoverySeed: string;
   guardianSeeds: [string, string, string];
   panicSeed: string;
+  /** What the guardian and recovery cards say: their keys follow from these. Older vaults have none. */
+  cards?: { recovery: string; guardians: [string, string, string] };
   newOwnerScalar: string;
   ownerScalar: string | null;
   passkey: { credentialId: string; publicKey: string } | null;

@@ -41,6 +41,8 @@ export interface EngineState {
   vault: VaultView | null;
   /** On the victim's paper card: 7 groups of 4 characters, short enough to type. The card also shows the vault address. */
   panicCode: string | null;
+  /** For the people who help with a recovery on another phone. Same form as the panic code. */
+  helperCodes: { recovery: string; guardians: string[] } | null;
   busy: ActionId | null;
   attempts: Attempt[];
   connection: "ok" | "slow" | "offline";

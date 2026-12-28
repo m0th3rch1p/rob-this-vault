@@ -11,7 +11,7 @@ import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
 import { problem, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
 import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation } from "./tx";
-import { decodeScVal, sc, type ScVal } from "./xdr";
+import { decodeScVal, sc, toNative, type ScVal } from "./xdr";
 
 /** A step that could not be done, already worded for the person. */
 export class ChainProblem extends Error {
@@ -157,6 +157,10 @@ export class TestnetChain implements ChainPort {
   }
   async readRules(vault: string): Promise<Rule[]> {
     return decodeRules(await this.view(vault, "get_rules"));
+  }
+  /** The rule ids of the live allowance (session) keys. */
+  async readSessionRules(vault: string): Promise<number[]> {
+    return Object.keys(toNative(await this.view(vault, "get_sessions")) as object).map(Number);
   }
   async readEpoch(vault: string): Promise<Uint8Array> {
     return decodeBytes(await this.view(vault, "get_auth_epoch"));

@@ -48,6 +48,8 @@ export interface SignedCall {
    * so that the refusal is on the public ledger. Only used with software keys, which never prompt.
    */
   twins?: InvokeContract[];
+  /** Set when the signatures were made earlier, elsewhere, for exactly this nonce and expiry. */
+  authorization?: { nonce: bigint; expirationLedger: number };
 }
 
 export type Problem = Extract<Outcome, { status: "problem" }>;
@@ -188,8 +190,8 @@ export async function submitCall(deps: LedgerDeps, input: SignedCall): Promise<O
 
 async function run(deps: LedgerDeps, input: SignedCall): Promise<Outcome> {
   const latest = await deps.rpc.latestLedger();
-  const nonce = randomNonce(deps.random);
-  const expiry = latest + AUTH_LIFETIME_LEDGERS;
+  const nonce = input.authorization?.nonce ?? randomNonce(deps.random);
+  const expiry = input.authorization?.expirationLedger ?? latest + AUTH_LIFETIME_LEDGERS;
   const auth = await signCall(deps, input, input.call, nonce, expiry);
 
   const sim = await simulateCall(deps, input.call, auth);
