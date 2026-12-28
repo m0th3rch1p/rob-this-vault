@@ -170,21 +170,21 @@ Vault: [`CCCOSGDILO2QWXJGAB26WF7C6J7QGCHEVME3PRGIHZOBGOEE5IRSTDIO`](https://stel
 Two owners, each with a PIN and an alarm PIN, are told to pay the same amounts at the same time. One types the PIN, the other the alarm PIN. After every payment the script compares what the two phones show, then reads both vaults from the public network the way a trusted person's page does, without a key. In this run it also measured how long each phone took to answer, with the app's own seven-second minimum switched off.
 
 <!-- BEGIN:evidence-forced -->
-Vault of the owner with the PIN: [`CDPY4KP6NDHG5EVNMF2FURPMLESYHNWMLSNV6OOEEZCGE4N54TGOZMNX`](https://stellar.expert/explorer/testnet/contract/CDPY4KP6NDHG5EVNMF2FURPMLESYHNWMLSNV6OOEEZCGE4N54TGOZMNX). Vault of the owner with the alarm PIN: [`CBMFBDPZBEIKAETX7JLWHHF5YS5URJWFQNRH7WFH6R7ELFYYEW7UUXY4`](https://stellar.expert/explorer/testnet/contract/CBMFBDPZBEIKAETX7JLWHHF5YS5URJWFQNRH7WFH6R7ELFYYEW7UUXY4).
+Vault of the owner with the PIN: [`CCQKP3HBF4P7FWKB22Q6L6N7TCQRMNGSVMP4YLCTXVBKBGL55UAV7W5V`](https://stellar.expert/explorer/testnet/contract/CCQKP3HBF4P7FWKB22Q6L6N7TCQRMNGSVMP4YLCTXVBKBGL55UAV7W5V). Vault of the owner with the alarm PIN: [`CAE2P2TGAH5X4X3KIHLENSJSO6RYNC67JZJ5PDECF3YTMPNXDW5NGTL7`](https://stellar.expert/explorer/testnet/contract/CAE2P2TGAH5X4X3KIHLENSJSO6RYNC67JZJ5PDECF3YTMPNXDW5NGTL7).
 
 | Step | Should | Transaction |
 |---|---|---|
-| A vault with a PIN and an alarm PIN | succeed | [0165ab86](https://stellar.expert/explorer/testnet/tx/0165ab862776b2ff6b1719418d638e84f088bfa3a0a0671b9747809c28168970) |
-| Another one, for the owner who is forced | succeed | [8aa7700a](https://stellar.expert/explorer/testnet/tx/8aa7700a0a4a85061278d897602f45db4f54f06c034558922e120db129566d44) |
-| PIN: $10 is paid | succeed | [78c1e77f](https://stellar.expert/explorer/testnet/tx/78c1e77fbb554af2ae3d52a103df74ef08cbffcadf7b27c80b8776a07a854f80) |
-| Alarm PIN: $10 is paid all the same, from the pocket money | succeed | [84c5c09c](https://stellar.expert/explorer/testnet/tx/84c5c09cc5cf1c30140d0c2f8c5bfed03ea6ad99aa545f42e537662ebe65f6db) |
-| Alarm PIN: the vault is frozen right after | succeed | [0551eccb](https://stellar.expert/explorer/testnet/tx/0551eccba81a0e64f4bd82ef74b96ee9847e7499488429518e9dfdcc05f6737e) |
-| PIN: $85 waits | succeed | [f44ce59c](https://stellar.expert/explorer/testnet/tx/f44ce59c7f3f41cbfc7fcf46892af2e2cee50056ac21bef51a1043103fe8d5f1) |
-| Alarm PIN: nothing is sent, the freeze is repeated | succeed | [40272c7b](https://stellar.expert/explorer/testnet/tx/40272c7bf8fc593c59749ee886025f0d6db2315b900c914cd819329f1b88176c) |
-| Safe again: the owner and the recovery card open the vault | succeed | [a95a533d](https://stellar.expert/explorer/testnet/tx/a95a533d66ec409200d643d1358b0c2cf8ac8bc71809a8707e8bad2b6c88ae4b) |
-| The PIN pays again | succeed | [8cec9129](https://stellar.expert/explorer/testnet/tx/8cec9129c9c1b66d4927be26065b327df0011aeff33d6cedac85cf5c493270d1) |
+| A vault with a PIN and an alarm PIN | succeed | [2c2ef1b2](https://stellar.expert/explorer/testnet/tx/2c2ef1b2b7edecebf176d60f4d9f2ccf76c01175eee02b3261fb68c7a2f7c15f) |
+| Another one, for the owner who is forced | succeed | [47d8be50](https://stellar.expert/explorer/testnet/tx/47d8be50d0a9a536413119710858ef5b1e3afb44e920f5792e41c2244344f3b2) |
+| PIN: $10 is paid | succeed | [b1402d73](https://stellar.expert/explorer/testnet/tx/b1402d730d7b8b6680c3675b3fefaf2445827e7442335a2fde01f6bcda4cbf51) |
+| Alarm PIN: $10 is paid all the same, from the pocket money | succeed | [a533ae8a](https://stellar.expert/explorer/testnet/tx/a533ae8af6b0dbe67592e9863836675e35b402ec5649fdccda37fe995a19562c) |
+| Alarm PIN: the vault is frozen right after | succeed | [38f486f5](https://stellar.expert/explorer/testnet/tx/38f486f598578b9b5cbbda31b69e37a7cc0f13b09ed42d2440b2d67ea22f97c2) |
+| PIN: $85 waits | succeed | [9f6dec0b](https://stellar.expert/explorer/testnet/tx/9f6dec0b10c7327b4e1677b1b70fbceda136fea30ae463f22563dfbc2da3043c) |
+| Alarm PIN: nothing is sent, the freeze is repeated | succeed | [6aa16637](https://stellar.expert/explorer/testnet/tx/6aa16637b6b983e6f37f485248ded631c214b767c0020626dc753b127693bd76) |
+| Safe again: the owner and the recovery card open the vault | succeed | [2eba2147](https://stellar.expert/explorer/testnet/tx/2eba2147b9603f888b656848919f2bd57cc3697880d5d418675183311ba83ed9) |
+| The PIN pays again | succeed | [dd02e4dc](https://stellar.expert/explorer/testnet/tx/dd02e4dc479d8ec41b220d30b050a7867f43224205b7ec5a6c38034013938935) |
 
-Seconds until the phone answered the $85 payment, round by round: 15.8, 8.2, 14.4 with the PIN; 16.2, 15.6, 12.7 with the alarm PIN.
+Seconds until the phone answered the $85 payment, round by round: 16.1, 13.8, 14.3 with the PIN; 15.2, 14, 15 with the alarm PIN.
 <!-- END:evidence-forced -->
 
 Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).

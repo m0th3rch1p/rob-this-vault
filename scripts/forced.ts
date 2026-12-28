@@ -98,12 +98,16 @@ for (let round = 0; round < ROUNDS; round++) {
   }
   check(`round ${round + 1}: both phones show the same`, shape(big[0]) === shape(big[1]));
 }
+// A small one again, now that the second vault is frozen: a frozen vault reports a limit of 0, and the phone must not repeat that.
+const again = await Promise.all([pay(calm, 300, PIN), pay(forced, 300, ALARM)]);
+check("after the alarm, a small payment still looks the same", shape(again[0]) === shape(again[1]));
+check("and is really paid: the robber has $13 from both", (await Promise.all([calm.robber(), forced.robber()])).join() === "1300,1300");
 const [open, shut] = await Promise.all([look(vaults.pin), look(vaults.alarm)]);
 check("with the PIN: the payments wait, nobody is alarmed", open.freeze === "none" && !open.forced && open.queue.length === ROUNDS);
 check("with the alarm PIN: nothing waits, nothing left", shut.forced && shut.queue.length === 0 && shut.balanceCents === 10_000);
 
 log.outcome("Safe again: the owner and the recovery card open the vault", await forced.phone.release(), "success");
-await pay(forced, 500, PIN);
+await pay(forced, 200, PIN);
 log.outcome("The PIN pays again", last(forced, "transfer"), "success");
 check("the watcher is no longer alarmed", !(await look(vaults.alarm)).forced);
 

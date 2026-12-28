@@ -3,13 +3,14 @@
  * vendor's real push servers, and a real theft on testnet. Takes about two minutes.
  *
  *   ORBIT_PUSH_URL=… ORBIT_PUSH_KEY=… npm run build && npm run test:push -w web
+ *   ALARM=1 npm run test:push -w web        the owner is forced to pay and types the alarm PIN
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext } from "playwright-core";
-import { createRobberyEngine, memoryStorage } from "../../sdk/src/index";
+import { createForced, createRobberyEngine, memoryStorage } from "../../sdk/src/index";
 import { launchOptions } from "./browser";
 // @ts-expect-error plain JS modules
 import { serve } from "../serve.mjs";
@@ -40,8 +41,9 @@ async function until(context: BrowserContext, title: string, seconds: number) {
   throw new Error(`"${title}" did not arrive in ${seconds} seconds; showing ${JSON.stringify(await shown(context))}`);
 }
 
-const engine = createRobberyEngine({ storage: memoryStorage() });
-const created = await engine.create("browser-key");
+const forced = process.env.ALARM ? createForced({ storage: memoryStorage() }) : null;
+const engine = forced?.engine ?? createRobberyEngine({ storage: memoryStorage() });
+const created = await (forced ? forced.create("browser-key", { pin: "2580", alarm: "7319" }) : engine.create("browser-key"));
 assert.equal(created.status, "accepted", JSON.stringify(created));
 const vault = engine.getState().vault!.address;
 say(`vault ${vault}`);
@@ -66,12 +68,12 @@ try {
   // IDLE=120: the thief comes later, when both the browser and the service have gone quiet.
   await new Promise((r) => setTimeout(r, Number(process.env.IDLE ?? 0) * 1000));
 
-  const theft = await engine.attempt("queue-drain");
-  assert.equal(theft.status, "accepted", JSON.stringify(theft));
+  const theft = await (forced ? forced.pay(8500, "7319") : engine.attempt("queue-drain"));
+  assert.equal(theft.status, forced ? "done" : "accepted", JSON.stringify(theft));
   const from = Date.now();
-  say("thief queued the $85");
-  const alert = await until(context, "Money is leaving the vault", 90);
-  assert.match(alert.body, /^\$85 is waiting to leave\. Open to stop it\./);
+  say(forced ? "the owner was made to send $85, and typed the alarm PIN" : "thief queued the $85");
+  const alert = await until(context, forced ? "The alarm PIN was used" : "Money is leaving the vault", 90);
+  assert.match(alert.body, forced ? /^Someone may be forcing the owner to pay\. Do not call/ : /^\$85 is waiting to leave\. Open to stop it\./);
   say(`alert after ${((Date.now() - from) / 1000).toFixed(0)} s with the page closed: ${alert.title}. ${alert.body}`);
 } finally {
   await context.close();

@@ -123,7 +123,10 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     const shown = open ? centsOf(held) : saved!.shown ?? centsOf(held);
     if (cents > shown) return problem("not-ready", "That is more than the savings hold.", false);
     const today = saved!.receipts.reduce((sum, x) => sum + (x.kind === "paid" && deps.now() - x.at < DAY_MS ? x.cents : 0), 0);
-    let now = cents <= Math.min(centsOf(remaining), centsOf(config.policy.instantDailyCap) - today);
+    // A frozen vault says that nothing is left of the limit. Repeating that would tell the two PINs apart, so the
+    // phone goes by what it paid itself.
+    const left = centsOf(config.policy.instantDailyCap) - today;
+    let now = cents <= (open ? Math.min(centsOf(remaining), left) : left);
 
     let out: Outcome | null = null;
     if (open && !alarm) {

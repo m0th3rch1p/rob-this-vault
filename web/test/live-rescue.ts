@@ -3,39 +3,13 @@
 //   npm run test:rescue -w web                      the published page
 //   npm run test:rescue -w web -- http://localhost:8788
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { chromium, type Page } from "playwright-core";
-import { launchOptions } from "./browser";
+import type { Page } from "playwright-core";
+import { people } from "./live-people";
 
-const site = process.argv[2] ?? "https://maweng-orbit.binasta.workers.dev";
-const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
-await mkdir(shots, { recursive: true });
-const browser = await chromium.launch(launchOptions());
-const began = Date.now();
-const say = (text: string) => console.log(`${((Date.now() - began) / 1000).toFixed(0).padStart(4)} s  ${text}`);
-const problems: string[] = [];
-
-async function person(name: string, path: string, passkey = false): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] });
-  const page = await context.newPage();
-  page.setDefaultTimeout(150_000);
-  page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && problems.push(`${name}: ${m.text().slice(0, 200)}`));
-  if (passkey) {
-    const devtools = await context.newCDPSession(page);
-    await devtools.send("WebAuthn.enable");
-    await devtools.send("WebAuthn.addVirtualAuthenticator", {
-      options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
-    });
-  }
-  await page.goto(`${site}/${path}`);
-  return page;
-}
+const { person, problems, say, shot, close, failed } = await people("rescue");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name }).waitFor();
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const copied = (page: Page) => page.evaluate("navigator.clipboard.readText()") as Promise<string>;
-const shot = (page: Page, name: string) => page.screenshot({ path: `${shots}rescue-${name}.png` });
 
 try {
   const owner = await person("owner", "", true);
@@ -98,9 +72,9 @@ try {
   assert.deepEqual(problems, []);
   console.log("PASS");
 } catch (error) {
-  for (const [i, context] of browser.contexts().entries()) await context.pages()[0]?.screenshot({ path: `${shots}rescue-failed-${i}.png` });
+  await failed();
   console.log("FAIL", error, problems);
   process.exitCode = 1;
 } finally {
-  await browser.close();
+  await close();
 }

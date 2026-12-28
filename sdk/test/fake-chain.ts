@@ -87,7 +87,8 @@ export class FakeChain implements ChainPort {
   async readEpoch() { return this.epoch; }
   async readRevoked(_vault: string, _key: Uint8Array) { return false; }
   remaining = DEMO.instantDailyCap as bigint;
-  async readInstantRemaining() { return this.remaining; }
+  /** Like the contract: a frozen vault says 0, whatever was spent. */
+  async readInstantRemaining() { return (this.config?.freezeKind ?? "none") === "none" ? this.remaining : 0n; }
   /** What the ledger says about who froze it: from the calls made here, or fixed by a test. */
   origin: boolean | null | "calls" = "calls";
   async frozenBy(_vault: string, key: Uint8Array): Promise<boolean | null> {
