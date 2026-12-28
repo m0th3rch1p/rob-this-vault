@@ -1,0 +1,31 @@
+# A workspace of its own: ML-DSA needs soroban-sdk 30 (Protocol 30), while the vault's
+# OpenZeppelin library needs soroban-sdk 28. The two only meet on the network.
+[workspace]
+
+[package]
+name = "hybrid-verifier"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.91"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "=30.1.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "=30.1.0", features = ["testutils"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

@@ -5,6 +5,7 @@ import type { RobberyEngine } from "./engine-types";
 
 export type * from "./engine-types";
 export * from "./auth";
+export * from "./backup";
 export * from "./bytes";
 export * from "./chain";
 export * from "./contract";

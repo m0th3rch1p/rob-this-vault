@@ -8,10 +8,10 @@
  * slips through about once in 4096; the engine then finds that the key is not one of the
  * vault's, so a wrong code can never freeze or be mistaken for a refusal.
  */
-import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import type { VaultSigner } from "./auth";
+import { backupSigner } from "./backup";
 import { concat, utf8 } from "./bytes";
-import { p256PublicKey } from "./p256";
 
 export const PANIC_SEED_BYTES = 16;
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -19,14 +19,8 @@ const LENGTH = 28;
 const SEED_BITS = PANIC_SEED_BYTES * 8;
 const CHECK_BITS = 12;
 
-export function panicKey(seed: Uint8Array): { scalar: Uint8Array; publicKey: Uint8Array } {
-  // Rejection sampling: a hash outside [1, n-1] is skipped, never reduced.
-  for (let counter = 0; counter < 256; counter++) {
-    const scalar = sha256(concat(utf8("orbit-panic-v2"), seed, Uint8Array.of(counter)));
-    if (p256.utils.isValidSecretKey(scalar)) return { scalar, publicKey: p256PublicKey(scalar) };
-  }
-  throw new Error("no key could be derived from this code");
-}
+/** The freeze-only key this code stands for: a post-quantum backup key like the others. */
+export const panicSigner = (seed: Uint8Array): VaultSigner => backupSigner(sha256(concat(utf8("orbit-panic-v3"), seed)));
 
 /** CRC-12 (polynomial 0x80F), bit by bit, most significant first. */
 function crc12(bits: number[]): number {

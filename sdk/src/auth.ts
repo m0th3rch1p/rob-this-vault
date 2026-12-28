@@ -5,10 +5,11 @@
  *   bound   = sha256(auth_epoch || payload)
  *   digest  = sha256(XDR(AuthDigestPreimage { account, context_rule_ids, signature_payload: bound }))
  *
- * A P-256 key signs the digest (64-byte r || s, low-S). A passkey signs a WebAuthn assertion
+ * A P-256 key signs the digest (64-byte r || s, low-S). A backup key signs it with ML-DSA-65. A passkey signs a WebAuthn assertion
  * whose challenge is the digest, sent as the XDR of `WebAuthnSigData`.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
+import { isBackupKey } from "./backup";
 import { utf8 } from "./bytes";
 import type { KeyKind, Verifiers } from "./contract";
 import { p256PublicKey, p256Sign, spkiToSorobanP256PublicKey } from "./p256";
@@ -19,7 +20,7 @@ import {
 
 export interface VaultSigner {
   kind: KeyKind;
-  /** 65-byte uncompressed point. */
+  /** 65 bytes: an uncompressed point, or the commitment to a backup key (see backup.ts). */
   publicKey: Uint8Array;
   /** The bytes the key's verifier contract expects for this digest. */
   sign(digest: Uint8Array): Promise<Uint8Array>;
@@ -87,7 +88,7 @@ export async function buildAndSignSorobanAuth(input: {
   for (const signer of input.signers) {
     signatures.push({
       verifier: input.verifiers[signer.kind],
-      publicKey: spkiToSorobanP256PublicKey(signer.publicKey),
+      publicKey: isBackupKey(signer.publicKey) ? signer.publicKey : spkiToSorobanP256PublicKey(signer.publicKey),
       signature: await signer.sign(digest),
     });
   }

@@ -1,17 +1,17 @@
 /** Everything this browser remembers about its one testnet vault. Test keys only. */
 import type { Attempt, OwnerKind, SetupStep, VaultView } from "./engine-types";
 
-export const STORAGE_KEY = "orbit.vault.v2";
+export const STORAGE_KEY = "orbit.vault.v3";
 
 export interface VaultRecord {
-  version: 2;
+  version: 3;
   kind: OwnerKind;
   /** Hex secrets of throwaway testnet keys. */
   feeSeed: string;
   shopSeed: string;
   thiefSeed: string;
-  recoveryScalar: string;
-  guardianScalars: [string, string, string];
+  recoverySeed: string;
+  guardianSeeds: [string, string, string];
   panicSeed: string;
   newOwnerScalar: string;
   ownerScalar: string | null;
@@ -54,7 +54,7 @@ export class RecordStore {
     try {
       const raw = storage.getItem(STORAGE_KEY);
       const parsed = raw ? (JSON.parse(raw) as VaultRecord) : null;
-      if (parsed?.version === 2) this.current = parsed;
+      if (parsed?.version === 3) this.current = parsed;
     } catch {
       // Unreadable or blocked storage: start empty.
     }

@@ -1,6 +1,7 @@
 /** The robbery story: one vault, its owner, a thief with the owner's key, and the victim. */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { softwareSigner, type VaultSigner } from "./auth";
+import { backupKey, backupSigner } from "./backup";
 import { concat, fromHex, toHex, utf8 } from "./bytes";
 import { ChainProblem, type ChainPort } from "./chain";
 import {
@@ -11,7 +12,7 @@ import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, S
 import { panicFreeze } from "./freeze";
 import { STROOPS_PER_CENT, type VaultNetwork } from "./network";
 import { p256PublicKey, p256RandomScalar, p256Sign } from "./p256";
-import { PANIC_SEED_BYTES, encodePanicCode, panicKey } from "./panic";
+import { PANIC_SEED_BYTES, encodePanicCode, panicSigner } from "./panic";
 import { centsOf as cents, queueItems } from "./queue-items";
 import { callWithRule, ruleOf } from "./rules";
 import type { RecordStore, VaultRecord } from "./store";
@@ -112,6 +113,9 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
   const feeKey = (seed: string): Promise<FeeKey> => feeKeyFromSeed(fromHex(seed));
   const softKey = (scalar: string): VaultKey => ({ kind: "p256", publicKey: p256PublicKey(fromHex(scalar)) });
   const soft = (scalar: string): VaultSigner => softwareSigner(fromHex(scalar));
+  // Kept away from the phone, so they need not be P-256: see backup.ts.
+  const savedKey = (seed: string): VaultKey => ({ kind: "p256", publicKey: backupKey(fromHex(seed)) });
+  const saved = (seed: string): VaultSigner => backupSigner(fromHex(seed));
 
   function ownerKey(r: VaultRecord): VaultKey {
     return r.passkey ? { kind: "webauthn", publicKey: fromHex(r.passkey.publicKey) } : softKey(r.ownerScalar!);
@@ -130,9 +134,9 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     recoveryDelayLedgers: DEMO.recoveryDelayLedgers,
   });
   const protection = (r: VaultRecord): Protection => ({
-    recoveryKey: softKey(r.recoveryScalar),
-    guardians: r.guardianScalars.map(softKey),
-    freezeKeys: [{ kind: "p256", publicKey: panicKey(fromHex(r.panicSeed)).publicKey }],
+    recoveryKey: savedKey(r.recoverySeed),
+    guardians: r.guardianSeeds.map(savedKey),
+    freezeKeys: [{ kind: "p256", publicKey: panicSigner(fromHex(r.panicSeed)).publicKey }],
   });
 
   // ---- creation ---------------------------------------------------------------
@@ -144,11 +148,11 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       passkey = { credentialId: toBase64Url(made.credentialId), publicKey: toHex(made.publicKey) };
     }
     const record: VaultRecord = {
-      version: 2, kind, passkey,
+      version: 3, kind, passkey,
       ownerScalar: kind === "browser-key" ? scalarHex() : null,
       feeSeed: hex(32), shopSeed: hex(32), thiefSeed: hex(32),
-      recoveryScalar: scalarHex(),
-      guardianScalars: [scalarHex(), scalarHex(), scalarHex()],
+      recoverySeed: hex(32),
+      guardianSeeds: [hex(32), hex(32), hex(32)],
       panicSeed: hex(PANIC_SEED_BYTES),
       newOwnerScalar: scalarHex(),
       channelsKey: null, done: ["make-keys"], vault: null, deployHash: null, fundHash: null,
@@ -402,7 +406,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
         const newOwner = softKey(r.newOwnerScalar);
         const proof = p256Sign(recoveryChallenge(vault, newOwner), fromHex(r.newOwnerScalar));
         return send(calls.initiateRecovery({ type: "Guardians", i: 0, j: 1 }, newOwner, proof),
-          [soft(r.guardianScalars[0]), soft(r.guardianScalars[1])], (rules) => ruleOf(rules, "Guardians", [0, 1]));
+          [saved(r.guardianSeeds[0]), saved(r.guardianSeeds[1])], (rules) => ruleOf(rules, "Guardians", [0, 1]));
       }
       case "finalize-recovery": return send(calls.finalizeRecovery(), [], null);
       case "new-owner-spend": {

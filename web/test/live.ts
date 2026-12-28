@@ -64,7 +64,7 @@ async function open(name: string): Promise<Run> {
 /** The engine's own record of what the network answered. */
 const record = (page: Page) =>
   page.evaluate(() => {
-    const r = JSON.parse(localStorage.getItem("orbit.vault.v2") ?? "null");
+    const r = JSON.parse(localStorage.getItem("orbit.vault.v3") ?? "null");
     return r && { vault: r.vault, done: r.done, attempts: r.attempts, view: r.view };
   });
 
@@ -87,7 +87,7 @@ async function act(run: Run, action: string, button: () => Promise<void>, option
     await run.shot(page, `${options.label ?? action}-waiting`);
   }
   await page.waitForFunction(
-    ([a, n]) => (JSON.parse(localStorage.getItem("orbit.vault.v2") ?? "{}").attempts ?? []).filter((x: any) => x.action === a).length > (n as number),
+    ([a, n]) => (JSON.parse(localStorage.getItem("orbit.vault.v3") ?? "{}").attempts ?? []).filter((x: any) => x.action === a).length > (n as number),
     [action, before] as const,
   );
   const took = seconds(began);

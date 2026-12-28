@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { toHex } from "../src/bytes";
-import { decodePanicCode, encodePanicCode, panicKey } from "../src/panic";
+import { decodePanicCode, encodePanicCode, panicSigner } from "../src/panic";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const seeds = Array.from({ length: 40 }, (_, i) => new Uint8Array(createHash("sha256").update(`seed ${i}`).digest()).slice(0, 16));
@@ -78,5 +78,5 @@ test("other damage is almost always caught (about 1 in 4096 slips through)", () 
 
 test("a wrong length or character is rejected, and the key depends on the seed", () => {
   for (const bad of ["", "ABCD", `${encodePanicCode(seeds[0]!)}0`, "U".repeat(28)]) assert.ok(!accepts(bad));
-  assert.notEqual(toHex(panicKey(seeds[0]!).publicKey), toHex(panicKey(seeds[1]!).publicKey));
+  assert.notEqual(toHex(panicSigner(seeds[0]!).publicKey), toHex(panicSigner(seeds[1]!).publicKey));
 });

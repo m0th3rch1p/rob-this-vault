@@ -8,5 +8,6 @@ This product builds on third-party work, each under its own licence:
 - OpenZeppelin stellar-accounts (MIT): smart account context rules, signers and signature verification.
 - Stellar soroban-sdk and stellar-cli (Apache-2.0).
 - RustCrypto p256 (Apache-2.0 or MIT), used in contract tests.
+- noble cryptography libraries, including @noble/post-quantum (MIT).
 - Preact (MIT).
 - Archivo and Courier Prime fonts, packaged by Fontsource (SIL Open Font License 1.1).

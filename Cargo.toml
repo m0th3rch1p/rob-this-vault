@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["contracts/*"]
+# Built with soroban-sdk 30 in a workspace of its own.
+exclude = ["contracts/hybrid-verifier"]
 
 [workspace.package]
 version = "0.1.0"

@@ -19,10 +19,10 @@ import {
   AUTH_LIFETIME_LEDGERS, DEMO, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
   authPayloadScVal, diagnosticSignatureFailure, fromBase64, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
   encodeInvocation, extendEntry, feeKeyFromSeed, fromHex, hostCreateContract, hostInvoke, hostUploadWasm, memoryStorage,
-  panicKey, p256PublicKey, p256RandomScalar, p256Sign, randomNonce, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
-  softwareSigner, toHex, toNative, tokenCalls, unsignedEnvelope, vaultCalls, waitForTransaction,
+  backupKey, backupSigner, panicSigner, p256PublicKey, p256RandomScalar, p256Sign, randomNonce, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
+  softwareSigner, toHex, toNative, tokenCalls, unsignedEnvelope, utf8, vaultCalls, waitForTransaction,
   type ActionId, type AuthEntry, type ChainPort, type EngineDeps, type FeeKey, type InvokeContract, type Operation,
-  type Outcome, type SignedCall, type Simulation, type VaultKey, type VaultNetwork, type VaultRecord,
+  type Outcome, type SignedCall, type Simulation, type VaultKey, type VaultNetwork, type VaultRecord, type VaultSigner,
 } from "../sdk/src/index";
 
 export interface Step {
@@ -173,7 +173,13 @@ export async function collectScenario(options: StoryOptions, log: ReturnType<typ
     if (!item) throw new Error("the queued transfer is not there");
     await waitForLedger(chain, item.executableAtLedger + 1);
     log.outcome("After the delay the thief collects: this round is lost", await engine.attempt("collect-drain"), "success");
-    const left = engine.getState().vault!.balanceCents;
+    // The public servers can lag a few seconds behind the ledger that paid the thief.
+    let left = engine.getState().vault!.balanceCents;
+    for (let tries = 0; left !== 1_500 && tries < 10; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      await engine.refresh();
+      left = engine.getState().vault!.balanceCents;
+    }
     log.record({ step: "Without the panic code the $85 is gone", ok: left === 1_500, expected: "success", detail: `balance $${(left / 100).toFixed(2)}` });
   };
 }
@@ -190,7 +196,7 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
   const owner = softwareSigner(fromHex(r.ownerScalar!));
   const thief = (await feeKeyFromSeed(fromHex(r.thiefSeed))).address;
   const verifiers = { p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier };
-  const soft = (scalar: string) => softwareSigner(fromHex(scalar));
+  const saved = (seed: string) => backupSigner(fromHex(seed));
   const rule = async (role: string, args?: unknown[]) => {
     const found = (await chain.readRules(vault)).find((x) => x.role === role
       && (!args || args.every((a, i) => String(a instanceof Uint8Array ? toHex(a) : a) === String(x.args[i] instanceof Uint8Array ? toHex(x.args[i] as Uint8Array) : x.args[i]))));
@@ -218,7 +224,7 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
     const before = await presign();
     const control = await simulateCall(deps, spend, before);
     if (control.error) throw new Error(`the pre-signed transfer was not valid to begin with: ${control.error.slice(0, 120)}`);
-    await attempt("Panic freeze with the freeze key", "success", calls.setFrozen(true), [softwareSigner(panicKey(fromHex(r.panicSeed)).scalar)], await rule("Freeze"));
+    await attempt("Panic freeze with the freeze key", "success", calls.setFrozen(true), [panicSigner(fromHex(r.panicSeed))], await rule("Freeze"));
     const during = await presign();
     // The vault's own refusal shows that this signature verifies for now.
     const frozen = await simulateCall(deps, spend, during);
@@ -228,8 +234,19 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
       ...(frozenCode === null ? {} : { code: frozenCode }),
       detail: frozen.error ? `refused #${frozenCode} (in simulation)` : "ACCEPTED",
     });
-    const recovery = p256PublicKey(fromHex(r.recoveryScalar));
-    await attempt("Owner and the recovery key unfreeze", "success", calls.setFrozen(false), [owner, soft(r.recoveryScalar)], await rule("Unfreeze", [recovery]));
+    const recovery = saved(r.recoverySeed);
+    {
+      // The recovery key's own signature with one byte changed, next to a good one from the phone.
+      const forged: VaultSigner = { ...recovery, sign: async (digest) => { const s = await recovery.sign(digest); s[4_000]! ^= 1; return s; } };
+      const call = calls.setFrozen(false);
+      const input = await request(call, [owner, forged], await rule("Unfreeze", [recovery.publicKey]));
+      const sim = await simulateCall(deps, call, await signCall(deps, input, call, randomNonce(random), await chain.latestLedger() + 100));
+      log.record({
+        step: "A damaged post-quantum signature is refused", ok: staleSignature(sim), expected: "refused",
+        detail: sim.error ? "ML-DSA-65 verification failed: Error(Auth, InvalidAction), from Error(Crypto, InvalidInput) in the verifier" : "ACCEPTED",
+      });
+    }
+    await attempt("Owner and the recovery key unfreeze", "success", calls.setFrozen(false), [owner, recovery], await rule("Unfreeze", [recovery.publicKey]));
     for (const [step, entry] of [
       ["A transfer signed before the freeze is refused afterwards", before],
       ["A transfer signed while frozen is refused afterwards", during],
@@ -278,7 +295,7 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
   await attempt("The cancelled transfer cannot run", [138], calls.executeTransfer(first.id), [], 0);
   await attempt("Draining directly after the cancel is refused", [134], token.transfer(vault, thief, DEMO.drain));
 
-  const startRecovery = async (step: string, initiator: Parameters<typeof calls.initiateRecovery>[0], signers: ReturnType<typeof soft>[], ruleId: number) => {
+  const startRecovery = async (step: string, initiator: Parameters<typeof calls.initiateRecovery>[0], signers: VaultSigner[], ruleId: number) => {
     const scalar = p256RandomScalar(random);
     const newOwner: VaultKey = { kind: "p256", publicKey: p256PublicKey(scalar) };
     const proof = p256Sign(recoveryChallenge(vault, newOwner), scalar);
@@ -286,19 +303,18 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
   };
 
   // No panic: the owner may veto alone, but instant spending stops for one transfer delay.
-  await startRecovery("Recovery starts with the recovery key", { type: "RecoveryKey" }, [soft(r.recoveryScalar)], await rule("Recovery"));
+  await startRecovery("Recovery starts with the recovery key", { type: "RecoveryKey" }, [saved(r.recoverySeed)], await rule("Recovery"));
   await attempt("Owner alone vetoes it", "success", calls.vetoRecovery());
   await attempt("Spending right after a solo veto is refused", [134], token.transfer(vault, thief, 1n * STROOPS_PER_CENT));
 
   // Owner plus the third guardian ends a recovery that the other two started.
   await startRecovery("Recovery starts with two guardians", { type: "Guardians", i: 0, j: 1 },
-    [soft(r.guardianScalars[0]), soft(r.guardianScalars[1])], await rule("Guardians", [0, 1]));
-  const third = p256PublicKey(fromHex(r.guardianScalars[2]));
+    [saved(r.guardianSeeds[0]), saved(r.guardianSeeds[1])], await rule("Guardians", [0, 1]));
+  const third = saved(r.guardianSeeds[2]);
   await attempt("Owner and the third guardian veto it together", "success",
-    calls.vetoRecoveryCosigned(third), [owner, soft(r.guardianScalars[2])], await rule("Unfreeze", [third]));
+    calls.vetoRecoveryCosigned(third.publicKey), [owner, third], await rule("Unfreeze", [third.publicKey]));
 
-  const code = panicKey(fromHex(r.panicSeed));
-  await attempt("The panic key cannot move money", [103, 3002, 3016], token.transfer(vault, thief, 1n), [softwareSigner(code.scalar)], await rule("Freeze"));
+  await attempt("The panic key cannot move money", [103, 3002, 3016], token.transfer(vault, thief, 1n), [panicSigner(fromHex(r.panicSeed))], await rule("Freeze"));
 }
 
 // ---- deployment ----------------------------------------------------------------
@@ -347,10 +363,10 @@ export async function deploy(base: VaultNetwork, wasmDir: string, deployer: FeeK
 
   await fund(deployer);
   const contracts = { ...net.contracts };
-  for (const name of ["p256_verifier", "webauthn_verifier", "smart_vault"] as const) {
+  for (const name of ["hybrid_verifier", "webauthn_verifier", "smart_vault"] as const) {
     const wasm = new Uint8Array(readFileSync(join(wasmDir, `${name}.wasm`)));
     const hash = sha256(wasm);
-    const field = name === "p256_verifier" ? "p256Verifier" : name === "webauthn_verifier" ? "webauthnVerifier" : null;
+    const field = name === "hybrid_verifier" ? "p256Verifier" : name === "webauthn_verifier" ? "webauthnVerifier" : null;
     if (field) {
       const published = net.contracts[field];
       if (published && await rpc.contractCode(published) === toHex(hash)) {
@@ -391,8 +407,10 @@ async function productionVault(net: VaultNetwork, log: ReturnType<typeof recorde
   store.set({ feeSeed: toHex(storedSeed("production-payer")), channelsKey: null } as VaultRecord);
   await chain.ensureAccount(payer);
   const key = (name: string): VaultKey => ({ kind: "p256", publicKey: p256PublicKey(storedSeed(name)) });
+  const saved = (name: string): VaultKey => ({ kind: "p256", publicKey: backupKey(storedSeed(name)) });
   const owner = key("production-owner");
-  const salt = sha256(new Uint8Array([...owner.publicKey, ...fromHex(net.contracts.vaultWasmHash)]));
+  // A new vault whenever the code or a verifier changes.
+  const salt = sha256(utf8(JSON.stringify([toHex(owner.publicKey), net.contracts])));
   const vault = contractIdFor(net.passphrase, payer.address, salt);
   let tx: string | undefined;
   if (!await chain.contractExists(vault)) {
@@ -402,9 +420,9 @@ async function productionVault(net: VaultNetwork, log: ReturnType<typeof recorde
       oracle: { oracle: net.oracle.contract, asset: net.oracle.asset, decimals: net.oracle.decimals },
       policy: { token: net.dollar.contract, instantDailyCap: DEMO.instantDailyCap, transferDelayLedgers: 17_280, recoveryDelayLedgers: 34_560 },
       protection: {
-        recoveryKey: key("production-recovery"),
-        guardians: [key("production-guardian-1"), key("production-guardian-2"), key("production-guardian-3")],
-        freezeKeys: [key("production-freeze")],
+        recoveryKey: saved("production-recovery"),
+        guardians: [saved("production-guardian-1"), saved("production-guardian-2"), saved("production-guardian-3")],
+        freezeKeys: [saved("production-freeze")],
       },
     }));
   }
@@ -422,7 +440,7 @@ function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { 
   const contracts = {
     "smart vault code": { wasmHash: net.contracts.vaultWasmHash, ...(deployTx["upload smart_vault"] ? { tx: deployTx["upload smart_vault"] } : {}) },
     "passkey verifier": { id: net.contracts.webauthnVerifier, ...(deployTx["deploy webauthn_verifier"] ? { tx: deployTx["deploy webauthn_verifier"] } : {}) },
-    "P-256 verifier": { id: net.contracts.p256Verifier, ...(deployTx["deploy p256_verifier"] ? { tx: deployTx["deploy p256_verifier"] } : {}) },
+    "software key verifier (P-256 and ML-DSA-65)": { id: net.contracts.p256Verifier, ...(deployTx["deploy hybrid_verifier"] ? { tx: deployTx["deploy hybrid_verifier"] } : {}) },
     "test dollar (USDC)": net.dollar.contract,
   };
   const file = new URL("testnet-deployment.json", root);
