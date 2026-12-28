@@ -13,3 +13,9 @@ regex = '''\bS[A-Z2-7]{55}\b'''
 description = "Stellar public addresses"
 regexTarget = "secret"
 regexes = ['''^[CG][A-Z2-7]{55}$''']
+
+# The public half of the alert service's key. Every browser that opens the page receives it.
+[[allowlists]]
+description = "Web Push public key"
+regexTarget = "secret"
+regexes = ['''^BGiWt4RqH-EXvJZN4cGgQ4X7ah23GKNcoXW2mR2RPTis2tQgIm8Nvhba5Ytu0TOJc9qtiM5fGsp345Bv5o-klus$''']
