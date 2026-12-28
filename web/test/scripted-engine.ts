@@ -4,8 +4,8 @@ import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, S
 export const SENTINEL = "SCRIPTED TEST ENGINE";
 // The shape of a real code: 7 groups of 4, Crockford base32.
 export const PANIC_CODE = "7K3M-Q9TD-X2HV-5NRC-W8PA-4JFY-B6ZE";
-const normal = (code = "") => code.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
-const KEY = "orbit-scripted";
+export const normal = (code = "") => code.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
+export const KEY = "orbit-scripted";
 const STEPS: SetupStep[] = ["make-keys", "fund-fees", "deploy", "verify-config", "add-dollars"];
 
 export interface ScriptOptions {
@@ -17,6 +17,10 @@ export interface ScriptOptions {
   fail?: string;
 }
 
+export const HELPER_CODES = {
+  recovery: "RRRR-1111-1111-1111-1111-1111-1111",
+  guardians: ["G111-1111-1111-1111-1111-1111-1111", "G222-2222-2222-2222-2222-2222-2222", "G333-3333-3333-3333-3333-3333-3333"],
+};
 export interface Scripted extends RobberyEngine {
   advance(ledgers: number): void;
   failNext(reason: Extract<Outcome, { status: "problem" }>["reason"]): void;
@@ -27,7 +31,7 @@ export interface Scripted extends RobberyEngine {
 
 export function createScriptedEngine(storage: Storage, options: ScriptOptions = {}): Scripted {
   const { stepMs = 900, actionMs = 700, ledgerMs = 5000 } = options;
-  const empty = (): EngineState => ({ phase: "empty", setup: [], vault: null, panicCode: null, busy: null, attempts: [], connection: "ok" });
+  const empty = (): EngineState => ({ phase: "empty", setup: [], vault: null, panicCode: null, helperCodes: null, busy: null, attempts: [], connection: "ok" });
   let failOnce = options.fail;
   let problem: Extract<Outcome, { status: "problem" }>["reason"] | null = null;
   let stored: { state: EngineState; offset: number } | null = null;
@@ -165,7 +169,7 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
         balanceCents: 10_000, capCents: 1500, instantRemainingCents: 1500, freeze: "none", queue: [], recovery: null, originalOwnerRevoked: false,
         productionDelays: false, transferDelayLedgers: 120, recoveryDelayLedgers: 12, latestLedger: now(), secondsPerLedger: 5,
       };
-      state = { ...state, phase: "ready", setup: setup(STEPS.length), vault, panicCode: PANIC_CODE };
+      state = { ...state, phase: "ready", setup: setup(STEPS.length), vault, panicCode: PANIC_CODE, helperCodes: HELPER_CODES };
       emit();
       return ok();
     },

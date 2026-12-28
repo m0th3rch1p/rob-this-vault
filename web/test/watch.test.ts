@@ -1,10 +1,11 @@
 // The watch page: what a trusted person sees, in every state, against the scripted vault.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { after, before, test } from "node:test";
+import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
+import { skipped, test } from "./browser";
 import { FAST, ready, start } from "./harness";
 import { PANIC_CODE } from "./scripted-engine";
 
@@ -15,6 +16,7 @@ const errors: string[] = [];
 const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
 
 before(async () => {
+  if (skipped) return;
   app = await start();
   await mkdir(shots, { recursive: true });
 });

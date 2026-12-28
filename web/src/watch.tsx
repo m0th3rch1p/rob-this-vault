@@ -61,26 +61,59 @@ const NOTICE: Record<WatchAlert["kind"], string> = {
 };
 
 /** `push` arrives with the page closed; `page` only while it is open. */
-type Alerts = { is: "off" | "working" | "push" | "blocked" | "unsupported" | "home-screen" } | { is: "page"; why: Shortfall };
+type Alerts = { is: "off" | "working" | "push" | "unanswered" | "blocked" | "unsupported" | "home-screen" } | { is: "page"; why: Shortfall };
 
 const OPEN_ONLY = "Keep this page open. It can only warn you while it is open. It is not a push service.";
 
-function Notifications({ state, pushes, stuck, ask, stop }: { state: Alerts; pushes: boolean; stuck: boolean; ask: () => void; stop: () => void }) {
+/** A phone can block every website at once, whatever was answered here, so say where that switch is. */
+function WhereToAllow() {
+  const android = /Android/.test(navigator.userAgent);
+  return (
+    <p class="small">
+      {android
+        ? "On this phone, open Settings, Apps, then your browser, then Notifications, and turn them on. Then come back here."
+        : "Allow notifications for this site next to the address bar, and for your browser in the computer’s own settings. Then come back here."}
+    </p>
+  );
+}
+
+type Test = "ready" | "sending" | "sent" | "failed";
+
+function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
+  state: Alerts; pushes: boolean; stuck: boolean; test: Test; ask: () => void; stop: () => void; sendTest: () => void;
+}) {
   const stopButton = <button type="button" class="btn quiet" onClick={stop}>Stop alerts</button>;
   return (
     <section class="notify">
-      {(state.is === "off" || state.is === "working") && (
+      {(state.is === "off" || state.is === "working" || state.is === "unanswered") && (
         <>
           <button type="button" class="btn secondary" aria-disabled={state.is === "working" || undefined} onClick={ask}>
             {state.is === "working" ? "Turning alerts on…" : "Notify me when something changes"}
           </button>
           <p class="small">{pushes ? "Alerts can reach you even when this page is closed." : OPEN_ONLY}</p>
+          {state.is === "unanswered" && (
+            <div role="alert">
+              <p><strong>Alerts are still off: the browser did not get permission.</strong></p>
+              <WhereToAllow />
+            </div>
+          )}
         </>
       )}
       {state.is === "push" && (
         <>
           <p><strong>Alerts are on, even when this page is closed.</strong></p>
-          <p class="small">They last 7 days. Opening this page again renews them.</p>
+          <p class="small">A first alert was just sent to this device. They last 7 days. Opening this page again renews them.</p>
+          <button type="button" class="btn secondary" aria-disabled={test === "sending" || undefined} onClick={sendTest}>
+            {test === "sending" ? "Sending…" : "Send a test alert"}
+          </button>
+          <div role="status">
+            {test === "sent" && <p class="small"><strong>Sent.</strong> It should show in a few seconds. Battery saver can delay it.</p>}
+            {test === "failed" && <p class="small"><strong>Not sent.</strong> The alert service did not answer. Try again.</p>}
+          </div>
+          <details>
+            <summary>No alert on your screen?</summary>
+            <WhereToAllow />
+          </details>
           {stopButton}
         </>
       )}
@@ -95,7 +128,12 @@ function Notifications({ state, pushes, stuck, ask, stop }: { state: Alerts; pus
           {stopButton}
         </>
       )}
-      {state.is === "blocked" && <p><strong>Notifications are blocked in this browser.</strong> Look at this page now and then.</p>}
+      {state.is === "blocked" && (
+        <>
+          <p><strong>Notifications are blocked in this browser.</strong> No alert can reach you.</p>
+          <WhereToAllow />
+        </>
+      )}
       {state.is === "unsupported" && <p><strong>This browser cannot send notifications from a web page.</strong> Look at this page now and then.</p>}
       {state.is === "home-screen" && (
         <p><strong>On an iPhone, alerts need this page on your Home Screen.</strong> Tap Share, then Add to Home Screen, and open it from there.</p>
@@ -178,6 +216,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   const [froze, setFroze] = useState(false);
   const [alerts, setAlerts] = useState<Alerts>(() => initialAlerts(!!push));
   const [stuck, setStuck] = useState(false);
+  const [test, setTest] = useState<Test>("ready");
   const worker = useRef<ServiceWorkerRegistration | null>(null);
   /** Set while this page shows notifications itself. With push on, the service worker does, once. */
   const shows = useRef(false);
@@ -248,12 +287,12 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   }, [wanted]);
 
   const ask = async () => {
-    if (alerts.is !== "off") return;
+    if (alerts.is !== "off" && alerts.is !== "unanswered") return;
     setStuck(false);
     try {
       // The first thing after the tap: a browser only asks while it still counts as one.
       const permission = await Notification.requestPermission();
-      if (permission !== "granted") return setAlerts({ is: permission === "denied" ? "blocked" : "off" });
+      if (permission !== "granted") return setAlerts({ is: permission === "denied" ? "blocked" : "unanswered" });
     } catch {
       return setAlerts({ is: "unsupported" });
     }
@@ -261,11 +300,32 @@ export function Watch({ address, port, push = null }: { address: string; port: W
     await turnOn();
   };
 
+  // Back from the phone's settings: the answer may have changed there.
+  useEffect(() => {
+    if (alerts.is !== "blocked") return;
+    const look = () => {
+      if (document.visibilityState === "visible" && Notification.permission !== "denied") setAlerts({ is: "off" });
+    };
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
+  }, [alerts.is]);
+
+  const sendTest = async () => {
+    if (test === "sending" || !push || !worker.current) return;
+    setTest("sending");
+    setTest(await startPush(push, worker.current, address, true) === "on" ? "sent" : "failed");
+  };
+
   const stop = async () => {
     stops.current += 1;
     setStuck(false);
     if (push && worker.current && !await stopPush(push, worker.current, address)) return setStuck(true);
     shows.current = false;
+    setTest("ready");
     setAlerts({ is: "off" });
   };
 
@@ -335,7 +395,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
               <div><dt>In the vault</dt><dd>{money(view.balanceCents)}</dd></div>
               <div><dt>Can leave without waiting</dt><dd>{frozenNow ? "Nothing" : `Up to ${money(view.capCents)} a day`}</dd></div>
             </dl>
-            <Notifications state={alerts} pushes={!!push && canPush()} stuck={stuck} ask={() => void ask()} stop={() => void stop()} />
+            <Notifications state={alerts} test={test} sendTest={() => void sendTest()} pushes={!!push && canPush()} stuck={stuck} ask={() => void ask()} stop={() => void stop()} />
             <p class="small">
               Checked at {new Date(view.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.{" "}
               <a href={view.explorerUrl} target="_blank" rel="noreferrer">This vault on the network explorer</a>

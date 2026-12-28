@@ -312,9 +312,41 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-block: 2px solid var(--line); padding-block: .75rem; }
 .facts dt { font-size: .875rem; color: var(--quiet); }
 .facts dd { margin: 0; font-size: 1.25rem; font-weight: 800; }
-.anyway summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; }
+.anyway summary, .notify summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; }
 .anyway form { margin-top: .5rem; }
 .notify { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; }
 /* Rule changes are one line each, so the freeze button stays near the top. */
 .leaving li.change { border-bottom: 1px solid var(--line); padding-block: .3rem; font-size: 1rem; line-height: 1.35; }
 .leaving li.change .when { font-size: 1rem; }
+/* Recovery on other phones */
+.rescue .btn.primary, .rescue .slip .btn { width: 100%; }
+.rescue details > summary, .helpers > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.rescue details form { margin-top: .5rem; display: flex; flex-direction: column; gap: .6rem; }
+.checknumber { font-weight: 900; font-stretch: 62%; font-size: clamp(2.5rem, 13vw, 4rem); line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.pick { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
+.pick label, .tick-line { display: flex; align-items: center; gap: .75rem; min-height: 3rem; font-weight: 700; cursor: pointer; }
+.pick label { border: 2px solid var(--fg); border-radius: .25rem; padding: .5rem .9rem; font-size: 1.125rem; }
+.pick label:has(:checked) { background: var(--btn-bg); color: var(--btn-fg); }
+.pick input, .tick-line input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--frost); }
+.steps { margin: 0; padding-left: 1.4rem; list-style: decimal; display: flex; flex-direction: column; gap: 1.1rem; font-size: 1.0625rem; }
+.steps li::marker { font-weight: 900; }
+.steps .btn { margin-top: .5rem; }
+.answers { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--fg); }
+.answers li { display: flex; justify-content: space-between; align-items: center; min-height: 3rem; border-bottom: 1px solid var(--line); font-weight: 700; }
+.helpers { width: min(100%, 34rem); text-align: left; }
+.helpers ol { list-style: none; margin: .5rem 0; padding: 0; border-top: 2px solid var(--fg); }
+.helpers li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); padding-block: .4rem; }
+.helper-code { display: block; font: 700 .9375rem/1.4 "Courier Prime", ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+/* The wallet check */
+.check h1 { font-size: clamp(2.25rem, 9vw, 3.75rem); }
+.check form { display: flex; flex-direction: column; gap: .5rem; }
+.check form label { font-weight: 700; }
+.check textarea { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.answer { border: 3px solid var(--frost); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }
+.answer.is-bad { border-color: var(--red); }
+.answer h2 { font-weight: 900; font-stretch: 62%; font-size: clamp(2rem, 9vw, 3rem); line-height: 1; color: var(--frost); }
+.answer.is-bad h2 { color: var(--red); }
+.answer h3 { font-size: .9375rem; margin-top: .4rem; }
+.answer ul { list-style: none; margin: 0; padding: 0; font-weight: 700; font-size: 1.125rem; }
+.answer li { overflow-wrap: anywhere; }
+.three { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }

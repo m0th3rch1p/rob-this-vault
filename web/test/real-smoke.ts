@@ -1,5 +1,6 @@
 // Loads the production build (real engine) and reports errors and requests: node --import tsx test/real-smoke.ts [--create | --watch C...]
 import { chromium } from "playwright-core";
+import { launchOptions } from "./browser";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 // @ts-expect-error plain JS modules
@@ -10,7 +11,7 @@ import { serve } from "../serve.mjs";
 const out = fileURLToPath(new URL("../.shots/", import.meta.url));
 const { outdir } = await buildWeb();
 const server = await serve({ dir: outdir, port: 0 });
-const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome" }).catch((error) => {
+const browser = await chromium.launch(launchOptions()).catch((error) => {
   server.close();
   throw error;
 });

@@ -2,10 +2,11 @@
 // The browser's push service and ours are stand-ins; the page, its policy and sw.js are real.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
-import { after, before, test } from "node:test";
+import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
+import { skipped, test } from "./browser";
 import { FAST, ready, start } from "./harness";
 
 const SERVICE = "https://rob-this-vault-push.binasta.workers.dev";
@@ -23,6 +24,7 @@ const errors: string[] = [];
 const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
 
 before(async () => {
+  if (skipped) return;
   app = await start({ push: { url: SERVICE, key: KEY } });
   await mkdir(shots, { recursive: true });
 });
@@ -167,6 +169,41 @@ test("a refused permission is said plainly and nothing is sent", async () => {
   assert.deepEqual(paths(), []);
 });
 
+test("a question left unanswered is explained, and a phone that blocks everything gets the way out", async () => {
+  const userAgent = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36";
+  const { sister } = await watching({ userAgent, script: `
+    window.answer = "default";
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => window.answer });
+  ` });
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("Alerts are still off: the browser did not get permission.").waitFor();
+  await sister.getByText("On this phone, open Settings, Apps, then your browser, then Notifications").waitFor();
+  await clean(sister, "permission not given");
+  await sister.evaluate(`window.answer = "denied"`);
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("Notifications are blocked in this browser.").waitFor();
+  await clean(sister, "blocked");
+  await snap(sister, "blocked");
+  assert.deepEqual(paths(), []);
+  // Allowed in the settings, then back to the page.
+  await sister.evaluate(`window.answer = "granted"; window.dispatchEvent(new Event("focus"))`);
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("Alerts are on, even when this page is closed.").waitFor();
+});
+
+test("a test alert can be asked for, and is not called sent when it was not", async () => {
+  const { sister } = await watching();
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByRole("button", { name: "Send a test alert" }).click();
+  await sister.getByText("Sent.", { exact: true }).waitFor();
+  assert.deepEqual(sent.map((s) => s.body.hello), [undefined, true]);
+  await clean(sister, "test alert");
+  await snap(sister, "test-alert");
+  service = 502;
+  await sister.getByRole("button", { name: "Send a test alert" }).click();
+  await sister.getByText("Not sent.", { exact: true }).waitFor();
+});
+
 test("the Home Screen is mentioned on an iPhone that needs it, and nowhere else", async () => {
   const userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
   const inSafari = await watching({ userAgent, script: "delete window.PushManager;" });
@@ -190,10 +227,13 @@ test("the real service worker shows a push with no page involved", async () => {
   await sister.getByRole("button", { name: BUTTON }).click();
   await sister.getByText(CLOSED).waitFor();
   const devtools = await context.newCDPSession(sister);
-  const registration = new Promise<string>((found) => devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations[0] && found(e.registrations[0].registrationId)));
+  // The browser also names what earlier tests registered for this address. Theirs are gone or older, and ids only grow.
+  let newest = 0;
+  devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations.forEach((r) => { if (!r.isDeleted) newest = Math.max(newest, Number(r.registrationId)); }));
   await devtools.send("ServiceWorker.enable");
+  await sister.waitForTimeout(300);
   await devtools.send("ServiceWorker.deliverPushMessage", {
-    origin: app.url, registrationId: await registration, data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }),
+    origin: app.url, registrationId: String(newest), data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }),
   });
   const shown = `navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((all) => all.map((n) => n.title + " | " + n.body))`;
   // Polled from here: an in-page predicate that returns a promise would count as true before it settles.

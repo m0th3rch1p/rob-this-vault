@@ -1,5 +1,6 @@
 // Stands in for src/engine.ts in the `--scripted` build only.
 import { createScriptedEngine, createScriptedWatch, SENTINEL, type Scripted } from "./scripted-engine";
+import { createScriptedRescue } from "./scripted-rescue";
 
 const query = new URLSearchParams(location.search);
 const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
@@ -21,3 +22,10 @@ export function createEngine() {
 const watch = createScriptedWatch(localStorage, { ledgerMs: number("ledgerMs") });
 (window as unknown as { scriptedWatch: typeof watch.control }).scriptedWatch = watch.control;
 export const { watchVault, freezeWithCode } = watch;
+
+const rescue = createScriptedRescue(localStorage, { ledgerMs: number("ledgerMs") });
+rescue.control.noPasskeys = query.has("nopasskey");
+(window as unknown as { scriptedRescue: typeof rescue.control }).scriptedRescue = rescue.control;
+export const { openRescue, openGuardian } = rescue;
+// The wallet check is the real one: its test answers for the public servers.
+export { checkWallet, looksSecret } from "@maweng/orbit-sdk";

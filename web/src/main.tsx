@@ -1,21 +1,36 @@
 import { render } from "preact";
 import { App } from "./app";
-import { banner, createEngine, freezeWithCode, watchVault } from "./engine";
+import { CheckPage } from "./check";
+import { banner, checkWallet, createEngine, freezeWithCode, looksSecret, openGuardian, openRescue, watchVault } from "./engine";
+import { GuardianPage } from "./guardian";
+import { RescuePage } from "./rescue";
 import { Watch } from "./watch";
-import { WATCH } from "./watch-link";
+import { CHECK, GUARDIAN, RESCUE, WATCH } from "./watch-link";
 import "./styles.css";
 
 const root = document.getElementById("app")!;
-const watched = location.hash.startsWith(WATCH) ? location.hash.slice(WATCH.length) : null;
+const after = (kind: string) => (location.hash.startsWith(kind) ? location.hash.slice(kind.length) : null);
+const watched = after(WATCH);
+const rescued = after(RESCUE);
+const asked = after(GUARDIAN);
+const checked = location.hash === "#check" ? "" : after(CHECK);
+const mailbox = __PUSH__?.url ?? null;
+const strip = banner && <p class="devbanner">{banner}</p>;
 
-if (watched === null) {
+if (checked !== null) {
+  render(<>{strip}<CheckPage first={checked} port={{ checkWallet, looksSecret }} /></>, root);
+} else if (asked !== null) {
+  render(<>{strip}<GuardianPage guardian={openGuardian(asked, { mailbox })} /></>, root);
+} else if (rescued !== null) {
+  render(<>{strip}<RescuePage address={rescued} rescue={openRescue(rescued, { mailbox })} /></>, root);
+} else if (watched === null) {
   render(<App engine={createEngine()} banner={banner} />, root);
 } else {
   // A watcher holds no key, so no engine and no stored vault are touched.
   const port = { watchVault, freezeWithCode };
-  render(<>{banner && <p class="devbanner">{banner}</p>}<Watch address={watched} port={port} push={__PUSH__} /></>, root);
+  render(<>{strip}<Watch address={watched} port={port} push={__PUSH__} /></>, root);
 }
-// A watch link pasted into an open tab only changes the fragment.
+// A link pasted into an open tab only changes the fragment.
 addEventListener("hashchange", () => {
-  if (location.hash.startsWith(WATCH)) location.reload();
+  if (["#check", WATCH, RESCUE, GUARDIAN].some((kind) => location.hash.startsWith(kind))) location.reload();
 });

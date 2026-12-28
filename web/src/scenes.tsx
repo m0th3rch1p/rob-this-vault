@@ -1,7 +1,8 @@
 import { useState } from "preact/hooks";
 import type { ActionId, SetupStep } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
-import { watchLink } from "./watch-link";
+import { CopyButton } from "./copy-link";
+import { rescueLink, watchLink } from "./watch-link";
 import { CHOICES, RULES, SETUP, about, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
 import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, Asking, latest, type Ctx } from "./parts";
@@ -29,6 +30,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
             <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
           )}
           <p class="small">About five minutes. Test money only.</p>
+          <p class="small"><a href="#check">Or check how much a thief could take from your own wallet</a></p>
         </div>
         <NoticeBox ctx={ctx}>
           <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
@@ -131,6 +133,34 @@ function PaperCard({ ctx }: { ctx: Ctx }) {
   );
 }
 
+/** In real life these cards are in five different places. The demo keeps them together, so it says so. */
+function Helpers({ ctx }: { ctx: Ctx }) {
+  const codes = ctx.state.helperCodes;
+  const address = ctx.state.vault?.address;
+  if (!codes || !address) return null;
+  return (
+    <details class="helpers">
+      <summary>Do it with real people and a second phone</summary>
+      <p class="small">The recovery works from a phone that has never seen this vault. Give each friend one guardian code. In real life these codes would never be on your phone.</p>
+      <ol>
+        {codes.guardians.map((code, i) => (
+          <li key={code}>
+            <span><strong>Guardian {i + 1}</strong> <span class="helper-code">{code}</span></span>
+            <CopyButton text={code} label="Copy" done="Copied" kind="quiet" />
+          </li>
+        ))}
+        <li>
+          <span><strong>Recovery code</strong>, works alone <span class="helper-code">{codes.recovery}</span></span>
+          <CopyButton text={codes.recovery} label="Copy" done="Copied" kind="quiet" />
+        </li>
+      </ol>
+      <p class="small">Then open this link on the new phone:</p>
+      <CopyButton text={rescueLink(address)} label="Copy the new-phone link" done="New-phone link copied" />
+      <p class="small"><a href={rescueLink(address)} target="_blank" rel="noreferrer">Or open it here, in a new tab</a></p>
+    </details>
+  );
+}
+
 export function Card({ ctx }: { ctx: Ctx }) {
   return (
     <div class="handover">
@@ -138,6 +168,7 @@ export function Card({ ctx }: { ctx: Ctx }) {
       <p class="lede">You are still the victim. Keep this card: you will need it.</p>
       <PaperCard ctx={ctx} />
       <Button onClick={() => ctx.remember({ cardTaken: true, role: "thief" })}>Hand the phone to the thief</Button>
+      <Helpers ctx={ctx} />
     </div>
   );
 }
@@ -300,6 +331,7 @@ export function Frozen({ ctx }: { ctx: Ctx }) {
           {starting ? "Starting recovery…" : "Start recovery"}
         </Button>
         <NoticeBox ctx={ctx} />
+        <Helpers ctx={ctx} />
       </section>
       <div class="desk">
         <Record ctx={ctx} />
@@ -410,6 +442,8 @@ export function Ending({ ctx }: { ctx: Ctx }) {
   const vault = ctx.state.vault!;
   const stolen = stolenCents(ctx.state);
   const proved = accepted(ctx.state.attempts, "new-owner-spend");
+  // Moved by another phone: the new key is there, not here.
+  const elsewhere = !accepted(ctx.state.attempts, "start-recovery");
   const spentByOwner = START_CENTS - stolen - vault.balanceCents;
   return (
     <div class="ending">
@@ -427,7 +461,7 @@ export function Ending({ ctx }: { ctx: Ctx }) {
       {spentByOwner > 0 && <p class="small">Since then your new phone spent {money(spentByOwner)}; {money(vault.balanceCents)} is in the vault.</p>}
       <div class="actions">
         <Button disabled={!!ctx.busy} onClick={() => void ctx.reset()}>Rob it again</Button>
-        {!proved && (
+        {!proved && !elsewhere && (
           <Button kind="secondary" disabled={!!ctx.busy} onClick={() => void ctx.act("new-owner-spend")}>
             {ctx.busy === "new-owner-spend" ? "Asking the network…" : "Prove the new key works"}
           </Button>
@@ -436,6 +470,8 @@ export function Ending({ ctx }: { ctx: Ctx }) {
       <NoticeBox ctx={ctx} />
       {latest(ctx.state)?.action === "new-owner-spend" && <Slip ctx={ctx} attempt={latest(ctx.state)!} />}
       <section class="how">
+        <h2>And your own wallet?</h2>
+        <p><a href="#check" target="_blank" rel="noreferrer">See how much a thief could take from it.</a> It needs only the public address.</p>
         <h2>How it works</h2>
         <p>Small amounts leave at once; big ones wait. A panic code freezes the vault and wipes the queue. After a panic, the thief’s key cannot block your recovery.</p>
         <p>The panic code and the recovery keys are post-quantum. A quantum computer that could forge the phone’s key would be one more thief: small amounts at once, the rest waits, and your panic code still stops it.</p>

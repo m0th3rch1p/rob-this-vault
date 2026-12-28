@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext } from "playwright-core";
 import { createRobberyEngine, memoryStorage } from "../../sdk/src/index";
+import { launchOptions } from "./browser";
 // @ts-expect-error plain JS modules
 import { serve } from "../serve.mjs";
 
@@ -48,7 +49,7 @@ say(`vault ${vault}`);
 const server = process.env.PUSH_PAGE ? null : await serve({ port }) as import("node:http").Server;
 const profile = mkdtempSync(join(tmpdir(), "orbit-push-"));
 const context = await chromium.launchPersistentContext(profile, {
-  channel: "chrome", headless: process.env.HEADED !== "1",
+  ...launchOptions(), headless: process.env.HEADED !== "1",
   // Playwright turns off the connection that push messages arrive on.
   ignoreDefaultArgs: ["--disable-background-networking"],
 });
@@ -62,6 +63,8 @@ try {
   say("first message arrived");
   await watch.close();
   say("watch page closed");
+  // IDLE=120: the thief comes later, when both the browser and the service have gone quiet.
+  await new Promise((r) => setTimeout(r, Number(process.env.IDLE ?? 0) * 1000));
 
   const theft = await engine.attempt("queue-drain");
   assert.equal(theft.status, "accepted", JSON.stringify(theft));

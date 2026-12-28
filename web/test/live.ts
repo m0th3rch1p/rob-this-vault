@@ -4,6 +4,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { launchOptions } from "./browser";
 // @ts-expect-error plain JS modules
 import { buildWeb } from "../build.mjs";
 // @ts-expect-error plain JS modules
@@ -15,7 +16,7 @@ await mkdir(out, { recursive: true });
 const { outdir } = await buildWeb();
 const server = await serve({ dir: outdir, port: 0 });
 const url = `http://localhost:${(server.address() as AddressInfo).port}`;
-const browser: Browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" }).catch((error) => {
+const browser: Browser = await chromium.launch(launchOptions()).catch((error) => {
   server.close();
   throw error;
 });

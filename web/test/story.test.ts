@@ -1,9 +1,10 @@
 // The whole story and its failure states, in a real browser, against the scripted engine.
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { rm } from "node:fs/promises";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
+import { skipped, test } from "./browser";
 import { evidenceFixture } from "./fixture";
 import { FAST, ready, start } from "./harness";
 
@@ -13,6 +14,7 @@ let page: Page;
 const errors: string[] = [];
 
 before(async () => {
+  if (skipped) return;
   app = await start();
 });
 after(() => app?.stop());

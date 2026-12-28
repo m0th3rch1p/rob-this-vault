@@ -1,8 +1,8 @@
 // Shared by the browser tests and the screenshot script. Every browser started here must be closed by its caller.
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import type { AddressInfo } from "node:net";
+import { launchOptions } from "./browser";
 // @ts-expect-error plain JS modules
 import { buildWeb } from "../build.mjs";
 // @ts-expect-error plain JS modules
@@ -13,10 +13,9 @@ export async function start(options: { evidenceRoot?: string; push?: { url: stri
   const { outdir } = await buildWeb({ scripted: true, outdir: custom, evidenceRoot: options.evidenceRoot, push: options.push });
   const server = await serve({ dir: outdir, port: 0 });
   const url = `http://localhost:${(server.address() as AddressInfo).port}`;
-  const system = process.env.CHROME ?? "/usr/bin/google-chrome";
   let browser: Browser;
   try {
-    browser = await chromium.launch(process.env.CHROME || existsSync(system) ? { executablePath: system } : {});
+    browser = await chromium.launch(launchOptions());
   } catch (error) {
     // Without this the listening server keeps the test run alive for ever.
     server.close();

@@ -1,2 +1,9 @@
+/** The pages other people open, each from a link. None of them holds a key of the owner. */
 export const WATCH = "#watch/";
-export const watchLink = (address: string) => `${location.origin}${location.pathname}${WATCH}${address}`;
+export const RESCUE = "#recover/";
+export const GUARDIAN = "#guardian/";
+export const CHECK = "#check/";
+const link = (kind: string, rest: string) => `${location.origin}${location.pathname}${kind}${rest}`;
+export const watchLink = (address: string) => link(WATCH, address);
+export const rescueLink = (address: string) => link(RESCUE, address);
+export const guardianLink = (request: string) => link(GUARDIAN, request);

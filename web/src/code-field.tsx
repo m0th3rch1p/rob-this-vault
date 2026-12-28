@@ -1,7 +1,7 @@
-// The panic code, typed or pasted. Used on the borrowed laptop and on the watch page.
+// A code from a card, typed or pasted. All cards are written the same way.
 export const grouped = (text: string) => text.toUpperCase().replace(/[^0-9A-Z]/g, "").match(/.{1,4}/g)?.join("-") ?? "";
 
-export function CodeField({ value, onChange, missing, onEnter }: { value: string; onChange: (value: string) => void; missing: boolean; onEnter: (event: Event) => void }) {
+export function CodeField({ value, onChange, missing, onEnter, label = "Panic code" }: { label?: string; value: string; onChange: (value: string) => void; missing: boolean; onEnter: (event: Event) => void }) {
   const typed = value.replace(/[^0-9a-z]/gi, "").length;
   const onType = (field: HTMLTextAreaElement) => {
     // Group while typing at the end; leave edits in the middle alone so the cursor stays put.
@@ -12,7 +12,7 @@ export function CodeField({ value, onChange, missing, onEnter }: { value: string
   };
   return (
     <>
-      <label for="panic">Panic code</label>
+      <label for="panic">{label}</label>
       <textarea
         id="panic"
         rows={2}
