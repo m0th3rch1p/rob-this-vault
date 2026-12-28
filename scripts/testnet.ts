@@ -80,7 +80,7 @@ export interface StoryOptions {
   chain?(store: RecordStore): ChainPort & TestnetChain;
 }
 
-function engineFor(options: StoryOptions) {
+export function engineFor(options: StoryOptions) {
   const store = new RecordStore(memoryStorage());
   const chain = options.chain?.(store) ?? new TestnetChain({
     net: options.net,
@@ -444,9 +444,10 @@ function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { 
     "test dollar (USDC)": net.dollar.contract,
   };
   const file = new URL("testnet-deployment.json", root);
-  const phone = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { phone?: unknown }).phone : undefined;
+  // The other recorded runs (phone, separate people, allowance, history) are kept.
+  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as object) : {};
   writeFileSync(file,
-    `${JSON.stringify({ network: "testnet", date: new Date().toISOString().slice(0, 10), contracts, vaults, steps, phone }, null, 2)}\n`);
+    `${JSON.stringify({ ...before, network: "testnet", date: new Date().toISOString().slice(0, 10), contracts, vaults, steps }, null, 2)}\n`);
   writeFileSync(new URL("sdk/src/deployment.ts", root), `/** Contracts on testnet. Rewritten by \`scripts/testnet.ts --publish\`. */
 export const DEPLOYMENT = {
   p256Verifier: "${net.contracts.p256Verifier}",

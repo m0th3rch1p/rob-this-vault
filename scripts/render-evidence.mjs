@@ -9,7 +9,7 @@
  * A single link inside a sentence or table cell is written as
  * `<!-- TX:step name -->...<!-- /TX -->`; the step must be in the recorded run and have a transaction.
  *
- * testnet-deployment.json is written by scripts/testnet.ts --publish, except "phone": the run on a physical
+ * testnet-deployment.json is written by scripts/testnet.ts, rescue.ts and allowance.ts with --publish, except "phone": the run on a physical
  * phone, copied from the network's event log for its vault. Publishing keeps it.
  *
  *   {
@@ -27,7 +27,9 @@
  *       "detail": "plain words",
  *       "tx": "64-hex"                            // absent when refused in simulation
  *     }],
- *     "phone": { "date", "vault", "steps": [{ "step", "time", "tx" }] }
+ *     "phone": { "date", "vault", "steps": [{ "step", "time", "tx" }] },
+ *     "separate": { "vault", "steps": [{ "step", "expected", "tx" }] }   // scripts/rescue.ts --publish
+ *     "allowance": { "vault", "steps": [{ "step", "expected", "code"?, "tx"? }] }   // scripts/allowance.ts --publish
  *   }
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,7 +38,7 @@ import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps", "phone"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -71,7 +73,13 @@ const renderers = {
   phone: ({ phone }) => (phone ? [`Vault: ${link(phone.vault)}, ${cell(phone.date)}.`, "",
     "| Step | Time (UTC) | Transaction |", "|---|---|---|",
     ...phone.steps.map((s) => `| ${cell(s.step)} | ${cell(s.time)} | ${txLink(s.tx)} |`)].join("\n") : missing("phone")),
+  separate: ({ separate }) => scenario("separate", separate),
+  allowance: ({ allowance }) => scenario("allowance", allowance),
 };
+
+const scenario = (name, run) => (run ? [`Vault: ${link(run.vault)}.`, "",
+  "| Step | Should | Transaction |", "|---|---|---|",
+  ...run.steps.map((s) => `| ${cell(s.step)} | ${s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed"} | ${s.tx ? txLink(s.tx) : "simulation, no ledger entry"} |`)].join("\n") : missing(name));
 
 const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run is recorded in this copy yet.`;
 
