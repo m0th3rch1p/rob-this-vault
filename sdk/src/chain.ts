@@ -11,6 +11,7 @@ import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
 import { problem, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
 import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation } from "./tx";
+import { frozenBy } from "./who-froze";
 import { decodeScVal, sc, toNative, type ScVal } from "./xdr";
 
 /** A step that could not be done, already worded for the person. */
@@ -37,6 +38,8 @@ export interface ChainPort {
   readEpoch(vault: string): Promise<Uint8Array>;
   readRevoked(vault: string, publicKey: Uint8Array): Promise<boolean>;
   readInstantRemaining(vault: string): Promise<bigint>;
+  /** Whether this key made the freeze the vault is in. null: the network no longer says. */
+  frozenBy(vault: string, publicKey: Uint8Array): Promise<boolean | null>;
   /** Dollars held, in stroops. 0 where there is no line yet. */
   dollars(address: string): Promise<bigint>;
   /** Buys test dollars with friendbot XLM until `key` holds `amount`. */
@@ -170,6 +173,10 @@ export class TestnetChain implements ChainPort {
   }
   async readInstantRemaining(vault: string): Promise<bigint> {
     return decodeAmount(await this.view(vault, "instant_remaining"));
+  }
+
+  frozenBy(vault: string, publicKey: Uint8Array): Promise<boolean | null> {
+    return frozenBy(this.rpc, vault, publicKey);
   }
 
   async dollars(address: string): Promise<bigint> {

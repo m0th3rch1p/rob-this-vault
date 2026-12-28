@@ -2,17 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Rpc, RpcFault, TimedOut, Unreachable, fetchJson, getJson } from "../src/rpc";
 
-function busyThenOk(times: number) {
+function busyThenOk(times: number, says = "[-32001] request exceeded processing limit threshold") {
   let calls = 0;
   const rpc = new Rpc("http://rpc.invalid", async () => {
     const busy = calls++ < times;
-    return { ok: true, status: 200, json: async () => (busy ? { error: { message: "[-32001] request exceeded processing limit threshold" } } : { result: { sequence: 7 } }) };
+    return { ok: true, status: 200, json: async () => (busy ? { error: { message: says } } : { result: { sequence: 7 } }) };
   });
   return { rpc, calls: () => calls };
 }
 
 test("a busy server is asked again for a read", async () => {
   const { rpc, calls } = busyThenOk(1);
+  assert.equal(await rpc.latestLedger(), 7);
+  assert.equal(calls(), 2);
+});
+
+test("a full queue is a busy server too", async () => {
+  const { rpc, calls } = busyThenOk(1, "preflight queue full; retry later");
   assert.equal(await rpc.latestLedger(), 7);
   assert.equal(calls(), 2);
 });

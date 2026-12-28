@@ -19,6 +19,7 @@ interface Recorded {
   phone?: { vault: string; steps: Step[] };
   separate?: { vault: string; steps: Step[] };
   allowance?: { vault: string; steps: Step[] };
+  forced?: { vaults: Record<"pin" | "alarm", string>; steps: Step[] };
   history?: Step[];
 }
 
@@ -82,7 +83,7 @@ async function vault(name: string, address: string, more: (config: VaultConfig) 
 
 const postQuantum = (config: VaultConfig): boolean => {
   const backups = [config.recoveryKey, ...config.guardians, ...config.freezeKeys].flatMap((k) => (k ? [k.publicKey] : []));
-  return backups.length === 5 && backups.every(isBackupKey);
+  return backups.length >= 5 && backups.every(isBackupKey);
 };
 
 /** Every robbed vault is read from the ledger; the transactions of a few, picked at random each time, are looked up too. */
@@ -123,6 +124,7 @@ async function main(): Promise<void> {
   if (recorded.phone) await transactions("The story on a physical phone", withTx(recorded.phone.steps));
   if (recorded.separate) await transactions("The recovery between separate people", withTx(recorded.separate.steps));
   if (recorded.allowance) await transactions("The allowance key and the freeze from the phone alone", withTx(recorded.allowance.steps));
+  if (recorded.forced) await transactions("The payment under threat, with and without the alarm PIN", withTx(recorded.forced.steps));
   if (recorded.history) await transactions("The dated early uploads", withTx(recorded.history));
 
   await vault("Demo vault", recorded.vaults.demo, (config) => [
@@ -145,6 +147,14 @@ async function main(): Promise<void> {
 
   if (recorded.allowance) {
     await vault("Vault with the allowance key", recorded.allowance.vault, (config) => [["is still frozen by its own phone", config.freezeKind === "panic"]]);
+  }
+
+  if (recorded.forced) {
+    for (const [who, address] of Object.entries(recorded.forced.vaults)) {
+      await vault(who === "alarm" ? "Vault of the forced owner" : "Vault of the owner with the PIN", address, (config) => [
+        ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
+      ]);
+    }
   }
 
   await robberies();

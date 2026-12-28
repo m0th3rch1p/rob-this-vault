@@ -72,6 +72,48 @@ test("a theft from queue to collection, then a freeze and a recovery", async () 
   assert.deepEqual(await w.kinds(), ["frozen"], "a new freeze is new news");
 });
 
+test("the alarm PIN's freeze is told apart from the card's, from public records alone", async () => {
+  const w = await watched({ alarmPin: true });
+  Object.assign(w.vault, { freeze: 2, frozenBy: ["alarm"] });
+  assert.deepEqual(await w.kinds(), ["forced"], "one message, not two");
+  const { looks } = w.rpc;
+  assert.deepEqual(await w.kinds(), []);
+  assert.equal(w.rpc.looks, looks, "nobody asks again once it is known");
+  Object.assign(w.vault, { freeze: 0, frozenBy: ["alarm", "opened"] });
+  assert.deepEqual(await w.kinds(), ["unfrozen"]);
+  Object.assign(w.vault, { freeze: 2, frozenBy: ["alarm", "opened", "card"] });
+  assert.deepEqual(await w.kinds(), ["frozen"], "an older alarm says nothing about this freeze");
+  w.vault.frozenBy = ["alarm", "opened", "card", "alarm"];
+  assert.deepEqual(await w.kinds(), ["forced"], "the alarm PIN on a vault the card has already frozen still calls for help");
+  await w.subscribe(VAULT);
+  assert.deepEqual(await w.kinds(), [], "someone renewing does not repeat it");
+
+  const slow = await watched({ alarmPin: true });
+  Object.assign(slow.vault, { freeze: 2, frozenBy: "unknown" });
+  assert.deepEqual(await slow.kinds(), ["frozen"], "the plain news does not wait");
+  slow.vault.frozenBy = ["alarm"];
+  assert.deepEqual(await slow.kinds(), ["forced"]);
+
+  const card = await watched();
+  card.vault.freeze = 2;
+  assert.deepEqual(await card.kinds(), ["frozen"]);
+  assert.equal(card.rpc.looks, 0, "a vault without an alarm PIN costs nothing");
+});
+
+test("looking for alarms takes turns and leaves room for the messages", async () => {
+  const w = await world();
+  const vaults = Array.from({ length: 7 }, (_, i) => vaultAddress(i));
+  for (const [i, vault] of vaults.entries()) {
+    w.rpc.vaults.set(vault, calm({ alarmPin: true }));
+    assert.equal((await w.subscribe(vault, i + 1)).status, 200);
+  }
+  for (const vault of vaults) Object.assign(w.rpc.vaults.get(vault)!, { freeze: 2, frozenBy: ["alarm"] });
+  const heard: string[] = [];
+  for (let i = 0; i < 3; i++) heard.push(...(await w.tick()).filter((m) => m.kind === "forced").map((m) => m.vault));
+  assert.deepEqual([...heard].sort(), [...vaults].sort());
+  assert.ok(LIMITS.looksPerAlarm * 6 < LIMITS.sendsPerAlarm);
+});
+
 test("failed, malformed, missing, archived and older answers neither lose nor repeat an alert", async () => {
   const w = await watched();
   w.vault.transfers = [theft];

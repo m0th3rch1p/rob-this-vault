@@ -1,7 +1,6 @@
 /** The robbery story: one vault, its owner, a thief with the owner's key, and the victim. */
 import { sha256 } from "@noble/hashes/sha2.js";
-import { softwareSigner, type VaultSigner } from "./auth";
-import { backupKey, backupSigner } from "./backup";
+import type { VaultSigner } from "./auth";
 import { concat, fromHex, toHex, utf8 } from "./bytes";
 import { ChainProblem, type ChainPort } from "./chain";
 import {
@@ -11,14 +10,15 @@ import {
 import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView } from "./engine-types";
 import { panicFreeze } from "./freeze";
 import { STROOPS_PER_CENT, type VaultNetwork } from "./network";
-import { p256PublicKey, p256RandomScalar, p256Sign } from "./p256";
+import { p256RandomScalar, p256Sign } from "./p256";
 import { PANIC_SEED_BYTES, cardKeySeed, encodePanicCode, panicSigner } from "./panic";
 import { centsOf as cents, queueItems } from "./queue-items";
+import { recordKeys } from "./record-keys";
 import { callWithRule, ruleOf } from "./rules";
 import type { RecordStore, VaultRecord } from "./store";
 import { explorerTx, problem, problemFrom } from "./submit";
 import { contractIdFor, feeKeyFromSeed, type FeeKey } from "./tx";
-import { fromBase64Url, toBase64Url, type PasskeyProvider } from "./webauthn";
+import { toBase64Url, type PasskeyProvider } from "./webauthn";
 import type { InvokeContract } from "./xdr";
 
 const usd = (dollars: number): bigint => BigInt(Math.round(dollars * 100)) * STROOPS_PER_CENT;
@@ -115,20 +115,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
   const hex = (n: number) => toHex(deps.random(n));
   const scalarHex = () => toHex(p256RandomScalar(deps.random));
   const feeKey = (seed: string): Promise<FeeKey> => feeKeyFromSeed(fromHex(seed));
-  const softKey = (scalar: string): VaultKey => ({ kind: "p256", publicKey: p256PublicKey(fromHex(scalar)) });
-  const soft = (scalar: string): VaultSigner => softwareSigner(fromHex(scalar));
-  // Kept away from the phone, so they need not be P-256: see backup.ts.
-  const savedKey = (seed: string): VaultKey => ({ kind: "p256", publicKey: backupKey(fromHex(seed)) });
-  const saved = (seed: string): VaultSigner => backupSigner(fromHex(seed));
-
-  function ownerKey(r: VaultRecord): VaultKey {
-    return r.passkey ? { kind: "webauthn", publicKey: fromHex(r.passkey.publicKey) } : softKey(r.ownerScalar!);
-  }
-  function ownerSigner(r: VaultRecord): VaultSigner {
-    return r.passkey
-      ? deps.passkeys.signer({ credentialId: fromBase64Url(r.passkey.credentialId), publicKey: fromHex(r.passkey.publicKey) })
-      : soft(r.ownerScalar!);
-  }
+  const { softKey, soft, savedKey, saved, ownerKey, ownerSigner } = recordKeys(deps.passkeys);
 
   const verifiers = (): Verifiers => ({ p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier });
   const policy = (): Policy => ({
@@ -140,12 +127,13 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
   const protection = (r: VaultRecord): Protection => ({
     recoveryKey: savedKey(r.recoverySeed),
     guardians: r.guardianSeeds.map(savedKey),
-    freezeKeys: [{ kind: "p256", publicKey: panicSigner(fromHex(r.panicSeed)).publicKey }],
+    // The panic card first, then the alarm PIN: see who-froze.ts.
+    freezeKeys: [panicSigner(fromHex(r.panicSeed)).publicKey, ...(r.alarmKey ? [fromHex(r.alarmKey)] : [])].map((publicKey) => ({ kind: "p256", publicKey })),
   });
 
   // ---- creation ---------------------------------------------------------------
 
-  async function makeKeys(kind: OwnerKind): Promise<VaultRecord> {
+  async function makeKeys(kind: OwnerKind, alarmKey?: string): Promise<VaultRecord> {
     let passkey: VaultRecord["passkey"] = null;
     if (kind === "passkey") {
       const made = await deps.passkeys.create("Rob This Vault owner");
@@ -161,7 +149,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       cards,
       recoverySeed: toHex(cardKeySeed("recovery", fromHex(cards.recovery))),
       guardianSeeds: [guardianSeed(0), guardianSeed(1), guardianSeed(2)],
-      panicSeed: hex(PANIC_SEED_BYTES),
+      panicSeed: hex(PANIC_SEED_BYTES), ...(alarmKey ? { alarmKey } : {}),
       newOwnerScalar: scalarHex(),
       channelsKey: null, done: ["make-keys"], vault: null, deployHash: null, fundHash: null,
       drainId: null, view: null, attempts: [],
@@ -255,7 +243,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     };
   }
 
-  async function runCreate(kind: OwnerKind): Promise<Outcome> {
+  async function runCreate(kind: OwnerKind, alarmKey?: string): Promise<Outcome> {
     const mine = generation;
     failedStep = null;
     let step: SetupStep = "make-keys";
@@ -269,7 +257,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       if (!r) {
         activeStep = step;
         emit();
-        r = await makeKeys(kind);
+        r = await makeKeys(kind, alarmKey);
       }
       for (step of STEPS.slice(1) as Array<Exclude<SetupStep, "make-keys">>) {
         if (generation !== mine) return problem("not-ready", "The vault was reset.", false);
@@ -474,10 +462,10 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
       };
     },
     passkeysAvailable: () => deps.passkeys.available().catch(() => false),
-    create(kind) {
+    create(kind, options) {
       const r = store.get();
       if (ready(r)) return Promise.resolve(created(r));
-      creating ??= runCreate(kind);
+      creating ??= runCreate(kind, options?.alarmKey);
       return creating;
     },
     attempt,

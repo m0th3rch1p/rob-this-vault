@@ -498,5 +498,70 @@
         "tx": "47c6c7b745be25ded7b5aefed1723fe466b1ec26eeea09c2275214bf299b7885"
       }
     ]
+  },
+  "forced": {
+    "vaults": {
+      "pin": "CDPY4KP6NDHG5EVNMF2FURPMLESYHNWMLSNV6OOEEZCGE4N54TGOZMNX",
+      "alarm": "CBMFBDPZBEIKAETX7JLWHHF5YS5URJWFQNRH7WFH6R7ELFYYEW7UUXY4"
+    },
+    "seconds": {
+      "pin": [
+        15.8,
+        8.2,
+        14.4
+      ],
+      "alarmPin": [
+        16.2,
+        15.6,
+        12.7
+      ]
+    },
+    "steps": [
+      {
+        "step": "A vault with a PIN and an alarm PIN",
+        "expected": "success",
+        "tx": "0165ab862776b2ff6b1719418d638e84f088bfa3a0a0671b9747809c28168970"
+      },
+      {
+        "step": "Another one, for the owner who is forced",
+        "expected": "success",
+        "tx": "8aa7700a0a4a85061278d897602f45db4f54f06c034558922e120db129566d44"
+      },
+      {
+        "step": "PIN: $10 is paid",
+        "expected": "success",
+        "tx": "78c1e77fbb554af2ae3d52a103df74ef08cbffcadf7b27c80b8776a07a854f80"
+      },
+      {
+        "step": "Alarm PIN: $10 is paid all the same, from the pocket money",
+        "expected": "success",
+        "tx": "84c5c09cc5cf1c30140d0c2f8c5bfed03ea6ad99aa545f42e537662ebe65f6db"
+      },
+      {
+        "step": "Alarm PIN: the vault is frozen right after",
+        "expected": "success",
+        "tx": "0551eccba81a0e64f4bd82ef74b96ee9847e7499488429518e9dfdcc05f6737e"
+      },
+      {
+        "step": "PIN: $85 waits",
+        "expected": "success",
+        "tx": "f44ce59c7f3f41cbfc7fcf46892af2e2cee50056ac21bef51a1043103fe8d5f1"
+      },
+      {
+        "step": "Alarm PIN: nothing is sent, the freeze is repeated",
+        "expected": "success",
+        "tx": "40272c7bf8fc593c59749ee886025f0d6db2315b900c914cd819329f1b88176c"
+      },
+      {
+        "step": "Safe again: the owner and the recovery card open the vault",
+        "expected": "success",
+        "tx": "a95a533d66ec409200d643d1358b0c2cf8ac8bc71809a8707e8bad2b6c88ae4b"
+      },
+      {
+        "step": "The PIN pays again",
+        "expected": "success",
+        "tx": "8cec9129c9c1b66d4927be26065b327df0011aeff33d6cedac85cf5c493270d1"
+      }
+    ]
   }
 }

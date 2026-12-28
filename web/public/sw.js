@@ -7,6 +7,7 @@ const NOTICES = {
   "change-queued": ["Someone is changing the vault’s rules", () => "A change is waiting. Open to see it."],
   "recovery-started": ["The vault is moving to a new phone", () => "If the owner did not start this, open and freeze it."],
   frozen: ["The vault is frozen", () => "Nothing can leave."],
+  forced: ["The alarm PIN was used", () => "Someone may be forcing the owner to pay. Do not call or message their phone. Nothing can leave the vault."],
   collected: ["Money has left the vault", (sum) => `${sum ?? "A payment"} left when its delay ran out.`],
   unfrozen: ["The vault is open again", () => "It is no longer frozen."],
   recovered: ["The vault has moved to a new phone", () => "The old phone can no longer use it."],

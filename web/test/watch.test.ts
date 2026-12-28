@@ -111,6 +111,27 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
   });
 }
 
+test("the alarm PIN was used: what to do comes first, and nothing suggests calling the owner", async () => {
+  for (const [width, height] of [[360, 740], [1440, 900]] as const) {
+    const { sister } = await watching(width, height);
+    await heading(sister, "Nothing is leaving.");
+    await sister.getByRole("button", { name: "Notify me when something changes" }).click();
+    await sister.getByText("Notifications are on.").waitFor();
+    // Who froze it is read from the ledger, which this script does not have; sdk/test/who-froze.test.ts covers that.
+    await sister.evaluate("scriptedWatch.forced = true");
+    await sister.evaluate(`scriptedWatch.freeze("${(await owner.evaluate("scripted.getState().vault.address")) as string}", "${PANIC_CODE}")`);
+    await heading(sister, "The alarm PIN was used.");
+    const first = (await sister.getByText("Do not call or message their phone.").boundingBox())!;
+    assert.ok(first.y + first.height <= height, `the first advice is on the first screen: ${first.y + first.height}`);
+    await sister.waitForFunction("window.shown.length === 1");
+    assert.match((await sister.evaluate("window.shown[0]")) as string, /The alarm PIN was used/);
+    assert.equal(await sister.getByText(/call the owner now/i).count(), 0);
+    assert.equal(await sister.getByLabel("Panic code").count(), 0, "it is frozen already");
+    await clean(sister, "forced");
+    await snap(sister, "forced");
+  }
+});
+
 test("the delay runs out: still freezable, then honestly reported as taken", async () => {
   const { sister } = await watching();
   await owner.locator('[data-action="queue-drain"]').click();

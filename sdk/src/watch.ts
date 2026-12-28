@@ -4,6 +4,7 @@
  */
 import { decodeStrKey } from "./bytes";
 import { ChainProblem, TestnetChain, randomBytes, type ChainPort } from "./chain";
+import type { VaultConfig } from "./contract";
 import type { Outcome, WatchAlert, WatchUpdate, WatchView } from "./engine-types";
 import { panicFreeze } from "./freeze";
 import { TESTNET, type VaultNetwork } from "./network";
@@ -11,6 +12,7 @@ import { centsOf, queueItems } from "./queue-items";
 import type { FetchLike } from "./rpc";
 import { problem, problemFrom } from "./submit";
 import { feeKeyFromSeed, type FeeKey } from "./tx";
+import { alarmKeyOf } from "./who-froze";
 
 const DEFAULT_INTERVAL_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
@@ -33,8 +35,8 @@ function alertsFor(view: WatchView): WatchAlert[] {
   }));
   if (view.freeze !== "none") {
     alerts.push({
-      kind: "frozen", id: `frozen:${view.freeze}`, executableAtLedger: null,
-      label: view.freeze === "panic" ? "The vault is frozen: the panic code was used" : "The vault is frozen while a recovery waits",
+      kind: view.forced ? "forced" : "frozen", id: view.forced ? "forced" : `frozen:${view.freeze}`, executableAtLedger: null,
+      label: view.forced ? "The alarm PIN was used: the owner may be with a robber" : view.freeze === "panic" ? "The vault is frozen: the panic code was used" : "The vault is frozen while a recovery waits",
     });
   }
   if (view.recovery) {
@@ -62,6 +64,16 @@ export function watchWith(deps: WatchDeps, address: string, onUpdate: (u: WatchU
   /** Alerts already reported and still true. */
   let seen = new Set<string>();
 
+  /** Once a freeze is known to come from the alarm PIN it stays so until the vault is open again. */
+  let forced = false;
+  async function wasForced(config: VaultConfig): Promise<boolean> {
+    if (config.freezeKind !== "panic") return (forced = false);
+    const alarm = alarmKeyOf(config);
+    // Asked again next time when the network has no answer: the freeze itself is shown either way.
+    if (!forced && alarm) forced = await chain.frozenBy(address, alarm).catch(() => null) === true;
+    return forced;
+  }
+
   async function read(): Promise<WatchView> {
     const [config, queue, pending, balance, latest] = await Promise.all([
       chain.readConfig(address), chain.readQueue(address), chain.readPending(address), chain.dollars(address), chain.latestLedger(),
@@ -69,7 +81,7 @@ export function watchWith(deps: WatchDeps, address: string, onUpdate: (u: WatchU
     return {
       address, explorerUrl: `${net.explorer}/contract/${address}`, balanceCents: centsOf(balance),
       capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }),
-      recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null,
+      recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null, forced: await wasForced(config),
       latestLedger: latest, secondsPerLedger: net.ledgerSeconds, checkedAt: deps.now(),
     };
   }

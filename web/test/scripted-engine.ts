@@ -223,7 +223,7 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
 /** The watch page's view of the same scripted vault, read from the shared storage. */
 export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { ledgerMs?: number } = {}) {
   const read = () => JSON.parse(storage.getItem(KEY) ?? "null") as { state: EngineState; offset: number } | null;
-  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0 };
+  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0, forced: false };
   return {
     control,
     watchVault(address: string, onUpdate: (u: WatchUpdate) => void) {
@@ -235,7 +235,7 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
         if (!vault || vault.address !== address) return onUpdate({ status: "problem", reason: "not-a-vault", detail: "No vault there." });
         const latestLedger = 6_400_000 + Math.floor(Date.now() / ledgerMs) + stored.offset;
         const waiting: WatchAlert[] = vault.queue.map((q) => ({ kind: q.kind === "transfer" ? "transfer-queued" : "change-queued", id: `q${q.id}`, label: q.label, executableAtLedger: q.executableAtLedger }));
-        if (vault.freeze !== "none") waiting.push({ kind: "frozen", id: "frozen", label: "The vault is frozen", executableAtLedger: null });
+        if (vault.freeze !== "none") waiting.push({ kind: control.forced ? "forced" : "frozen", id: control.forced ? "forced" : "frozen", label: "The vault is frozen", executableAtLedger: null });
         if (vault.recovery) waiting.push({ kind: "recovery-started", id: "recovery", label: "Recovery started", executableAtLedger: vault.recovery.executableAtLedger });
         const alerts = waiting.filter((a) => !known.has(a.id));
         known = new Set(waiting.map((a) => a.id));
@@ -243,7 +243,7 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
           status: "ok", alerts,
           view: {
             address, explorerUrl: vault.explorerUrl, balanceCents: vault.balanceCents, capCents: vault.capCents, freeze: vault.freeze,
-            queue: vault.queue, recovery: vault.recovery, latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
+            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
           },
         });
       };

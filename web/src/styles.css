@@ -350,3 +350,49 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 .answer ul { list-style: none; margin: 0; padding: 0; font-weight: 700; font-size: 1.125rem; }
 .answer li { overflow-wrap: anywhere; }
 .three { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+/* They make you pay */
+.forced form { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+.forced form .btn.primary { width: 100%; }
+.pinfields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: 100%; }
+.pinfield { display: flex; flex-direction: column; gap: .3rem; }
+.pinfield input { font: 700 2.25rem/1.2 "Courier Prime", ui-monospace, monospace; letter-spacing: .12em; width: 100%; min-width: 0; padding: .35rem .6rem; border: 2px solid var(--ink); border-radius: .25rem; background: #fff; color: var(--ink); }
+.pinfield input[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
+main.forced .how { max-width: 36rem; }
+main.forced .how p + h2 { margin-top: 1rem; }
+.payphone { min-height: 23.5rem; }
+@media (min-width: 60rem) { .payphone { min-height: 33rem; } }
+.payphone .choices { margin-top: auto; }
+.pay-home, .pay-one { text-align: center; padding-block: 1.25rem .5rem; }
+.pay-one { display: flex; flex-direction: column; align-items: center; gap: .75rem; flex: 1; justify-content: center; }
+.pay-one:focus, .pinpad:focus { outline: none; }
+.pay-one:focus-visible, .pinpad:focus-visible { outline: none; }
+.pay-one .btn { width: 100%; margin-top: 1rem; }
+.pay-sum { font-weight: 900; font-stretch: 75%; font-size: 3.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pay-state { font-weight: 800; font-size: 1.375rem; }
+.pay-note { color: var(--quiet); text-wrap: balance; }
+.pay-list { border-top: 1px solid var(--line); }
+.pay-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.pay-list li span:first-child { font-weight: 700; }
+.pinpad { display: flex; flex-direction: column; align-items: center; gap: .5rem; flex: 1; justify-content: center; }
+.pinpad .pay-sum { font-size: 2rem; }
+.dots { display: flex; gap: 1rem; padding-block: .5rem; }
+.dots span { width: 1rem; height: 1rem; border: 2px solid var(--fg); border-radius: 50%; }
+.dots .on { background: var(--fg); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; width: 100%; }
+.keys button { font: inherit; font-size: 1.625rem; font-weight: 700; min-height: 3.25rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: .6rem; cursor: pointer; touch-action: manipulation; }
+.keys button.word { font-size: 1rem; background: transparent; border-color: transparent; }
+.keys button:active { background: var(--line); }
+.mypins { border: 2px dashed var(--line); padding: .5rem 1rem; }
+.mypins dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .4rem; }
+.mypins dt { font-size: .875rem; color: var(--quiet); }
+.mypins dd { margin: 0; font: 700 1.75rem/1.2 "Courier Prime", ui-monospace, monospace; letter-spacing: .1em; }
+.sisterphone { gap: .5rem; }
+.sisterphone h2 { font: 900 2.25rem/1 Archivo, system-ui, sans-serif; font-stretch: 62%; }
+.sisterphone.is-forced h2 { background: var(--red); color: #fff; padding: .5rem .7rem .6rem; border-radius: .25rem; }
+.safe { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+
+/* What to do when the alarm PIN was used, in order. The panel it sits in styles its own list of payments. */
+.leaving .advice { margin: .75rem 0 0; padding-left: 1.4rem; list-style: decimal; }
+.leaving .advice li { display: list-item; border: 0; padding: 0 0 0 .2rem; }
+.leaving .advice li + li { margin-top: .6rem; }
+.leaving .advice li::marker { font-weight: 700; }

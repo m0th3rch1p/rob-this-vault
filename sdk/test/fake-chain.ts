@@ -17,6 +17,8 @@ const key = (v: Native): VaultKey => {
   return { kind: o.kind === 1 ? "webauthn" : "p256", publicKey: o.public_key };
 };
 
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
+
 export class FakeChain implements ChainPort {
   log: string[] = [];
   /** Operation name to the number of times it should fail. */
@@ -77,14 +79,24 @@ export class FakeChain implements ChainPort {
     return [
       { id: this.ownerRuleId, role: "Owner", args: [] }, { id: 3, role: "Guardians", args: [0, 1] }, { id: 4, role: "Guardians", args: [0, 2] },
       { id: 5, role: "Guardians", args: [1, 2] }, { id: 6, role: "Recovery", args: [] }, { id: 7, role: "Freeze", args: [] },
+      ...(this.config?.freezeKeys[1] ? [{ id: 8, role: "Freeze" as const, args: [] }] : []),
+      ...(this.config?.recoveryKey ? [{ id: 9, role: "Unfreeze" as const, args: [this.config.recoveryKey.publicKey] }] : []),
     ];
   }
   epoch = new Uint8Array(32).fill(1);
   async readEpoch() { return this.epoch; }
   async readRevoked(_vault: string, _key: Uint8Array) { return false; }
-  async readInstantRemaining() { return DEMO.instantDailyCap; }
+  remaining = DEMO.instantDailyCap as bigint;
+  async readInstantRemaining() { return this.remaining; }
+  /** What the ledger says about who froze it: from the calls made here, or fixed by a test. */
+  origin: boolean | null | "calls" = "calls";
+  async frozenBy(_vault: string, key: Uint8Array): Promise<boolean | null> {
+    this.log.push("frozenBy");
+    if (this.origin !== "calls") return this.origin;
+    return this.calls.some((c) => c.call.fn === "set_frozen" && toNative(c.call.args[0]!) === true && c.signers.some((s) => same(s.publicKey, key)));
+  }
   async dollars(address: string) { return this.balances.get(address) ?? 0n; }
-  async buyDollars() { this.step("buy"); }
+  async buyDollars(_key: { address: string }, _amount: bigint) { this.step("buy"); }
   async sendDollars(_key: unknown, to: string, amount: bigint) {
     this.step("send");
     this.balances.set(to, (this.balances.get(to) ?? 0n) + amount);
@@ -93,6 +105,58 @@ export class FakeChain implements ChainPort {
   async call(input: SignedCall) {
     this.calls.push(input);
     return this.answer(input);
+  }
+}
+
+/** A chain that really pays, queues, freezes and opens. */
+export class Ledger extends FakeChain {
+  offline = false;
+  queue: Queue = { transfers: [], changes: [] };
+  /** Set by the page tests, where time passes. */
+  clock: () => number = () => 1000;
+  override async latestLedger() { return this.clock(); }
+  override async readQueue(): Promise<Queue> { return structuredClone(this.queue); }
+
+  constructor() {
+    super();
+    this.answer = (call) => this.settle(call);
+  }
+
+  override async buyDollars(key: { address: string }, amount: bigint) {
+    await super.buyDollars(key, amount);
+    this.balances.set(key.address, amount);
+  }
+  override async sendDollars(key: { address: string }, to: string, amount: bigint) {
+    const held = this.balances.get(key.address) ?? 0n;
+    if (this.offline || held < amount) throw new ChainProblem(problem("rpc", "down"));
+    this.balances.set(key.address, held - amount);
+    return super.sendDollars(key, to, amount);
+  }
+
+  private settle({ vault, call }: SignedCall): Outcome {
+    if (this.offline) return { status: "problem", reason: "rpc", detail: "down", retryable: true };
+    const frozen = this.config!.freezeKind !== "none";
+    const no: Outcome = { status: "refused", code: 107, name: "Frozen", proof: { kind: "simulation", ledger: 1 } };
+    const args = call.args.map(toNative);
+    if (call.fn === "set_frozen") {
+      this.config = { ...this.config!, freezeKind: args[0] === true ? "panic" : "none" };
+      this.queue = { transfers: [], changes: [] };
+    }
+    if (call.fn === "transfer") {
+      if (frozen) return no;
+      const [, to, amount] = args as [string, string, bigint];
+      if (amount > this.remaining) return { ...no, code: 134, name: "ExceedsInstantCap" } as Outcome;
+      this.remaining -= amount;
+      this.balances.set(vault, this.balances.get(vault)! - amount);
+      this.balances.set(to, (this.balances.get(to) ?? 0n) + amount);
+    }
+    if (call.fn === "queue_transfer") {
+      if (frozen) return no;
+      const [token, to, amount] = args as [string, string, bigint];
+      const at = this.clock() + this.config!.policy.transferDelayLedgers;
+      this.queue.transfers.push({ id: this.queue.transfers.length + 1, token, to, amount, executableAtLedger: at, expiresAtLedger: at + 9999 });
+    }
+    return { status: "accepted", sponsoredBy: "fake", proof: { kind: "simulation", ledger: 1 } };
   }
 }
 

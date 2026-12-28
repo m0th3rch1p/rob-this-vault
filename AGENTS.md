@@ -29,7 +29,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
@@ -49,6 +49,8 @@ Times are from a developer machine and depend on the network. If the port is bus
 | The cap holds whatever the thief tries, in any order | `contracts/smart-vault/src/tests_random.rs` plays random robberies against the contract; `testnet-robberies.json` records 100 on testnet, and `./demo.sh verify` reads them back |
 | Recovery works from a phone that has never seen the vault | `npx tsx scripts/rescue.ts` on testnet (about 3 minutes); `npm run test:rescue -w web` does it on the live page with five separate browser profiles; `sdk/test/rescue.test.ts` and `web/test/rescue.test.ts` |
 | The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |
+| With the alarm PIN the phone looks as it does with the normal PIN, and the vault is frozen | `sdk/test/forced.test.ts` (random demands), `web/test/forced.test.ts` (every change of the screen and its pixels), `npx tsx scripts/forced.ts` on testnet (about 3 minutes) |
+| Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
 | The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/test/exposure.test.ts`; try any address at `/#check` |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
 | The deployed vault is this source | `./demo.sh contracts` rebuilds it and compares the hash with the published one; so does the contracts job in CI |

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import type { ActionId, SetupStep } from "@maweng/orbit-sdk";
+import type { ComponentChildren } from "preact";
+import type { ActionId, EngineState, SetupStep } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { rescueLink, watchLink } from "./watch-link";
@@ -30,7 +31,8 @@ export function Opening({ ctx }: { ctx: Ctx }) {
             <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
           )}
           <p class="small">About five minutes. Test money only.</p>
-          <p class="small"><a href="#check">Or check how much a thief could take from your own wallet</a></p>
+          <p class="small"><a href="#forced">What if they force you to pay? Try the alarm PIN</a></p>
+          <p class="small"><a href="#check">How much could a thief take from your own wallet?</a></p>
         </div>
         <NoticeBox ctx={ctx}>
           <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
@@ -52,26 +54,35 @@ export function Opening({ ctx }: { ctx: Ctx }) {
 const STEPS: SetupStep[] = ["make-keys", "fund-fees", "deploy", "verify-config", "add-dollars"];
 const STEP_WORD = { waiting: "", active: "Now", done: "Done", failed: "Failed" } as const;
 
+/** How far a vault is on its way to the network. */
+export function SetupSteps({ setup, children }: { setup: EngineState["setup"]; children?: ComponentChildren }) {
+  const steps = STEPS.map((step) => ({ step, status: setup.find((s) => s.step === step)?.status ?? ("waiting" as const) }));
+  const done = steps.filter((s) => s.status === "done").length;
+  return (
+    <section class="progress-list" aria-label="Setup progress">
+      <p class="count">{done} of {steps.length} steps done</p>
+      <ol>
+        {steps.map(({ step, status }) => (
+          <li key={step} class={status} aria-current={status === "active" ? "step" : undefined}>
+            <span class="tick" aria-hidden="true" />
+            <span>{SETUP[step]}</span>
+            <span class="state">{STEP_WORD[status]}</span>
+          </li>
+        ))}
+      </ol>
+      {children}
+    </section>
+  );
+}
+
 export function Creating({ ctx }: { ctx: Ctx }) {
-  const steps = STEPS.map((step) => ({ step, status: ctx.state.setup.find((s) => s.step === step)?.status ?? ("waiting" as const) }));
   const running = ctx.busy === "create";
   const kind = ctx.memory.kind ?? "passkey";
-  const done = steps.filter((s) => s.status === "done").length;
   return (
     <div class="creating">
       <H1>Building your vault</H1>
       <p class="lede">It is real, on the Stellar test network, so it takes a moment. Read the rules while you wait.</p>
-      <section class="progress-list" aria-label="Setup progress">
-        <p class="count">{done} of {steps.length} steps done</p>
-        <ol>
-          {steps.map(({ step, status }) => (
-            <li key={step} class={status} aria-current={status === "active" ? "step" : undefined}>
-              <span class="tick" aria-hidden="true" />
-              <span>{SETUP[step]}</span>
-              <span class="state">{STEP_WORD[status]}</span>
-            </li>
-          ))}
-        </ol>
+      <SetupSteps setup={ctx.state.setup}>
         <NoticeBox ctx={ctx} />
         {!running && (
           <div class="resume">
@@ -79,7 +90,7 @@ export function Creating({ ctx }: { ctx: Ctx }) {
             {kind === "passkey" && <Button kind="quiet" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>}
           </div>
         )}
-      </section>
+      </SetupSteps>
       <section class="rules">
         <h2>The rules of this vault</h2>
         <ol>
@@ -470,6 +481,8 @@ export function Ending({ ctx }: { ctx: Ctx }) {
       <NoticeBox ctx={ctx} />
       {latest(ctx.state)?.action === "new-owner-spend" && <Slip ctx={ctx} attempt={latest(ctx.state)!} />}
       <section class="how">
+        <h2>What if they force you?</h2>
+        <p><a href="#forced" target="_blank" rel="noreferrer">Pay with a robber watching.</a> Two PINs give the same screen. One of them calls for help.</p>
         <h2>And your own wallet?</h2>
         <p><a href="#check" target="_blank" rel="noreferrer">See how much a thief could take from it.</a> It needs only the public address.</p>
         <h2>How it works</h2>

@@ -8,7 +8,7 @@ import { problem } from "./submit";
 import { feeKeyFromSeed } from "./tx";
 import { browserPasskeys } from "./webauthn";
 
-function defaultStorage(): Storage {
+export function defaultStorage(): Storage {
   try {
     return globalThis.localStorage ?? memoryStorage();
   } catch {
@@ -17,10 +17,10 @@ function defaultStorage(): Storage {
   }
 }
 
-export function browserDeps(options: { storage?: Storage; fetch?: typeof fetch }): EngineDeps {
+export function browserDeps(options: { storage?: Storage; fetch?: typeof fetch; storageKey?: string }): EngineDeps {
   const net = TESTNET;
   const fetchFn = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
-  const store = new RecordStore(options.storage ?? defaultStorage());
+  const store = new RecordStore(options.storage ?? defaultStorage(), options.storageKey);
   const chain = new TestnetChain({
     net,
     fetch: fetchFn,

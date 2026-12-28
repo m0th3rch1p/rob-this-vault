@@ -16,7 +16,7 @@ const STALE_MS = 45_000;
 const RENEW_MS = 5 * 60_000;
 
 type Seen = { sum: number; balance: number; taken: boolean } | null;
-type Mode = "leaving" | "taken" | "changing" | "frozen" | "recovering" | "calm";
+type Mode = "leaving" | "taken" | "changing" | "forced" | "frozen" | "recovering" | "calm";
 
 const seenKey = (address: string) => `orbit-watch:${address}`;
 function readSeen(address: string): Seen {
@@ -36,19 +36,21 @@ function follow(seen: Seen, view: WatchView): Seen {
   return view.freeze === "none" && view.balanceCents <= seen.balance - seen.sum ? { ...seen, taken: true } : null;
 }
 
-function modeOf(view: WatchView, seen: Seen): Mode {
+export function modeOf(view: WatchView, seen: Seen): Mode {
   if (view.recovery) return "recovering";
+  if (view.forced) return "forced";
   if (view.freeze !== "none") return "frozen";
   if (view.queue.some((item) => item.kind === "transfer")) return "leaving";
   if (seen?.taken) return "taken";
   return view.queue.length ? "changing" : "calm";
 }
 
-const HEADLINE: Record<Mode, string> = {
+export const HEADLINE: Record<Mode, string> = {
   calm: "Nothing is leaving.",
   leaving: "Money is leaving.",
   taken: "Money has left the vault.",
   changing: "Someone is changing the rules.",
+  forced: "The alarm PIN was used.",
   frozen: "Frozen. Nothing can leave.",
   recovering: "Moving to a new phone.",
 };
@@ -57,6 +59,7 @@ const NOTICE: Record<WatchAlert["kind"], string> = {
   "transfer-queued": "Money is leaving the vault",
   "change-queued": "Someone is changing the vault’s rules",
   frozen: "The vault is frozen",
+  forced: "The alarm PIN was used. Do not call their phone.",
   "recovery-started": "The vault is moving to a new phone",
 };
 
@@ -332,7 +335,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   const notVault = !valid || problem?.reason === "not-a-vault";
   const stale = !!view && (!!problem || now - view.checkedAt > STALE_MS);
   const mode = view ? modeOf(view, seen) : null;
-  const alarm = mode === "leaving" || mode === "changing" || mode === "taken";
+  const alarm = mode === "leaving" || mode === "changing" || mode === "taken" || mode === "forced";
   const headline = notVault ? "This link is not a vault." : !view ? (problem ? "Cannot check right now." : "Checking the vault…") : stale && !alarm ? "Cannot check right now." : HEADLINE[mode!];
   const tone = notVault || !view || (stale && !alarm) ? "unknown" : alarm ? "alarm" : mode === "calm" ? "calm" : "cold";
 
@@ -343,7 +346,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   }, [headline]);
 
   const minutes = view ? Math.max(0, Math.round((now - view.checkedAt) / 60_000)) : 0;
-  const frozenNow = mode === "frozen" || mode === "recovering";
+  const frozenNow = mode === "frozen" || mode === "forced" || mode === "recovering";
   return (
     <>
       <main class={`watch is-${tone}`}>
@@ -373,6 +376,16 @@ export function Watch({ address, port, push = null }: { address: string; port: W
               <section class="leaving">
                 <p class="ask">{money(seen!.sum)} was taken when the delay ran out.</p>
                 <p>If this was not you, freeze what is left.</p>
+              </section>
+            )}
+            {mode === "forced" && (
+              <section class="leaving">
+                <p class="ask">Someone may be forcing the owner to pay.</p>
+                <ol class="advice">
+                  <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
+                  <li>Think where the owner could be. Call the police, or someone who is near.</li>
+                  <li>The money is safe: the vault is frozen and nothing can leave.</li>
+                </ol>
               </section>
             )}
             {mode === "frozen" && <p class="lede">{froze ? "You froze it. " : ""}Anything that was waiting has been thrown away. The owner can now move the vault to a new phone.</p>}

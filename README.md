@@ -26,8 +26,9 @@ Screens from a real run on testnet.
 |---|---|---|
 | Working product | Rob a vault on the [live page](https://maweng-orbit.binasta.workers.dev). Every step is a real testnet transaction with a link | 5 minutes |
 | | `./demo.sh verify` looks up our recorded transactions and vaults, 100 robbed ones included, on the ledger without keys | 15 seconds |
+| | [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced): type your alarm PIN, and only your sister's screen changes | 2 minutes |
 | | [Check your own wallet](https://maweng-orbit.binasta.workers.dev/#check): how much could a thief with your unlocked phone take from it? | 30 seconds |
-| Innovation | [A panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 2 minutes |
+| Innovation | [A panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [an alarm PIN that hides inside the delay](#what-if-they-force-you); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 2 minutes |
 | Market fit | [Who it is for](#who-it-is-for) and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
 | Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts` | 2 to 15 minutes |
 
@@ -60,7 +61,26 @@ What does not work yet is under [Honest limits](#honest-limits) and [Not finishe
 
 Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute) and the app labels them. A production vault uses about 24 and 48 hours.
 
-**What if the thief forces you?** You cannot give what the vault will not do. Under threat the phone can still send at most the daily cap; nothing on it can hurry a queued transfer. The phone can also freeze the vault by itself, without the paper card, and it cannot unfreeze it alone. [Recorded on testnet](docs/DEPLOYMENT.md#an-allowance-key-and-a-freeze-from-the-phone-alone). The app has no hidden or fake screen for this: we have not tested whether one would keep anybody safer.
+### What if they force you?
+
+You cannot give what the vault will not do. Under threat, the phone can send at most the daily cap at once, and nothing on it can hurry the rest. But you may need help, and you cannot ask for it with a robber watching.
+
+So the phone can have two PINs, and both work. [Try it](https://maweng-orbit.binasta.workers.dev/#forced):
+
+| They say | Your PIN | Your alarm PIN | The phone shows |
+|---|---|---|---|
+| "Send me everything" | $85 is queued and waits | The vault freezes. Nothing is queued | The same: "Waiting" |
+| "Then send me $10" | $10 is paid from the vault | The vault freezes. $10 is paid from pocket money kept apart | The same: "Paid" |
+
+- **It needs no fake wallet.** A large payment from this vault always waits, so "Waiting" is an ordinary screen and the alarm hides inside it.
+- **It makes no difference if the robber knows about alarm PINs.** They can demand both and still not see which is which. The real PIN does not give them the savings either.
+- **Somebody hears it.** The freeze is signed by a key used for nothing else, so anyone with the watch link sees "The alarm PIN was used", and the alert service tells them. The phone itself contacts nobody but the network.
+- **No fingerprint is needed for the alarm.** It goes out before the usual prompt appears, so refusing the prompt does not stop it.
+- **The phone alone cannot undo it.** Opening the vault again takes the phone and the recovery card.
+
+The tests compare the two phones pixel by pixel, and play 80 random sets of demands with random PINs: answers, balances, prompts and what the robber receives are the same as without an alarm. [Recorded on testnet](docs/DEPLOYMENT.md#paying-under-threat).
+
+What it cannot do: the cover lasts as long as the delay, because then the money does not come. The freeze is public, so a robber who looks up the vault on the ledger can see it. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
 
 **How much could a thief take from your wallet?** The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. It cannot see where keys are kept, and for a contract wallet that is not ours it says that it cannot tell.
 
@@ -98,7 +118,7 @@ flowchart LR
   P["Phone (owner key)"] --> W["web app + sdk"]
   D["Other device (panic code)"] --> W
   R["Recovery key or 2 guardians"] --> W
-  V -. "read every 20 s" .-> P["Alert service"] -. "push" .-> D
+  V -. "read every 20 s" .-> A["Alert service"] -. "push" .-> D
   W --> S["Fee sponsor"] --> N["Stellar testnet"]
   N --> V["Smart vault: __check_auth"]
   V --> X["Verifier contracts (P-256, passkey, ML-DSA-65)"]
@@ -117,7 +137,8 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 ## Compared with other work
 
 - [PullCord](https://github.com/orjinameh/Pullcord), also a Full Orbit entry, is the closest to this one: it also delays large transfers and freezes a stolen key. Both projects send alerts (theirs through Telegram) and both use Protocol 30's post-quantum signatures. The main difference is what the backup key can do. As its README says, whoever gets the rescue key file can empty the vault with it alone, and without that file there is no recovery. Here the panic code can only freeze, never move money, and a recovery key or 2 of 3 guardians can bring the vault back.
-- [Vaultline](https://github.com/vickman787/vaultline), also a Full Orbit entry, has a daily limit, a freeze, guardians and a post-quantum recovery key too. There, the recovery key can withdraw any amount at once, guardians can cancel but not recover the wallet, and its README lists guardian notifications as not built. Here no single key can empty the vault at once, 2 of 3 guardians can move it to a new phone, and alerts are built.
+- [Vaultline](https://github.com/vickman787/vaultline), also a Full Orbit entry, has a daily limit, a freeze, guardians and a post-quantum recovery key too. There, the recovery key can withdraw any amount at once, guardians can cancel but not recover the wallet, and its README lists guardian notifications as not built. Here no single key can empty the vault at once, 2 of 3 guardians can move it to a new phone, and alerts are built. Both projects have a second PIN for a robbery. Theirs opens a separate decoy wallet and locks the vault with an authorization signed in advance that works once and expires after about a month; its guardians see it only when they open their link. Ours keeps the same screen, does not expire, and the alarm reaches the people you chose.
+- [DecoyKey](https://github.com/techAlhaji/DecoyKey), also a Full Orbit entry, is about being forced too. It has a second passkey for that moment, which locks the wallet by a transaction that looks successful. Its README says that when the robber compels the normal passkey, the chain cannot tell. Here that case is the one the delay and the cap are for.
 - [Dialtone](https://github.com/edycutjong/dialtone), also a Full Orbit entry, makes payments to new people wait, so that a family member can cancel them. It is aimed at phone scams. Its README says that a thief can still pay people already on the list, up to the cap, that a lost guardian passkey cannot be recovered, and that there are no push alerts.
 - [Mora](https://github.com/Jfash-cmd/mora), also a Full Orbit entry, holds a payment for a short window in which the sender can undo it. As we read it, it is aimed at mistakes and lookalike addresses; the undo belongs to the sender, so it is not a defence against someone who is using the sender's phone.
 - [Tripwire](https://github.com/adidshaft/tripwire) protects a smart account against broken elliptic-curve signatures and has its own daily limit and lock. Its README lists stolen phones and leaked keys among the things it does not address.

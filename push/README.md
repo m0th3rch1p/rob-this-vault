@@ -4,7 +4,7 @@ A Cloudflare Worker (`rob-this-vault-push`) that sends a Web Push when something
 watcher does not need the page open. It holds no vault key and cannot move or freeze anything.
 
 About every 20 seconds, and only while someone is subscribed, it reads the watched vaults from testnet (up to 100
-ledger entries per call) and notifies on: transfer queued, rule change queued, recovery started, frozen, queued money
+ledger entries per call) and notifies on: transfer queued, rule change queued, recovery started, frozen, alarm PIN used, queued money
 collected, unfrozen, and recovered. What was already true when you subscribed is not news, except money already
 waiting to leave.
 
@@ -19,12 +19,12 @@ waiting to leave.
 | `GET /health` | | 200 `{ok, configured, lastCheck}` |
 
 The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` is `transfer-queued`, `change-queued`,
-`recovery-started`, `frozen`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
+`recovery-started`, `frozen`, `forced`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
 `web/public/sw.js` turns it into words and opens `/#watch/<vault>` on a tap.
 
 ## What it stores
 
-For each watched vault: its last seen state (owner public key, freeze state, queued items, balance, recovery) and, per
+For each watched vault: its last seen state (owner and alarm public keys, freeze state and whether the alarm key made it, queued items, balance, recovery) and, per
 subscriber, the push endpoint, its two browser keys, an expiry, and alerts not yet delivered. All of it is deleted on
 unsubscribe, after 7 days without renewal, or when the push service answers 404 or 410.
 

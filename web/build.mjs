@@ -82,7 +82,7 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
     logLevel: "warning",
     external: ["/fonts/*"],
     plugins: scripted
-      ? [{ name: "scripted-engine", setup: (b) => b.onResolve({ filter: /^\.\/engine$/ }, () => ({ path: join(here, "test/scripted-entry.ts") })) }]
+      ? [{ name: "scripted-engine", setup: (b) => b.onResolve({ filter: /^\.\/engine$/ }, ({ importer }) => (importer.startsWith(join(here, "src")) ? { path: join(here, "test/scripted-entry.ts") } : undefined)) }]
       : [],
   });
   await cp(join(here, "public"), outdir, { recursive: true });

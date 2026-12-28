@@ -73,6 +73,8 @@ export interface TxStatus {
   oldestLedger?: number;
   ledger?: number;
   createdAt?: string | number;
+  /** The transaction itself, with everything that signed it. */
+  envelopeXdr?: string;
   /** Base64 diagnostic events, where the server keeps them. */
   diagnosticEventsXdr?: string[];
 }
@@ -100,8 +102,8 @@ export interface TrustLine {
 }
 
 /** Answers that only mean the server was busy. */
-const BUSY = /processing limit|too many requests|rate limit|latency .* too high|internal error|answered (429|5\d\d)/i;
-const RETRY_PAUSES_MS = [1_000, 3_000, 6_000];
+const BUSY = /queue full|retry later|processing limit|too many requests|rate limit|latency .* too high|internal error|answered (429|5\d\d)/i;
+const RETRY_PAUSES_MS = [1_000, 3_000, 6_000, 10_000];
 
 export class Rpc {
   constructor(private readonly url: string, private readonly fetchFn: FetchLike, private readonly stalledMs = STALLED_MS) {}
@@ -245,10 +247,11 @@ export class Rpc {
     return { used: xdr !== null, latestLedger };
   }
 
-  async events(input: { startLedger: number; contract: string }): Promise<{ events: ContractEvent[]; latestLedger: number; oldestLedger: number }> {
+  /** Oldest first. `endLedger` is not included. The server looks through about 10,000 ledgers at most. */
+  async events(input: { startLedger: number; endLedger?: number; contract: string }): Promise<{ events: ContractEvent[]; latestLedger: number; oldestLedger: number }> {
     const r = await this.call<{ events?: Array<{ ledger: number; ledgerClosedAt: string; txHash: string; id: string; topic: string[]; value: string }>; latestLedger: number; oldestLedger?: number }>(
       "getEvents",
-      { startLedger: input.startLedger, filters: [{ type: "contract", contractIds: [input.contract] }], pagination: { limit: 1000 } },
+      { startLedger: input.startLedger, ...(input.endLedger ? { endLedger: input.endLedger } : {}), filters: [{ type: "contract", contractIds: [input.contract] }], pagination: { limit: 1000 } },
     );
     return {
       latestLedger: r.latestLedger,

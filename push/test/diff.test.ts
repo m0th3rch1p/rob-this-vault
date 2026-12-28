@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alertsBetween, changed, type VaultState } from "../src/diff";
 
-const base: VaultState = { ledger: 100, owner: "a", freeze: "none", transfers: [], changes: [], recovery: null, balanceCents: 10_000 };
+const base: VaultState = { ledger: 100, owner: "a", freeze: "none", alarmKey: null, forced: false, transfers: [], changes: [], recovery: null, balanceCents: 10_000 };
 const at = (patch: Partial<VaultState>): VaultState => ({ ...base, ledger: 200, ...patch });
 const theft = { id: 4, cents: 8500, executableAt: 150 };
 const between = (a: Partial<VaultState>, b: Partial<VaultState>) =>
@@ -19,6 +19,15 @@ test("every piece of news, once", () => {
   assert.deepEqual(between({ freeze: "recovery", recovery: 500 }, {}), ["unfrozen"]);
   assert.deepEqual(between({ freeze: "panic", recovery: 500 }, { owner: "b" }), ["recovered"]);
   assert.deepEqual(between({ transfers: [theft] }, { balanceCents: 1500 }), ["collected 8500"]);
+});
+
+test("an alarm PIN is said instead of the plain freeze, once", () => {
+  const forced = { freeze: "panic" as const, forced: true };
+  assert.deepEqual(between({}, forced), ["forced"]);
+  assert.deepEqual(between({ freeze: "panic" }, forced), ["forced"], "known a little later, or used after the card");
+  assert.deepEqual(between(forced, forced), []);
+  assert.deepEqual(between(forced, {}), ["unfrozen"]);
+  assert.deepEqual(between({ transfers: [theft] }, { ...forced, balanceCents: 10_000 }), ["forced"]);
 });
 
 test("nothing is said about what did not change", () => {

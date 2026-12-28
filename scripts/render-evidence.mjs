@@ -9,7 +9,7 @@
  * A single link inside a sentence or table cell is written as
  * `<!-- TX:step name -->...<!-- /TX -->`; the step must be in the recorded run and have a transaction.
  *
- * testnet-deployment.json is written by scripts/testnet.ts, rescue.ts and allowance.ts with --publish, except "phone": the run on a physical
+ * testnet-deployment.json is written by scripts/testnet.ts, rescue.ts, allowance.ts and forced.ts with --publish, except "phone": the run on a physical
  * phone, copied from the network's event log for its vault. Publishing keeps it.
  *
  *   {
@@ -30,6 +30,7 @@
  *     "phone": { "date", "vault", "steps": [{ "step", "time", "tx" }] },
  *     "separate": { "vault", "steps": [{ "step", "expected", "tx" }] }   // scripts/rescue.ts --publish
  *     "allowance": { "vault", "steps": [{ "step", "expected", "code"?, "tx"? }] }   // scripts/allowance.ts --publish
+ *     "forced": { "vaults": { "pin", "alarm" }, "seconds": { "pin": [], "alarmPin": [] }, "steps" }   // scripts/forced.ts --publish
  *   }
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -38,7 +39,7 @@ import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -75,11 +76,14 @@ const renderers = {
     ...phone.steps.map((s) => `| ${cell(s.step)} | ${cell(s.time)} | ${txLink(s.tx)} |`)].join("\n") : missing("phone")),
   separate: ({ separate }) => scenario("separate", separate),
   allowance: ({ allowance }) => scenario("allowance", allowance),
+  forced: ({ forced }) => (forced ? [`Vault of the owner with the PIN: ${link(forced.vaults.pin)}. Vault of the owner with the alarm PIN: ${link(forced.vaults.alarm)}.`, "",
+    ...table(forced.steps), "",
+    `Seconds until the phone answered the $85 payment, round by round: ${forced.seconds.pin.join(", ")} with the PIN; ${forced.seconds.alarmPin.join(", ")} with the alarm PIN.`].join("\n") : missing("forced")),
 };
 
-const scenario = (name, run) => (run ? [`Vault: ${link(run.vault)}.`, "",
-  "| Step | Should | Transaction |", "|---|---|---|",
-  ...run.steps.map((s) => `| ${cell(s.step)} | ${s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed"} | ${s.tx ? txLink(s.tx) : "simulation, no ledger entry"} |`)].join("\n") : missing(name));
+const table = (steps) => ["| Step | Should | Transaction |", "|---|---|---|",
+  ...steps.map((s) => `| ${cell(s.step)} | ${s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed"} | ${s.tx ? txLink(s.tx) : "simulation, no ledger entry"} |`)];
+const scenario = (name, run) => (run ? [`Vault: ${link(run.vault)}.`, "", ...table(run.steps)].join("\n") : missing(name));
 
 const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run is recorded in this copy yet.`;
 

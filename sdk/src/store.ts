@@ -13,6 +13,8 @@ export interface VaultRecord {
   recoverySeed: string;
   guardianSeeds: [string, string, string];
   panicSeed: string;
+  /** Hex public key behind the alarm PIN, where there is one. Its secret is only in the sealed PINs. */
+  alarmKey?: string;
   /** What the guardian and recovery cards say: their keys follow from these. Older vaults have none. */
   cards?: { recovery: string; guardians: [string, string, string] };
   newOwnerScalar: string;
@@ -51,10 +53,10 @@ export function memoryStorage(): Storage {
 export class RecordStore {
   private current: VaultRecord | null;
 
-  constructor(private readonly storage: KeyValue) {
+  constructor(private readonly storage: KeyValue, private readonly key = STORAGE_KEY) {
     this.current = null;
     try {
-      const raw = storage.getItem(STORAGE_KEY);
+      const raw = storage.getItem(key);
       const parsed = raw ? (JSON.parse(raw) as VaultRecord) : null;
       if (parsed?.version === 3) this.current = parsed;
     } catch {
@@ -69,8 +71,8 @@ export class RecordStore {
   set(record: VaultRecord | null): void {
     this.current = record;
     try {
-      if (record) this.storage.setItem(STORAGE_KEY, JSON.stringify(record));
-      else this.storage.removeItem(STORAGE_KEY);
+      if (record) this.storage.setItem(this.key, JSON.stringify(record));
+      else this.storage.removeItem(this.key);
     } catch {
       // A full or blocked store: the vault still works until the page is closed.
     }

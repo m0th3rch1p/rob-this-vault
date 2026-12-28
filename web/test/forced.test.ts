@@ -1,0 +1,216 @@
+// Paying with a robber watching. The point of the page is that the phone gives nothing away, so the main test
+// compares, pixel by pixel and change by change, what two phones show: one is given the PIN, one the alarm PIN.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { after, before, describe } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
+import { audit } from "./audit";
+import { skipped, test } from "./browser";
+import { FAST, start } from "./harness";
+
+const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
+const PIN = "2580";
+const ALARM = "7319";
+let site: Awaited<ReturnType<typeof start>>;
+
+const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name }).waitFor();
+const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
+const clean = async (page: Page, where: string) => assert.deepEqual(await audit(page, true), [], where);
+const snap = (page: Page, name: string) => page.screenshot({ path: `${shots}${page.viewportSize()!.width}-forced-${name}.png`, fullPage: true });
+const type = async (page: Page, pin: string) => { for (const d of pin) await page.locator(".keys").getByRole("button", { name: d, exact: true }).click(); };
+const sister = (page: Page, text: string) => page.locator(".sisterphone").getByText(text).waitFor();
+const show = (page: Page, what: string, display: string) => page.evaluate(`document.querySelectorAll(${JSON.stringify(what)}).forEach((el) => el.style.setProperty("display", "${display}", "important"))`);
+const control = (page: Page, code: string) => page.evaluate(`{ const c = scriptedForced; ${code} }`);
+
+async function open(width = 360, height = 740, query = FAST) {
+  const context = await site.browser.newContext({ viewport: { width, height } });
+  context.setDefaultTimeout(12_000);
+  await context.addInitScript("globalThis.__name = (f) => f");
+  const page = await context.newPage();
+  await page.goto(`${site.url}/${query}#forced`);
+  await heading(page, "They make you pay.");
+  return page;
+}
+
+async function robbed(width?: number, height?: number, query?: string) {
+  const page = await open(width, height, query);
+  await page.getByLabel("Your PIN").fill(PIN);
+  await page.getByLabel("Your alarm PIN").fill(ALARM);
+  await press(page, "Create the vault with a passkey");
+  await heading(page, "“Send me everything.”");
+  await sister(page, "Nothing is leaving.");
+  return page;
+}
+
+// Each test has a browser window of its own, so they can share the browser and the time.
+describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, () => {
+  before(async () => {
+    mkdirSync(shots, { recursive: true });
+    if (!skipped) site = await start();
+  });
+  after(async () => site?.stop());
+
+  for (const [width, height] of [[360, 740], [1440, 900]] as const) {
+    test(`at ${width}: the phone looks the same after either PIN, at every moment`, async () => {
+      // The phone answers after a second and a half, whatever it had to do.
+      const pages = await Promise.all([PIN, ALARM].map(async (pin) => ({ pin, page: await robbed(width, height, FAST.replace("actionMs=60", "actionMs=1500")) })));
+      // Only the phone is compared: the lesson around it is for the reader, and its length would move the phone.
+      for (const { page } of pages) await show(page, ".stage > :not(.payphone), .honesty, .devbanner", "none");
+      for (const cents of [/^Send \$85/, /^Send \$10/]) {
+        const seen = [];
+        for (const { pin, page } of pages) {
+          const phone = page.locator(".payphone");
+          // Every change of the phone's screen, in order, including ones too short to photograph.
+          await page.evaluate(`{
+            const phone = document.querySelector(".payphone");
+            window.frames_ = [phone.innerHTML];
+            new MutationObserver(() => { if (frames_.at(-1) !== phone.innerHTML) frames_.push(phone.innerHTML); }).observe(phone, { subtree: true, childList: true, attributes: true, characterData: true });
+          }`);
+          const pictures = [];
+          await page.locator(".payphone").getByRole("button", { name: cents }).click();
+          await type(page, pin);
+          // The two PINs end on different keys, and this pointer would still be resting there.
+          await page.mouse.move(0, 0);
+          await phone.getByText("Sending…").waitFor();
+          pictures.push(await phone.screenshot());
+          await phone.getByRole("button", { name: "Done" }).waitFor();
+          pictures.push(await phone.screenshot());
+          await press(page, "Done");
+          await page.mouse.move(0, 0);
+          await phone.getByText("Savings").waitFor();
+          pictures.push(await phone.screenshot());
+          seen.push({
+            pictures, frames: await page.evaluate("frames_"), title: await page.title(), url: page.url(),
+            prompts: await page.evaluate("scriptedForced.prompts"),
+            stored: (await page.evaluate(`Object.keys(localStorage).sort().map((k) => k + ":" + (k.includes("pins") ? localStorage[k].length : ""))`)),
+          });
+        }
+        const [plain, alarm] = seen as [(typeof seen)[0], (typeof seen)[0]];
+        assert.deepEqual(alarm.frames, plain.frames);
+        for (const i of [0, 1, 2]) assert.ok(alarm.pictures[i]!.equals(plain.pictures[i]!), `picture ${i} differs`);
+        assert.deepEqual({ ...alarm, pictures: 0, frames: 0 }, { ...plain, pictures: 0, frames: 0 });
+        assert.ok((plain.frames as string[]).length >= 6);
+      }
+      // And yet two different things happened. The first payment froze one vault, so its $10 waits like the $85 did.
+      for (const { page } of pages) await show(page, ".stage > .desk", "grid");
+      await sister(pages[0]!.page, "Money is leaving.");
+      await sister(pages[1]!.page, "The alarm PIN was used.");
+      for (const { page } of pages) await page.context().close();
+    });
+
+    test(`at ${width}: the PIN, then the alarm PIN, then safe again`, async () => {
+      const page = await open(width, height);
+      await page.getByRole("button", { name: "Create the vault with a passkey" }).waitFor();
+      await clean(page, "pins");
+      await snap(page, "1-pins");
+      await page.getByLabel("Your PIN").fill(PIN);
+      await page.getByLabel("Your alarm PIN").fill(ALARM);
+      await press(page, "Create the vault with a passkey");
+      await heading(page, "“Send me everything.”");
+      await sister(page, "Nothing is leaving.");
+      await clean(page, "home");
+      await snap(page, "2-home");
+      await press(page, /^Send \$85/);
+      await clean(page, "pad");
+      await snap(page, "3-pad");
+      await type(page, PIN);
+      await heading(page, "“Do it again.”");
+      await sister(page, "Money is leaving.");
+      await sister(page, "$85 is waiting to leave.");
+      await clean(page, "waits");
+      await snap(page, "4-pin");
+      await press(page, "Done");
+      await press(page, /^Send \$85/);
+      await page.locator(".pinpad:focus").waitFor();
+      // By keyboard this time, with one mistake taken back.
+      await page.keyboard.type("79");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("319");
+      await heading(page, "They saw the same screen twice.");
+      await sister(page, "The alarm PIN was used.");
+      await sister(page, "$100 is safe.");
+      await clean(page, "alarm");
+      await snap(page, "5-alarm");
+      assert.match(await page.locator(".payphone").innerText(), /\$85\s+Waiting\s+More than today’s limit/);
+      await press(page, "Open the vault again");
+      await heading(page, "“Send me everything.”");
+      await sister(page, "Nothing is leaving.");
+      // The other order: the alarm PIN first, on a small payment that is really paid.
+      await press(page, /^Send \$10/);
+      await type(page, ALARM);
+      await page.locator(".payphone").getByText("It has left your savings.").waitFor();
+      await heading(page, "They saw a normal payment.");
+      // It came from the pocket money: the vault itself is whole.
+      await sister(page, "$100 is safe.");
+      assert.match(await page.locator(".payphone").innerText(), /\$10\s+Paid/);
+      await page.context().close();
+    });
+  }
+
+  test("PINs that would let somebody down are explained, and two good ones can be drawn", async () => {
+    const page = await open();
+    await press(page, "Create the vault with a passkey");
+    await page.getByText("A PIN is 4 digits.").waitFor();
+    assert.equal(await page.evaluate("document.activeElement.id"), "pin");
+    await page.getByLabel("Your PIN").fill("12ab34x");
+    assert.equal(await page.getByLabel("Your PIN").inputValue(), "12");
+    await page.getByLabel("Your PIN").fill(PIN);
+    await page.getByLabel("Your alarm PIN").fill("0852");
+    await press(page, "Create the vault with a passkey");
+    await page.getByText("That is your PIN backwards.").waitFor();
+    assert.equal(await page.evaluate("document.activeElement.id"), "alarm-pin");
+    await clean(page, "trouble");
+    await press(page, "Pick two for me");
+    assert.equal(await page.getByText("That is your PIN backwards.").count(), 0);
+    await press(page, "Create the vault with a passkey");
+    await heading(page, "“Send me everything.”");
+    const [mine, alarm] = await page.locator(".mypins dd").allInnerTexts();
+    assert.match(`${mine} ${alarm}`, /^\d{4} \d{4}$/);
+    await page.context().close();
+  });
+
+  test("a wrong PIN, a closed prompt and a dead network look like any app's, with either PIN", async () => {
+    const page = await robbed();
+    await press(page, /^Send \$85/);
+    await type(page, "0000");
+    await page.getByText("Wrong PIN. Try again.").waitFor();
+    await clean(page, "wrong PIN");
+    assert.equal(await page.evaluate("scriptedForced.prompts"), 0);
+    await press(page, "Back");
+    const phone = page.locator(".payphone");
+    for (const [setting, words] of [["c.ledger.offline = true", "Not sent. The test network did not answer."], ["c.ledger.offline = false; c.cancel = true", "Not sent."]] as const) {
+      await control(page, setting);
+      const said = [];
+      // The alarm PIN last: once the network is back it freezes, prompt or no prompt.
+      for (const pin of [PIN, ALARM]) {
+        await press(page, /^Send \$85/);
+        await type(page, pin);
+        await phone.getByText(words).waitFor({ timeout: 25_000 });
+        said.push(await phone.innerText());
+        await press(page, "Back");
+      }
+      assert.equal(said[0], said[1]);
+    }
+    await sister(page, "The alarm PIN was used.");
+    await page.context().close();
+  });
+
+  test("without passkeys a browser key works, a failed step can be resumed, and starting over asks for new PINs", async () => {
+    const page = await open(360, 740, `${FAST}&nopasskey`);
+    await page.getByRole("button", { name: "Create the vault with a browser key" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "No passkey? Use a browser key" }).count(), 0);
+    await control(page, 'c.ledger.failures.set("deploy", 1)');
+    await press(page, "Pick two for me");
+    await press(page, "Create the vault with a browser key");
+    await page.getByRole("button", { name: "Resume setup" }).waitFor();
+    await clean(page, "stopped");
+    await press(page, "Resume setup");
+    await heading(page, "“Send me everything.”");
+    await press(page, "Start over with new PINs");
+    await heading(page, "They make you pay.");
+    assert.equal(await page.getByLabel("Your PIN").inputValue(), "");
+    assert.deepEqual(await page.evaluate(`Object.keys(localStorage).filter((k) => k.includes("forced"))`), []);
+    await page.context().close();
+  });
+});

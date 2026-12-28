@@ -2,7 +2,7 @@
 import type { VaultInstance } from "../../sdk/src/instance";
 import { STROOPS_PER_CENT } from "../../sdk/src/network";
 
-export type AlertKind = "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "collected" | "unfrozen" | "recovered";
+export type AlertKind = "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "forced" | "collected" | "unfrozen" | "recovered";
 
 /** All a push message says, besides the vault's address. */
 export interface Alert { kind: AlertKind; amount: number | null }
@@ -12,6 +12,10 @@ export interface VaultState {
   ledger: number;
   owner: string;
   freeze: VaultInstance["freeze"];
+  /** Hex public key of the alarm PIN, or null. */
+  alarmKey: string | null;
+  /** The freeze is known to come from the alarm PIN. */
+  forced: boolean;
   /** `cents` is null for a token that is not the test dollar. */
   transfers: Array<{ id: number; cents: number | null; executableAt: number }>;
   changes: number[];
@@ -27,6 +31,8 @@ export function stateOf(vault: VaultInstance, ledger: number, balance: bigint | 
     ledger,
     owner: vault.owner,
     freeze: vault.freeze,
+    alarmKey: vault.alarmKey,
+    forced: false,
     transfers: vault.queue.transfers.map((t) => ({
       id: t.id, cents: t.token === dollar && vault.policyToken === dollar ? cents(t.amount) : null, executableAt: t.executableAtLedger,
     })),
@@ -73,7 +79,10 @@ export function alertsBetween(before: VaultState, after: VaultState): Alert[] {
 
   const recoveryStarted = after.recovery !== null && after.recovery !== before.recovery;
   if (recoveryStarted) alerts.push({ kind: "recovery-started", amount: null });
-  if (after.freeze !== "none" && after.freeze !== before.freeze) {
+  if (after.forced && !before.forced) {
+    // Said instead of the plain news, or after it when the network was slow to tell who froze it.
+    alerts.push({ kind: "forced", amount: null });
+  } else if (after.freeze !== "none" && after.freeze !== before.freeze) {
     // A recovery freezes the vault by itself: that is one piece of news, not two.
     if (!(after.freeze === "recovery" && recoveryStarted)) {
       alerts.push({ kind: "frozen", amount: null });

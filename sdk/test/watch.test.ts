@@ -85,3 +85,29 @@ test("freezing from the watch page uses only the code", async () => {
   const call = chain.calls[0]!;
   assert.deepEqual([call.call.fn, call.ruleId, call.signers.length], ["set_frozen", 7, 1]);
 });
+
+test("an alarm PIN's freeze is announced as one, and the network's silence never hides the freeze", async () => {
+  const { chain, updates, start, next } = await ready();
+  start();
+  await tick();
+  const kinds = (u: WatchUpdate) => (u.status === "ok" ? [u.view.forced, ...u.alerts.map((a) => a.kind)] : [u.reason]);
+  // One freeze key: nobody is asked.
+  chain.config = { ...chain.config!, freezeKind: "panic" };
+  assert.deepEqual(kinds(await next()), [false, "frozen"]);
+  assert.ok(!chain.log.includes("frozenBy"));
+  chain.config = { ...chain.config!, freezeKind: "none", freezeKeys: [...chain.config!.freezeKeys, { kind: "p256", publicKey: new Uint8Array(65).fill(9) }] };
+  assert.deepEqual(kinds(await next()), [false]);
+  chain.config = { ...chain.config!, freezeKind: "panic" };
+  chain.origin = null;
+  assert.deepEqual(kinds(await next()), [false, "frozen"]);
+  chain.origin = true;
+  assert.deepEqual(kinds(await next()), [true, "forced"]);
+  chain.origin = null;
+  assert.deepEqual(kinds(await next()), [true], "what is known stays known");
+  chain.config = { ...chain.config!, freezeKind: "none" };
+  assert.deepEqual(kinds(await next()), [false]);
+  chain.origin = false;
+  chain.config = { ...chain.config!, freezeKind: "panic" };
+  assert.deepEqual(kinds(await next()), [false, "frozen"]);
+  assert.ok(updates.every((u) => u.status === "ok"));
+});

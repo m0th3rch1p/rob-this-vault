@@ -35,7 +35,7 @@ function worker(pages: Array<{ url: string }> = []) {
 
 test("every kind of push has its own words, with the amount where there is one", async () => {
   const w = worker();
-  for (const kind of ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "collected", "unfrozen", "recovered"]) {
+  for (const kind of ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "collected", "unfrozen", "recovered"]) {
     await w.push(JSON.stringify({ kind, amount: kind === "collected" ? 8550 : null, vault: VAULT }));
   }
   assert.equal(new Set(w.shown.map((n) => n.title)).size, 8);

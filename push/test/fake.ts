@@ -1,5 +1,5 @@
 /** A stand-in for testnet, a push service, a browser's keys and Durable Object storage. */
-import { concat, toBase64, utf8 } from "../../sdk/src/bytes";
+import { concat, fromBase64, toBase64, utf8 } from "../../sdk/src/bytes";
 import { balanceLedgerKey, instanceLedgerKey } from "../../sdk/src/instance";
 import { TESTNET, type VaultNetwork } from "../../sdk/src/network";
 import { XdrWriter, sc, writeAddress, writeScVal, type ScVal } from "../../sdk/src/xdr";
@@ -27,12 +27,18 @@ export interface FakeVault {
   cents: number;
   hash?: string;
   liveUntil?: number;
+  /** The vault has a second freeze key: the alarm PIN's. */
+  alarmPin?: boolean;
+  /** Who froze it and in what order, or "unknown" when the network does not answer that. */
+  frozenBy?: Array<"card" | "alarm" | "opened"> | "unknown";
 }
 export const calm = (patch: Partial<FakeVault> = {}): FakeVault =>
   ({ owner: 1, freeze: 0, transfers: [], changes: [], recovery: null, cents: 10_000, ...patch });
 
 const stroops = (cents: number) => sc.i128(BigInt(cents) * 100_000n);
 const key = (n: number) => sc.struct({ kind: sc.u32(0), public_key: sc.bytes(Uint8Array.from({ length: 65 }, (_, i) => (i ? n : 4))) });
+const CARD = 21;
+const ALARM = 22;
 const map = (entries: Array<[number, ScVal]>): ScVal => ({ t: "map", v: entries.map(([id, v]) => [sc.u32(id), v]) });
 
 function entry(contract: string, value: (w: XdrWriter) => void, at: ScVal): Uint8Array {
@@ -48,6 +54,7 @@ export function instanceEntry(address: string, vault: FakeVault): Uint8Array {
     ["Owner", sc.struct({ key: key(vault.owner), rule_id: sc.u32(0) })],
     ["Policy", sc.struct({ token: sc.address(DOLLAR) })],
   ];
+  storage.push(["FreezeKeys", sc.vec([CARD, ...(vault.alarmPin ? [ALARM] : [])].map((n) => sc.struct({ key: key(n), rule_id: sc.u32(n) })))]);
   if (vault.freeze) storage.push(["Freeze", sc.u32(vault.freeze)]);
   if (vault.transfers.length || vault.changes.length) {
     storage.push(["Queue", sc.struct({
@@ -79,11 +86,38 @@ export class FakeRpc {
   ledger = 1000;
   /** How many keys each call asked for. */
   calls: number[] = [];
+  /** Requests that asked who froze a vault. */
+  looks = 0;
+
+  private origin(method: string, params: { startLedger?: number; endLedger?: number; filters?: Array<{ contractIds: string[] }>; hash?: string }) {
+    const reply = (result: object) => ({ ok: true, status: 200, json: async () => ({ result: { latestLedger: this.ledger, ...result } }) });
+    const xdr = (v: ScVal) => toBase64(writeScVal(new XdrWriter(), v).bytes());
+    if (method === "getEvents") {
+      const address = params.filters![0]!.contractIds[0]!;
+      // Like the real server: it looks through 10,000 ledgers from the start and says nothing about the rest.
+      const reached = Math.min(params.endLedger ?? Infinity, params.startLedger! + 10_000);
+      if (reached <= this.ledger || params.startLedger! > this.ledger) return reply({ events: [] });
+      const by = this.vaults.get(address)!.frozenBy ?? [];
+      if (by === "unknown") return { ok: false, status: 400, json: async () => ({ error: { message: "no history here" } }) };
+      return reply({ events: by.map((who, i) => ({
+        ledger: this.ledger, ledgerClosedAt: "", id: String(i), txHash: `${address}:${who}:${i}`,
+        topic: [xdr(sc.symbol("frozen_changed"))], value: xdr(sc.struct({ frozen: sc.bool(who !== "opened") })),
+      })) });
+    }
+    // The signer's key sits somewhere inside the transaction.
+    const signer = xdr(key(params.hash!.includes(":alarm:") ? ALARM : CARD));
+    return reply({ status: "SUCCESS", envelopeXdr: toBase64(concat(new Uint8Array(9), fromBase64(signer), new Uint8Array(5))) });
+  }
+
   /** Overrides the next answers: "down", or a body of the test's choosing. */
   broken: "down" | { body: unknown } | null = null;
 
   fetch = async (_url: string, init?: { body?: string }) => {
-    const { params } = JSON.parse(init!.body!) as { params: { keys: string[] } };
+    const { method, params } = JSON.parse(init!.body!) as { method: string; params: { keys: string[]; startLedger?: number; endLedger?: number; filters?: Array<{ contractIds: string[] }>; hash?: string } };
+    if (method !== "getLedgerEntries") {
+      this.looks += 1;
+      return this.origin(method, params);
+    }
     this.calls.push(params.keys.length);
     if (this.broken === "down") return { ok: false, status: 500, json: async () => ({ error: { message: "out of order" } }) };
     if (this.broken) {

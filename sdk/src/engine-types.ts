@@ -53,7 +53,7 @@ export interface RobberyEngine {
   subscribe(listener: (state: EngineState) => void): () => void;
   passkeysAvailable(): Promise<boolean>;
   /** Resumable: a failed step can be retried by calling it again. */
-  create(kind: OwnerKind): Promise<Outcome>;
+  create(kind: OwnerKind, options?: { /** Hex public key that the alarm PIN will freeze with. */ alarmKey?: string }): Promise<Outcome>;
   /** `collect-drain` runs the queued $85 once its delay has passed: the thief wins that round.
    *  `panic-freeze` needs `panicCode`; spaces, dashes and case are ignored, and a bad one is a `wrong-code` problem. Every action is a real testnet call. */
   attempt(action: ActionId, input?: { panicCode?: string }): Promise<Outcome>;
@@ -67,9 +67,11 @@ export interface RobberyEngine {
 export interface WatchView {
   address: string; explorerUrl: string; balanceCents: number; capCents: number;
   freeze: "none" | "recovery" | "panic"; queue: QueueItem[]; recovery: { executableAtLedger: number } | null;
+  /** Frozen with the alarm PIN: the owner may be with someone who is forcing them. */
+  forced: boolean;
   latestLedger: number; secondsPerLedger: number; checkedAt: number;
 }
-export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "recovery-started"; id: string; label: string; executableAtLedger: number | null };
+export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "forced" | "recovery-started"; id: string; label: string; executableAtLedger: number | null };
 export type WatchUpdate =
   | { status: "ok"; view: WatchView; /** New since the previous update; on the first one, everything already waiting. */ alerts: WatchAlert[] }
   | { status: "problem"; reason: "not-a-vault" | "offline" | "rpc"; detail: string };

@@ -42,6 +42,8 @@ export interface VaultInstance {
   owner: string;
   policyToken: string;
   freeze: FreezeKind;
+  /** Hex public key of the alarm PIN, where the vault has one. See who-froze.ts. */
+  alarmKey: string | null;
   queue: Queue;
   pending: PendingRecovery | null;
 }
@@ -75,11 +77,14 @@ export function decodeVaultInstance(xdr: Uint8Array): VaultInstance {
   if (!freeze) throw new Error("unknown freeze state");
   const queue = storage.get("Queue");
   const pending = storage.get("Pending");
+  const freezeKeys = storage.get("FreezeKeys");
+  const alarm = freezeKeys && (toNative(freezeKeys) as Array<{ key: Native }>)[1];
   return {
     wasmHash,
     owner: toHex(decodeKey(field("Owner", "key")).publicKey),
     policyToken,
     freeze,
+    alarmKey: alarm ? toHex(decodeKey(alarm.key).publicKey) : null,
     queue: queue ? decodeQueue(queue) : { transfers: [], changes: [] },
     pending: pending ? decodePending(pending) : null,
   };

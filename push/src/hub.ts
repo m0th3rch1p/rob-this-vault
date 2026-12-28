@@ -4,7 +4,9 @@
  * write that remembers the state it came from: none is lost, none is queued twice.
  */
 import type { VaultNetwork } from "../../sdk/src/network";
-import type { FetchLike } from "../../sdk/src/rpc";
+import { Rpc, type FetchLike } from "../../sdk/src/rpc";
+import { fromHex } from "../../sdk/src/bytes";
+import { frozenBy } from "../../sdk/src/who-froze";
 import { readVaults } from "./chain";
 import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
 import { MAILBOX, Mailbox, isBox } from "./mailbox";
@@ -20,6 +22,8 @@ export const LIMITS = {
   requestsPerMinute: 30,
   /** Keeps one alarm inside the subrequest limit of the smallest plan; the rest go next time. */
   sendsPerAlarm: 40,
+  /** Vaults per alarm that are asked who froze them: each costs a few requests of the same limit. */
+  looksPerAlarm: 3,
   /** An undelivered alert older than this is no longer news. */
   messageMs: 24 * 3600_000,
   outbox: 30,
@@ -50,6 +54,7 @@ export interface HubDeps {
 }
 
 const PREFIX = "vault:";
+const LOOK_MS = 6_000;
 const message = (alert: Alert, now: number): Message =>
   ({ ...alert, id: crypto.randomUUID(), createdAt: now, attempts: 0, notBefore: now });
 
@@ -60,6 +65,8 @@ export class Hub {
   private readonly rates = new Map<string, { from: number; count: number }>();
   private readonly salt = crypto.getRandomValues(new Uint8Array(16));
   private lastCheck: number | null = null;
+  /** When each frozen vault was last asked who froze it, so that they take turns. */
+  private readonly asked = new Map<string, number>();
 
   private readonly mailbox: Mailbox;
 
@@ -95,6 +102,8 @@ export class Hub {
   /** Moves a record to a newer state and queues what that means for everyone already on it. */
   private advance(record: VaultRecord, next: VaultState): boolean {
     const before = record.state;
+    // Who froze it is only looked up now and then; what is known holds until the vault is open again.
+    if (next.freeze === "panic" && before.freeze === "panic" && before.forced) next = { ...next, forced: true };
     if (next.ledger < before.ledger || !changed(before, next)) return false;
     const alerts = alertsBetween(before, next);
     const now = this.deps.now();
@@ -281,6 +290,7 @@ export class Hub {
     if (!wanted.length) return;
     const found = await readVaults(this.deps.net, this.deps.rpcFetch, wanted);
     if (found.size) this.lastCheck = this.deps.now();
+    await this.lookForAlarms(found);
     for (const [vault, state] of found) {
       // Missing or archived: keep what is known and look again.
       if (!state) continue;
@@ -291,6 +301,36 @@ export class Hub {
         if (this.advance(record, state)) await this.save(key, record);
       });
     }
+  }
+
+  /** Requests this round has already used for looking. */
+  private spent = 0;
+
+  /**
+   * A freeze by the alarm PIN means that somebody may be forcing the owner. The vault does not say which
+   * key froze it, but the transaction does. It is asked every round, because the alarm PIN may also be
+   * used on a vault that is already frozen.
+   */
+  private async lookForAlarms(found: Map<string, VaultState | null>): Promise<void> {
+    const frozen: Array<{ vault: string; state: VaultState; alarmKey: string }> = [];
+    for (const [vault, state] of found) {
+      if (state?.freeze !== "panic" || !state.alarmKey) {
+        this.asked.delete(vault);
+        continue;
+      }
+      if (!(await this.deps.store.get<VaultRecord>(PREFIX + vault))?.state.forced) frozen.push({ vault, state, alarmKey: state.alarmKey });
+    }
+    this.spent = 0;
+    frozen.sort((a, b) => (this.asked.get(a.vault) ?? 0) - (this.asked.get(b.vault) ?? 0));
+    const rpc = new Rpc(this.deps.net.rpcUrl, (url, init) => {
+      this.spent += 1;
+      return this.deps.rpcFetch(url, init);
+    });
+    await Promise.all(frozen.slice(0, LIMITS.looksPerAlarm).map(async ({ vault, state, alarmKey }) => {
+      this.asked.set(vault, this.deps.now());
+      // No answer: the plain news goes out now, and the next round asks again.
+      if (await within(LOOK_MS, frozenBy(rpc, vault, fromHex(alarmKey), state.ledger))) state.forced = true;
+    }));
   }
 
   private async flush(): Promise<void> {
@@ -305,7 +345,7 @@ export class Hub {
     }
     // Longest waiting first, so a failing service cannot keep the others out.
     due.sort((a, b) => a.subscriber.outbox[0]!.notBefore - b.subscriber.outbox[0]!.notBefore);
-    let budget: number = LIMITS.sendsPerAlarm;
+    let budget: number = Math.max(LIMITS.sendsPerAlarm - this.spent, 10);
     while (due.length && budget > 0) {
       // Six at a time is what a worker may hold open.
       const batch = due.splice(0, Math.min(6, budget));
@@ -349,6 +389,16 @@ export class Hub {
       } else subscriber.outbox = subscriber.outbox.filter((m) => m.id !== id);
       await this.save(key, record);
     });
+  }
+}
+
+/** The answer, or null when it fails or takes longer: other alerts are waiting behind it. */
+async function within<T>(ms: number, work: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work.catch(() => null), new Promise<null>((done) => { timer = setTimeout(() => done(null), ms); })]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

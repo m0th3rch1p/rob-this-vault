@@ -26,8 +26,10 @@ test("queue, freeze and recovery are read from the instance", async () => {
   const address = vaultAddress(0);
   rpc.vaults.set(address, calm({ freeze: 2, transfers: [{ id: 3, cents: 8500, at: 1120 }], changes: [4], recovery: 1500, cents: 8500 }));
   assert.deepEqual((await readVaults(NET, rpc.fetch, [{ vault: address, balance: true }])).get(address), {
-    ledger: 1000, owner: `04${"01".repeat(64)}`, freeze: "panic", transfers: [{ id: 3, cents: 8500, executableAt: 1120 }], changes: [4], recovery: 1500, balanceCents: 8500,
+    ledger: 1000, owner: `04${"01".repeat(64)}`, freeze: "panic", alarmKey: null, forced: false, transfers: [{ id: 3, cents: 8500, executableAt: 1120 }], changes: [4], recovery: 1500, balanceCents: 8500,
   });
+  rpc.vaults.set(address, calm({ alarmPin: true }));
+  assert.equal((await readVaults(NET, rpc.fetch, [{ vault: address, balance: false }])).get(address)!.alarmKey, `04${"16".repeat(64)}`);
   rpc.vaults.set(address, calm({ transfers: [{ id: 3, cents: 8500, at: 1120, token: vaultAddress(50) }] }));
   assert.equal((await readVaults(NET, rpc.fetch, [{ vault: address, balance: false }])).get(address)!.transfers[0]!.cents, null);
 });
