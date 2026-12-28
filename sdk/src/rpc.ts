@@ -93,13 +93,16 @@ export interface TrustLine {
 }
 
 /** Answers that only mean the server was busy. */
-const BUSY = /processing limit|too many requests|rate limit|latency .* too high|answered (429|502|503|504)/i;
+const BUSY = /processing limit|too many requests|rate limit|latency .* too high|internal error|answered (429|5\d\d)/i;
 const RETRY_PAUSES_MS = [1_000, 3_000, 6_000];
 
 export class Rpc {
   constructor(private readonly url: string, private readonly fetchFn: FetchLike) {}
 
-  /** Reads are repeated while the server is busy or the connection drops. A transaction is never sent twice from here. */
+  /**
+   * Reads are repeated while the server is busy or the connection drops. A transaction is repeated only when the
+   * server said it was busy: the same signed bytes have the same hash, so they can never count twice.
+   */
   async call<T>(method: string, params?: unknown): Promise<T> {
     for (let tries = 0; ; tries++) {
       try {
@@ -107,7 +110,7 @@ export class Rpc {
       } catch (e) {
         const busy = e instanceof RpcFault && BUSY.test(e.message);
         const pause = busy ? RETRY_PAUSES_MS[tries] : dropped(e) ? DROPPED_PAUSES_MS[tries] : undefined;
-        if (method === "sendTransaction" || pause === undefined) throw e;
+        if (pause === undefined || (method === "sendTransaction" && !busy)) throw e;
         await pauseFor(pause);
       }
     }
@@ -140,8 +143,10 @@ export class Rpc {
     return sim;
   }
 
-  send(transaction: Uint8Array): Promise<SendResult> {
-    return this.call<SendResult>("sendTransaction", { transaction: toBase64(transaction) });
+  async send(transaction: Uint8Array): Promise<SendResult> {
+    const sent = await this.call<SendResult>("sendTransaction", { transaction: toBase64(transaction) });
+    // A busy answer may have hidden that it was accepted; the second offer is then a duplicate, which is waiting too.
+    return sent.status === "DUPLICATE" ? { ...sent, status: "PENDING" } : sent;
   }
 
   getTransaction(hash: string): Promise<TxStatus> {

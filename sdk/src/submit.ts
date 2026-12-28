@@ -58,7 +58,7 @@ export const problem = (reason: Problem["reason"], detail: string, retryable = t
 /** Turns a thrown error into a plain-language problem. */
 export function problemFrom(e: unknown): Problem {
   if (e instanceof PasskeyCancelled) return problem("cancelled", "The passkey request was cancelled or ran out of time. Nothing was sent.");
-  if (e instanceof RpcFault) return problem("rpc", "The Stellar test network answered with an error. Try again.");
+  if (e instanceof RpcFault) return problem("rpc", `The Stellar test network answered with an error. Try again. (${e.message.slice(0, 160)})`);
   if (e instanceof Unreachable) {
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     return offline

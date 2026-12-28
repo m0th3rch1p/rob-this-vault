@@ -17,10 +17,21 @@ test("a busy server is asked again for a read", async () => {
   assert.equal(calls(), 2);
 });
 
-test("a transaction is never sent twice", async () => {
-  const { rpc, calls } = busyThenOk(1);
-  await assert.rejects(rpc.send(new Uint8Array(1)), RpcFault);
-  assert.equal(calls(), 1);
+test("the same signed bytes are offered again only when the server was busy", async () => {
+  const bodies: string[] = [];
+  const answers = [{ error: { message: "network answered 503" } }, { result: { status: "DUPLICATE", hash: "aa", latestLedger: 7 } }];
+  const rpc = new Rpc("http://rpc.invalid", async (_url, init) => {
+    bodies.push(init!.body!);
+    return { ok: true, status: 200, json: async () => answers[bodies.length - 1] };
+  });
+  assert.equal((await rpc.send(new Uint8Array(1))).status, "PENDING");
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[0], bodies[1]);
+
+  let calls = 0;
+  const refusing = new Rpc("http://rpc.invalid", async () => ({ ok: true, status: 200, json: async () => (calls++, { error: { message: "invalid params" } }) }));
+  await assert.rejects(refusing.send(new Uint8Array(1)), RpcFault);
+  assert.equal(calls, 1);
 });
 
 function dropThenOk(times: number) {
