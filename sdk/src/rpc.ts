@@ -11,7 +11,7 @@ export type FetchLike = (url: string, init?: {
 export class Unreachable extends Error {}
 /** The server was reached and answered with something that is not a result. */
 export class RpcFault extends Unreachable {}
-/** No answer within the time allowed. Not repeated: the caller has waited long enough. */
+/** No whole answer within the time allowed. */
 export class TimedOut extends Unreachable {}
 
 export async function fetchJson(fetchFn: FetchLike, url: string, init: Parameters<FetchLike>[1] = {}, timeoutMs = 20_000): Promise<{ status: number; body: unknown }> {
@@ -20,7 +20,12 @@ export async function fetchJson(fetchFn: FetchLike, url: string, init: Parameter
   try {
     const res = await fetchFn(url, { ...init, signal: abort.signal });
     let body: unknown = null;
-    try { body = await res.json(); } catch { /* not JSON */ }
+    try {
+      body = await res.json();
+    } catch (e) {
+      // A body that stopped half way is a lost connection, not a bad answer.
+      if (abort.signal.aborted || !(e instanceof SyntaxError)) throw e;
+    }
     return { status: res.status, body };
   } catch (e) {
     if (abort.signal.aborted) throw new TimedOut("no answer in time");
@@ -33,6 +38,8 @@ export async function fetchJson(fetchFn: FetchLike, url: string, init: Parameter
 /** Pauses after a dropped connection, such as a phone changing networks. */
 const DROPPED_PAUSES_MS = [500, 1_500];
 const pauseFor = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** A read that stalls is asked again after this long; the second time it gets the full wait. */
+const STALLED_MS = 7_000;
 /** The connection broke, and the device does not know itself to be offline. */
 const dropped = (e: unknown): boolean => e instanceof Unreachable && !(e instanceof RpcFault) && !(e instanceof TimedOut)
   && !(typeof navigator !== "undefined" && navigator.onLine === false);
@@ -97,31 +104,32 @@ const BUSY = /processing limit|too many requests|rate limit|latency .* too high|
 const RETRY_PAUSES_MS = [1_000, 3_000, 6_000];
 
 export class Rpc {
-  constructor(private readonly url: string, private readonly fetchFn: FetchLike) {}
+  constructor(private readonly url: string, private readonly fetchFn: FetchLike, private readonly stalledMs = STALLED_MS) {}
 
   /**
-   * Reads are repeated while the server is busy or the connection drops. A transaction is repeated only when the
+   * Reads are repeated while the server is busy or the connection drops, and once when an answer stalls. A transaction is repeated only when the
    * server said it was busy: the same signed bytes have the same hash, so they can never count twice.
    */
   async call<T>(method: string, params?: unknown): Promise<T> {
     for (let tries = 0; ; tries++) {
       try {
-        return await this.once<T>(method, params);
+        return await this.once<T>(method, params, method === "sendTransaction" || tries > 0 ? undefined : this.stalledMs);
       } catch (e) {
         const busy = e instanceof RpcFault && BUSY.test(e.message);
-        const pause = busy ? RETRY_PAUSES_MS[tries] : dropped(e) ? DROPPED_PAUSES_MS[tries] : undefined;
+        const stalled = e instanceof TimedOut && tries === 0;
+        const pause = busy ? RETRY_PAUSES_MS[tries] : stalled ? 0 : dropped(e) ? DROPPED_PAUSES_MS[tries] : undefined;
         if (pause === undefined || (method === "sendTransaction" && !busy)) throw e;
         await pauseFor(pause);
       }
     }
   }
 
-  private async once<T>(method: string, params?: unknown): Promise<T> {
+  private async once<T>(method: string, params?: unknown, timeoutMs?: number): Promise<T> {
     const { status, body } = await fetchJson(this.fetchFn, this.url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(params ? { params } : {}) }),
-    });
+    }, timeoutMs);
     const parsed = body as { result?: T; error?: { message?: string } } | null;
     if (!parsed || parsed.result === undefined) {
       throw new RpcFault(parsed?.error?.message ?? `network answered ${status}`);

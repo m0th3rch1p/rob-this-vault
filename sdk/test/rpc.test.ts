@@ -70,3 +70,28 @@ test("running out of time is not repeated", async () => {
   await assert.rejects(getJson(silent, "http://x.invalid", 5), TimedOut);
   assert.equal(calls, 2);
 });
+
+/** Headers arrive, then the body stops: what a stalled phone connection looks like. */
+function stallThenOk(times: number) {
+  let calls = 0;
+  const rpc = new Rpc("http://rpc.invalid", async (_url, init) => ({
+    ok: true, status: 200,
+    json: () => (calls++ < times
+      ? new Promise<never>((_ok, no) => init!.signal!.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))))
+      : Promise.resolve({ result: { sequence: 7, status: "PENDING" } })),
+  }), 5);
+  return { rpc, calls: () => calls };
+}
+
+test("a read whose answer stalls half way is asked once more", async () => {
+  const { rpc, calls } = stallThenOk(1);
+  assert.equal(await rpc.latestLedger(), 7);
+  assert.equal(calls(), 2);
+});
+
+test("a body that breaks off is a dropped connection, and one that is not JSON is a bad answer", async () => {
+  const broken = async () => ({ ok: true, status: 200, json: async () => { throw new TypeError("network error"); } });
+  await assert.rejects(fetchJson(broken, "http://x.invalid"), (e: Error) => e instanceof Unreachable && !(e instanceof RpcFault));
+  const html = async () => ({ ok: false, status: 404, json: async () => JSON.parse("<html>") });
+  assert.deepEqual(await fetchJson(html, "http://x.invalid"), { status: 404, body: null });
+});
