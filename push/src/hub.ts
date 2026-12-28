@@ -7,6 +7,7 @@ import type { VaultNetwork } from "../../sdk/src/network";
 import type { FetchLike } from "../../sdk/src/rpc";
 import { readVaults } from "./chain";
 import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
+import { MAILBOX, Mailbox, isBox } from "./mailbox";
 import { allowedEndpoint, allowedOrigin, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
 import { deliver, loadVapid, type PushFetch, type Vapid } from "./webpush";
 
@@ -60,7 +61,11 @@ export class Hub {
   private readonly salt = crypto.getRandomValues(new Uint8Array(16));
   private lastCheck: number | null = null;
 
-  constructor(private readonly deps: HubDeps) {}
+  private readonly mailbox: Mailbox;
+
+  constructor(private readonly deps: HubDeps) {
+    this.mailbox = new Mailbox(deps.store, deps.now);
+  }
 
   /** Reading a record and writing it back happens one at a time. No network call is made inside. */
   private locked<T>(work: () => Promise<T>): Promise<T> {
@@ -145,6 +150,8 @@ export class Hub {
       });
       return reply(200, { ok: true, configured: (await this.keys()) !== null, lastCheck: this.lastCheck });
     }
+    const box = path.startsWith("/mailbox/") ? path.slice("/mailbox/".length) : null;
+    if (box !== null) return this.post(request, box, origin, ip, reply);
     if (path !== "/subscribe" && path !== "/unsubscribe") return fail(404, "not-found");
     if (request.method !== "POST") return fail(405, "method");
     // The page is the only caller, and a browser always names it.
@@ -152,7 +159,7 @@ export class Hub {
     if (await this.limited(ip)) return fail(429, "rate");
     const text = await readLimited(request, LIMITS.bodyBytes);
     if (text === null) return fail(413, "too-large");
-    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown };
+    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown };
     try {
       body = JSON.parse(text) ?? {};
     } catch {
@@ -178,13 +185,31 @@ export class Hub {
     // It also shows the watcher, at once, that alerts arrive.
     const record = await this.deps.store.get<VaultRecord>(PREFIX + vault);
     const known = record && this.live(record).some((s) => s.endpoint === subscription.endpoint);
-    if (!known) {
-      if (record && this.live(record).length >= LIMITS.perVault) return fail(409, "vault-full");
+    if (!known || body.hello === true) {
+      if (!known && record && this.live(record).length >= LIMITS.perVault) return fail(409, "vault-full");
       const hello = await deliver(this.deps.pushFetch, vapid, subscription, { kind: "watching", amount: null, vault }, this.deps.now());
       if (hello !== "sent") return fail(502, "undeliverable");
     }
     const added = await this.add(vault, subscription, state);
     return typeof added === "string" ? fail(409, added) : reply(200, { ok: true, expiresAt: added });
+  }
+
+  /** Approvals for a recovery: see mailbox.ts. The new phone looks every few seconds while it waits. */
+  private async post(request: Request, box: string, origin: string | null, ip: string, reply: (status: number, body: object) => Response): Promise<Response> {
+    const fail = (status: number, error: string) => reply(status, { ok: false, error });
+    if (!isBox(box)) return fail(404, "not-found");
+    if (request.method !== "GET" && request.method !== "POST") return fail(405, "method");
+    if (await this.limited(ip)) return fail(429, "rate");
+    if (request.method === "GET") return reply(200, { ok: true, notes: await this.locked(() => this.mailbox.read(box)) });
+    if (!allowedOrigin(origin)) return fail(403, "origin");
+    const text = await readLimited(request, MAILBOX.noteChars + 64);
+    if (text === null) return fail(413, "too-large");
+    let note: unknown;
+    try {
+      note = (JSON.parse(text) as { note?: unknown } | null)?.note;
+    } catch { /* not JSON, so not a note */ }
+    const left = await this.locked(() => this.mailbox.leave(box, note));
+    return left === "left" ? reply(200, { ok: true }) : fail(left === "bad-note" ? 400 : 409, left);
   }
 
   private add(vault: string, subscription: Subscription, state: VaultState): Promise<number | "vault-full" | "full"> {

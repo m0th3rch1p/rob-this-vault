@@ -12,8 +12,10 @@ waiting to leave.
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /subscribe` | `{vault, subscription}` (`subscription` is `PushSubscription.toJSON()`) | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-vault`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `not-a-vault`; 409 `vault-full`, `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
+| `POST /subscribe` | `{vault, subscription, hello?}` (`hello: true` sends the first message again, as a test; `subscription` is `PushSubscription.toJSON()`) | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-vault`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `not-a-vault`; 409 `vault-full`, `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
 | `POST /unsubscribe` | `{vault, endpoint}` | 200 `{ok}`, also when there was nothing to remove |
+| `POST /mailbox/<32 hex>` | `{note}` | 200 `{ok}`. Leaves a guardian's approval for the new phone |
+| `GET /mailbox/<32 hex>` | | 200 with the notes left there |
 | `GET /health` | | 200 `{ok, configured, lastCheck}` |
 
 The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` is `transfer-queued`, `change-queued`,
@@ -25,6 +27,11 @@ The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` 
 For each watched vault: its last seen state (owner public key, freeze state, queued items, balance, recovery) and, per
 subscriber, the push endpoint, its two browser keys, an expiry, and alerts not yet delivered. All of it is deleted on
 unsubscribe, after 7 days without renewal, or when the push service answers 404 or 410.
+
+The mailbox carries guardian approvals during a recovery. A note is a signature for one exact request, not a key, and
+the new phone checks each one itself, so a false or missing note can delay a recovery but not redirect it. Notes are
+deleted after 24 hours; a box holds 8, and there are at most 300 boxes. If the service is down, the approval can be
+copied by hand.
 
 It writes no logs, and Workers observability is off so that endpoints are not traced. IP addresses are counted for
 rate limiting as salted hashes held in memory, never stored.

@@ -199,5 +199,5 @@ export async function world() {
     to: p.url, ...JSON.parse(await devices.get(p.url)!.open(p.init.body as Uint8Array)) as { kind: string; amount: number | null; vault: string },
   })));
   const kinds = async (ms?: number) => (await tick(ms)).map((m) => m.kind);
-  return { rpc, store, clock, pushes, answers, deps, hub, post, subscribe, tick, kinds, opened };
+  return { rpc, store, clock, devices, pushes, answers, deps, hub, post, subscribe, tick, kinds, opened };
 }

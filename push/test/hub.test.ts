@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Hub, LIMITS, type VaultRecord } from "../src/hub";
+import { MAILBOX } from "../src/mailbox";
 import { calm, endpointOf, device, vaultAddress, world, ORIGIN } from "./fake";
 
 const VAULT = vaultAddress(0);
@@ -25,6 +26,30 @@ test("state that was already there is not news, but money already waiting is, on
   assert.deepEqual(await t.kinds(), []);
   await t.subscribe(VAULT);
   assert.deepEqual(await t.kinds(), [], "renewing does not repeat it");
+});
+
+test("approvals wait in a mailbox for a day, and strangers can only take up room", async () => {
+  const w = await world();
+  const box = "0123456789abcdef0123456789abcdef";
+  const at = (path: string, init: RequestInit = {}) => w.hub.handle(new Request(`https://push.example${path}`, init), "10.0.0.1");
+  const leave = (note: unknown, to = box, origin = ORIGIN) => at(`/mailbox/${to}`, { method: "POST", headers: { Origin: origin }, body: JSON.stringify({ note }) });
+  const read = async (id = box) => ((await (await at(`/mailbox/${id}`)).json()) as { notes: string[] }).notes;
+  assert.deepEqual(await read(), []);
+  assert.equal((await leave("first")).status, 200);
+  assert.equal((await leave("first")).status, 200, "the same note again is one note");
+  assert.deepEqual(await read(), ["first"]);
+  for (const bad of ["", "a b", "x".repeat(MAILBOX.noteChars + 1), 7, null]) assert.equal((await leave(bad)).status, 400);
+  assert.equal((await leave("x".repeat(9_000))).status, 413);
+  assert.equal((await leave("x", box, "https://elsewhere.example")).status, 403);
+  for (const wrong of ["", "short", box.toUpperCase(), `${box}/x`]) assert.equal((await at(`/mailbox/${wrong}`)).status, 404);
+  assert.equal((await at(`/mailbox/${box}`, { method: "DELETE" })).status, 405);
+  w.clock.now += 61_000;
+  for (let i = 1; i < MAILBOX.notes; i++) assert.equal((await leave(`note${i}`)).status, 200);
+  assert.equal((await leave("one-more")).status, 409);
+  w.clock.now += MAILBOX.lifetimeMs;
+  assert.deepEqual(await read(), []);
+  assert.equal((await leave("later", "f".repeat(32))).status, 200);
+  assert.equal(w.store.data.has(`box:${box}`), false, "what expired is thrown out");
 });
 
 test("a theft from queue to collection, then a freeze and a recovery", async () => {
@@ -159,6 +184,11 @@ test("only a browser that can be reached gets a place, and it is told so once", 
   assert.equal((await w.subscribe(VAULT)).status, 200);
   assert.equal((await w.subscribe(VAULT)).status, 200);
   assert.deepEqual((await w.opened(from)).map((m) => m.kind), ["watching"]);
+  // Asked for again, it is a test alert.
+  const { json } = w.devices.get(endpointOf(1))!;
+  assert.equal((await w.post("/subscribe", { vault: VAULT, subscription: json, hello: true })).status, 200);
+  assert.deepEqual((await w.opened(from)).map((m) => m.kind), ["watching", "watching"]);
+  assert.equal((w.store.data.get(`vault:${VAULT}`) as VaultRecord).subscribers.length, 1);
 });
 
 test("twenty per vault and five hundred in all", async () => {
