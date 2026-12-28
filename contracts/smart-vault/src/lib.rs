@@ -37,6 +37,8 @@ mod tests_matrix;
 #[cfg(test)]
 mod tests_presigned;
 #[cfg(test)]
+mod tests_random;
+#[cfg(test)]
 mod tests_redteam;
 
 use soroban_sdk::{

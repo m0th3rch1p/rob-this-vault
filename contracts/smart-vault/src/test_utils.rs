@@ -655,6 +655,18 @@ impl Fixture {
         self.call(rule, signers, name, args).map(|_| ())
     }
 
+    /// The owner key signs a call of another contract.
+    pub fn sign_and_call(
+        &self,
+        rule: u32,
+        contract: &Address,
+        name: &'static str,
+        args: Vec<Val>,
+    ) -> Result<(), u32> {
+        let signed = self.presign(rule, &[&self.owner], contract, name, args);
+        self.submit(&signed)
+    }
+
     /// The owner key alone.
     pub fn owner_run(&self, name: &str, args: Vec<Val>) -> Result<(), u32> {
         self.run(self.owner_rule(), &[&self.owner], name, args)
