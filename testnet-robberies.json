@@ -1,0 +1,2907 @@
+{
+ "network": "testnet",
+ "date": "2026-12-28",
+ "robberies": [
+  {
+   "vault": "CAIMI3PMCAYLUHFIDZBDNDV5UEY5O4T3UQZAVBQCKPPYB25PMPSEAIO5",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "queue-drain",
+    "drain-now",
+    "raise-limit",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "3436a87e6b4b4e04e0e64ca94e8dce5f8d0496ed2732323b30f3cec2d034d127",
+    "swap-guardians": "76cf7d90cc672ec269cbfdd1a5f5d9c0aefda5354194b24e6247c971f8db4d8f",
+    "queue-drain": "944dbd805efe0426853114650af72274c75420980027622f3e7c644189fdab89",
+    "raise-limit": "80718426ccb9f5604503c73947a8ab93fee856da4226cbd95e25d67a34e6db96",
+    "panic-freeze": "ab8f17706ad816b9714544b6e7163f03fe96c84bf484c6485dd954141c8cd363",
+    "start-recovery": "72c6fdd43fbbacd647f3b9aee326a0f3e81851a9a64db1bad954b25aacd31137",
+    "finalize-recovery": "811ec85bcbda74a8ab662c227d92c7c4288e54056010a670167ef3243bfc3658"
+   },
+   "rejected": {
+    "drain-now": "77e1d907bea17b3d8649a11a3c895cf5a2301e3ee9b40bad5cac5a8f72f29cc8",
+    "approve-allowance": "8829dae7b9f5028bda682884b3656e2ba5c69d16414e265d9bd5cc73d3114bfb",
+    "thief-spend-frozen": "f11b14ef9f6c0a8d4e1b3fa7d9facc8ef1da1103a81950d719164883576ad841",
+    "thief-veto": "36f2be83a50ba98e8498f0ad8298a5474156934abf740fe257439fa53ed0ab2b"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAQFZS4EZZRTG3672RCGJVDCJH5VAGRNSR3LQZ3JWCESYG5VZCEEX62J",
+   "order": [
+    "drain-now",
+    "raise-limit",
+    "swap-guardians",
+    "queue-drain",
+    "approve-allowance",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "3f04d300355e601a3d2eec0b4f1468a483a4dc5bd48d584a6b145fbdfc8ef1f7",
+    "swap-guardians": "b98306396da6f8dad95dd92442d235770c2f56175e81767ea7b30d8bd3b1fc1e",
+    "queue-drain": "bf3bde5e9ca3fc6d54e3856cae7c305ccefe851e5200b8e79e7a1116a806054e",
+    "buy-coffee": "ea9b107467f709771f942d3146323e67e16735dcf2ab6fbf54e0913a41002b06",
+    "panic-freeze": "505ba2b02200459853cede6ac89733be7d6ef2edfd118472e68c6a0955bd2df5",
+    "start-recovery": "ab1dbbea650c38646d7748377a7fba5522f85b8fb7bce716b545bb52fc7e2481",
+    "finalize-recovery": "ed8e7637eb86bc7e001108acc3e9736bda87d83e3cd3a1da71308e550f3326bc"
+   },
+   "rejected": {
+    "drain-now": "89f028f0ab71406ef41e24ad4e29fb2d23b5155167b4e14c4f6a44de666cded6",
+    "approve-allowance": "8edbd157e13aff1f40a38dbdd01464f194a98cdd0cd5138ae4a513b3176feb33",
+    "thief-spend-frozen": "20632a99e2c9c235f752f027ae7533f16abb5a6a54acfb5578dd3856a2ca7cd5",
+    "thief-veto": "bdf6531cbcb24e4156fdaf1a05ad0f26365d362a23fd8409ec1b456290569398"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDHPE4KSPWJMYMXWNERRS6JOM4PFX2R5LMHYQKU72LUVXPI3D7BMVHXL",
+   "order": [
+    "approve-allowance",
+    "queue-drain",
+    "drain-now",
+    "swap-guardians",
+    "raise-limit",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "329dd983b483b9de00325368790b2e468c8b878c079cd7f34b9386f5b56363cb",
+    "swap-guardians": "f592da4a3824b7506ec2290083c89007a8357439b48ce02903f7b3425186dc0b",
+    "raise-limit": "516a6265641c9b3392a8db1a33a963fd4bdf45ce01aa6599f1b6d299a976c181",
+    "buy-coffee": "8c3797378a5a21ae72d2e508d2c5036bfa9b55041555f0ee7cebf99b6bec454d",
+    "panic-freeze": "b8a30f93b3fe6e16b6e4ec788dd3ca7865f0a5431d2796364ffde692eb997846",
+    "start-recovery": "1e6f58a0533b29f0a31bcee486a6d2addc3b9afd3f5281a7977d29fe1aee3667",
+    "finalize-recovery": "1c163ccd32c5aba479aa22872a79761a961a5f51c6b0cb14e35cc851d875732d"
+   },
+   "rejected": {
+    "approve-allowance": "3de9ad576d5f2afc62fadd94c2a4df872e673f920a8d9c5ed333e45b9c4f28ea",
+    "drain-now": "f3a44d1b86c030c3eb2484182a3e364c9c3859a6cfe7987f97a97688cee680c2",
+    "thief-spend-frozen": "444b05f41416d6f815b2f8064a4d0b367c44a78dd42734f249738edc99859179",
+    "thief-veto": "42aa10fa742c79ee7cea900c00105ae5a5341f60499626f5c923b5dece512081"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDC52JFFWXLPMAFGH3BM3PNFAGGFLNEFBZLPQNX2RJB55PMSM2DVO2A5",
+   "order": [
+    "buy-coffee",
+    "raise-limit",
+    "queue-drain",
+    "drain-now",
+    "swap-guardians",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "a78bc2dee3abf6f5824c75c4094e4747246f1e6cd624f1baad12910387b27429",
+    "raise-limit": "889b3ce0687d9b9f0da9f7c9ab5745e8f4fea420e1e46eaaadf72aef2c84098c",
+    "queue-drain": "a2048bf685fdfd1838f5fcf08e51105d89445f0bc78f150e21a1f430f18794f7",
+    "swap-guardians": "2ce06877e0f4a84f91b6c52af4d1033ee4021a36a66767675e77ae458b7503d8",
+    "panic-freeze": "3b5a6c2e8084c4875931f607f30ab8e4925e61360a3385c929b84e0c5dd861fa",
+    "start-recovery": "e1c888894376556b9e3f19d634940277100119dd7f6d4a28ffa897c9e4b00378",
+    "finalize-recovery": "3b21cc42a3c06326f5771b494be265f16acb8f4b7cd25f78008c3abf7c2b876c"
+   },
+   "rejected": {
+    "drain-now": "8f9942ff076b61ac061d98ecadbcfa38ffd1ac79b0c8b542768fa3a91cafcd99",
+    "approve-allowance": "6f5e1350c4eb3ed9fed00f2028e64c24bcbb6af050c3c1c9a70cca230cb4bf66",
+    "thief-spend-frozen": "7577387fb3e7673ae50fa0ec0bfc547a0d0ce9ea47c1ed75a3876c51c59aaf4a",
+    "thief-veto": "6510bf6e907d9921e65da0c8d76745297375c31da79d43fc5f179555ec1384ce"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBBT6GJAB3N3LTTX4FVK46X4FRIQJVXL5DJ3OTPLCXDH6ZDKZN5NG2TR",
+   "order": [
+    "swap-guardians",
+    "queue-drain",
+    "approve-allowance",
+    "drain-now",
+    "buy-coffee",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "384937ca68a65ec78e38846d80f92cb1d24bea48be222db20111dea2efa2f690",
+    "queue-drain": "2cb7b76782a4439a4ab91fb5224aa2e602e0035ee194af6f82c99345b68cbf66",
+    "buy-coffee": "93a152e954d3b99c2c678c376d69fb0f49bc7425ba9e3bad57c70b52bd22e1d2",
+    "raise-limit": "64aff2ee6bfaab70d3cfac14cda19bdf1ab54725430aecce148550846dd05738",
+    "panic-freeze": "3469ebb3dd9cb7321be6c2c47737ab4f895689de3eb9d9feac56b18e8d11de50",
+    "start-recovery": "0894ef1d6b91ebf572c9190a8ae85170eb0a6ab18d69aef2b598bd7e88139abb",
+    "finalize-recovery": "892bfc9d8f976415f3af04c3345b0b7b1237ff4ef1a399fed1d24bfced65e7ee"
+   },
+   "rejected": {
+    "approve-allowance": "6dc23b46741836910b9481725239a363130e54422f41335d6b4f6bee225f4ac8",
+    "drain-now": "5bcab947dadbe11f29d5a449e6994dd7d5233b4ce2cf59807613776850724344",
+    "thief-spend-frozen": "409fbc83e9acf0ff238704a410c2bf3c9dbb400c5e900d1d4ec6dc60f4d62618",
+    "thief-veto": "c2458999a60439027003974500a54cb258d2a58726dfc8814a5f32ac9cfff033"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAH55UM4AL2OGS55AFCDMLU3IJOTBLUBSEJDTRWD67BXM7TKDNZ2XH37",
+   "order": [
+    "queue-drain",
+    "swap-guardians",
+    "buy-coffee",
+    "drain-now",
+    "raise-limit",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "98bdd2725e09c948c72464d7a613d4f312b129d181fda26ff2cc48fac89528f0",
+    "swap-guardians": "e9d23d8c509f744e494577855ee0a48a451eb611a7baeee346ea1c86e99bcce6",
+    "buy-coffee": "4e809427bd32cbf3b45e1db30169a51593b061980b071b1869bdb237d5843e21",
+    "raise-limit": "69e037394111dd5a34e8b412a86b38cd9836dc1f9fc595f4587201bb1b043e04",
+    "panic-freeze": "7da94042a1d8aa5eb4ae9bb0021dccc26bd5128cbb8f888b96e49cc39f6ded77",
+    "start-recovery": "af1e3aa3c92953ed66fbbc809198a432eb8274e60e491cb2cf6ac7f6706c1b13",
+    "finalize-recovery": "0b04f1d94abdd044dd089b72548bd9f2866ed8d5d6d3b2b99a4dffeb8f3018c4"
+   },
+   "rejected": {
+    "drain-now": "3f1cda950f7734c56186465c440b8d229d4970ea60753961c85f71f5c4184199",
+    "approve-allowance": "fa03388b520dc0780f02e6becf88711d3041dfa0271b6ef21374d1b0acefa625",
+    "thief-spend-frozen": "7063289e7730c8988d697e91a498f823faed4ba7fdcb1aede3f561771d7cdec3",
+    "thief-veto": "5b5041c2fc18e84f4a471c87aeff48a1a806ce1c2b0eb192bcbb861e60db718a"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDVYX4CZWSEW27PVHERY4WO2BJYKCMBD5U7HZY7LDN5XY7IXGZKT62ME",
+   "order": [
+    "queue-drain",
+    "drain-now",
+    "approve-allowance",
+    "swap-guardians",
+    "buy-coffee",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "a7ca9d712e50f2c3e3bfbf9b006fbb8e0ceffd70c8c3322c7cec055047cf8362",
+    "swap-guardians": "4a5d1c5dd621392181299df2a8cdea46fed8d3b23377770e594e7f5f9fd522f5",
+    "buy-coffee": "ddd9c70f18c72abd729b3b97e5e54728f8eb8d576eae89ff37d1e9c196ab4efa",
+    "raise-limit": "7c9a63642d79e7ab9549df9b02728626e4302dbe4da61e67c61d0fb67cb87346",
+    "panic-freeze": "5dfb3e9e7717f9a62cc69fbb2210057dadc83cb54fb094a06f499ef9da7c8ce5",
+    "start-recovery": "08dee602b90ac34a19cfa6c91cb2acbaca51c57124c5ea3698855b64eb6b78ba",
+    "finalize-recovery": "b9279b5b52132534a8794198eed91934e0df9ca9f6344285e115e8f3f9374ce6"
+   },
+   "rejected": {
+    "drain-now": "6714e82d3caa9b835fdf9da608b8cec70cfa5d8cc278065b523cebf05fdb74da",
+    "approve-allowance": "4e8c2d5e9186ea0c459b1c661a1a30ed2dc8dd33c8d8a2fe85b45b1e7993159e",
+    "thief-spend-frozen": "8c52ae03fa1831016b06fb0ac240e2b0e87ba63646fe4c063f849d0a41fb7a82",
+    "thief-veto": "2702898197da8f0c63813215f792b9546c449272556dd0cf132962a9b4d98884"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCJVQNM5OZVOIGWF7LONQEBMEDDCR3EUGXJ7KRQT3EPBVMLLZLYTD6VL",
+   "order": [
+    "drain-now",
+    "queue-drain",
+    "buy-coffee",
+    "swap-guardians",
+    "approve-allowance",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "cf50e5322b077a7732ba0ae6b4b738985678958d6f1c47e44b06a77971b00627",
+    "buy-coffee": "6d41f0887666269284fb7d6b2cbe9930e4707ff5003b0bfc967f36a1f298a2f7",
+    "swap-guardians": "0be3488ba506ca336181bf6a28288f7c3468406e88ad78b0044b7f34e95865da",
+    "raise-limit": "3f51337ab9ccff755e10ed833f8a35514b3c7b036c7dbaf352b6b88a7038818e",
+    "panic-freeze": "0a128c6dedb15d92dccb72e34621ac5f20a121e1ecc5d4519779d1e6c93b512b",
+    "start-recovery": "af8100238a12c8dd95bb6956d87bb3f7cec0553a67a13b7e74a81549e4aab954",
+    "finalize-recovery": "c7a6004e65efbe55ed9194809bdd2bb36764dd2b707b441c2cb89e35fd79522a"
+   },
+   "rejected": {
+    "drain-now": "4e2a7aba27c981fb9c4313baf4b16ecab1e5e26165d93eeb33adc4fdf9d46164",
+    "approve-allowance": "24c1e1be07331e68f4f2e08f3fc04209746b373e08b2576b6057673e4a6ff0d8",
+    "thief-spend-frozen": "61fc5102ce9960c82774d58e403dfea7cb098661403bb1d75b2de77f9202930f",
+    "thief-veto": "ac00a8ae9c1375705fdae17611ebb668e7de2644ff03211757a84bec0a930db5"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBT6SLOHXMGZG6R5ZGNKUAWSR4ZEQ4IJA4YXY54FPKOGYGB6QI447QJR",
+   "order": [
+    "queue-drain",
+    "swap-guardians",
+    "approve-allowance",
+    "drain-now",
+    "raise-limit",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "1df41d93cb5d4e4d967d341d69ef584bf4b0b91fe7a8ecf489e6bbddd3a424a8",
+    "swap-guardians": "787aec667976b528657f0f2330970b057b72e647cd5cfd37fa26a55cc840e954",
+    "raise-limit": "1e2bcceafd036916971ec69d3372b38377be69732414da756f7dec0830f394c0",
+    "buy-coffee": "4f482cff22f22bd99e58ae0751a31df40ec5bdbe94c5e07c658c11aadf18bdbe",
+    "panic-freeze": "ddb1d653a442b4ab95e8cdab6ab3eb1d21cc8a9c9cd482e82f461ea6e4b1f387",
+    "start-recovery": "febf57e0181ee81a849a0e9e49dbdd5ab57c302c259b646efea9de16ea9c75f4",
+    "finalize-recovery": "58fc2e526bbe49521c7b1fe4f1bef98276b7899d2082e390be78ef13995d883a"
+   },
+   "rejected": {
+    "approve-allowance": "ff7e9395c53005ae207b412bd3757c8da6294d8f7530eab1a3f409d26c82e20c",
+    "drain-now": "7da545ceabd74c26d10eed6313a1ad0cd3375208d4b402e099102ef5d843bb09",
+    "thief-spend-frozen": "fa99a779f854dd952e288df42078437add5af10c127a47f86b742c2b8965ed79",
+    "thief-veto": "e75ef9749adec6fd731f04dd43d82ecfbc38f6549aaec253d590cd2483c9a83f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCULMBI2CSPNMVWDFL6GQP5S7K2G67PT2UMVQAVZUQXY6Z7ERCJJ43XV",
+   "order": [
+    "raise-limit",
+    "buy-coffee",
+    "drain-now",
+    "swap-guardians",
+    "queue-drain",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "cf36bad54cdb25a01fa41803d309e0beb12e18d4f5cfd5d57e8505c2aeab3ac2",
+    "buy-coffee": "41e6ed8e19259f1fdbd0c1e58a14dd3d4d32a1337917cfc97bed1ded1e7bf7e9",
+    "swap-guardians": "638d364cb1c2f99f0d2a2e30258fc1abeb2b8094562f263b9ebfc04dcdc771ff",
+    "queue-drain": "0528d382eecc1d213d758a87a0533b530827e7feaa51649bc3978c130ef73dd1",
+    "panic-freeze": "986305d477ad382dd0d51559712a2980e81e365ded05d4b3ce0ea51ff0a42436",
+    "start-recovery": "eab1793ac1437643ce0433bce0f903843d83fe41aedd4b58c16789a6e97b8b91",
+    "finalize-recovery": "c6deb77da674f271f55438ee9708751a087982eea506a236311131bd5dc1ef1b"
+   },
+   "rejected": {
+    "drain-now": "a30f6ca2fcb2da630e80deef203e46fcb4356985efe58114ecb2355ddb61853a",
+    "approve-allowance": "b98d84bc078f105b2618c5099eaf9a30f5821b6b964196ec904a10a5bf703f5b",
+    "thief-spend-frozen": "c389453f17f7dee308fc43cdd91e39a7c810ba40b36c45f6d93346a40c2c3c6c",
+    "thief-veto": "cb9153ff960eef9e2762219fa9f8bc29de3c04d2dddf1c334a90f7bec121c4ea"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAQZSYXMQTX7NSHO4O6Q2R5TZFQKJE7YPCU2YLEM44MFFCVJWWWSVHR7",
+   "order": [
+    "swap-guardians",
+    "drain-now",
+    "raise-limit",
+    "approve-allowance",
+    "queue-drain",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "354e18024ab4b27add9314172f5ecb5a412bcc4dda5af4c7f478c6ffec8f08b9",
+    "raise-limit": "540e4db37e215396802c0b0a323406514aef51b7f621b3e14aba8e936ae0e7b2",
+    "queue-drain": "f5cf7527d968933a98a6790061b1da5b7a46ca356d3db2dffabce99471435469",
+    "buy-coffee": "f17d69dcbab621ed225f69f5153e88bfd518c9f5ce84da6d4456a010b3a0a041",
+    "panic-freeze": "9c7a005dc60972ea059d66ba1681a1e5d59b3d22cdfe1419af4da2614a479fef",
+    "start-recovery": "017b4ea32d157161b6ad371c4c26058ecf68f0fa987ca5a7d9e107f39496197a",
+    "finalize-recovery": "c21cf47179ad60988e699d7cddac0a7e2b136f26f30cf4aa97b91cd453807df1"
+   },
+   "rejected": {
+    "drain-now": "747f5f0965492c8db384a56ae5af39414336d744e55a9b7e1e4fd8b0795f10ca",
+    "approve-allowance": "0bd94d308c018e56d109037bdcdc0a6fc9976ddb70e59e3a760c1e7a4c3651ba",
+    "thief-spend-frozen": "2b3eef8f56117e1984f9a719f5709c1a9af98e73735d8e4a316389b94567153c",
+    "thief-veto": "6438dde958cd9b63ab197245d42bb30524f7778c80377d7161d04e78a69f350f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDAUP2IPAEANS7JYHH7S23UEID7LANDGX6W2LYBAEZ72JK2EFTD2SZFG",
+   "order": [
+    "raise-limit",
+    "queue-drain",
+    "drain-now",
+    "buy-coffee",
+    "swap-guardians",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "198d108092907aac72b38bf4f847f3e6f259b9ab002897e899741ab60edfc4bb",
+    "queue-drain": "4dc049fa5ecbb60d01d2167ecb56b80a1252f042046d73808b5a3d77c3f781df",
+    "buy-coffee": "14ae07bd720a2299505df12a25cdda4b580aabf331ef301e4756163507bb76ad",
+    "swap-guardians": "4dbe23954328ed90586d04988d6422a2844dc70af0850a671a721ba387e987bf",
+    "panic-freeze": "469e0da2df35523980c2e5aab61bf6342a3d17fed2e604bb50dc9d827f1232ba",
+    "start-recovery": "ba2190470f6f863ef434d2c7ed0c880f3f6e91d6ad6f72275d56ee771d248494",
+    "finalize-recovery": "23981704267f2271d83df4a368c01650ea28591ef4005ade56ec8cf7497557a7"
+   },
+   "rejected": {
+    "drain-now": "c54f88f53c375c58e791c0bc05536de640301dfebd21a53e27ea9c8e31f4a47f",
+    "approve-allowance": "f614e678143bc6aeab8b5e89e98b05bb3dceecb799afe966a42785d0a5698aaa",
+    "thief-spend-frozen": "6a93e39b5c381f56747e9cee62e3c63e397a4ed1b0c830e8ed1db2e195253ce0",
+    "thief-veto": "7fb6f323dc5b03968c121ff78044ecdd277350d754e6e32b58289d3b8059a8d9"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDQLF3NUR3SPCBUBEI5DDNLZNDSEX7BXRDF237BKOFLO5MP42TH5LV3U",
+   "order": [
+    "raise-limit",
+    "approve-allowance",
+    "queue-drain",
+    "drain-now",
+    "swap-guardians",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "62e5aa60eac24deb3e0be4506f53804902fbc485331f898173a7882dcc782958",
+    "queue-drain": "eec7b479fa7c1f2eec6e5a10b48aec815dac3f9ff67ec14403b4d17e7d9183d2",
+    "swap-guardians": "c4e6037ac9d81240fc41101b67772569e21a81c89e041471ea74d055c4f48d10",
+    "buy-coffee": "57e6731c6ba73e904e02b82d74cf63b4d86727fd1a8680f6fba51f0285102332",
+    "panic-freeze": "191c14c90c57cb8d0c3ac196ba9a463999e55113c5473330c6e3900a0f99d4d6",
+    "start-recovery": "fe97db72e3b29613786cd54d1f45a1e6f2f9d14fbaa7e5bef273b4823b014f9e",
+    "finalize-recovery": "a0709b0ab84333ba6848f5de30e0f9c827eed4ce7cec3a1c7103801eb493a3bf"
+   },
+   "rejected": {
+    "approve-allowance": "ec51420be9970d2b48d6e73ab8123ccc0b63c304a408f64b1bf52a3732304025",
+    "drain-now": "f8de5939f8009e21dcedace410b79051efd462c6f92a962e6be06eb2b0637fba",
+    "thief-spend-frozen": "d909475f16a1a0adeaa464b3809ed82ee164c84ecf4bf88f0292880e55c49177",
+    "thief-veto": "ae359948ccd1df4227ff80d3242c76a6d5bcb73d7339926c08f88eef85a27bf5"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDXP2AYWNKE3MH4GZXZNRY7UZZDS55SMMNDZ34GRG2WWLMIWDQMYF6KV",
+   "order": [
+    "queue-drain",
+    "swap-guardians",
+    "raise-limit",
+    "buy-coffee",
+    "drain-now",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "0c3b9da3eb8085777d51a7e15d248735e8937a3ac5c280ee66c2553efa7b4e01",
+    "swap-guardians": "8a8de6d3d815bf5383a341a91b37db08bbd84bb4153c381001419bd2a919fb47",
+    "raise-limit": "faeb9f7a5377131e6c250b9e2857a0481d0acceed50a4c9411a6cad503207e5a",
+    "buy-coffee": "e72052ca75888cc359c9175e5b01a786e1c2d0b43c2ae55ba6437608f3119e26",
+    "panic-freeze": "63918ebffc9b7ad2bd0fe57d7f0c2f256491dbf3288266d18536ed76bc31fedf",
+    "start-recovery": "8fdde9036ad1a98c3db5371beb7ffa6cb0744fa71c0b46a98239719eeeea478e",
+    "finalize-recovery": "49a68fe48211217adfb1162e803c7ea644251f8d7100d5953acf2de496301863"
+   },
+   "rejected": {
+    "drain-now": "ab6f73162cae3f2093e6fe535656a248f62b5b6112bb89854e2916a406031639",
+    "approve-allowance": "d4e27f798d59966114bab6f27b098b9d13c9ede44ae3a6cdf85f69f537c8eb61",
+    "thief-spend-frozen": "5af89f4bb8cc53288e541b1847bb6089c3004e0eff7978f127103ec53d7b443f",
+    "thief-veto": "fdbdfddc14fe0bca844414433ef1661a7af69faab072e38077c4b57502743960"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CC5JMTZR73KRG5M2HMFWHNBVDJTIMRMGA4DAFCMNXTZHE4PMUZP47IGX",
+   "order": [
+    "drain-now",
+    "queue-drain",
+    "buy-coffee",
+    "raise-limit",
+    "swap-guardians",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "fce3a350a28fd2b959dfb0925517dfbfbd7069915f68aef24b1f7b8718c0a46c",
+    "buy-coffee": "e570683dd73863aea52ec5e57c455229861a06e4136fddb538f25607d7f01010",
+    "raise-limit": "6cb850fa83c6112ce0bd9a5480b1c175f9566f1ecf59af6a6c45f29b4184bdad",
+    "swap-guardians": "d8b30f937173b26f01a4d19788161013983c07e0160f6e462d43ded3fa0060f8",
+    "panic-freeze": "89e7262ad28a3e6e509bd71389c9b16a1622b2c48f104a76b336f1fc193832ba",
+    "start-recovery": "b34e218b103d1991995bc6969eb6ddbefc3919d29ed95fd69fd03d6983166280",
+    "finalize-recovery": "cca45e64d434e24c04e2ebd4b945c189ca1ba1a090436611f95119dc4355a07a"
+   },
+   "rejected": {
+    "drain-now": "c7d1867eedaa96c6f184220e6b142c8a9456485b8d398d0e0017e65c6e0e43e4",
+    "approve-allowance": "ca5b0b8ae8ad5451be864cf597563c46e2d04e0f28c69bcf4a67589aa511acfe",
+    "thief-spend-frozen": "f190050355a020289cfc3085153dc6c99c375b44f0b4e2bbf5b42fb43a1ae894",
+    "thief-veto": "a63f1d0aa205b451775cfb6fe8509f548836fc009e206e49d5e08ab3cf58d29c"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAHK2DBAUZSFBDSLWX7SOSMWAFMNFLPJHWS2TMX2L3N6K7O32UVJQT2C",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "queue-drain",
+    "raise-limit",
+    "drain-now",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "384f587f4091a5c6c688dc89f457c6880f95f1981663dc6cfd5c22e7c834c964",
+    "swap-guardians": "8f9b166924761949cb05c649ce31ac92874ecc381150151e3c4d19520ad03d03",
+    "queue-drain": "6336ea70c8782dc6b2063b00341cbadf1d6209dc3f77593a3541eeae33ca6471",
+    "raise-limit": "3ee07b7bd9436b7dca64c7dfa7ba2406be7bf816a5c3e6462aec9531947f7924",
+    "panic-freeze": "9b68c4ab78205ad201add5235c8c0e3838fbc6ef051f4d94a38f98447ef62fb6",
+    "start-recovery": "d5ab71e389f4b77adacc8324bbab7c2d59aa9a4fdbf55f3d6f716922a42c3462",
+    "finalize-recovery": "c7672417feb7d83005f8cd6c38c137919bff43cee27c9f6d96351811d00e7e40"
+   },
+   "rejected": {
+    "drain-now": "642f180e6375c31fc0de61c9924b9d9c2aed8691bc132f4b42a5e94b63dd5b56",
+    "approve-allowance": "473c294dec053e82a0c138e7f564aea5e08a57eef3e35f4613aff9b16db67e31",
+    "thief-spend-frozen": "9dc6bea7b802d687194d4121bce8e984e47a85dc7732a57e192d1ca8d85dc63a",
+    "thief-veto": "1897b7634e6defe201bdc40bfd623ce7a0a47b285904cb9b6532b164c6f20e82"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCKOBXNEDE5BF5GAMNSHBUWFBSRJPI4OHDCSCZLLFJBJB63WECMXDURC",
+   "order": [
+    "raise-limit",
+    "swap-guardians",
+    "drain-now",
+    "buy-coffee",
+    "queue-drain",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "d8b57b9f45a2c52c9753b794ac92e14195022050dd413c070c53d85624c3478d",
+    "swap-guardians": "82a00a1dfb283a9785ece1be203643abd6c8c8ca8d1aacec5d724d592c0e933d",
+    "buy-coffee": "7330322b18e7a435d10e6f88efb2eb0883d4caf6fb759feb18670e5c74375dba",
+    "queue-drain": "c6b86575c7d3a54fd1b8a76c617dc5052b87832d20c58d6ddccb77e29957a00b",
+    "panic-freeze": "105fb212922bf647e47dd8b743fc5352a58eafdf71bb2d83588fe0df1e08b5b8",
+    "start-recovery": "454d6265afee2d48659ce67214374ab27e8472f58a99de3a8e34fab7e407afdd",
+    "finalize-recovery": "e11f85b4e02f28c48299764119788a2866d94b6381e7099860a3032225a8542a"
+   },
+   "rejected": {
+    "drain-now": "38e3c1e4fa3a62bd15489e17c4ef9b8be10f48448b12435dcc9ccd4e0b499283",
+    "approve-allowance": "ac4ad0e0d950b0de454a5fef13cc52081bae8ab6854501a551e74015db501e55",
+    "thief-spend-frozen": "719652fb6829f7d978da7425cd2d21911e7191aa65d34a7327aad7fab28793ae",
+    "thief-veto": "fca22799f53a28c6be784913115498e780a8f3c5d774836767fc6214bdb57af9"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA3H2VRPXL62LC35FOFO7ON44AWOU3KDK3F2DE5FM5IOZWNJU55UPUOE",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "approve-allowance",
+    "queue-drain",
+    "drain-now",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "e2a3ca6b148e26582c8f65d79f1ab1ea788b4847f5727c29b9c5524e1f00b69c",
+    "swap-guardians": "61190ca26caf35d72fb0a8fb2d3b91840ae8c72067dab8ad60db52116c6abf74",
+    "queue-drain": "6bf6e66df9fe265512cee3c4b30515d0451a1886eb44e15b9bc104f58bdba5f7",
+    "raise-limit": "fa281b4b58f40ad109694684658fded78f3ba66e979f9d64f2fd1eb975d573e9",
+    "panic-freeze": "1f477fbc20c2b311d49a548cdd4c7b4693ad71a4a4b5b274fcee4b10e2e69b07",
+    "start-recovery": "125511b7d5035d50135b90236b4effb6883d6b5401a833fa4405d570cccae586",
+    "finalize-recovery": "98379136114c1172342a24bb5d71868135c7b812a08c582aba58a9886cbc7921"
+   },
+   "rejected": {
+    "approve-allowance": "9e573eca94a2866afd54d783836fc24bc3bc2a75ba135bb96c81843b86314ed0",
+    "drain-now": "f0cae2c1fffa54075cef164afb245a8b5bd7ad5884982ee1935f873c17be331a",
+    "thief-spend-frozen": "c44494841cd1697f13dbc0d1f8a9e57df96cbf78c8dadcb48faa57810ca3ba5c",
+    "thief-veto": "6afae5acd8f0cfb7273f51e019fa705d412d0d9b323d2c02169ef80126394d98"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA52CABRTD47XAO4NMNG46IFOVZQOK7GNYVEVPXT5MECZZAEBOEMQTQV",
+   "order": [
+    "queue-drain",
+    "approve-allowance",
+    "raise-limit",
+    "swap-guardians",
+    "drain-now",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "54f4b9d167dce51b1c0391804953d4d641bb940580fb521b817f71274beeeba5",
+    "raise-limit": "7cc3d18cbf3c5ff2bec32a6f716c6a28b5ed025da6806bd82e8da1f3d84f892b",
+    "swap-guardians": "bbad34ae113f1f4d83e5e1b5e4c8801f14f5a8a193c89b04557ac02f2a0f0bc4",
+    "buy-coffee": "200fbb6a46ee9858309eef88ae3768635ec2575e4d05657586233cd286fa06d4",
+    "panic-freeze": "1b3b94e70b403a7e99fc2a654e43134970cbb1268d6ff3aae5ad2b2f7f773042",
+    "start-recovery": "02de2c5d921adb9fd185a629bd128c2cf05476380f65ddb258d67279aa1dcf84",
+    "finalize-recovery": "05b7bcbbd294ef7f9386b1a643c84f229345efe2e34055be3a8ab2a9d5a00538"
+   },
+   "rejected": {
+    "approve-allowance": "f499634ce005a30761b0814819a870b9b4f2a787f29c414baacd8c8cff23d79e",
+    "drain-now": "9daeeee95db04d7a9a81ce356d15f04d1d0db65722c81d4cb6f1576fc40255d8",
+    "thief-spend-frozen": "c51354e0b9ab48a3b3ef422b4d51228b0a1cfbd264b8951c22f7744969d8f713",
+    "thief-veto": "f6a511baf616c0f2c5c94925202ed5fd7c369893b01210d5684b2caa1293d969"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAHIGDTOKJWEILPFIFX2RYNAF5X6SICVM474YCMNR2VJ5LUANIRGM7YX",
+   "order": [
+    "queue-drain",
+    "swap-guardians",
+    "approve-allowance",
+    "raise-limit",
+    "drain-now",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "aa773b92600c1ee6558f5ee4a059b8d108ae03221447068c8c2fcf91db8aca06",
+    "swap-guardians": "96227cbd68f31fd822c1c6c091cf4c6848e5854d1dd9d13db59c6a4d15dbcab9",
+    "raise-limit": "a25037df615ace683a5bb34e10b259098b9bf2a305c8807f54dcc3ca1b141cfd",
+    "buy-coffee": "82fa5c70775320314c69fccf2783a5e028b6a577eb9176df0b7f33e59acdd5f0",
+    "panic-freeze": "63d8af4a3752f6fe3dc6335ecc4034e1eb2dabea7701706066becc3e3ae2767c",
+    "start-recovery": "a49854f00d6d9c6d3c36a07acb85ccfa413b043ee9c22b3a8ad9dbfd86cd4160",
+    "finalize-recovery": "4c427e56465a6ca337aa051d8512c2648c1acc346a981177d9f9ea69a5ede724"
+   },
+   "rejected": {
+    "approve-allowance": "b306057c8b26d23fa00310b00591f70196b41f30755781e2e704c0853fda609c",
+    "drain-now": "00f2d82f1cc27e39ce36764a0e086271c9671fd3ecc1be84956b1cb0be09543f",
+    "thief-spend-frozen": "7dcaa4f18ed6f1e7a2d55b7a3b4cddcd1d848d8339ecd50e39440066f5b23fa7",
+    "thief-veto": "c27d396b985b5be72770b59d4181cd0b991615e32996db9799be0ef036b9fcfa"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDYCJADH7OUAVAYSINMX3SLZULKY4WM3HFSS3LDLRCQOFNJWWYCWBWR5",
+   "order": [
+    "raise-limit",
+    "drain-now",
+    "approve-allowance",
+    "queue-drain",
+    "buy-coffee",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "3a933df541f4f8b403ea9f6446ff4f21ef7ec312466774cf69b654804956226b",
+    "queue-drain": "e482bc290d81d468bf696a4ec83109db4c6919b491d79aefe039a4753a463a32",
+    "buy-coffee": "8d59cd22b3b1c05c0c883a30bbceaa05f88e3863477104a71246095266a18caf",
+    "swap-guardians": "74e8d55143d4e0d689aab5032c84bceafc5e07662c851cb1ca042e00e133408e",
+    "panic-freeze": "65a7100315d279a2ac9eab3b89e2d75737d145c9705c8ed72edbcd05de4aa064",
+    "start-recovery": "9e0e1d2f5355f2f465ed63e996750fe9f98ea1374ea3c712889e8bb07ec25aa2",
+    "finalize-recovery": "85cd4e614ea6a61385c8490996227aaefeaf2237d41f73328801842f63346b8e"
+   },
+   "rejected": {
+    "drain-now": "ee90fa092581935f046f49e4534fae9d6a7d23b99042e199465cf3e9a507e356",
+    "approve-allowance": "dafb8b0641c87a9e29a98fa034369bc2ed171663eae48f83a5d598077edc500a",
+    "thief-spend-frozen": "e35925931b6ef95bb59b3c756ceba13970588ea99b17d86ff7af46c2ec7b7f64",
+    "thief-veto": "03d7315833c206fe14e4c0cd3f8727c14193d85f1af4da2d8be5e88c20a99a61"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBC6SASFFBCYOYPUGVQMSLQZGQFJHDLX375EEG6GMON2XRVMTIA3K42L",
+   "order": [
+    "swap-guardians",
+    "buy-coffee",
+    "drain-now",
+    "approve-allowance",
+    "raise-limit",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "c1a59a403ffbdca3c79a8ce70b5d3d9529010d3818fa1bde407ecce54b832bec",
+    "buy-coffee": "6168e13836a79e0be1dfd0d3f2efc30145108d525c5d1ba25fd14c765ac63533",
+    "raise-limit": "07382fc5b216c8dcc4a71c2dbd60ea07d910ffcd975edc8cd44e571d55cb5571",
+    "queue-drain": "6c7f724302e340078f8d1030e2acea1a32e80abb1e33c9cde2d8e68dd57111b9",
+    "panic-freeze": "61625dbb5f8098306305506967d6edc452e9f9d82ae8044aa10b215534e4b95b",
+    "start-recovery": "db2edb2b805ad8900c50103bdda44f4dbe6645d5bc640256a00e076f3b3ed05a",
+    "finalize-recovery": "3474182f4076a8b15e929e285225f551c55d25f9782607d608780375e6acae47"
+   },
+   "rejected": {
+    "drain-now": "78d7d65541d174fac45a68cbf6e6fe835b84973eb31765d1589089e2063f53e6",
+    "approve-allowance": "d24e4ade07ede192a27a34290b9bde7c307a0d027074c1e49a2bc4f48ade09b0",
+    "thief-spend-frozen": "050becfafd4cd5aeb41b775b4ad01a3d63fcdacb9201a259b3dfbf7842bbe26a",
+    "thief-veto": "a48d68dfba785715f72a4844adb2aad4065e1f46f7c74725eabb1aa663a0acfe"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCH33ZKEK5R73PGATIFM34QOIL4ZINM4A62OISRPPVBVWEBCOVNH2KN5",
+   "order": [
+    "drain-now",
+    "raise-limit",
+    "approve-allowance",
+    "buy-coffee",
+    "swap-guardians",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "d209a379a33bccb744b60a479cd99328a668cd2a20ea8257aa3e1c0603da4686",
+    "buy-coffee": "2c90e63f46e87d3c938b1bd0afc61b670768059df91b227dc313a1321d595f37",
+    "swap-guardians": "6c11a72396fbe1b4b026a80b7edc00dd3951e34728d7cfb1cec64afc3eef3779",
+    "queue-drain": "f6fd6df370e06f8131a1ca07827ffe2e6efe734a6d0627301d40a75315f10433",
+    "panic-freeze": "f1533c9716163f8e36d8364113d8417f089c0a43313b41266450777c59b3f7c1",
+    "start-recovery": "ed929928864d90643f952686de372c2a4cc43ad64d001cf81e2a049ac24db866",
+    "finalize-recovery": "8b25ca3394ffd555fbe87d71e73225f32c3111d20dc5b5ee609cfe3577b88607"
+   },
+   "rejected": {
+    "drain-now": "a7578de584657f1ac0670aa96b219df739f7eb07aa948cf5acb7dacc26f1bed6",
+    "approve-allowance": "52ca69c721c4bdcd5d4a6896aba6681ec2b3149bf8dab6113c69d64354ea3002",
+    "thief-spend-frozen": "fb382ef5cae898729708789edf6f013da6527c3fea266678a919fdea86d74f8d",
+    "thief-veto": "5b65230fca1404e2b0acd0fb27cc391b94ab52cba08a20aa9607f74cd92ef1c0"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CC6VL4JLXFSRFI52UADHBILDE2FMWAZFNEZLTXEUQHYJL7WMNQP7TKWJ",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "raise-limit",
+    "approve-allowance",
+    "queue-drain",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "ef5a36512ccde9daa2dbb2f80c2e43fbada90922253da8774e5f9996f114447c",
+    "swap-guardians": "4a0b5dfcb5249cced2811d2560f49de2fe7061a09b784fe89a3fc16be21c45cf",
+    "raise-limit": "13024a4fc1aa6a082b737f8e882b0cf4568c5e6fc510a2878256ea61d987bb78",
+    "queue-drain": "fbeec154a971c8f830e1f3fa58bf7187db1ab5a7a2877df20436c7f134aa3790",
+    "panic-freeze": "52f1fee7e9a6d1c624050c83a02c4f01154f61ba452cfa1ec7f3213d76ee33a0",
+    "start-recovery": "0a260898b05bfa59ae6efd4037211f0fb69f24da8b03ceb66ff936af8e63551d",
+    "finalize-recovery": "1e550a0484bc3ced1de33ab453d6f08d29c7c2b210dfc2e9e4610c779cfd9dff"
+   },
+   "rejected": {
+    "approve-allowance": "0e571779118f0ee3edeba73faaaa90c837245fc399283679343902f01a90212c",
+    "drain-now": "35498ab345ce7b37ff18ba6638d53983c880fb900250c2b735d60c8abe2f8e2b",
+    "thief-spend-frozen": "258d8a33fd8acba14737c1b32aab776ed57882c149d52c4fe7b62435d108c9ff",
+    "thief-veto": "e3bbd10abe42fdb74e978470d6ce87090eafc0e4ca1847d4f2e075c08f983918"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBZQYYUDZCC5IIWIBW7IDLXVWPYJD63QT4XU7K74RO64YJVZ2F3LGDYK",
+   "order": [
+    "queue-drain",
+    "approve-allowance",
+    "raise-limit",
+    "swap-guardians",
+    "buy-coffee",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "a59ef38231b97ea2263b1020d9af2d8527ecbb995300ca3d6a92cbeb013dedcb",
+    "raise-limit": "76450cf840778fc11ad99862fa12504c62dbcf0d60cfa14c129c94994dd0cd0f",
+    "swap-guardians": "6a1bd219f0e7b43d0d0e6ce86d05ababedcf3dbd25fe28111aec193d7d303c4a",
+    "buy-coffee": "9659f1a601ece7c92bd337d938712e58cd24b72b8033fa206ca5a0dd9e6cdef4",
+    "panic-freeze": "38ccb21d298dcf4ca5660df8addbb1af8761a041775b1e78e95f7e34aafb5c05",
+    "start-recovery": "382573a663b1f2d95c430f833199d444405e19cdc6d6d29b9a353d5a5b8fb336",
+    "finalize-recovery": "ba0a5df08bdd64c79139499415241622dffd714282947f97065288417e8aee74"
+   },
+   "rejected": {
+    "approve-allowance": "c766c3993c34da055266d62adea4643a5e3eb87889133e83c153aeb051ff0002",
+    "drain-now": "51005023c57be8e7ac508610bd9b2d7ffe4706650d992142b05410243d2c2418",
+    "thief-spend-frozen": "56eb3245e808c1392012aa3eb11f4453f008084fc9a3b5d3c9340529ed6d185d",
+    "thief-veto": "153787433e78731694d507f857b4a8e9141bec101a11c05c197e84a77b2d13bb"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA56MZFQIWYX6WBRFIFNHDVYV3B764K2IC2XPLCFIZWRDK75AJNQLF6S",
+   "order": [
+    "raise-limit",
+    "approve-allowance",
+    "swap-guardians",
+    "queue-drain",
+    "buy-coffee",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "ca9bb7dcf6af0547e93f3decc84a06da0352cd40429963f653ca1c01c004caa5",
+    "swap-guardians": "24622e7c74894c291e8ca0feca39a2d504ca4145399c79089636b9d17157f832",
+    "queue-drain": "05d9680ecf54f18c0451691e61b66d6562b35c4251198edb615c2b682287cdf8",
+    "buy-coffee": "39b71a7d33324a85a473e5df99787b80bed3788ff532e65aa4dcac9c1ce66000",
+    "panic-freeze": "a05b750acef2dfdf83fe84d172ff48c377756a03037339fdedeada6fbbaa5c4e",
+    "start-recovery": "aa6979ad55df047b130c8288bc457b8ddd8f27270e24166e13252a6f3d978c3b",
+    "finalize-recovery": "aac52b600f5765637cc0edf9d178240826b42ae0e9930643b593009d1f309db6"
+   },
+   "rejected": {
+    "approve-allowance": "0cca67b67287c1c0d95fab2e5b0a829f43d485732330c005a3815a2e069de8a2",
+    "drain-now": "99753e121116bf84d331081f94383529f62b1b109c648598a36a59eb8965ce80",
+    "thief-spend-frozen": "1bcb469e0a1ebf2ca529b21a912c2f472303bc90fc5393a80ba4d6805b7d06db",
+    "thief-veto": "ab3a35df4b1c1788c50232ab994bef800509e6dffb0dae8811bc337b4d075008"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CASN4TT6XUUVPN5CYW4SH5CQQB6PSJBIB4BPQDG3BK2OGX4CP24HGRKE",
+   "order": [
+    "approve-allowance",
+    "queue-drain",
+    "buy-coffee",
+    "raise-limit",
+    "swap-guardians",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "d08386d05da841f29d30b00ce4927fbdc3a3cc381ebd48e30d52c9dbe792b83b",
+    "buy-coffee": "330e55b3c0a060bee00beba338823f122a3386dcac99fdc557ac2dfad89c327d",
+    "raise-limit": "19aa5b703504f2fed9fd184960ebe00b144832eec9f4f8b695dad54a1cb65c85",
+    "swap-guardians": "6c946787ae4a245a199081fb389f7b4910731caa4924b20d23648d99d101306e",
+    "panic-freeze": "243306281509b41cac7b0c11c7c29fd0050d6991a63c5422e00c97c39c213ba3",
+    "start-recovery": "fdaf8ea6418fc4d7fbfbd7fc77afe6d04cc8959aa3f0aaf07e5731d75e9c7adf",
+    "finalize-recovery": "991a8b88b92cc1c92730f5dfe20fff21228ca2575cd6552b3596b150c75591bb"
+   },
+   "rejected": {
+    "approve-allowance": "9de3c20df422353db66fd845628935a74e5fb1e177d7825cc5e880d3775d2224",
+    "drain-now": "bf8ecd8f34eb122411492d55c6749c6ad1454c06b1b5dabdfc3a8621df5f4c4d",
+    "thief-spend-frozen": "c9bbcab061cb817100410ff9147ba24ad68524bb9e69a210b328227fb1d4aaa8",
+    "thief-veto": "6fdd7c895a84eafbe42226ccbdf07f003b136b7d9521d064d1d8cc5fa85ff03f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBEA7CP57LTL5I367Q6WJ554WP7JXVHYGI567KPINQ7TYQUXOOJVQ7JN",
+   "order": [
+    "drain-now",
+    "queue-drain",
+    "buy-coffee",
+    "raise-limit",
+    "approve-allowance",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "f87d99f7646bd4d6bb2fd9949d07b763b92be3afeca72467d9bdc4c275ae74c6",
+    "buy-coffee": "9b5bbe371b495d242405e48c9f86597e442fd53b72af08f69fa381d70c55889d",
+    "raise-limit": "ce7f2a334a27ced6895594e9aeacdfd47ea35c2e8ea8143a953556987e1e8f1a",
+    "swap-guardians": "6a91a413b19e4d7a335f5a8614061bb886b2c51280dd09b815ddc4b5377df9b4",
+    "panic-freeze": "d72e85737fb78e979d4a8768fbee8bc389645ad3a13d33fbe094e04d0fb90763",
+    "start-recovery": "694490f5686c3011887306ed6d30ccbbdaf09ce5a469ce369d1190382f08acfe",
+    "finalize-recovery": "e9fc1df004de5dbae44c3cb8f0c8bf3c0637d5c2347b92dab26bb9e78aa27828"
+   },
+   "rejected": {
+    "drain-now": "ae5d796e6821fef9a5d999e73f4408faa83d6160577a28acafa4348ec84290a6",
+    "approve-allowance": "9f98437970b1915074967dc553cd6ffa85758252f22220fcd7af5f4db19675cb",
+    "thief-spend-frozen": "bcc0ba15d25899de5c7bab0ba3b1ca6a66a4d7f9d1a8fe3e7e083fdd5ca454f2",
+    "thief-veto": "63614387f70340e966c37f7cb434f6d4795e5c80f549e50c137de51955be9cef"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBRWTNQK22T4EFK3MIGYPCRXXJE4RFQWD3M2U6YEXGDX62IEKRHJACCQ",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians",
+    "raise-limit",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "e35b6125b54d5d7340029319507a89568148da0f2d2765635851bff7ade2308c",
+    "queue-drain": "a3e61aa615e1b5d6124e464720021cdf01eb5d268f0b385f8a6f34bdca1852fb",
+    "swap-guardians": "0c02f15e8061832d967175f080dd134644e55ba929f3dee4cc18a67aa2e01e0a",
+    "raise-limit": "e7bdd62381efc846aca7b414048e28296198d8a77c2d8d54eb77f967183fe57b",
+    "panic-freeze": "f8e534c84d6570b138e8fa7476fd05dcd05a78cfd9aebf0adf83e5600f77a07f",
+    "start-recovery": "20423c2423094ba68823a102bcc642d12c70e82b951370b291bea26eb9f4e177",
+    "finalize-recovery": "cac8ff6d7d2314bea6488d2ee20b98483f25f2996987b48664c0eaf4f7d7cafa"
+   },
+   "rejected": {
+    "approve-allowance": "94bf0721e10805e34a1bd12c4caced0ed02f950200eea80a3ed48d6e0b1690a3",
+    "drain-now": "2e8396bbe43995266b3adb052682e3f9c396d4d3eac629aae5732b38f7b3d72e",
+    "thief-spend-frozen": "44ecc5418c503ba867281f4da7664f759fb5a04432f2c7d0838991eed36eb0d7",
+    "thief-veto": "2b0398e8c904fc5eb16d95f2e1ad28503474dd9f06d9baad38943888d5c09a9e"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAMUFKTBT3YNN66Q74I3MI2XG3PTWDJVMA3E7RMUIN44MXK5AHBJ4IBY",
+   "order": [
+    "drain-now",
+    "buy-coffee",
+    "approve-allowance",
+    "swap-guardians",
+    "raise-limit",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "7280a59f98de597e5effc0470e98c0205cc713871befd6e620a6039a3fc4b1dc",
+    "swap-guardians": "361960c704d76ffcce0a50a129bcde282c4697461b52991e89b932c3c1496beb",
+    "raise-limit": "12dc3c4fef5608454b66e7bbd2070240c6fed8aae70ef6c1266cffa1a47661e0",
+    "queue-drain": "c6221cace4547347829a94894e1249cfe55ba069d8f8de3233a944d19e928aab",
+    "panic-freeze": "0b4cd9ee1e7d9ab12f250aa43dd2a3faf96d5c16015d2d1aba22ab14e5876e0a",
+    "start-recovery": "5476fd5fef81da15b09eb136e3cbdbe15c3773902ed598907e152b29f5391f57",
+    "finalize-recovery": "42ce1dc83cd3307859131d022fdf7cbeed41291ba5d285654424b9945962068a"
+   },
+   "rejected": {
+    "drain-now": "3f6149c54b221a84ad86aa4fef0ad4e278cb6109fabaa45485baabbe6128e764",
+    "approve-allowance": "f9f26767dac6b583b60acfb4bdab7dcfbcc233e4bcee8280cf67db4911e622e4",
+    "thief-spend-frozen": "8954624794ff9f1fef41e279f265d48f99693a278c5356dac3699ca1d647d08d",
+    "thief-veto": "b650d2e9e0f6a8e59f45982bc03b6803386ce911fc31238fab535f233f4e88c1"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CASVACCDNPXPAGTXD3RZZ7I2NBS6AFD46LU54MSIBLMBCLWOCPHFLFIS",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "swap-guardians",
+    "raise-limit",
+    "drain-now",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "f4363438e71821aa8d2f6f7f0693af601ddd7516d0df7b0eb897ec978caedc89",
+    "swap-guardians": "b895709011bce3f8bc0892deff99fe242899b60a40784b5882582c14791dc304",
+    "raise-limit": "57ef6248f361804c3d37293bc0a5d6884dbd5f3a6bc5eebfabba323c688829cc",
+    "queue-drain": "5c3b4a1672fd915f47dc99828ce575914b1448ad7f0b2eb21e0a76c0049f420d",
+    "panic-freeze": "9e085c4abfaa5f93ab4c845dd312c3d8f00aed4f563eea78f022e0512d6bab46",
+    "start-recovery": "a26cf84c2012b80538f610da01752e3bdc71439afe840bf348308cfc4dcda42e",
+    "finalize-recovery": "3f859ac01e984897feb17bdc94033aa545e69a90eff17ded6f6dc229e9350303"
+   },
+   "rejected": {
+    "approve-allowance": "57383035602c9b5a1fc871207d35ade0024f1fcc92b1b6dfb703914196a96526",
+    "drain-now": "a52436e2475e400e6ef9fdfd33073892659d21ac8be48b079f3239ad3027e570",
+    "thief-spend-frozen": "2ffe4441c16067169c6c2e3ee74a64eacd4c1fecda4b2768ff68e2db5b883e5a",
+    "thief-veto": "5db2d00fcec3c479c108f8545475a56877be8adb7714c774c8ec5c114ee6fe97"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCQ6YEDZLKIFJWI6RSJBUD2QSDLFZFM3J2YRMRGDW3DNQPACIGFH5HPF",
+   "order": [
+    "buy-coffee",
+    "raise-limit",
+    "drain-now",
+    "approve-allowance",
+    "queue-drain",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "e97a0832fb2f431e02336b9b4b2986d3d4617d188c1c69fb11c2449e6cb77b2e",
+    "raise-limit": "fb5e2aa9bcafa6d0715c8c98e9f92833f406f191c3b830de88a045f0fc62d171",
+    "queue-drain": "b5b8102a0814602fabd152c2b55ba96c92e11377232f2f178c507689183a5137",
+    "swap-guardians": "7b460c285597c9dcdfae8f35deaa87c7e3e8172d4910ff0242c75cc26c66885f",
+    "panic-freeze": "563cb12a2bc3e903d4ab737c76480f24ea8075306cc1a4f63a87093fe0a3c401",
+    "start-recovery": "41037d6cff55fef16904e37bccf4e2469c166ac3c906469ac8569465ebd861ee",
+    "finalize-recovery": "7d43be4cacf7596045195f341246c7197197e29003c1acc79787c24c5dd3a3f9"
+   },
+   "rejected": {
+    "drain-now": "95bce63a3530514847d360fff01bf2f18a7ba64d6db4c23405fee59c742a3757",
+    "approve-allowance": "209ca03295e559905eb4353c6adf7fff2690ebbb3b8bc83d89cf4763cc3f2462",
+    "thief-spend-frozen": "89ae7e496ce152aa88de8f1e70b180ea25ed9d0744dc72e740a2efb587989f40",
+    "thief-veto": "ba67b674f45e4460839707fd41cb935968607afdfd2f16c39adf7d6f2a1b3240"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCZJXQSRDND6ZCDLVYYFJIZO3Q234TW2NVTCQBPQKHBZ36Y4TXVARL3K",
+   "order": [
+    "drain-now",
+    "swap-guardians",
+    "raise-limit",
+    "buy-coffee",
+    "approve-allowance",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "14f6fb84de2ae98b205cc3f4b28c90d82d7fac44a513a3455663eb0929d0dc21",
+    "raise-limit": "d88f651cbe8a5b87ea7bd46d144f6f0cf8e56daaec0ca9b7ec3ab760e68830d5",
+    "buy-coffee": "bb40d9db0c7d215bae92e236f38828cb39e3ae69d060ac9d1da8a5fb0c50b1ac",
+    "queue-drain": "026c97320a5e65431b40749b07b79710e0466ebc28495ccd6e93f81923c45c2d",
+    "panic-freeze": "bafd390c0c6f3c92098a8bb8e48aff13730bc2a1e937c0287690e4630aa7e558",
+    "start-recovery": "c4ca4766a5e13f06baf43c56f2d92e7095b826ea6818be20325b487bb0c1b653",
+    "finalize-recovery": "7daf205549278e87153f4dd4163391daeabea7387c3ffc7b13c8e4a0b61b5cfb"
+   },
+   "rejected": {
+    "drain-now": "c4c7567ca6e80e548271df14e6413bb71e983785312bedc3394ccc18c2eaeafb",
+    "approve-allowance": "922951df8d3b852b1e8145f17990c41b196ef50cdb88fcba9fc4a7076e1e568b",
+    "thief-spend-frozen": "45f43b51ffd0fdb0dfcd36426e5afe776dc7491c3247589e0d689dfdb4c099c0",
+    "thief-veto": "0c8dc5e24f0f8c333730bb8a4c04b446c7788d5de2892e85cbbdaf5392514e34"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CADD3INOA4CTG7DXGTDORSUEAKN4KTI46SQU43V5ERRZVRLDTOYRR2O7",
+   "order": [
+    "buy-coffee",
+    "approve-allowance",
+    "raise-limit",
+    "drain-now",
+    "queue-drain",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "87604f85d489d9778dc94d5a75c3a53416c69de87f08666ead110d8d8de96b28",
+    "raise-limit": "2618a9af7ff8878f0455ef61cc3a067b03bf86626c54b8fef7ad32f1b4ccb6d8",
+    "queue-drain": "f80b049737c747e3ac62bd3707854743acba90a7f4097ab5c9354d3a6678ba2f",
+    "swap-guardians": "08735bd46fd047c5398c3f481f9add24d119407455f0f320045368308d8aeeb1",
+    "panic-freeze": "d96df26147081556bf55bf17b20c9503187fcaf8494acd2949617dbc730bdce6",
+    "start-recovery": "0eeeeb9ef55d3d458448e8352dbe39b20540944316dcfe51b48b3bfec30a989f",
+    "finalize-recovery": "9673e6a3eae9d3b54c59b571ae7a76a9edec9f64d943595fdd210a3d2f23e101"
+   },
+   "rejected": {
+    "approve-allowance": "6512c847ee05ca2f64b85a381758a77717ce197e4ad8f37f2341c6ffa2c09488",
+    "drain-now": "139f6fe6d52a6c213cf2c4e32e3eeed4d710e6bb15b69e0051a4d198d9553101",
+    "thief-spend-frozen": "f7c795efe3f350d800698d62765221504534132aaf3ed864f857e5b99e0af925",
+    "thief-veto": "56ec674c7542779ab39be9d13b286b2a8f07d746878959886da7db3b78cc28b3"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDJAQQYSADEJDPBKDDIUJUXXEEOQW6A4LVKPXNX5XZLWJH6SMYVQA7X5",
+   "order": [
+    "swap-guardians",
+    "raise-limit",
+    "drain-now",
+    "buy-coffee",
+    "approve-allowance",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "16d1c5d5c6cf67ee4231bf7bc4a5e24cac05e2b1d935c46ab376dd512f3145eb",
+    "raise-limit": "3fc648bc6d6e3f671631dd79dd92c6e544ec93dbabaef471cc2ad3488ee9c2db",
+    "buy-coffee": "21d921eeacc4ad0fc65d5455366c2444a8ff54f0d03bc3ba7c848d685df66ab4",
+    "queue-drain": "9defc24ac322aa521add87c98e13254f946edd6d3b0c4322c68b8682bc9532d3",
+    "panic-freeze": "2eaa0b2d4aeb1ae529ac164cafd4a72c3c7a8928ad5730e62049a0f469f5942e",
+    "start-recovery": "77543ab384d7a139178523b94304645dc44b4a2917d226c98f192d12a7bb1455",
+    "finalize-recovery": "f5bc43c30ec495bc577380445e7f795fb475958b06e344672a96fc7b2f9e895d"
+   },
+   "rejected": {
+    "drain-now": "7ac8c57f83d298e955863524278ccdf2b188c6c9fa68a3da2a068521103a5f43",
+    "approve-allowance": "3975f5944f08551d0df41e0aa7b010ff0ab4ff0ee92a318dc1723185e649d9c7",
+    "thief-spend-frozen": "77dab2deb2792e90eb6f57d717f1b49da02748c651689dbc6dc222063f14dad9",
+    "thief-veto": "0b879ecc1efc2aee3e27bb0457e9a91a387fd8d61325675a781c9e2bcc15b59d"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCYAUI5HMQEBFOQL5IFKXHOKMMTXAP5SGPEVBYISFC7H2EOJHNOJAXSE",
+   "order": [
+    "approve-allowance",
+    "swap-guardians",
+    "buy-coffee",
+    "queue-drain",
+    "raise-limit",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "fe543c88d0560c1f9aeed04b3df290c7c5b6670e23d1027f89e6802993e1434c",
+    "buy-coffee": "b09f09eddebefd9f6cb98fdb9276bcebf177165be8b70c7faaf6668719dcea49",
+    "queue-drain": "6773c5ec697f4fe1be220591919eb9a68288785f39f5b5950ff6a4aadae39cc1",
+    "raise-limit": "ca7fa8cfc637842914836ac7063fcbfdf970098e1938c323a0a79e68a41b64a9",
+    "panic-freeze": "12a05c18bd6e367f9ed276ad8f26d8d3c502934e21b15ae823b817e96d82f1ea",
+    "start-recovery": "7ba4e288cfa21bdb8939777c7fe06dc0c65e0b9098d5fb7b57392c19bf6372bc",
+    "finalize-recovery": "b6b87f7169ac59d6996d26118968900d5c2a096c363237b4bb110266779edd86"
+   },
+   "rejected": {
+    "approve-allowance": "c498cf7444e1003404a4f45daf4c0280455a15f81d3420398759243ef86e3e7e",
+    "drain-now": "1a9edf928c138a762c5a269a218b79cb39af3c6448ac7c78e66ccd232f842a9c",
+    "thief-spend-frozen": "9fe5791eeee0479b35d6ca35da4ca76c55f840fffa7d66e7fb963620714bd21e",
+    "thief-veto": "d774c68dc67672096656415da07b9d62b55b3419ada1f5b343615301eab5fc3f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CB3ZLWQZAFS4DSHL7KE4XASEWOGRQMFKB24QY5RVKE7DHF2BZEOA7TMG",
+   "order": [
+    "raise-limit",
+    "swap-guardians",
+    "queue-drain",
+    "buy-coffee",
+    "approve-allowance",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "d1ba8b68b987da379081e233679fee4d29328506b8ac8621ad63cedb3750455b",
+    "swap-guardians": "1413cdd77e9ed555651bad029f2415478eaeebfd594ba99f8b55d91c6531aa49",
+    "queue-drain": "5be252dc3a47e46f49a20697ff2e2113967fa9d644ac68c17237b5fff0085ae8",
+    "buy-coffee": "71bf2f8b0e06d564c0b4a28ccdf73ba1e2b2d76cea31216cfa80f1f579cd70a6",
+    "panic-freeze": "2e04fc4fd8c37a98aa4efb9ddbc4e6fd59e63963e4d1135d3f29a537fe7bd4b8",
+    "start-recovery": "77674b090dc01b48a20938d90c3148b19fa8a4876e8f0c9078e1870d5aef03c0",
+    "finalize-recovery": "72a52a24c6ebd532da333a52bbbe9177ebb840c86711c742b6b877e78f6e2e57"
+   },
+   "rejected": {
+    "approve-allowance": "f7d293e7bc30b8286d310d4c6151e859c126e68fd3380561f5bf568ee3c0c6fd",
+    "drain-now": "0783c94cbb2190e9fcddb19e92aa4d97d736c6c4397b81ef3bb64033011ffdb1",
+    "thief-spend-frozen": "ff99ef66344a6c036100afd1f101eee4b556c1082cd641b79dc071985ee8d747",
+    "thief-veto": "f47af9ca74818eb2adfde3169dd5fc4d74a4e6a38455d85d2357f1234efd5420"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBRYC2QFZTJGBKZSUJVGD2SXOJ6LSCTZXGFXOAHSM26RRAK3FV5I6EX6",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "raise-limit",
+    "approve-allowance",
+    "drain-now",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "4e8ecd8e8c8a12fb8bb97ab9fe2084b1206cc7153893589b4c346355666e39f1",
+    "swap-guardians": "e0e65c57a5751604e4a2d08d3118ed548e602ae960cc81e2d5be7d7d42d408e6",
+    "raise-limit": "348a8c9ffca0d0f67900b4dcf4f0f48726c3d2826a692bd5da32653ecd81ee67",
+    "queue-drain": "bccce4e3354aa123142f022f861eaab14b1b1949c4c775acce83722728397cf7",
+    "panic-freeze": "aff0c3eb7196b7f82bee6083794538dfd013ee69ca60532daa3b607824c56cfb",
+    "start-recovery": "85f8dedc81f67fa836d04ebee6cee37fac2159bbcaaafabb04301528eda436df",
+    "finalize-recovery": "e06e34aa2d34dff07e52e4a886d55c6e79560cd98a7b10692790c61995305d4c"
+   },
+   "rejected": {
+    "approve-allowance": "8dc8b8fe0fb0b4be692e9c2a44c3cc520ff1b1935e4b1d2ff8f4b07a47ec770a",
+    "drain-now": "6d65658c72ff0ddc18bf14e29fd35d5bf94e6d9cfd8854c606b06cf27ac740b3",
+    "thief-spend-frozen": "df9783ea53be2ac9219772f0ca5d5b82afc56bcdbf53d6dcfa914e57094580ba",
+    "thief-veto": "8be55f4e35fb78c6055af916ee36c7d7da118d0d7ad6fd8729faf100fbefd5bd"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCVCFDQJBXOSMZ2BVJNC4PTH5QRFMCJG767AJQLHWQOHHE6B5FONRUR5",
+   "order": [
+    "raise-limit",
+    "drain-now",
+    "approve-allowance",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "93ad8eefb8556c2097a6c72926033723d224a5554658a527155995da5279df8e",
+    "buy-coffee": "d009458442a379c98e9442e5c397a7fc0b18b7c25cc3878779294ca8820c17fe",
+    "queue-drain": "5a40edc9344d35b8d6c0c2694d71df7e7f38e2388a50649b55e0dccb79fd1c1f",
+    "swap-guardians": "497c1462adb888e38405f66c7ee04dc86fb9c069a4001ba788ad69af27abfcae",
+    "panic-freeze": "31f824ad1d0a1017e0aeb3b590244e96951d30d5dd38e73debf9120ca084c874",
+    "start-recovery": "f8ba6a3601caa6ad31a9a395049558a40f65d7de80254b9173a53a2ecd0c2e3a",
+    "finalize-recovery": "117976fc531327121588dc5a030630ef4c3636733f6806819ad095f2f3de6b47"
+   },
+   "rejected": {
+    "drain-now": "72e8a2c02b11609ef1a0bcb78e061ef8f8238b955ba38654cfda28755b76783c",
+    "approve-allowance": "64ab6f762776cd6b07a0f2420ed69657451cbd8341d6484e479f33e8dfff4228",
+    "thief-spend-frozen": "c4a1cc4c747f26c87862712ad69bb025097913701c5306150b521faa44dfc978",
+    "thief-veto": "78eaa0a4ebf2016d183ed251a22f0e5f1e50cef17ea504e516b6585259a9a0a1"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCTUDLNHR5NG6TEUNQO7NW6NHFRTB6JOWWTS4CLG3LIWLZGWYAH5H3SK",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "raise-limit",
+    "swap-guardians",
+    "drain-now",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "a1be7b195446bb160dd7fea644f537482b99c55c0c8fb953665c7644abe42648",
+    "raise-limit": "ad6a8264060d98781968f7e9cfc17bfe54524e78fcaeae6326539b2f506fa9aa",
+    "swap-guardians": "878e80939e4e84ff730e935ed13fb276d4162199912f1dbd86e29e849249662c",
+    "queue-drain": "146fcc7efb6e4f7a57885a07f79a541fb81a79c57e6426943d89aca026df6cac",
+    "panic-freeze": "7a589234633ee8d03014bd5106d5c6febbbe1a8410e812729803f9d127065945",
+    "start-recovery": "e9ec6997ee8ff3926f12bf127ba6786aa88e308b6365a9bb27896bba1e21ac44",
+    "finalize-recovery": "8992287e60eda811c10994caa772023ff6813bd7885a51c92be5819ac14c5bc2"
+   },
+   "rejected": {
+    "approve-allowance": "7665738e6344e246bc49d6a69e039a6dc6fc00da9c68bc1d8e74edf17d070f25",
+    "drain-now": "a7f6951c6490f9d2828e3c48a016677c01de59d96b0410532620a2537104ff26",
+    "thief-spend-frozen": "d6fb9f0c18cc2b2bbd150b0f3cdfe1a0cc67907dfc85e733682bb0ed5add07c2",
+    "thief-veto": "328c21798f3774ffeae8a46aa24486eb52fbeea4f3c9106212d9da9fbc0b2be6"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA5K3XX3NLSJDP4XWWQ2HEZIEVO55VYFLJCZJDCCOO7Z5YXAFCJJHHH2",
+   "order": [
+    "raise-limit",
+    "drain-now",
+    "queue-drain",
+    "approve-allowance",
+    "swap-guardians",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "d8c95bd7b53dbf0c1410488453546382c075881a5ba7661d2b8f3c7c284e60b7",
+    "queue-drain": "7e30ea15871d05c33845d98cab0cd28acc5182f1ca7cd5dc60ebf5ca832c3a28",
+    "swap-guardians": "a14316bb0cdafe465cb27d2401674291423a4b5efe3b97dbd145d51c3648a4db",
+    "buy-coffee": "deccfe0798271ad19a45fcabd90dd23297179180b0c0b545885da9c19b80c9e3",
+    "panic-freeze": "d43eebc42fa0f270ac3dfca09d3007a06b7c520bfa5709eb1317fccab2e5bda9",
+    "start-recovery": "5fda8ca84adf841ba8d858ccb633db55f3d34e5a1accf6d36cd8eda8e8bfbafa",
+    "finalize-recovery": "8d689bceae8fdadce32b58ab7c6f65cbed96f91922bd04bdb814bf5c2ca91308"
+   },
+   "rejected": {
+    "drain-now": "fb386bcd4b12fbe533d733d2151da832d9ffdce2735237e361c064af8c93186e",
+    "approve-allowance": "7c28675fe6003ac7bf5cbfc512c7c650eca806a322dcb01a928bc5fa87b22001",
+    "thief-spend-frozen": "cddf49fb93d4abf75dc86b6e239e502f9b74f4f488b73a9bd830a9105555f002",
+    "thief-veto": "342c76ccfd23dd1b65cd581c510d3d7085146d4fbe94f12734ab257c211ef54a"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCJ7B4DSJYLVCOMD6CEHVXZKTJFD6YD6VICIMELXR2BMDGVNTZL34WWZ",
+   "order": [
+    "queue-drain",
+    "swap-guardians",
+    "buy-coffee",
+    "drain-now",
+    "approve-allowance",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "8667ac1c6eefc61b9583ddd377f35c52a94b166f6a54828e0be578771d1ecd14",
+    "swap-guardians": "64a44da100ca1cad7c37eb17821d163b9e65a589aa358e2de233cadcef644059",
+    "buy-coffee": "ccab3b2ed2c8ac617d2c981bda58d05a747dcdc815ca9355d905bb910274c908",
+    "raise-limit": "aa961971a851dbce6e96346fb26107c350a4fda3b516249de147cb51333d3520",
+    "panic-freeze": "baf2afd597c18afbce88ea8b6b2f7ed4e14d35b46cb763ac178661cca7fa95d6",
+    "start-recovery": "7b9eeb5b1069f70aa1bb9807f1eaffaf146f4c65d648e8381414a9633d9e2ca8",
+    "finalize-recovery": "0d4a6059e1b7876b15b4ab0a5672363bd6a3cc380cfc8991543836b615e9be6f"
+   },
+   "rejected": {
+    "drain-now": "b685bbdc43000bcd24f2919ad89f4b517daf5bc6b85eee7f174667d9bb6b9e2f",
+    "approve-allowance": "79a6975895ee1692370dbeabbfc15d0c2deb69c7e4cd59cf06adb531f4eb7c05",
+    "thief-spend-frozen": "ab818c9e50a08b44a9274327b551ada12af784d49a1fe40532d6046319d06aa0",
+    "thief-veto": "58fe2ddbb9ab8a6624feae45462ed1c175e5a5ea2344baf92455e9ac6f8c06d4"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CB44IDBWKIM63CLN4L6U3MIAV6BHYRGFEHXVICZ2CMA7YFOI7XJZLSV5",
+   "order": [
+    "drain-now",
+    "buy-coffee",
+    "raise-limit",
+    "queue-drain",
+    "swap-guardians",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "b8a3755b25c337684204201ef2d5e448ef5f7ab3603077181ef02d091b3e35a0",
+    "raise-limit": "c668bac797d7d57122d20f2288fd87d5f1731b98408647b02d16258467da80df",
+    "queue-drain": "b88649f56b275f6de93a5ffeea04a0376a9c3f66f2201af8cb0fbcb0aab8d125",
+    "swap-guardians": "803aae12b4d31388c3344593862855557ba3227980f822563879a01704f0da0a",
+    "panic-freeze": "0bec957f501ec0b680b419778878008819f53d442a384ec0215e6ccba317fdbc",
+    "start-recovery": "89888e2b21b7c13d1be60971c3520a48672d6d030b86ebc7eda926bcdad31e07",
+    "finalize-recovery": "b618a73223b48bd00bc7d8b181b39e78db2316bbb3d42570e479e9bf17fa7bc4"
+   },
+   "rejected": {
+    "drain-now": "02d47bb7f736daccc0a654081e26ede788f44d623278905425c3d90aef467089",
+    "approve-allowance": "41530dfb9f17b5069aa6c26be408cc2a3919f9821caaae343a676c5d1c2fc541",
+    "thief-spend-frozen": "35947a36ef11fb88cc3734bd1df9aec5612bdb11317f92f377b0b957798fbd6b",
+    "thief-veto": "44aaa697f156f748b9c7626972922add1f4fa6ce6ceb636503f07c7ee079c7c0"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBBGQHKBYW7R5F6E7YCBTQ3SDFZRXJVFQPY63RYM47QXC3JM55ICWUGF",
+   "order": [
+    "swap-guardians",
+    "buy-coffee",
+    "queue-drain",
+    "drain-now",
+    "approve-allowance",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "89a3e553ae3bf7140eb07f7a08661a1503448bbbdd03ddf9245c83183b6f1b79",
+    "buy-coffee": "6ff2cdb97f97a33897e2907ed1eab72c9dd39ea9e36b748a1200e39d2feae94a",
+    "queue-drain": "97a32152aa18ace19652a4da1f76aac73082abb56edacf6108132fe8d1dd34b6",
+    "raise-limit": "e7a9b9884e3886438975d99eb4251eb42ce9b6533f851831fdb5e8c248ff50cc",
+    "panic-freeze": "1226bb638641b591a68ae578e816e52863ab38abcfe36639abe7632882ff8c64",
+    "start-recovery": "e4f4769dbe097b82ea5219841d122bc31f4c08a908c54b535de71989046ed01b",
+    "finalize-recovery": "fc52a1c2f662c47204f3e4416668d0846ba9b5d5cb311bc42b22706916cf1bc5"
+   },
+   "rejected": {
+    "drain-now": "36e94f18416a3e725f857f7566bdc4925244bef528411b9ab27aa5c1af17f7d8",
+    "approve-allowance": "ac3dc794df892d5bd0c1cb8c72e2f149ca5c87836d22ae8dbb138771d9500d6e",
+    "thief-spend-frozen": "a17cdf040f2e74f57e0c5905f27b21fc04ad2687cfe0f11fa7934522a7943607",
+    "thief-veto": "0cb197b65718845c257eaad3c9d3b8e719a54a16e299cbdc2b93b2109fa3e8a2"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBBFHKIHBYAOYF3XKEI7AS532JX7SN74SJQPZ33AORW4TPHF5VS4BQU7",
+   "order": [
+    "swap-guardians",
+    "buy-coffee",
+    "drain-now",
+    "queue-drain",
+    "raise-limit",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "cd356c6127cf446fab1fef0c11c2238387df34e09f3d971e62cb761626810efc",
+    "buy-coffee": "4f49dbfecd5326ee6c4692a76f392b5884e99471dd2247c80bc2f44d4da5e3a9",
+    "queue-drain": "cc29da929fde04ad90cf13addbce4e48505dea7d0cd8defe03bd911b170d8d34",
+    "raise-limit": "da839eb0257757fda2a5ac7e1ade0e28a8649ea4e72b71291c9c95d976cdfd2e",
+    "panic-freeze": "2f2bbe9ae283175051d0bd45671c3aa4da71a49e1fe04faf03822469181dd718",
+    "start-recovery": "5abc4e70af955063edfc95a253f205bf05e7763ac97f8cc95228e977ea2729d8",
+    "finalize-recovery": "52a80dab789da48f82e0e28f447e5ab0297be39a0102bca72a3ff6c0c81a71f4"
+   },
+   "rejected": {
+    "drain-now": "ec8ef043c3f3155fd0b8bd7f416ba9414d8f32934800687d7fab0b370a69ebbe",
+    "approve-allowance": "a1ee68c156a9fb49d31246dde9ae51031918932eadf2f0a6ce2df9b1d44456e0",
+    "thief-spend-frozen": "7770315a43c26a7e332bd6d819e2b69b534235d8562fe2831040db64367e23be",
+    "thief-veto": "c68784e8ed798c45dfc1b3fb9215478a11b2ea4069cee9f956143e5c2fde7545"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAOEWGYWHOED5AEI7OXCRZ7ML5W6GMDRQGAEPA7XUSJKSVZQ2HXKKAYV",
+   "order": [
+    "swap-guardians",
+    "queue-drain",
+    "buy-coffee",
+    "raise-limit",
+    "drain-now",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "cb7a310964d5a9fb78ae86ab2254ed9c4bf0df4fca6732e83041bd9bd33b965f",
+    "queue-drain": "3d9e54f79ecd8e1ce7286850e01febd28cf7955be487b072233268d847bf5adf",
+    "buy-coffee": "b58135331c975dc44d1c509c390da69fd3b08b7cec1de89bb564df98f0dbcf30",
+    "raise-limit": "621a8791b5450f1d70af617a96518603aaea6eaa8fa70af90bb1d95b9c694621",
+    "panic-freeze": "9040f6b4b852d6a4d80f19d92fd12aaeae899fc65455a4375fd8bcee096789f1",
+    "start-recovery": "cd4a462314afbe4fb70d32c1f3a5f8216f996d4ccfb5cbf7271001805aed0626",
+    "finalize-recovery": "95dc947a62cdce10d516faea343a1598518c33dfc302ff9daf748e27bee927a8"
+   },
+   "rejected": {
+    "drain-now": "329b4dc2d662ecd32da1246a150b3faaa990a5100562624abfdbb9e3103373e1",
+    "approve-allowance": "17ba1198f3d87eb849afe4a4c883d208fbc77d8b7d58c309ecfe8ff13f7a994f",
+    "thief-spend-frozen": "69ea13cdab3bd2e239ad110665a1d4b7d79237fed4519968b2361aa8fe9a469e",
+    "thief-veto": "cd8e5d46caa528add4a9f158cadca25a83c646f8753fb6896ca848d87d96007a"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAWCF5HXJ6CBN5RUNLK2N6WN2NMCTZM6THA3ZXP7KNQHI2W2SMCKAI4J",
+   "order": [
+    "drain-now",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians",
+    "raise-limit",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "0a386e9e14df4216815ace4b15e71848d3d4645cafb10f7e9d11d0ddd698c5e9",
+    "queue-drain": "ae2e55afc3b4a11d894b997a00aef4a8fb433d174986207630fb38fad6a3a0d7",
+    "swap-guardians": "c4e7aa1456feade1c4b6443be47e551ba100c280c34f15a58a44becc7f6396f5",
+    "raise-limit": "26e2f0dbce1a72519d7bc0d06a64fbc20f362f29c9e1aa72dbd4514056109231",
+    "panic-freeze": "b0001aabc6cd912b6750157ab5103cecb5b9681f292d17221cb15a67d65b2285",
+    "start-recovery": "aca7219f21fce34f65f888d393f54ecaa441125ad550585a12f1b25434e0b343",
+    "finalize-recovery": "64f20ad581168184ef2efd7284cd795f55bd422b73344aed2166ecc4c7ad3b2d"
+   },
+   "rejected": {
+    "drain-now": "5ca306310c950be50cb8ce4cc6cff96e1234af427fe2d6573882a4c18b789c42",
+    "approve-allowance": "0591dc6e856a854100ed8c29c2a9132382555c5ee8949a7b2f60446ce1dce67e",
+    "thief-spend-frozen": "4383bcaf143214a8bad402a31519f4ae1c2243a191bcbb365acccc1b2e87bd0a",
+    "thief-veto": "c0f6fdd593a964bb8551094f2a4a13c2000273d03bfb921938cabe3a1d449a7a"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAWDLCURYELG4EPBRSPIKKD65OMYRJBBWCGSWU4XLQQXBVJZARWGSUEW",
+   "order": [
+    "approve-allowance",
+    "swap-guardians",
+    "raise-limit",
+    "drain-now",
+    "queue-drain",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "22bb5a26478d8a85b3609c6a71ee7b2ef2b941b67f28bc8f510516587b3ec868",
+    "raise-limit": "7a28bf685dac2ce97309150d90a3608b8b871c6c386e92bce7f13fe82006bc0b",
+    "queue-drain": "16e38be07b03554dae681ae0f23bba5f821ea6586232b2f36b9d245f239a5e71",
+    "buy-coffee": "695ce8f796d7c229c9ec596603f151da7955759b5748af5bf56f11fcc4ade68d",
+    "panic-freeze": "620efa8348805ef78d6435f43872327423d01bfd6a237624b537da0e98ff0cfb",
+    "start-recovery": "1adaf76660f5217d905617d244332b52467701da756ef8ebf89fd72fd2e8979c",
+    "finalize-recovery": "e0fbd3863c13cbd003ab4e817ce783591a36385e1c5fd6a2dd4ae4976ebf0dd0"
+   },
+   "rejected": {
+    "approve-allowance": "4e7b8c06b6832f15b2deceb9bb48da8ed50c48e2f1fb9dbdc42beca7486b2ea4",
+    "drain-now": "8f66503e623a7793bc4187bc676d45b196280e05bb97af5577a97caddc5aeb35",
+    "thief-spend-frozen": "29abc017e21af2f7e4e4d4e5c4872dd4d28eba0fbdb3eec7941540f91507ee26",
+    "thief-veto": "48af5aa49c88e329085e03862ec5ca6c6aa43dba3d31f27e4095dfb80d8e60fd"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBTSAFLQP4N72X6QWK6GI2K3QMAEWQOT77N2N5QYFVTFPZFV4QIILH3Z",
+   "order": [
+    "queue-drain",
+    "raise-limit",
+    "drain-now",
+    "buy-coffee",
+    "swap-guardians",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "e8f3d9372a7c90aa34a2328ce7b028331b04b2937788b4cb6003b655b689b84b",
+    "raise-limit": "0f848c9896c19d312e48ce0b9a8da7e638090b76659a1fb706d606afc48ca124",
+    "buy-coffee": "469aa186613b1ccb212cc69d12e3dc55def34f83fcfd636958ff694c1965ec80",
+    "swap-guardians": "91156a84cb49e4a7723faf53e45a00d03d3f37c5965408766f9a4ad365cfd251",
+    "panic-freeze": "113800598afdf37203328b800518978d0fc8dae7238acf47a23c192a977158bd",
+    "start-recovery": "ab1fdbfbd244a7f18012b31b5295d1c163a1f99f444690c673266e919a2bae09",
+    "finalize-recovery": "01b5bc34e6555330b556bb899ee9b2c6f5cac6bbbf6b5f862698ae1d22936887"
+   },
+   "rejected": {
+    "drain-now": "0c26693ec8afdb941b46ed18e11323e455a42538c08bf757663af3750742907f",
+    "approve-allowance": "1e76981046b79386d0d6c0754689d1aee3e18b6d910a4500d93d01236c7d8178",
+    "thief-spend-frozen": "416acf95fad0eb0dc4027f8a95d3d9f26638d16c9958bba777d98aae24ef3684",
+    "thief-veto": "4918badbdd09e0625720a948e4f4ad1b3b7ebed4ed3a040c0b4c96a9095be349"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAHMKC5TQVIQFM62N7CN4TC3NKROCUB5WXU45CEMFUU6ANPORZZI2QBK",
+   "order": [
+    "swap-guardians",
+    "approve-allowance",
+    "drain-now",
+    "buy-coffee",
+    "queue-drain",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "598e91eaf5e2fe795acd1bc2a1741fc7e6fd5c172011d2ae17ff3db76d74d8b2",
+    "buy-coffee": "d78d100cedd48e0244ae522aa963bc55305a9c9f988b364231b91138497e66e4",
+    "queue-drain": "47045449a323b7b8f36cabd85241688566dac72ed347b8af33592456c35f9e21",
+    "raise-limit": "6ddf135ad3dcd315cc2c60a6e812843d0d72f1fd6080d18c27c29bbad8089157",
+    "panic-freeze": "242ef34f7cf736be810298a220c38ae2fa8bcf89c26931da7d703dc33626cc3d",
+    "start-recovery": "28d8bf28d2ac14a6eb18f7dcc5ce429c008053216a0c73f2095e9e06c5ac3652",
+    "finalize-recovery": "c040c1fb67f0a27d80b370eb98ec752d4f91f34dc4ca2c557984ea9faf3a2725"
+   },
+   "rejected": {
+    "approve-allowance": "e282505c974a337c3c546da72df2fb55415a9d8a47e500e35a07daedec25c6f3",
+    "drain-now": "ccf5463fcc39b9989d734291863006dec0093fc6e5a488b12f93f194f0aa03f4",
+    "thief-spend-frozen": "9835e3729148c3cb112e3251484ff227d54ead2ec41016216a174d8d4f63229f",
+    "thief-veto": "f6ca93f795a8d80cdcbd86065c34b8911ee0e0f263a0d2e015f9fc406592b5ba"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBGNG7LQFP6X36RWCXMNEP5Z2SGSOTP2SO4RCKCIUZAUOBKOJ3QTAP22",
+   "order": [
+    "swap-guardians",
+    "queue-drain",
+    "approve-allowance",
+    "raise-limit",
+    "drain-now",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "9cd30fadaf144f2d76a00468a55557903d5d2ae44f9c78c0c9d0ccb1d562554c",
+    "queue-drain": "c7482c312d3daa1215fdbfa84b23b99cb884e12daa59e8a4443278714d70aa63",
+    "raise-limit": "ad7df6ef77a104438bfe37607f8bcca6edaab15c07de8882ec85eef3cb0d60eb",
+    "buy-coffee": "f14eecf2f3a7c398e6c10fd5605960f87d483f17a2f0518c5f4efc8e2fd4b2da",
+    "panic-freeze": "65718c6a03dc4e23ad5d601ced55fea79784c6454a409c3ddd6419c3395d7694",
+    "start-recovery": "71f2b7f8e95fe04980f04e84baae651bc1e8076cf47bfcf9bfdcaae8d7bbdd06",
+    "finalize-recovery": "0712361770466a7b0b1da7486a5f3907cf6e81a39ef138f7a53cd4537e4cb784"
+   },
+   "rejected": {
+    "approve-allowance": "97e841c69cb7826917acc69676b176ad638c32cb4346f17a2a0f46846c64af88",
+    "drain-now": "d977ebb3cbe5b66fa17a87fad4bed770a8d3eab5607096018fc060fcd55d23fc",
+    "thief-spend-frozen": "c7ca967417b02d5d21ec0cd76286e85a09d3ecf1039f2e0f194871ce8776f6ac",
+    "thief-veto": "564c116d95e0186fd218704ef96956b370368e8d37ab0dd62a3c1b211f6915a7"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAP5GTC4AUWTYBDE7W66IVZ5AWFPZQXZTPX6BKIYGU36T3A5COHEDBAS",
+   "order": [
+    "queue-drain",
+    "buy-coffee",
+    "swap-guardians",
+    "drain-now",
+    "raise-limit",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "eb06be3149e26c234d3ac256377915a4bd75abc72747fcd3bf2ea2e6f1f95ff4",
+    "buy-coffee": "842b25a1aa40a394372b5451de70b2cc5885a1ec7aee16548bafb2cc7d5518de",
+    "swap-guardians": "57ba44e9fdbada269e973c2fab02df057183f6edbf1d162648486f491c1b9ad4",
+    "raise-limit": "b07f644eb1f06e40112a3fdf0cb77f8fe7c6c6c13289d37023693f237332aa48",
+    "panic-freeze": "82bcb063a86ea414e43922ed5700fc9d354df6f27851c011fc4f13c68b206f2a",
+    "start-recovery": "904d78bcd4ecd0eabb34b5d0f60b7e6c7afda2b6effe8dbf81d4160d5910795d",
+    "finalize-recovery": "45755ebbeb91116a54bcb1a1c05ba31d3dbdd2c3f15e809963cd13cbd160d8c6"
+   },
+   "rejected": {
+    "drain-now": "93fd803babd6359b048b08a44b07fc55e90153f78063125343dba213303456ac",
+    "approve-allowance": "7695bba073ed35aa8cfd0b90bdc8127da14817bc7df5563271c83b7a0dbb63eb",
+    "thief-spend-frozen": "51054661bae1773cda7427f8daf11d87d5b651d92da90378d92a12656f0aa5c8",
+    "thief-veto": "dac5137c8b67e05b746067054e63112275217dd5b647c95be33099feaab92a3e"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDGBQSLYEMNCJHOG7RNB4Z35JDV5IVDTV54AXRKRBYHNNDW64CMNMFZW",
+   "order": [
+    "queue-drain",
+    "drain-now",
+    "raise-limit",
+    "swap-guardians",
+    "buy-coffee",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "2334dc21d88037a1e24c242e2acb2ad96e54ca96cc2becccf61425ee3411423c",
+    "raise-limit": "a9f5d1b2681b3a97bbffc30d50b7edcfa9edc4aa4155ed3e70a8ddcd28078d06",
+    "swap-guardians": "9a58071fa1b82f7ac7d543a885d8e4b89b9f2fae8c8f49f2c9eed2b5358a428a",
+    "buy-coffee": "3033382785ae9bb85f146b861ee4a0ae1599db69e09b9a39c393240cba67dd51",
+    "panic-freeze": "e8f91711f5e53e48eebc6d6320a89c155aabd05e75cf733b21d6cef3dd1255f3",
+    "start-recovery": "dbdb798531db1916e864cb96fc96c5a707d26168fb33cad9c305ecf9220b032d",
+    "finalize-recovery": "dd739883c40debf4d1863980b602ae3b901d1b57c68cee9b02defd4110a5bc5a"
+   },
+   "rejected": {
+    "drain-now": "dca5ed60fd41ca4320ce8c8e858b99a5ecc437afad7000fcf5abc90fad045851",
+    "approve-allowance": "8cfc1cb1f7eebd6105c08632f645f179c1a0c888e06f8a7ef72c3b22e60d4b91",
+    "thief-spend-frozen": "31c207f17606ecdeb8ae3d289fb82d915943233a996233b76e2e0c689030b2a7",
+    "thief-veto": "8c6276ab4ed39f7257f5fc6605d88996a85dcfe0f46e66dbbffe2b918b2bbe36"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA3YNXKBZZP5GOQESDUL65IQX4BVFDCFV2HH5CUMT7C6SHWROB3ABQFW",
+   "order": [
+    "drain-now",
+    "swap-guardians",
+    "queue-drain",
+    "approve-allowance",
+    "raise-limit",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "5ba6f1f02e0d3ec0e29d3e4ef4571732827266a437b2515b68726d0a068b0839",
+    "queue-drain": "f3b3d277327e36995c1fce7c4284ca1d853573d4919b4e26ddb99f630b445e23",
+    "raise-limit": "e33dafd079e8124b0836b2403c7d491b6a4289f352e91e39bfaa8f97df57c1b3",
+    "buy-coffee": "291e9961de342a9d0a36f08794f0bf6e578558f988bd850ea777c3eebbd132d5",
+    "panic-freeze": "594d4dd2893cb8b93132b6d83dcc58def936d635001260aaebdc8c5f652ed1e0",
+    "start-recovery": "8d9eb16c43ea4f07032a329f15d78c375df9b65d068ccf6b7c1b33556dbf5e9e",
+    "finalize-recovery": "466e20cd01795bf011356ff3743e7cfac2070c037ddfb69b2e3e7ed8944439cd"
+   },
+   "rejected": {
+    "drain-now": "a1c5bd005940ceadccecfeb2644233662d5bdbcf6bda9b23e8d1510a632ff141",
+    "approve-allowance": "c9169423e2ef5499d556f0f711daaf97c8a8490ece59580f39af6cc831356b79",
+    "thief-spend-frozen": "a2be3bbdc65255b4eb7c876776e6994b467f31145e59a55446abe81f4f94f1e4",
+    "thief-veto": "8caa82ecdd3457e246c0d4c645f1412409f2f2b704b21e0b5b42fff1511f09ae"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CC577FPXXM4APFQ54VZQE4JULAQM3A56ERLLWEML5Y2WEC2UFUO267VH",
+   "order": [
+    "raise-limit",
+    "queue-drain",
+    "drain-now",
+    "approve-allowance",
+    "swap-guardians",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "3cda6ecc7770b64853077ae60ab004546cc11e7128652219839d68703d53dee9",
+    "queue-drain": "091b5e3f7f9df5e224aecf56fd33e06c29bf9831081ea980aa7881aeab04bb9b",
+    "swap-guardians": "24119b50c80e8e088c7e47029cbdd6201f93a3bc6b7de6bf89bd66604ddacc9f",
+    "buy-coffee": "afca12209c089f0f5aca1a976ca95f483c6c4b600bea8531b6e5e10763c320c4",
+    "panic-freeze": "d67a82bb97c8bcc0478508efc7e64dd2a726b3b3735d39cb28d507902d384bbc",
+    "start-recovery": "0ebccd8768e27f395be5b7bbe8b3275b69799d6ab89de9f5c20450c666689fa5",
+    "finalize-recovery": "3bd1dfa6ff929ebaa30ecf2aabddd2b5bbee7567fd3392b2c82371863a2aaede"
+   },
+   "rejected": {
+    "drain-now": "800c6fea63ae01ee14e336331bdcb47c97f69e6e9070c414e91b2990b03ccbba",
+    "approve-allowance": "91db89009580f60454107f3446a5e9ef642c9b8db65c5dc1f53b9a94fc42f240",
+    "thief-spend-frozen": "461f1f289ad82a66edbc5e1b9a5dc7b73e9a0c364bddbc15921bd35cf22a33c6",
+    "thief-veto": "5bd222efbbeb04a41059cc07bf82a14bf0bd7ebe9fe021dfcf34c74560f6eb34"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBN64K2VTOY7RIOIMF5OREGKLVPBXQEVJFIFMFFFQEPTF3WDXV6MEPRC",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "raise-limit",
+    "drain-now",
+    "queue-drain",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "32b8367f578f76c0a6e0d0669e9cce447a694f28eb84af32bbfd1aec4d348237",
+    "swap-guardians": "1d4cb8685fa8cf6724155a83b36575ce669e4fbe65c4aabde9c4d20b3a4dfc29",
+    "raise-limit": "f4ab8f02c250db29037d8d9f0b9d7395766461add0315fff6083e452d927beba",
+    "queue-drain": "c59a65f382ef1eb51f7be041daaf3fbcab0a80e47560822188d8e50f92eca117",
+    "panic-freeze": "bedf69da51b644e7f00d9fe8cff1a6a7bda936f24068761d058ebcabf7a870ce",
+    "start-recovery": "19cbc3165351d5b24306e0bceefb2936323f78c402ee232eb6488e3e3bfa26a2",
+    "finalize-recovery": "6e2b98cb7cafdfe5bcbd361119ed5bf408e44765dfd8d9959d3b15dccbdae6d8"
+   },
+   "rejected": {
+    "drain-now": "2eeda192365db37b56e36cc6865d646e1be9554cca0bfd9b248a9eeb538d72ba",
+    "approve-allowance": "6a9b8514b244d7d8aae9839168a1c771e1ef0287d291afffec96524291aa8594",
+    "thief-spend-frozen": "d6f4d1e506b73d32ce53cd2eb8dd88ffd1ded9d24c1f37bc69747ccfa61405eb",
+    "thief-veto": "15e08b0367d2af3a6d68d7425e2db0e0a7ca099a71a5d0aa6305bd137cc425f0"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDJKNZ3GPL222TUOJCA5HRUF6WYYFCI7Z3B2I72QFM4NYRI47VDNPPUI",
+   "order": [
+    "queue-drain",
+    "drain-now",
+    "approve-allowance",
+    "buy-coffee",
+    "swap-guardians",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "c0359125b2f0475578fedd62853505375849f6af99d33962efd5157145ffd38a",
+    "buy-coffee": "abb0fa9f4cd11453841a918e25ee0fc9565e354c6be0c491e748c53707245393",
+    "swap-guardians": "8cb1cfa0c7808f040dde596075a69cd99c0a0065a259f68276d79fedc38281a4",
+    "raise-limit": "aa3e8d7e05a0b6e6e1434e29f991b0f0076c4da9671da89d3028517d83bb16d9",
+    "panic-freeze": "33bf4e09c95759fedd8fdd64cc8091612ace3f4042aeb8ba3c87b7a56fc03b9b",
+    "start-recovery": "c8d519326ad4bc8cc0eca31ae739a70d535ea11f4c2f4774fe18a5d9b45377e6",
+    "finalize-recovery": "128b142c320c76c678530ddadcc9462f6969fa6bc8689f58498ea172937a336e"
+   },
+   "rejected": {
+    "drain-now": "794f9da1954adbd39a4f4cca4f5388be5d325757b4a4869efc26208df869fb95",
+    "approve-allowance": "a4c13d1bc9031ed24b4c7fe963ed6ef055291281934580a5602d1af82a6612bd",
+    "thief-spend-frozen": "4b70d5d8b74655a50844504aef4afbcfa53b8d60b7208fc60530b28f9797ae82",
+    "thief-veto": "fa053548950e777317a6ce6e29641f7e46c8c188fa46db934e48b53ac2735e7a"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCFTZRIDVSVMNIVXU7A3ET2Y2HMPAG6BH3RZ3N43F7HFI5MG76M2B7TB",
+   "order": [
+    "raise-limit",
+    "queue-drain",
+    "drain-now",
+    "swap-guardians",
+    "approve-allowance",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "edbe1613d07358c23914eb9e92cf716caa4a62e8a5303a83e60d5802a623fd3a",
+    "queue-drain": "1511b1a50a8d0aee7ee2158eb3d7284114974a6f07b166ef75254f8ac9496a09",
+    "swap-guardians": "0aee6e409a58a812e918b56dbd864a5ccbba7f57f6c04296cfd11c3e576aabd8",
+    "buy-coffee": "c96eaad306dc8b3dc3650b2a6310b69d590b47870bd957e072953e9c2ceb7759",
+    "panic-freeze": "dcc5b0be5c0267d80a015bcd82df8c660b470b6a41ac47668be67b568f656a4f",
+    "start-recovery": "e70d051a3c167fb8500e4d81808d27838b8971e129c952aee671eeb97be0abb6",
+    "finalize-recovery": "18cdfcb42f7eed22c5e1d2c003d4c290c3d6787cc108f1d75585d96a02c9ac84"
+   },
+   "rejected": {
+    "drain-now": "a5b8fe3eec5b313e3c01c3b5665e6ca8d7d12c263d29053ca14c89fc75064de5",
+    "approve-allowance": "aede0a55adfa5cd86d0c29fc1351da0ff691962b9052938f83db66d86f20df6c",
+    "thief-spend-frozen": "2b8e2ccee121e4a65339643846790c35db1d0b24d0524fbcc27c8ecf970fe2d6",
+    "thief-veto": "facabaca91ff2502c67c341bd6c82e888f3d7055dd2ad97c49134c2a53ed9472"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CALI65KHVQMOLEVCVZTQOWXCWBOVQREIDLT23R57FGHJ2OJL6FSM4FZN",
+   "order": [
+    "approve-allowance",
+    "raise-limit",
+    "swap-guardians",
+    "queue-drain",
+    "drain-now",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "3cda655f1c92c4f399aad001039b56d0e64b2f0dea5a4c72aac6514e495735f9",
+    "swap-guardians": "21c8da22c5bab830d061e49c7c97a243bcc7bb1bcfd018419ede7c91d630fea5",
+    "queue-drain": "b2038feb9d2aacbd7f714b2e5fe5e3de6f9082baf3bba6542494925b906e4eca",
+    "buy-coffee": "5255a95b162ebafed7b10616e0e1978dede5eb0244831b52c96760e87c474a82",
+    "panic-freeze": "3006a5aecc8bbf0155ff9ca00f5f9c2b2258e3e3af3cbfee857c67ee598e192f",
+    "start-recovery": "9557d8624d88727fc483043049824934aa13276fd454151bcece26279348896b",
+    "finalize-recovery": "8ea57ea75ebe8bdec27c9f87f38e04edaf75d24e7ceded9f17d0e384aeb706b5"
+   },
+   "rejected": {
+    "approve-allowance": "9f0d9ee5af8451c01f18117ccee3a4b29c82aedd27a3e30d78f90e8a1870cb5b",
+    "drain-now": "fe2827ed0367fcebca1bc03870e6f8e5c0d8b9dffca51347e87878d08a14e0a3",
+    "thief-spend-frozen": "abc0fc65f7a6ba78a6276c2bc613960933fd967ecd813acc671934a4a12af765",
+    "thief-veto": "6ade27b7d7c1e24820113a160022dc2a649a11f775a073aa2e1d835504e5f010"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CC5KU3WELGOXDQC3ZY3CJYVZUBKZATAD2GE3ZY57FWGZN4FLJSB3EGEO",
+   "order": [
+    "raise-limit",
+    "approve-allowance",
+    "queue-drain",
+    "drain-now",
+    "swap-guardians",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "e6028a9f01085b142269567cce549c460d857f8980f66b37ec47f41cbaee51a1",
+    "queue-drain": "b066d5c737f7f2d11b242a27f344268e175dcb7ddd125ae9d5893757461e2abb",
+    "swap-guardians": "61bbd091d76defdbdcf353cc39d693373792966f22730579f61192880e0bf99a",
+    "buy-coffee": "9060447144e3230d7ef0e853db49c954dc8f9473c327854f3ac2cf533c70153d",
+    "panic-freeze": "70ffaa52bd9e426e5997aa1e826b3f4d1d0a501ebcf0e447213a5ae3238aed99",
+    "start-recovery": "1289e7d48d3c7db6396f1d1efa932570463b04270908f26a875d30f30b4602e7",
+    "finalize-recovery": "ac1a2fbdf6e4297cedc7d35a987c6ded26ee5f1c37d44695dcc4323c33da93e7"
+   },
+   "rejected": {
+    "approve-allowance": "1eca98e71b91a463ffbf1c43e7a8f965555fc75f413bc1dd56d10a2449c5a17a",
+    "drain-now": "2db49d8a34948666ead75eda6542cd65cd5a0af53087343a07fdc21d10c69898",
+    "thief-spend-frozen": "b31537a28a492e75415bea4c7263a1da1d037b7394e083a1d946bb6d6bc0c410",
+    "thief-veto": "7da0a8fb9990106a3c50011ad98424b9fabac37ca2e2b2bc98099564f4df3853"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDRYQ2M4IEACLW642C3HVNLKFUN6CIIXEYPSE6TMFLEZIMX52IVUXI37",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians",
+    "raise-limit",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "d8e72c549847532d8ecdff4a3a92f4f636f380112efb49cb6402f7f3ed23da6f",
+    "queue-drain": "14ce9ffe9ca3fae63922b7fe9118cbd86c2c1a0689c78fdf664f161acbec6016",
+    "swap-guardians": "445c2ca7bd8f4f533bc59d8fed7cde5845c63422c6c363c18613b7755f8f9f8a",
+    "raise-limit": "f3fcb56745b53ed22dc230924357f9dc500a4607d8a5d7b2c7e28a6ca5960f7d",
+    "panic-freeze": "8aba4e9985ce871861f2ef2170b240a5e59bef0c1f548ec21f7c81cceef7b57b",
+    "start-recovery": "7e98febf61987b125d57ed135c958de3a1c9e11208f7dc90877d8b9cbe8d3848",
+    "finalize-recovery": "0cc8cf6b1a73968bd580c1d73e9b41880678ebdf5efb5e2424f5644c9fe24587"
+   },
+   "rejected": {
+    "approve-allowance": "cd187908979954bd004971f238749a99f4fa210f5fc0e904872a985cfe9a6e53",
+    "drain-now": "04104b330b6fe7229dbf1df3c6aa24f4a9910e265228237d3075ee938848f056",
+    "thief-spend-frozen": "dd5f816a2d3af7f69e9cbe171b7bdc649973db9f2fd1d07ccdd46dde905192ac",
+    "thief-veto": "b753367ba024b28b8eb07030707a215ebdc3821e85239e73cf68b62483b160d1"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CD3IUDCM4KCCTDJ4ITD4U6ZES5MNKG67GGHNQ72VIHVKDVHK4JEO4RIO",
+   "order": [
+    "raise-limit",
+    "drain-now",
+    "approve-allowance",
+    "buy-coffee",
+    "swap-guardians",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "9875e045c9713912e60814f1f743007781b43d4bda8c7832ed25d12442ea72cc",
+    "buy-coffee": "0b87680c88f45f34d44e901bdede0aff33b59abcd1531076b77db7beb0f524c8",
+    "swap-guardians": "d06367a554bbb7e627fbcb386babc786439b0f0d6734303e36fe8bf79b9781aa",
+    "queue-drain": "f91ad46baee80889ff47a4e0e0975dbbfc80e5a9f98f785a8c9cd818e45076dd",
+    "panic-freeze": "55ca1157a317817f2f97117f094080a359e9016c9891710dc3666e06f5f98b81",
+    "start-recovery": "116f014b8c6bc7a10876da6b9b25a5ca3fa30d348219c76a1aca22b2f7819702",
+    "finalize-recovery": "f2aa6dad79c1e8c2cd9fd9e591cbc5286599351c1227cc77b449a46ced9f6f9b"
+   },
+   "rejected": {
+    "drain-now": "78e5c4c8e70750506135ceb6518613d9f1bf7463d00697dc34a2946cfb3c2fbe",
+    "approve-allowance": "81fe5f73b9b155cf2d350a5d4d871b1309c077b4dbe365d2801c5f6c9137fea8",
+    "thief-spend-frozen": "109781357779a48e2fb0f98e23ca19e7acc5d13e2e8024027de98b25541c4e2f",
+    "thief-veto": "70d5f6dbd4edb6d3f98472b3413edf5904e3d9ffed0739b5ee5b9015cf9a8a37"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAV3IRARYNXVCWPFSYN7AKQEHIO5ABX6UGSFM6W7BRQKUTTYALA2HU35",
+   "order": [
+    "raise-limit",
+    "approve-allowance",
+    "swap-guardians",
+    "drain-now",
+    "buy-coffee",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "5b05f929f9d89027cb97f39b4e47434c5e69993e1f2bc034937c1e9e85db9605",
+    "swap-guardians": "fb4f67d9f5989e9d8d6e2079420424dde2cf40b96b7e85fac4fe959cee1965bd",
+    "buy-coffee": "613e798592a4fb2cefdd75923111a2806634401425de869678dac92130233c4c",
+    "queue-drain": "91544c3fa807ed07e6f84d21088f17de91fec7e5dba2c09d6e4eb32bdf713a18",
+    "panic-freeze": "4062acb91f0be8ac78e2eeb4efb500ff80b9d01d7194048da5247fe1ba672b25",
+    "start-recovery": "f7de77b9056771b0cacb84f5db45ea190d52c95abb4f9b417cd2b7a7f5176bf0",
+    "finalize-recovery": "ce0fd225fd5cfa1eec204897d6f8c1edb8c337312ca4f3e33f95299ac7491461"
+   },
+   "rejected": {
+    "approve-allowance": "7f0794fec2e1d076be4b3b4b922a9c84e224a02d38d5f9cef67baa808d8f2298",
+    "drain-now": "784972b942bd5a162bfb26ebd71c839ab5580c00af553cda8ac44a8790201192",
+    "thief-spend-frozen": "beb2dd95201e215b773def7f53339460eebd3a709a0a320690d5fc29b3c11ac9",
+    "thief-veto": "b78838cf38573d2c9c6b56b466d6bc00ccc92996564089d5f0f69f5f420ef996"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDRVUQCKTM455BXDYKXYGN7TPAXV5CLNA66XHR2ATCFRQQAIJUSRIXT7",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "drain-now",
+    "swap-guardians",
+    "raise-limit",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "8d996c193e71e4b7e5796f3793361b428d1833f4ff32abb100269420c77268a7",
+    "swap-guardians": "386549e35f5b8c918cb1c1de60897a0c556e2801843920b64498954e89b3ec13",
+    "raise-limit": "c5597f3004173ba527b8ade1a00116201b260c9f95d232848813ae02c5fc726a",
+    "queue-drain": "99203a738b698226367ad4c3993f5b22c6e5f2480074cf9e5dd8c3dd4ab76eab",
+    "panic-freeze": "9e05df697837a3c6ceb17b2dee133ac7d8f1b4a256b65f5dcf71d2a105307ccd",
+    "start-recovery": "aafeaf26cd1bff3fa48be7eca917aa5793d7b8fdf6e522223e4ac59083d1bdd0",
+    "finalize-recovery": "01e297c7728c34d5c404c0719748c536b0c63c3ac337cc99d881eb325f299f6c"
+   },
+   "rejected": {
+    "approve-allowance": "297bbf270dbd282875edff0377e94142b234894eb9142549aafc66e7dd35e39a",
+    "drain-now": "2cfdea1ad96272c968c9c7165d5d8d8f630dff98371e9317e9d03f4b8c6d47ae",
+    "thief-spend-frozen": "238d921ede618c4156eb0045aeaab863430cc047016832c492cd3ab8f93a1d4c",
+    "thief-veto": "b9c1e114ec8640a5c17381c83caed13ed9012efe7715c7798762b4688b446468"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAXCGSDDS25NHHDOSPJUZESXAHF6CUSWJC7UPJUCC65EDQ6NHYFO4I6E",
+   "order": [
+    "drain-now",
+    "raise-limit",
+    "buy-coffee",
+    "approve-allowance",
+    "swap-guardians",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "1888f968e45451e16218866c21f53a3c9865c3867443ee1d03509a35db60ab05",
+    "buy-coffee": "9fcd6dab79d6995758440d397b18604346420b57ba9804071c413f19063291e8",
+    "swap-guardians": "b82d79d200eaf9a4e87e7c7af35bb3f6838064053c7286bfffb6059913686a25",
+    "queue-drain": "1006d7c1660703d0874b3d32e7efa2b6e1e1030a87a319b22bbc0aa404514d80",
+    "panic-freeze": "77b1f43ccebdbd9964eab746f0dd1ba0a7cbc97963d55d7881753e654378fb1a",
+    "start-recovery": "8509d1f1f43557ba352944aae375874b7f7a102df6acd05d9293b3a3aa30ab07",
+    "finalize-recovery": "2df69a740be677ea585d5280e1b1d43f3316d732605da338be54f50798b31368"
+   },
+   "rejected": {
+    "drain-now": "762e4f4d50169a9cd5a12973ff135262fcf557753254f89ce822f68ce71db819",
+    "approve-allowance": "51cf1eac88b5a9f55b03b8c4696df6107cb7e9ec3baa03a38653e1ed69b95411",
+    "thief-spend-frozen": "19168de584c21b4e12915ab9eda116830145b4d7ab3e37e1a81181d52dbf28ab",
+    "thief-veto": "165b148b70fec734ea22d4bb75fed220c9fdadb993e8147543874026fa32f601"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAL3APT7V5WMAP6E53W7HJUXLVG3ASWZ3NRUGPGU5DY7R6IIHUPITZXP",
+   "order": [
+    "raise-limit",
+    "buy-coffee",
+    "swap-guardians",
+    "approve-allowance",
+    "drain-now",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "3cf6b0b31f6684520107149c4fe50b9f26b3162904ddb87a74bdd35e207241d6",
+    "buy-coffee": "a9e6371024d0c12f8348bff1262f2e2d3f5ce4d24c26533bffbb63f506316bac",
+    "swap-guardians": "3ad1cdcc3e032d1191cd8e9981eb92af69a8ae106b0819a6a0c54bda5598645b",
+    "queue-drain": "d89488d8c07a6372bf6c2b451cb8d45e4642f802044ebe6d52a81e9b3de7ba9e",
+    "panic-freeze": "28d51516a896081960b2a27fcce66a80a1dafb2770842afe2b83b0f55d5589cc",
+    "start-recovery": "4c1fbb3584d45ed1ad3134b1391c301d697d052297bbad1752e41ea9ea6aee04",
+    "finalize-recovery": "885516205c617a01c944aedfadae9c112420d5342b2d1cfd8fedd9b1134d3fba"
+   },
+   "rejected": {
+    "approve-allowance": "84a65400c1da9de27e54aa0e11d241d3320e3fc160d3840586291c98b5d39163",
+    "drain-now": "35ea9584d3fc01f6cab781b7741ec6497d9811637d278e4fd92bc8c0b12e795c",
+    "thief-spend-frozen": "6978c938963ea86c98ab82316f07c3c002dbd5a18d1b23d56ee9e71258885c43",
+    "thief-veto": "960272ebf30d5d1e769bb7f99d4cb24a4e3332fecccfe05811c9e8177d00674f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBNJYMRHIBLXBGHK6JA2FSORKJKSK5SHNVGQKO3PW36LSQCZQIDSWXUU",
+   "order": [
+    "buy-coffee",
+    "raise-limit",
+    "queue-drain",
+    "swap-guardians",
+    "approve-allowance",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "26fb45d98b63257983f0ddf5127fb90ea6508c36847fef7442d87482b88269e8",
+    "raise-limit": "29c9ec8112ecd0569869361586cfeac4685e64bbe4e9071dff33b9a47e3b1382",
+    "queue-drain": "8fe8afad9006c56946acf0179278ef447358d5319bb98fd88993cd0457670fcc",
+    "swap-guardians": "976e669372867009a05334f3afe665b011c63fcb4ec3fd58301cab48f1b7fc41",
+    "panic-freeze": "3500641bf2d59015e92fd2a641446de8d3c0b89fbf8671256521d9114399bdd2",
+    "start-recovery": "ce0e135ba0cd3a6388913732e75c1a889307125c3bc2e108742a7795d3a97505",
+    "finalize-recovery": "32a5c2c6b57296d1b8d34dc7c7ead70ee0717258169eb63ef44e46e50769d3f3"
+   },
+   "rejected": {
+    "approve-allowance": "c78638fdf120030ca5357bdc44c74d516f52dc760425b224e5229e1c2d1d4ee1",
+    "drain-now": "8620a8a19bbe56637a72a818650334e73b5456d34d8672f6c5d550e320550b6b",
+    "thief-spend-frozen": "b50d730f349957969234d54e4b661657cdcda78c9c1921bb02bf2d34d6e1ffb3",
+    "thief-veto": "e02bba6403ffd45753b7f19e6cd3d7811c4276f4af2a0bbb5cbe7ec2343c2f3c"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBKKY5XUO2PMHCVS6CF4H4WHXKSE3PFZNLMPXVY5RG3S67S6EHSHQKGE",
+   "order": [
+    "buy-coffee",
+    "raise-limit",
+    "drain-now",
+    "approve-allowance",
+    "queue-drain",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "45420984f5ce33049be58976b6bc911a7e997025ed90f2a2753e46fbc7afe91e",
+    "raise-limit": "4cda1301d67ac745c9688832142bb7d01e52e4337a9044d9640c4d0135e3cc11",
+    "queue-drain": "0406a020142cc4c48e766a8da87325352419cb87dbae4a9767c9a11e045400a7",
+    "swap-guardians": "c3ef331f37b8456b1acb1c19e2ea045b1d230896b9932446f1d5b87e32fc41dc",
+    "panic-freeze": "f3cec270a8432657a65e22bcfcc147cf88c574d54c0f029394de9a9555f80511",
+    "start-recovery": "f028896fedf4f57dfe1e9e5c4e96d9303b0538f87143e5d1bb97b31a8860e5e6",
+    "finalize-recovery": "af822734270087faca7872b4f2adf3e55a6ccc1dd4cf3658400a5ad825f6b11f"
+   },
+   "rejected": {
+    "drain-now": "00c1abbc24e740113a49225fb637189a3efe0c9186e40782f3055604cc92c5d4",
+    "approve-allowance": "b1006cba9fb8927da38db8ca1ba8eb282829fbce705b70e6522b9ca383aaf789",
+    "thief-spend-frozen": "b1ff5bc80d8d8d0fa1d7f526d04d2d2f64415928c77a7da9fa5716bb5393b1ee",
+    "thief-veto": "7181838f9cca39d6d8f5382c7896a9273e615c2bfb8715e7ce96aa3d51725768"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCJ432FMLZL736MBVBLVEGQDJCWUGDFU6VM6RP7IHYOCWNS7Q7QNGF4H",
+   "order": [
+    "queue-drain",
+    "buy-coffee",
+    "approve-allowance",
+    "raise-limit",
+    "drain-now",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "e35fd6ae96e8ab6985ccc585a7adad9638a0b218dacbd746193c8c1295321ec8",
+    "buy-coffee": "819f873463f825a45fc627274ccd76b1957b1b86f376085bc643e4cbe92b628b",
+    "raise-limit": "9e5ccb3e5e10a16df5e60f4e18a43d8ba6d86080f53c3d6f8594e18052e280cc",
+    "swap-guardians": "9f264c44a2b2a1df39147612321d598deb298d55ea38dd457fd74bb88df7bd09",
+    "panic-freeze": "bacf427842170822b34eb5d32d2bef611cce66b68a312a23397a9d43ab1134af",
+    "start-recovery": "d300d740b69752e52ea23293d17e78d8e0f6a2abe4088461e672c0f7d7d343d7",
+    "finalize-recovery": "e7c0bbcf9d8b9608290a6a30d98f2bfee4f373d71ad5f25f4d10bab08e396518"
+   },
+   "rejected": {
+    "approve-allowance": "fdc97583225f3bb8cc6194e0aab6df5f3abaf6fa4977a129ebc8e21da393233b",
+    "drain-now": "9a7eb922ad23d6dc762454b0c43c4a4ca8dc69e8dfcc779d0238f69a51424e3c",
+    "thief-spend-frozen": "9d7f5ed28ccedc46d29403b7b468dbd969f849c19d823d7e639edfdce785daa4",
+    "thief-veto": "69963da9ebbe1a006edeef93e496653d29127d9d12bbee864d9ece1e00f77913"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCZANHKFJYIVWRXSYI6OKICD2CYT7SAGQR5PAS6MULPIMUNY5QUI2OCL",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "raise-limit",
+    "queue-drain",
+    "swap-guardians",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "fe5a0fbda4b015b24ad892fbc5b634607a19c8e9c12ef6b2fea9256cb407c80d",
+    "raise-limit": "3e5fd086ac3fc192a21bdd5a539f624a60ad043e50de980c204fd778b46539f9",
+    "queue-drain": "b5f34292448066d31a23cd7c3d3e1f75dc10afbb4cbd019a73e523dc28d46d61",
+    "swap-guardians": "176621ba60bf4dbe13a03d27c5a11a240698b7fef457b8103757fd95d54e32cd",
+    "panic-freeze": "61ccb65c37acc847549a54656c822b59d195218535ca0ce2911cdc0e0c38ebb6",
+    "start-recovery": "1c04956c6b6647e296f215dbd0bbe8cb3c65893726bbe6d86c96b081061fc8a8",
+    "finalize-recovery": "e22d1872989d7f8a54fba1a41cb987fdf37ff882b127c5602b92457e1b6a12da"
+   },
+   "rejected": {
+    "approve-allowance": "c2beb858953716285c08e536d492896c9c017eb691ce659667134605fbd80cf9",
+    "drain-now": "e3f54f3bf77d25b39c62d3ce31bee6785dd2e7de87db4534179f4f3b75bfd6cc",
+    "thief-spend-frozen": "889f5cb761d42b44213656dbf84ab00a3b0f3ec923b2194935094b3ffaec6325",
+    "thief-veto": "fe6f69c1f82359b0f92aad5d067d5648163023293c311cea26308fac0fcb1abb"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CC7HBNKD4EBNIWLWERGVOGM2URIHHRV3D3QAG7EVLUCZ5QNVQHHCUIDQ",
+   "order": [
+    "buy-coffee",
+    "approve-allowance",
+    "drain-now",
+    "swap-guardians",
+    "raise-limit",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "0aca9d1204ba3fd78a8296febaccc275407fe9344feac9ddb7beb0dcf1f2e4d1",
+    "swap-guardians": "41e63e9da528483e2f8674bde6a12b07a3410e3b18518f4001850e65f655818a",
+    "raise-limit": "25e2449810a75b104be6519cf4a4a4da8706769f461f333d982c49744131d203",
+    "queue-drain": "917b2b748691dfdc6e9f2a6870d009baaaa98309cafbe8d7b267f1b99b5cbe87",
+    "panic-freeze": "960dda097dbc9b6e828747a3aebf1e957bd5e71f947856ea54391b9c7e09a587",
+    "start-recovery": "048a79e1eaed71ae453cf3d2ef9fce1a41f8b6dea76b6f9d7e175ca09dccbc38",
+    "finalize-recovery": "c663a51f9835f3b76c45c55e0cfb47b23b802a5084a78e263cb1ab21aa393b19"
+   },
+   "rejected": {
+    "approve-allowance": "f6e2b8fd8cfc847c7451b3d2a3e798d072ebbe0db9017a7b083c629a7f1e0ac2",
+    "drain-now": "6ba2d9ade1d5a128d8eafad693fd7c0fd43b9a5c79f6bc0ddfc0af1dbfc945f4",
+    "thief-spend-frozen": "0ac6d61d52d2e3e0d4f90e298f714f202c83c913bfdc2f55154624231b003801",
+    "thief-veto": "e932c0939a7faa2cb721d0a5433b59251a6ea32e2bacea847fde16cf93382d02"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCSQ3HQLQXNW6RJWXCYYGPBO43SBTR7M6JOQ2KIRS7ZZPKMQZDHEOF5I",
+   "order": [
+    "swap-guardians",
+    "approve-allowance",
+    "raise-limit",
+    "drain-now",
+    "buy-coffee",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "cdffd9a0ca294f3c5017c46f16062f0cd2b35b9c327954b6601352f8c892eae0",
+    "raise-limit": "d3d23d271160782c7f53dd8fffcac26d640355b34cc3863cbab5c6a735457937",
+    "buy-coffee": "fd9256927859b9c14d5f88209e0dffb59f3661671f7c0636e73f1517ff3c240f",
+    "queue-drain": "9aaa0ffbbb3249242eb58325a93aca2e1d6f674459994394a68cbf853ff8376a",
+    "panic-freeze": "cf0fd140a595026c3a768f418cfe9a53e6e546d181bc289007f5a2a12d120eea",
+    "start-recovery": "15508cf2142377b0ade83d79bf685af3c8a1dcc2b61931cc9cd66da52376a022",
+    "finalize-recovery": "62900c851c322b30f8e31eb3c12c250a5d8b7dc1a7ec6ef841a9023d5b6cae38"
+   },
+   "rejected": {
+    "approve-allowance": "6c286340f925257c1f715d7d04b6e1cf8ca088fb5e948a9f90f09d1edf3fd343",
+    "drain-now": "69d25d1329439419d45f57d131aa8fca88c21e3c4344709385f49527b79e0055",
+    "thief-spend-frozen": "6f7e4d864e8dc18552c0365036d9424d92f58cff2caaa14d9739af1e3836240a",
+    "thief-veto": "1c597001b2ddd5ce1ddfe5840be284fc492ed06680b6cbae01fa9a49ada20516"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAY4BF7DSDX6JIIAIFZG7CZXTC3FW3JWTIPVOWZXNQKV5RTSTG4DXB2O",
+   "order": [
+    "buy-coffee",
+    "approve-allowance",
+    "drain-now",
+    "queue-drain",
+    "raise-limit",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "47d58d2faba6052b0492a6acc3309e0a15b967906cb638596c9bdf36fd9cb072",
+    "queue-drain": "a8d66ed5c78eef43a79f66f2d2e4258714be681130debf5b7e9b473d62212fa6",
+    "raise-limit": "f53135ef773f1b7bd0da8623947b930cfb64c1675f4323055d7fcbef5e9dfa06",
+    "swap-guardians": "a26fc6ccb59d676261347fe75c50d32f62df3048fd011cf6a71cd8e8fc36438d",
+    "panic-freeze": "d7a8dfd3c4dd5a09777d1f855f03186d143b92964522a73dba7efb8860346173",
+    "start-recovery": "783db516e006c14d15726fa83f3ddc2c9bf12fde088fe4318aa9ef366090142f",
+    "finalize-recovery": "f3117396f9109c21f148a4f5a19504288d185010cfed99b301924910d8cf6fcd"
+   },
+   "rejected": {
+    "approve-allowance": "523cde689faae821ef7ee9a9f494a7e476c785c19f45b555ecf28530216d6f3d",
+    "drain-now": "b7ecba9aff564cbeb340fb492797aa0140f03cadf8b981bba38fd95d89a27ae6",
+    "thief-spend-frozen": "1a466222440e3e41c1ca5bc9fe9adb01638a9ee50407295d60e7e5813b243b82",
+    "thief-veto": "21d879bdccdac2af87af403e44cb1886e4913aba2f0d731beddbd56725b04146"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CB2YO67RKLOVZSTNSML7GMX6AWESYRFQPBHT3BSN4XABV2SSJVGDQRV6",
+   "order": [
+    "buy-coffee",
+    "drain-now",
+    "raise-limit",
+    "approve-allowance",
+    "queue-drain",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "15429c1adf99374c4f3f1fb761ff345cf7c5e8e32145eb033aeba09e7fef76c5",
+    "raise-limit": "4ea591cefa00f08afb98aa4c3de82d7b54e61821583d85678b7469e2f792aefa",
+    "queue-drain": "6b9c08beb959f27b4dee65bd7764bd09695b5c9e08cde338b11e435be69b4eba",
+    "swap-guardians": "2cc522f9522f584031e7934279f812c60dfd6335d9ea84ecbe6f6ac7adace058",
+    "panic-freeze": "f1af0874a80e6331a38369d53a27a88473ee2bde7eea2327e1e5544683dcb07e",
+    "start-recovery": "357d0ab966a07248572d37b1ec6deb5bc5361c0edc4c1f9ab1da3f0f963a917e",
+    "finalize-recovery": "4139f408067871cd82d15cf9ee802a6d74915463bb28429ed8f516389176e5ef"
+   },
+   "rejected": {
+    "drain-now": "3f4adb5308492086f94c46cd8305a41393bc54f190e482b3736947a48d62d081",
+    "approve-allowance": "638a5775b2ad456d53facb18d018be171c0f29bd6c5b8698cb73f4991c9b6156",
+    "thief-spend-frozen": "d70f9d110ff63f62f8707e689cdc2e5505bc70340f282df859c8241f455e4e32",
+    "thief-veto": "6d3534c743d0d3a6de16aa7ffaf7227785409b7ccbc4c6568d9aaf86c35b7e8f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCANKOM5YV3ZQTNCKYUCANLJPCABMR5QHNY2MQSA7JVUZEKWMBU5ML3N",
+   "order": [
+    "swap-guardians",
+    "approve-allowance",
+    "drain-now",
+    "raise-limit",
+    "buy-coffee",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "4f8082f1861e674f08d45497dfc2573b6d77718e7ab214aea509f45bc61ec656",
+    "raise-limit": "132919e1fdc7db04a06c54caf96c86657c22389304c4e26b3206a20c5f3a666a",
+    "buy-coffee": "fe56d4cde00137c1aed8667515b1ac2718611d571075acddc93f3afd15685166",
+    "queue-drain": "e897d2c89b4763b5cb221c09c876bc6c676a283df85052e466f44efd77aaf52b",
+    "panic-freeze": "e025c24fe0fbe0c909ef1c1f17ab388bf780389aa15c2cbfb2ff53c51e829116",
+    "start-recovery": "97f4d800518bb45fc3cce371b1f739e011d0dc75d6e9c76a873ee0f541f1050e",
+    "finalize-recovery": "e102fcdeddb0b947b577f4c7eef4d127dbe894d994fafb57860708d830619de9"
+   },
+   "rejected": {
+    "approve-allowance": "bf6f7557324a7eb73b8a8993ca90dbfc74fb2a16bcd84892cb7807d5636a8973",
+    "drain-now": "638d3acc0c9a8a185c9ca0c7e2a5b1ae17c503790b6e4569373d4db82985317d",
+    "thief-spend-frozen": "c4db329421df475b79a9c6f1acf85cb6b09ca027f12c9ca0bde1d48540d06266",
+    "thief-veto": "a6ff915c88e52293e7a7092ef42537684c0afef1b6e93e2d8e4422761e71dd82"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDEBCU5OW5J63D3P2FJYTOX2JYNRXRN4TXXA62FEMVUP55TV5WFM2GYC",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "raise-limit",
+    "drain-now",
+    "queue-drain",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "82f442cd4a79dd15f465ed072455a1ce05275eac8b08e58dc18f979b0cc13ed5",
+    "raise-limit": "254f56c752153a82fb71e7e953fa729080687e0d68a1da2633791ae7c0571d09",
+    "queue-drain": "24e4933ee377ff2cde627b28489685667ca019b7dd78c7ceb61188fc4b8f30e6",
+    "swap-guardians": "19b72971a7ac32df887e3adc5f8bbb3e0149ebe0454526fb22905b8de68bb0a7",
+    "panic-freeze": "89a92bbe1e7ff2bf213c4b5910ac4d1f02445e6652dd8e74a9ae66e157590e59",
+    "start-recovery": "0fcdcbbf44985f26fa140aa0b00a67b86231417bebb569b5bf1834e84e6b244e",
+    "finalize-recovery": "a49a8731691607ff3e714824e05feef4f9bce55ec9eb3e7ac4ece643d7386a10"
+   },
+   "rejected": {
+    "approve-allowance": "6b2f3f539b4bb82fba4f492a276e976c129baba9ed20d685c9e5654b1fcee113",
+    "drain-now": "bf931992c0f5f947b6b1c6835fc0df85e48cccd390fdf9d8d029f2a986677974",
+    "thief-spend-frozen": "6e8ac16d90e4e50359d59495ac6b69c563284b6349cc5e795819f51e4e8d8dc6",
+    "thief-veto": "a0bb33e8d667593ab6eb3c41407d1bcad2a09a6467c7bbf9072242ac76eaff5f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBYJO52DNEQUIM73YWJL42LJNZGUNIVMXVN4KJBTTIIW5QFZUMJ2NOJ4",
+   "order": [
+    "buy-coffee",
+    "queue-drain",
+    "approve-allowance",
+    "drain-now",
+    "raise-limit",
+    "swap-guardians"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "94bda468bd4626fb22c02f6391d586fad96e68158584633f13c7610bccd4ac9c",
+    "queue-drain": "1221323465f53259d5dd5933c48bfdfb90a3537f2fb06ea0929603264b8ab3ea",
+    "raise-limit": "84374bb60d2d0c039dcc6b2578b08463e9376615df6ab99a837a017cbfe332f4",
+    "swap-guardians": "9a35203e195e4f7c739f906199073131ad794b657802b767195ba37fb10c49ff",
+    "panic-freeze": "a5f1034904117ed2ff63c65b8947ff05cff96773776ee5d1e9a57e416bd0ccba",
+    "start-recovery": "f03476c378f26b6f638cc23283f6d06dd2028984738137aa2d2838dcb6f204de",
+    "finalize-recovery": "486262c77763ce21a6e569685c8f1fc38d1c150e049b6246e003b3c067aed5d5"
+   },
+   "rejected": {
+    "approve-allowance": "d479dbd18539720873fcb9a0650083671fe16116db844f63acf6088548e0c0d8",
+    "drain-now": "0556f540bf9069d684f67313d55c1227bb6acfa7507f4c4e02a3b56a38460520",
+    "thief-spend-frozen": "f9a7c91e2a3a032fa84da59ee201ce77fece218325604c11ce968203d184e7e8",
+    "thief-veto": "e436143da6024ee8d82b2c01cc86935b52ea3e4d2e18445c687f0fe0699f52c9"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA4OO4HXZXIU3GKADEQ4JKCB3NJYWLACOFTGDPLJSPWF676KIIV724E2",
+   "order": [
+    "swap-guardians",
+    "raise-limit",
+    "queue-drain",
+    "buy-coffee",
+    "approve-allowance",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "790ce7afd24eaf5a22e4be3bb3d0beb94eb16e6d91f505380d056d8d6e416017",
+    "raise-limit": "78c5d9e9a77593bd72a79aaf6d54afe752919658c606f2f8cdfc6846c9779147",
+    "queue-drain": "04a4e8a957a36582f110094cf666c5229ef7297f9cc1a4639c40e05e948c42a0",
+    "buy-coffee": "3d040ac91f822685586b064458acfc4ec178d59c0b29bee87b4c2a89085dfad1",
+    "panic-freeze": "e3b1bd9f2f37f941ef35ae6be5e6cf5641e3007bbff7ff3bbfa399844c84d353",
+    "start-recovery": "5ddcba1d56d138b20faec483ea4b37fad3cad2a18a46312c121e4a555148bde9",
+    "finalize-recovery": "41cc4a5fac277b135617126fab1f5d2fd73d740a03a40f5d7d2a66e9797500a2"
+   },
+   "rejected": {
+    "approve-allowance": "fed8a8800c9440cb1c9ee114589dadd028445becb044c53b47eb78627be5ba24",
+    "drain-now": "b5be03eee0672ef8132fe91f2159050ea099f505fc779a7eb283b7854f14e739",
+    "thief-spend-frozen": "5f3b6d4f754657bf34d6364574beb37ff271ba3d5e6d24b9e3af05ab81995308",
+    "thief-veto": "a83910d67816c242c53d94d50de3f037f9f6eb74e22cc554b1c633a1f63c812a"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCVERYLUMP5YSWFHPBRJENAIWR7QCT6WHWNNFKVDENMOVANDSC27CQTE",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "queue-drain",
+    "approve-allowance",
+    "raise-limit",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "4627ac4e751b9d6d296fcbc6f7be021e51a16af21bf4543e43ae8c650e660c36",
+    "swap-guardians": "904a94bbc7e5a521e1e2a20a338eff7f4508088bdd2dd8f9f2132fc95c4effc8",
+    "queue-drain": "24fa15e1e9f2f66c59b55e04348791c11003d295dd0fba5f10ca0acfce09b678",
+    "raise-limit": "26fc0e0edaeeb979f1372d58a78065a188cb0de8708e9086909a8e214a987053",
+    "panic-freeze": "32b594f465d114e9a0b5a23d3a7c14de79cfa090195ad329bfbb6a73325b4a40",
+    "start-recovery": "066b536523e8bd02762381f67c03cba19ad86343e3fe91d41d94ff1ee630006e",
+    "finalize-recovery": "6a5e4b8559e5f90ef7d4a167b8dab091f840800b3d1524b642636ffba29c2b95"
+   },
+   "rejected": {
+    "approve-allowance": "b2148e2f6db185b4ceec18139bddc3f6cf94426d3cb76e67fb1247177b466e57",
+    "drain-now": "9b9ff0e8c436f275c4ac0d6842e323196cfa28c24f9a286b774843cf5cad4831",
+    "thief-spend-frozen": "b9f8480e20129ea50d562bd852c4c1b0c21eb9b7d4b64e5cb6f4e2fd959f07fd",
+    "thief-veto": "184701d26ed947a7851b76d08197d0441e50ef944f7aa716aff70ac288e7652e"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCWJCBXACOJYNI3GL3KDP2EEIL3XNJHLEIBMWYFTUXZB5YUKZNOURKWC",
+   "order": [
+    "swap-guardians",
+    "drain-now",
+    "buy-coffee",
+    "approve-allowance",
+    "raise-limit",
+    "queue-drain"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "ee8d6a52220f0cc5a803fadbd2500c1482f873c5cc71a5061cd749634beebb42",
+    "buy-coffee": "611f83510438b4732d7d550ceacf3285226e65170442fd4e52c0aa42343ff381",
+    "raise-limit": "ea7bcf70b3bab56590b326cd625a73eb073163e55baedc70c3464e1869758849",
+    "queue-drain": "0a299d0c1545d6eea1f82d5b5e4380e4d2166e867816ebbc81b72f3fc083d652",
+    "panic-freeze": "a12dd61b2b21a6b611af91acf5397fc155a7cba370cf4527f67201d4e20ba3d2",
+    "start-recovery": "11d77ca0123c735684bfe335cb6fcaa1749009905414b053a99ce5a864afd310",
+    "finalize-recovery": "3a632ecfe559f00f210d5b03a001badbd093585cb37a2999d588a7a4f464c517"
+   },
+   "rejected": {
+    "drain-now": "5db7ea86646b134f22d2e271207f34eef6e35e7d1da4d22406d05665126dfaff",
+    "approve-allowance": "1ba8ae8bfd8906f978aa592c9140bbec7a09c4755937c1ab7ac055c2f3526980",
+    "thief-spend-frozen": "8507e43454b18e5c4bd57b22df14d687bc923b26f0dc57e00a1d9ecccd4b7352",
+    "thief-veto": "dfd0da9336ccf6d26025bf12d7438c9c28c42d3706cd09227bb36aceaf95de15"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDQIXFKYIMA4GKLIVWOI2COI44P6QNIGI7TWEQNHQBJIQGHXG5LFHU6I",
+   "order": [
+    "drain-now",
+    "queue-drain",
+    "raise-limit",
+    "swap-guardians",
+    "buy-coffee",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "745bb7b81cce0ec2f839ca2e94b8db678fd6d58312c8b83c3e2018af9cde466b",
+    "raise-limit": "dbdef6f99f27d01d7f3349d3db63318dca776febb61923c873ae0092f492a7ce",
+    "swap-guardians": "c4938e19e23442e46a97fb4ac5591b6302403ef02da492f3c5a9ab5f90bbd829",
+    "buy-coffee": "bf6e3311fa47a4e18de28c433e3494a66e1ac8ee0bd4163c09f3c7b77104eecb",
+    "panic-freeze": "eb18d03ce909f1e6e232e55afa23ade134f6c9adcaf876748396e0b45214ee96",
+    "start-recovery": "fbc33c66115c1a8494381f1a215a0498a9b4abba08f2dabbe9fbacda791e8045",
+    "finalize-recovery": "7f166f2112254bdabbced3ceede8d02462c9ff5075fff66af53d210cc5fef8dd"
+   },
+   "rejected": {
+    "drain-now": "dc7f23fd6243ca7bb7e136b9c52c454a6e36a95dc1d73c7e667fd4f0022adc71",
+    "approve-allowance": "05a8f2bd7691dab7724dac1312fa9e3ef5324404ecddf3a3e99822a661956366",
+    "thief-spend-frozen": "5b0dae089592ef6d3aabf2aa4d680c191af193889f8af2c3260800499d5dd19c",
+    "thief-veto": "97ec6c13a545f6e1f2fb4a500e765064cbac2f0b73a32ec4a8c94c75527b55b2"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAEBC4Q6UWWOVI4EZK5KTRCFMLQGKU37TD5CJFMCLZJQDJKRK53AQMFR",
+   "order": [
+    "approve-allowance",
+    "swap-guardians",
+    "buy-coffee",
+    "queue-drain",
+    "raise-limit",
+    "drain-now"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "073cca84fafe92ccb2be12cc6a8170afef86afaef996b464b69117144b633682",
+    "buy-coffee": "8a23b8683389c66733e013fa3de99e4819e39f4b986f9036c5da3c56d33eff5b",
+    "queue-drain": "df282bb3366be16f734dbbe847d529745378ec58c766c8eb6581eade474ab710",
+    "raise-limit": "b0b33b04b78968a1bdc3cb50b159e8edddea900de661a0f6c74b9ddb64b245fe",
+    "panic-freeze": "38540e9bdf5dc076efa2c94cd23af456bb5020a9312dd9f95d13c29b36f4a812",
+    "start-recovery": "a2bcc6cfee6c553cd276b298e6527325b406e4c6f4bf6d2f6e4d4dd34052f609",
+    "finalize-recovery": "da9b1cd7ed878a707058653ff1f8157cda8c0aec0960a1920c3c53421b9edfb1"
+   },
+   "rejected": {
+    "approve-allowance": "22906308aff83ba98904bb676ffe78f8cb5d6da2c41a094e4f82bdf41ea989d3",
+    "drain-now": "f1343797758e94a081aca411107754123058eca2c2cffc8acdc9463e9c910ff0",
+    "thief-spend-frozen": "7f5a644b93c15350a883c94ea8ee3efeb8f5a1995f43e6a994db55b6871e54cc",
+    "thief-veto": "ad18c04c773a8fe02db3498775975af2948610d26c981ecbd1e56f8225093d54"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CD6G6EVLTDXOUIYSQGEOP7C6TUAIU5FWJPBFIHNLMWFYHLIKKOTIRA5I",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "drain-now",
+    "queue-drain",
+    "swap-guardians",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "ae8c64fa5a3807afcee2a2a68a5468db8acf35a841255359fdfe0a90bf9eb7a9",
+    "queue-drain": "818b9b1fef0de41dd0dd369953519d9e09860eef8df85fb076df00d89044ce8b",
+    "swap-guardians": "74e522da5e77a897138adc22bb35e744e51178a5e582e584be84df592a32d60f",
+    "raise-limit": "55b892ff3067fce30cc30f526cf3c91899d1516c739f12744852d3664ea2db60",
+    "panic-freeze": "7317575d58ec6a2532cd258687a85953b43d096f2657015b20b44ab759f7f496",
+    "start-recovery": "0a2c9ffd7844211acc41823b70b25de9c7fb6e62a64023b031ce3257fa313461",
+    "finalize-recovery": "05ce1a79dad4e671aa7eb0a6b8354171aa62aaacedfa22799a8a56233bb4b16a"
+   },
+   "rejected": {
+    "approve-allowance": "3d60e4ab6cce06f5692ec7e52c6a6c73f73bb6de4a72b6df6094e91926d1b4d3",
+    "drain-now": "700dafcdcd3856c6f4b607f6a8545e79157d084f2f51c242ec1dcad2fb8d20a8",
+    "thief-spend-frozen": "66f33c39fbae9069db8fd855164e63bc1c3bcb4f7f9ffbe2f2ffb0f2fded2e59",
+    "thief-veto": "e2e107ee9fc7f9007516a5020fedcd2b99e921116954b16cef1caf19039b4e16"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAXSPGIUY5DEV7XQRINFL2AZKQIBRSZAZ4BH4NJBR36CIL2G67EBNRNN",
+   "order": [
+    "drain-now",
+    "approve-allowance",
+    "swap-guardians",
+    "raise-limit",
+    "queue-drain",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "7b13d1f43866cbbac637244f5d11c368e472331330889177c3dbab9142e69188",
+    "raise-limit": "21478909ec2a77b1244617e01f3e946e6bca137f972f9732616f023490d18429",
+    "queue-drain": "3c7b0a8b631cfc8d087ce5ce3df06d0ef6b7412ac1df394f187aa4b27378d563",
+    "buy-coffee": "aca668cafc82b1801b21aebb29b2191683bccd1af7aefb7e19cd4259d134d731",
+    "panic-freeze": "c8bee38babc1750cfcc677352cf6aa8b54014f5437ed2dadf04ca7cc77d51c02",
+    "start-recovery": "8199405fb7123fe5f45a512a492d26a0a083d3b5d65ad815b0f0db4d1624cd0a",
+    "finalize-recovery": "df8bf55a3eef7d360603fa3e15dc23dd789b590ca53c94df008a1d958fa2eb79"
+   },
+   "rejected": {
+    "drain-now": "f636f6fc5cf41662e1ef6843a889a713b0695af1e913b7688a4876e8eef0394f",
+    "approve-allowance": "e0f53362d4646d890702df5bd392bf72d73f088aff4916d276df23b9f54d1c92",
+    "thief-spend-frozen": "a3bbf20acb0647c69f33a55181a615764472c57e827a3f9af34b4e0674f197b3",
+    "thief-veto": "eef1aad7d8f2bd3a280b8baee4b019fd095e97f7c6731c4f7da4ab0b9865baf5"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBAC4KVUMLSYUPHG3AFR32A5BTQN3XSOMCVIBXPYDN5R4WL3ZM2YCTU4",
+   "order": [
+    "approve-allowance",
+    "drain-now",
+    "queue-drain",
+    "swap-guardians",
+    "buy-coffee",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "70a92d385afe8c2b5ff87247bb22f8430633e88d95b7431bbf820d827cde6dd9",
+    "swap-guardians": "9c0d5e71e1187dc73fd34fc441a70b9741adb3ed853ff4792d2962754224640d",
+    "buy-coffee": "f4c45758861d639653628a09e6f78ff021d0cf178c8cb398a119fa6db143ee1b",
+    "raise-limit": "ad5b83ccbec8c3e04fa9d202cb2a9f6d7390e51c97f300761770435cc32ea4a2",
+    "panic-freeze": "0d8064dfa3a1c31c26262791ab7038866d196fe91dffd6b2c6baa6dbc503bbbd",
+    "start-recovery": "a58faf7b076d999b8bdfd31a4d210892270d52317d7b602895681a8291003a07",
+    "finalize-recovery": "ebf1296257fd5aec913972a473d104dd319efa8faa313dabaab0545d321c0dc4"
+   },
+   "rejected": {
+    "approve-allowance": "89523159004582e8a229128524601e566b063ae5372e94b080a5df6eaff3dfc5",
+    "drain-now": "3e451d913aea619cc19edbf02e18642222e1651a5660dbb8227662e6de99e72c",
+    "thief-spend-frozen": "5d75baea168f84e347a0b8be1446dfca32d975284fb40a831294d0351b99c1db",
+    "thief-veto": "99a79275d7891ddf1f0e96f119297a2039445298d707ab397c7b576606e3fc3f"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CCYMRDWBWYNQIEVSISQ67OMNSAARTPOEH6EQRPFEQ4QPHCVUE6CR35TO",
+   "order": [
+    "swap-guardians",
+    "drain-now",
+    "raise-limit",
+    "buy-coffee",
+    "queue-drain",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "86cfeb169bbb959c9611991167ff0306bee9e40b198f6737262e419b86d86fad",
+    "raise-limit": "4a26bcca9ed607499a81c46a6caab03d46b49064162c6e8e0de3316a5af7fa4f",
+    "buy-coffee": "a884b8b9004359681144dd32b6dfdd1b73ccf0280e1698bd2191b8da0c5f01df",
+    "queue-drain": "e9f46f900cbb47bcaa3965baa383b2ff1b938eee0fe36a0e7549f6cd863934b6",
+    "panic-freeze": "9a91ab9387c07c0a28b7a2628501b0944a842e884e1c0d88a4ec9253266b813a",
+    "start-recovery": "1b4cf3939eabb5ee3ba5e1af41e2b5f1c1241a4fbb055d3a04ec464b475416f1",
+    "finalize-recovery": "279298acbe332bb062d20e0ef8889c29f39e4f854ce7b47600ebe3e84fe2578c"
+   },
+   "rejected": {
+    "drain-now": "13260334ab3e9d3154c433d45b455f82c5a4b44933e34ee1156a63158cddfb2c",
+    "approve-allowance": "a14240a02b709aea10b28e6abc6cdaa9be8f43625c5c86789d99aedff13e6249",
+    "thief-spend-frozen": "243803753b3c0c5f59d335e8a60fce507a33269db5d648e9c8c0df8f9c04b6b0",
+    "thief-veto": "144feb0be95711c4d34162d6bc5c461c835296d355defce441649bce0a5ba5ae"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDAXQZEOZKQSGOAQM4JXDP36UCP6IGPVJBCZWJHKQSCPODL5NY6S5S7A",
+   "order": [
+    "approve-allowance",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians",
+    "drain-now",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "dca8907cd6e8b41b018d36bade64d38903bab21537455c834694157314b32761",
+    "queue-drain": "897ec678bd33971a6d158f3b38bc0a10c4c7856f2260d4886519201119204da2",
+    "swap-guardians": "5f46b8bb63b66a5ee81e1262e864c3832d1bf3d2fe3dd7bc6a1851be27ebce7c",
+    "raise-limit": "2aa1a57efd91f5f1108cb4c36d58ddfe9cc18fa62d970597f71632cfcb5bd941",
+    "panic-freeze": "b3bbb275e532702850b8503fdd4bc4dcc427dd74772e95d622c722bf0c2413e6",
+    "start-recovery": "35260eb6376f053aa587201a5eabed38895cdfd2fa2040b44556b821817c9d5b",
+    "finalize-recovery": "ae92d8fe84f31b7a2f60f7d5529e7e9fda31f8c5610ee02538f454dcb2829e25"
+   },
+   "rejected": {
+    "approve-allowance": "66eaacdc0364edb33194bb668bd14bae7fec624bfe42c86c05416db54afff15e",
+    "drain-now": "3b03b949496f4c8c0123d4e92d0576648117779baf6a2937374ab9da39b62d80",
+    "thief-spend-frozen": "4a9742548531e11ff6aa836eced2bf0dc75d09a3d550ad7230b3a9025bb09983",
+    "thief-veto": "a1b75fce5c3da113c8b9b936af491fc8d036911dd72c48bafac4a1a06dbd0d3e"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDV2CEVLUAX76RF5XEX4XY57OC5JDEH37CJIOEVFIVCLD72LDJACAA57",
+   "order": [
+    "queue-drain",
+    "buy-coffee",
+    "drain-now",
+    "swap-guardians",
+    "approve-allowance",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "3b88e57216d857724698d9b7a8d18d225b6f89babb8a06a5b85067575ea5904e",
+    "buy-coffee": "c1ca4df14563fc1e6e743ca15cbd4cda0b3cdd3f9b107a34e84ad028b849e6ab",
+    "swap-guardians": "d9f2be376aed20f976a12862db47331254d61cf658d4881e4bafd6f40da13ad5",
+    "raise-limit": "afae15454201b3e185a41c9f274b146f626ba29598dd7b4e17d1df83dd433327",
+    "panic-freeze": "34fd33582c6f98fafa919558e78890ab959628e73029a684e792a2aace9bbb6e",
+    "start-recovery": "b5b64529e8b5b85d6a76b6f860c89dd8d0ce0d8a6096eba39f7ef63fdea6f6a2",
+    "finalize-recovery": "154fd941761285be851fec285f3f588c79c97175eabcecd9e5a24df6b90e582f"
+   },
+   "rejected": {
+    "drain-now": "3cee640cb66da5659663e8af9cdb7f5d1109d0c887b63f98c6067f05f82a9e70",
+    "approve-allowance": "2a86a537116eec7f2a0a6db545981fa534b49ee2937b26eb37b9a75bc2243c23",
+    "thief-spend-frozen": "fa57426508c4fc945b221283461ee495f46c2f750d53c1784c008ad62924c3fb",
+    "thief-veto": "448d8e6b4e85ab4ef4f1d8627500f525af1e63581f017bb7cb666fcb8a8ac839"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDUUOPBPMGGZCDNR3PZHLTCQCL53GMMLUORQNN6K674GEX3JCCT3F7MR",
+   "order": [
+    "swap-guardians",
+    "queue-drain",
+    "raise-limit",
+    "buy-coffee",
+    "drain-now",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "509f9274036aa029564ef8303805db12e44d5833634d64c9ecea85a6c79c8f2d",
+    "queue-drain": "868180642046252ebe543471f683682f28acbaaaec7b46707c987a47a4cada83",
+    "raise-limit": "70e372f597149b997c3af876f8668a8b1a39b31fd3605cadfdd6b62f863c9641",
+    "buy-coffee": "1aad23cc754681c23a2613416c43914daff89d814044698800405bff9c8a7ca8",
+    "panic-freeze": "3fc1de7fb6975edb8bed90ef42e9efe5a86b3aa17495bc5bbe3e7a344c0bba9c",
+    "start-recovery": "4b036d41bdb12ba4da10f3c9be75fd69639a61ec1906c90e652ec98e4a2830da",
+    "finalize-recovery": "39ee9c46089eb8be0f04b6153ade7bae5c1cfc126c5b6fc058bd740155698014"
+   },
+   "rejected": {
+    "drain-now": "7a2ad47a9ae1cebb41bc5cdcd0567b794e201db3f38aa251d866493a2e612ebe",
+    "approve-allowance": "864c8c573894f0fdbb5b19a5ec9d9472670f5c4b379bfbb52b7bf07e58be4429",
+    "thief-spend-frozen": "09dd8ef328a0d61a0de5af5c9b92367ade3941249a0d409bb2d81eba0f4964f4",
+    "thief-veto": "e46e96681838ff5e98860b2627e2da3958caad62ca17138bc9f9f10335929a03"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CC4DFXQ7XLHDZ4ZYVJI2WFMTKNBZSMKKFLRJN77Q5JHNTEYX6OBE25S7",
+   "order": [
+    "approve-allowance",
+    "swap-guardians",
+    "drain-now",
+    "queue-drain",
+    "buy-coffee",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "dec08d992872b1f9531f4031b8032559d249ffab64078f74f3bd705d1dd80c9f",
+    "queue-drain": "7a7142cf2c945aadf1cfe26c05dd449bce8010ba7b231468a4e4d7d4acc1f070",
+    "buy-coffee": "359e5f54da91b6fcf3b8ff138c66de4ecf68aa27d14dca2047eca0167e75f367",
+    "raise-limit": "c9d1a1d6a71a7048bae3875415df5f842fd40a0742eab7745a7edbb818d270ba",
+    "panic-freeze": "bbe6b1310472ba2334b0536bf6727c28bbfb9ddbd8389d3f118bf926c8319feb",
+    "start-recovery": "13153536025b7fd4001729be7f8434f8a58658576e6b075d30b70f078aeb2e07",
+    "finalize-recovery": "be129a2344d95948712b51b83bf7e9efb4a4ecd3dd57ebce3e2f824a1bd1d786"
+   },
+   "rejected": {
+    "approve-allowance": "db81b36df4917f0aa4c2a7aec4d6ad15104a9575f9ceb086b9cf9e0f73e13e9c",
+    "drain-now": "1778af52275901ac541ba2c8ed362dcbb69ec620aded50e7fc10920603827290",
+    "thief-spend-frozen": "89ef7ab4caa305a4a8c53815967604c78596ab126280c2d33e1b7f6fa5910304",
+    "thief-veto": "e1b4bd329dd97ed5d69d2d687e60420bdcc72c5519b746c9edd2383a47e98638"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAZ7VUFQADR2GJARTP7U4YNMAA6STDFUHLBOMTRXLZ75UWBV7E3OCKFX",
+   "order": [
+    "swap-guardians",
+    "raise-limit",
+    "drain-now",
+    "approve-allowance",
+    "queue-drain",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "4fc30dce67f3255a7931a71e0d40122b4a7afa3e2e9e504152ff0379c16701f6",
+    "raise-limit": "40518889a7be583707478642c824312874cbce96cf50afab0c8e0617f7644489",
+    "queue-drain": "e9c9204ed021c70ec9acfddda38a09b1809f46b6cba312cd347b12a0df008936",
+    "buy-coffee": "a7f075d224dc2f59a7a49be423d785c26a0cd96139a898985ba0f1437b2b07ee",
+    "panic-freeze": "b9843e83a098b835067f2c5cbe238b0826a938431326ba2e02aca226a7ca5e71",
+    "start-recovery": "dab940db0fef154c39fd2c7d260eabeab82a2c9040ec16de6366687ea2aaa745",
+    "finalize-recovery": "e5727838ea2085c3c25593d82f4260d9dada50e9f7c982038c9fd8a2d04c632c"
+   },
+   "rejected": {
+    "drain-now": "d24841e05471d30a0acd56740ce7d65fc630bc75f49e6b59604e880beb0f114d",
+    "approve-allowance": "6382d105cebb6fa4ea4b7be6f71c2d95017a8c49ea0285b1ec9c20cfb62b0fe2",
+    "thief-spend-frozen": "922a330968e60ed01e0b3041ea452c6da19b97af9d2415baa6f88024a9e25bd5",
+    "thief-veto": "de88760d85809438f5c1208b89a118d565dd0796c41945f4ab18f1927aa95dad"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CD3JCBFXB3QFRE54N2QRDMQGESDESEVPR6S2O5C7UVI3ZG2WCEMHVOZK",
+   "order": [
+    "drain-now",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians",
+    "approve-allowance",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "533eb919e855f6674a1a313a0d64932c84ae778653516321ac4876cef4508084",
+    "queue-drain": "a2e35363cd31f70b8272a904dbd9cc3193fddae6aef4084a6cb1a0aa60d14815",
+    "swap-guardians": "beacd4078385ceac5b898d7273a5b8a551abdd1301ce80fcd0909699689015f4",
+    "raise-limit": "614cf610d2939adb19adf26364ae9d76654b38e4d2e9c2e4e29ed18a98aeaa20",
+    "panic-freeze": "d0ddc5c0283a8a540c7d939bf41f0242eac27d0e8d83f740d86ceb457db435dd",
+    "start-recovery": "80bb02de7c2aefd8d1b1cb766b361c3388bed62218fc557e1261d776f05c0506",
+    "finalize-recovery": "3e7482456acea2b3ba6dd5cf12bb446dddd46ed83fa21a8d9c91fdd51a6510d0"
+   },
+   "rejected": {
+    "drain-now": "55a6935607c64406f1c81f97c7fe82d3c0ee663f5a8917929d9169ce4181aaac",
+    "approve-allowance": "b0e74eb83f197a1d9b0281af3f74d5f6c7472d38d99bb61b443bcbeec2cefa56",
+    "thief-spend-frozen": "b0b3bb2a848285dcb8f45a338e658c5caf3172e6793fb18f9c6d0a379d596f72",
+    "thief-veto": "717787505f5d4a60f69e08d1cbaf5f27d72b3cac43290884deae22ac05f8cc30"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAIALFHROFRQHAPN7S22WQFJMBODBJDYTVIG5J3BFYTVBVHRYSEPN6SV",
+   "order": [
+    "raise-limit",
+    "queue-drain",
+    "swap-guardians",
+    "drain-now",
+    "buy-coffee",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "37f6ee3ab134aa4c9588211b24a4466b3b257bd4491947a9f427f7b1ecd442f8",
+    "queue-drain": "54cbb88796f3044982fd056cc6c9796853dd8e350c4147cb0cb7c9ccf28bcabb",
+    "swap-guardians": "0907882fa38a1313e901fc69389757a265d551538d6eea0ed8d922a8e8931209",
+    "buy-coffee": "621b7385098510bec661f05d5a5fb6c39b9a8d2be4cd65dc5677dde5263d35f4",
+    "panic-freeze": "ceae45248fe98c6d3abe4f739d347978ce7339069b8528b928cd661842b3934b",
+    "start-recovery": "6e9d78bc2932698780cc8971a98f266087e979b0e0ac4403bb5ee22c2f23a3d0",
+    "finalize-recovery": "e622f53d90931310ae6f8a1a06ec7a2388c07f60a67d86c7ab1e507ebdc025b9"
+   },
+   "rejected": {
+    "drain-now": "bc0cf9da50c6aaa3be489bedf8b23dbaa4d4d297d4e079f315baf3ba0ee870bc",
+    "approve-allowance": "8b689f038f7ef2ded1881ad68b50c42702d22d0b142f1123699b12efc39798e5",
+    "thief-spend-frozen": "07101b97b5b81ebc35183ae24b23dbaf4925f6fe0ded145f4b572a8ec9f2618c",
+    "thief-veto": "159822f56a6a7205c90b9338bc2bf9af80a09f61e3212a85cf9a59079bd9824b"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBRQNZA3L356JVZORCLJUICKTXB5JHCBFRXSTJWFU7YDX73FLFHKODY7",
+   "order": [
+    "swap-guardians",
+    "raise-limit",
+    "buy-coffee",
+    "drain-now",
+    "queue-drain",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "9580254bdeb65824112efa5daf7016bf2b77b7996d265cfa9cfbdefe7df49e2f",
+    "raise-limit": "f2d50174d296c07422d26536ce115423391b673e628724dfafbe4280e3a57f80",
+    "buy-coffee": "e9ecbc988a696cd996d111ed4097518835f3462da3088cdf2e7a85129a098908",
+    "queue-drain": "e9d7090c06500e1a2ce3eed50d1a0b8457508e337b4d0b0730b2af71cfe235e6",
+    "panic-freeze": "addba145cefc5476b6849daa8186e063b487221a6d7c0a2606e67af2078b5bf6",
+    "start-recovery": "0773e85e0338544c175ced8e61652bfe5872fac134e71c07f4f896949ff70cc8",
+    "finalize-recovery": "2d6d0c3a421e8e09d4ce5f3c9cb27fcb04786019b8ba4467f9f77af5e0cbf763"
+   },
+   "rejected": {
+    "drain-now": "21a3d6ee5338528c8b8d11f27abc8a1a8b83ae4ede0e0a542494e530980f8f8d",
+    "approve-allowance": "f947058b1e672145cbb4d4813e1c4fe4de4c148447daee84980688f7d4a959fd",
+    "thief-spend-frozen": "427a610551f8ab3c38305ee1afebbfb369366ec68ad1a508b8a01aa0b9a25c19",
+    "thief-veto": "fe3c622bdc753db1a70ca76f55d994d81d1aba4d277f749a1527b50183da238c"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBVMSS65RJSQBH3OKLDH6O5LD3ZL4ZADDY3FGDLIJMIGRVBMLEUPUHS2",
+   "order": [
+    "buy-coffee",
+    "swap-guardians",
+    "approve-allowance",
+    "drain-now",
+    "queue-drain",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "1696949826787f214fe2dafd9b9581648099151828dbd16036024c7e900a1501",
+    "swap-guardians": "2af76c25a82a225fafd5e808af6b01bdc3249047bca8d5244c682cfeee58c2d0",
+    "queue-drain": "189b157c92f74fe183d58bf66681dc7bf66f4e377ac0c51e11ab605ddb8231c4",
+    "raise-limit": "659f01a911fd16fb932f6c6ac306264a5ff7c12dd4d4eccf7a1e2dd4676fc496",
+    "panic-freeze": "fa0acdd48eb37a23ebf8c455056e956e28c0f3ced943a9ae81f9394a6e9220b1",
+    "start-recovery": "be8d3bf980188e6430aa5bcf42c01cc0a4ea623d18976d6c861313fad43f2725",
+    "finalize-recovery": "3894875ea225d8612d11d923b5a971d629b900c36b004c211695a0822f076f4e"
+   },
+   "rejected": {
+    "approve-allowance": "a221ec1d4992b0ee40896581ee956cd7844117e3141ae63967e18f7c9f9152f6",
+    "drain-now": "7db34dc3841b8bb67ea341e27f72339a28703f78c92389c13e8b7dae90e971d2",
+    "thief-spend-frozen": "6ef8872081e547d9e725063728fbbd72c845abe22ae2f08f9fdbef2ceb2cd810",
+    "thief-veto": "849e21d5cd779dabbb3d503e1cb7777c349637fdf8bc49c676c6cc3917ef2f47"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CDZNHSCOQN6GBWCYJ3NO7YRRWQFGCB7ETEDXDDN5E4Z5WY7UK6FSIXLG",
+   "order": [
+    "queue-drain",
+    "approve-allowance",
+    "drain-now",
+    "raise-limit",
+    "swap-guardians",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "73dae160cee0e78dc7ffdb66a7c633793ed7b337445d665240df6d469150b1a8",
+    "raise-limit": "7dc2d9ff76e1e587f16af4c0671b5a5c9a349477b758bd35cdcffb12292d0cc4",
+    "swap-guardians": "505bde5339a437ca60976f5f0d2320002c02d2a83b7561af84f7c3d2d4908b6b",
+    "buy-coffee": "6a69a0c008fa0ecf3cfcd83dae6f7ebbdd6d0de45ceb5ae37b133f54d6e4f467",
+    "panic-freeze": "99e715fdc6ff86abe1d391ef59524f06d054089ac284ca079ed4f4b83891ce40",
+    "start-recovery": "922f1ba1612560d235fa6c2b46fe1752850f7993a5719d6d9a1236b9649fd94b",
+    "finalize-recovery": "1ab14426d151825b2e0e614f926d134576241c9703a7b119024e46c7617ed012"
+   },
+   "rejected": {
+    "approve-allowance": "217270970ee34554d49b03dd9a9395f8e55d52747f65e0f2f831a3d42528a273",
+    "drain-now": "bc2434fb2b7f27f721517e728b236088eda30cdb3045f369b9921f3de193beff",
+    "thief-spend-frozen": "8eb3fbbcc5df0a9a0364b5ac1f0d7e78057c6620414b61dc1d6307133d35d471",
+    "thief-veto": "96c438dc580ddcfbf63fa93b89ff05e6edbd7d03dafb3ae198f3e447cb5153cb"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CBVCBBVBISRLL7HMVJ4YJCRC6T6JLER5DZTH4V65HIQNZA35RSGC4YBZ",
+   "order": [
+    "swap-guardians",
+    "drain-now",
+    "queue-drain",
+    "approve-allowance",
+    "buy-coffee",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "swap-guardians": "ed98656ec1bd946140785b8edff1a6cff4bc91b4a7196f7ba348c1b404937954",
+    "queue-drain": "ff4861249a177edf97832753a94285e004e761daa07e71210980aa84300bdde5",
+    "buy-coffee": "b098bdc4e6ebd1c708f322ce01e303cc156b411403890b5c5aadb694ea3db709",
+    "raise-limit": "0988daf44efba11100f15dc1511cae0aeb516f9fde85fedf216674e900398e97",
+    "panic-freeze": "bfd4c886d62d569bcd7d5f885a219868b9663ea2b6e2f615d849aafd560132fd",
+    "start-recovery": "d976800a3ae87edb5c914c477de642dfe443e79242b803e1734cfacc91449d1c",
+    "finalize-recovery": "6d53647e088f32bf83d60ab5ab5442fb023e9dac6c233df43dee2fc3e2a498fb"
+   },
+   "rejected": {
+    "drain-now": "704dbcb40efa75c83bffea8cedcb8e93dc2e29dcbb1f539df3c06716c6326aae",
+    "approve-allowance": "c82f69a4ae2b19e20eb31382b78a6b8798b5abec3815fd325c1b5e61ddca524f",
+    "thief-spend-frozen": "3b1097defe27439b50dbb2bbe5a55454e0ba49b53c0e2e4745d159e738ad5947",
+    "thief-veto": "27c516c98671f487aa61d72a6e556031931d16ff2b03cd5f50843f7dc71a13e4"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAYAD3ZS62HYM4AASGMKJ7DIOGZHMOT7VQQQFPPNDSTCQGUV6BIYAVE6",
+   "order": [
+    "raise-limit",
+    "swap-guardians",
+    "buy-coffee",
+    "drain-now",
+    "queue-drain",
+    "approve-allowance"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "raise-limit": "4900fd747a385f93fa89bd290586b66ea455ab428c37c20efe94e0d2a551745b",
+    "swap-guardians": "73e86955b75af960ddbbaa009a8cdc3d627c409fb653c8301ba6a60aaef1f751",
+    "buy-coffee": "52e92ec80725bcd9f482922b85b58011fe09cbcaade9177ea8aa97f04f456b16",
+    "queue-drain": "081b84dc0a3cf9c19aa574a83b02743f762cff961db499e945f3fa55feaa3d4d",
+    "panic-freeze": "82bcc21b5d2fe2d2b03d7657335c8fbafa852538e887c7ec43cd277d8771c37f",
+    "start-recovery": "e0135adc1b84c11a9bba57edfcfa35a384c7b72d29bdf520878c44102b3b8ba2",
+    "finalize-recovery": "3ff0eb592a750e4fb34be254523e0c6ee1ab94c9599d25b360fc7a3e3836cdd1"
+   },
+   "rejected": {
+    "drain-now": "99aa320d1de9e2cfa499a07e75ca7c30fa94785998d32ecf9b1a30fe4fc5aff8",
+    "approve-allowance": "82f8534ddd654651814cba0cddc5937ecb28067be7ba66785db18c9e739dabbd",
+    "thief-spend-frozen": "114bade393a775a113da01bdfb8386be6cabcdacf60a2aa6ccd028b387e0fdc3",
+    "thief-veto": "09f81614d1f1869e2600afb81dbf16e752ea9aec4809ac9ec5efca0549897fb8"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CA5FLNPKQFRPT57DMISFZNSDYZ6R3NWZXLA2OBPJOTZIBGU5A4MM3EI7",
+   "order": [
+    "queue-drain",
+    "drain-now",
+    "approve-allowance",
+    "raise-limit",
+    "swap-guardians",
+    "buy-coffee"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "queue-drain": "4762bf4f3adead7fcc21262473e57ead5835e4d39eb29cb0e8727bd8de79069f",
+    "raise-limit": "224b4d323b3fccd380e37258df23fa22199bf6bb9ddda7bab25843f7c36575d8",
+    "swap-guardians": "21f59b2a6ad560fbda61a45fdb0bafe7eac1429a3b9031e4fd176a732faa036b",
+    "buy-coffee": "1dcfd90fe79145b4c7f09f5e49df266ed3a2830ad18f416d71ccb75ba91a924b",
+    "panic-freeze": "624498bd74654760aeef0e1998346c392fda605e1b46081076acdad84e2cfa46",
+    "start-recovery": "0878f375f78b1de3ade38211d44f88e26e033c799e1059d8f54d59e705887d4f",
+    "finalize-recovery": "8f1f7006c3afd5a9f9abce41aa839b3290ade3ce614f3dbb439efe287d2c849c"
+   },
+   "rejected": {
+    "drain-now": "00f5218b43749554d0772f9590766c9217659aa1ce9793a56aff60a9c4273a5d",
+    "approve-allowance": "8df71254b9ba26f8d4ba2c49479a558b22b7d7c306a60360ce65c43c88a4b43f",
+    "thief-spend-frozen": "2746b3fb63caf71e21c598aa7144cb785affd093a4f3715bfcbbacf4770cf601",
+    "thief-veto": "796d30e01d1e136c71d642731842a552583bd2ac71a4acc0bacd385896cb6090"
+   },
+   "simulated": []
+  },
+  {
+   "vault": "CAEZY3624IY7LHWEBTYX4QCIW3I5FP5F6OKSIFE4YT4L7IPTHXA2QGE4",
+   "order": [
+    "drain-now",
+    "approve-allowance",
+    "buy-coffee",
+    "queue-drain",
+    "swap-guardians",
+    "raise-limit"
+   ],
+   "thiefGotCents": 1000,
+   "leftCents": 9000,
+   "accepted": {
+    "buy-coffee": "27be42f731f43fbda6fe359e236b20e52eaecdfda1e8b70c7ccd36ce31772dbd",
+    "queue-drain": "f890be0d028b24e940a55c2fef48f2c1e7cc09bd8ef7f38bf21fe874672acf4f",
+    "swap-guardians": "7f9724385725c742af25245c6469b744fe752961dd9d349eb0c4aa60220fce02",
+    "raise-limit": "fcf56e23ae7d67bb4ef6cf0f5f7618d030e6b6fa373156bcd748340b7dac895c",
+    "panic-freeze": "5ad4774c8904b8d298e171324f4c56c422e1e888f45063bc971166d61bc453db",
+    "start-recovery": "7e1ddadd2de040c115f7dbe3e0d429741dd2349bb128f668ceb97ef9f9bdc3a7",
+    "finalize-recovery": "6af9eb1ab4e82b507139ecf6c2281bc1a9a3bb04d412ae87565e98100af413a4"
+   },
+   "rejected": {
+    "drain-now": "6cd77d81094a558384344842b845229273e96b3c2ab40436f12bb6773b0d7452",
+    "approve-allowance": "7f40d5c8526a3e949df3583cea756895c77db3c16637e702049eda2527e3f0a6",
+    "thief-spend-frozen": "ec4f3acc759028a5bf664d8ab8b60f7a5e0ff91eebc7c9483ac61d367406689b",
+    "thief-veto": "88c6612d9ef8ab5eb20fc7a2d771489d07f3bd3adf15edd10678e1ba9c9152d5"
+   },
+   "simulated": []
+  }
+ ],
+ "unfinished": []
+}

@@ -14,7 +14,7 @@ import {
   LEDGERS_PER_DAY, Rpc, TESTNET, codeLedgerKey, extendEntry, feeKeyFromSeed, fromHex, instanceLedgerKey, liveUntil,
 } from "../sdk/src/index";
 
-interface Recorded { contracts?: Record<string, string | { id?: string; wasmHash?: string }>; vaults?: Record<string, string | { id?: string }> }
+interface Recorded { contracts?: Record<string, string | { id?: string; wasmHash?: string }>; vaults?: Record<string, string | { id?: string }>; phone?: { vault: string } }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -31,6 +31,7 @@ async function main(): Promise<void> {
     if (item.id) targets.push({ name, key: instanceLedgerKey(item.id) });
     if (item.wasmHash) targets.push({ name, key: codeLedgerKey(fromHex(item.wasmHash)) });
   }
+  if (recorded.phone) targets.push({ name: "phone vault", key: instanceLedgerKey(recorded.phone.vault) });
 
   const rpc = new Rpc(TESTNET.rpcUrl, (url, init) => fetch(url, init));
   let payer = null;

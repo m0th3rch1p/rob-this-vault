@@ -2,6 +2,7 @@
 # One command for everything a reviewer needs. No secrets, no accounts.
 #   ./demo.sh              start the web app at http://localhost:8788
 #   ./demo.sh testnet      run the whole story headless against Stellar testnet
+#   ./demo.sh verify       check the published evidence against the ledger (no keys, about 15 seconds)
 #   ./demo.sh contracts    format, lint, test and size checks for the contracts (Docker)
 #   ./demo.sh --smoke      build, start, expect HTTP 200, stop
 set -euo pipefail
@@ -79,7 +80,12 @@ case "${1:-}" in
   testnet)
     need_node; install_if_needed
     [ -f scripts/testnet.ts ] || die "scripts/testnet.ts is missing."
-    npm run testnet -- "${@:2}"
+    shift
+    npm run testnet -- ${1+"$@"}
+    ;;
+  verify)
+    need_node; install_if_needed
+    node --import tsx scripts/check-ledger.ts
     ;;
   contracts)
     command -v docker >/dev/null 2>&1 || die "Docker is needed for contract checks and is not installed."
@@ -88,9 +94,9 @@ case "${1:-}" in
     scripts/verify.sh
     ;;
   -h|--help)
-    sed -n '2,6s/^# \{0,1\}//p' demo.sh
+    sed -n '2,7s/^# \{0,1\}//p' demo.sh
     ;;
   *)
-    die "unknown argument '$1'. Use: ./demo.sh [testnet|contracts|--smoke]"
+    die "unknown argument '$1'. Use: ./demo.sh [verify|testnet|contracts|--smoke]"
     ;;
 esac
