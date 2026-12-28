@@ -385,5 +385,118 @@
         "tx": "d4104dc08af5ac49e46c1882cc33dc189d1017015fbc820bedd71806aeaa3124"
       }
     ]
+  },
+  "history": [
+    {
+      "step": "First version 1 contract code uploaded",
+      "date": "2026-12-22T03:07:02Z",
+      "tx": "ea0485795562aab5466f3302c644fbab7de651506c9a257a722d024e1f6c48e2"
+    },
+    {
+      "step": "Passkey verifier uploaded, still in use",
+      "date": "2026-12-23T03:32:22Z",
+      "tx": "62f1f65e5c98890d10211b1e3bf4a5385016d7e0c1149cf2d748b6813248200a"
+    }
+  ],
+  "separate": {
+    "vault": "CBCYLYFVDJ4RSODUJNQKI6I4GG5LFGPRHZL7GUJS757UNDNBLNP26KL6",
+    "steps": [
+      {
+        "step": "The owner makes a vault with $100",
+        "expected": "success",
+        "tx": "ff0d1dced716a1ce86cfffc53e9778107983de4ab62527a36793da5a29fdb9b7"
+      },
+      {
+        "step": "The thief queues the $85",
+        "expected": "success",
+        "tx": "ec134ed88076e2f7f779021a95a35691fe893438ea51b359c9178a6f90db6d76"
+      },
+      {
+        "step": "The sister freezes it with the panic code",
+        "expected": "success",
+        "tx": "62be61751d67e90ae6c84826a0612887afed8dddca67cb1d9756eb4245b34b3e"
+      },
+      {
+        "step": "Two guardians approve separately and recovery starts",
+        "expected": "success",
+        "tx": "932d2651ae94acd117cb8749819efed888c1d356294feced4854f4070bb5b734"
+      },
+      {
+        "step": "The thief cannot veto it",
+        "expected": "refused",
+        "tx": "753b795bf36d9a3828a9957a9d6d468d7a739429806205d7f8f8c783d0520320"
+      },
+      {
+        "step": "The new key finishes the recovery",
+        "expected": "success",
+        "tx": "dcf838015bfe5208bda294d271838b5ca93f99c9ffc18b1a3724dae0d0d1239c"
+      },
+      {
+        "step": "The new key pays $5",
+        "expected": "success",
+        "tx": "3a43ae1c0f1054c9022df7a957b4bcf6875b5ddfc77d7feec32a8f9529975f5c"
+      }
+    ]
+  },
+  "allowance": {
+    "vault": "CCCOSGDILO2QWXJGAB26WF7C6J7QGCHEVME3PRGIHZOBGOEE5IRSTDIO",
+    "steps": [
+      {
+        "step": "The owner makes a vault with $100",
+        "expected": "success",
+        "tx": "d66baceb55d3696f7f3ae5a401da1a12df0f243c3df1d44e121b0149cde180f6"
+      },
+      {
+        "step": "The owner asks for an allowance key",
+        "expected": "success",
+        "tx": "326cdb4292425ec7f936162cb16cdf754727aea01f5bafe433e24d755aeb684b"
+      },
+      {
+        "step": "Adding it before the delay is refused",
+        "expected": "refused",
+        "code": 114
+      },
+      {
+        "step": "After the delay the key is added",
+        "expected": "success",
+        "tx": "943276766ef2e43ea38e9297b925a79d93fbbe507995103509b87547a2a66733"
+      },
+      {
+        "step": "The allowance key pays the shop $5, checked against Reflector's price",
+        "expected": "success",
+        "tx": "aa1773df245b1c8ea10bb154ab4d1cf573954f8733ecebd178390c94cddd74c6"
+      },
+      {
+        "step": "Paying anyone else is refused",
+        "expected": "refused",
+        "code": 120
+      },
+      {
+        "step": "More than $5 at a time is refused",
+        "expected": "refused",
+        "code": 122
+      },
+      {
+        "step": "More than $8 a day is refused",
+        "expected": "refused",
+        "code": 123
+      },
+      {
+        "step": "The phone alone freezes the vault",
+        "expected": "success",
+        "tx": "66eb5e00f3bb40a9252716f55d0accae4d764db402d08e89d9fc540957da9579"
+      },
+      {
+        "step": "The allowance key is dead after the freeze",
+        "expected": "refused",
+        "code": 106
+      },
+      {
+        "step": "The phone alone cannot unfreeze it",
+        "expected": "refused",
+        "code": 107,
+        "tx": "47c6c7b745be25ded7b5aefed1723fe466b1ec26eeea09c2275214bf299b7885"
+      }
+    ]
   }
 }
