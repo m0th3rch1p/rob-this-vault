@@ -121,6 +121,50 @@ Vault: [`CDAG7IP2PR5E3MYNXELIM6HOZFULSWG5YJDZSAC2EH43WCQW3GJNWD74`](https://stel
 
 In the same run the $85 instant transfer (#134), the veto after the panic (#137) and a $5 payment while frozen (#107) were refused in simulation, so they have no transaction. The vault ended open, with $90 in it. The phone run did not cover spending with the new key or the watch page's notification. It used the verifier published the day before, when backup keys were still P-256.
 
+## Recovery between separate people
+
+`scripts/rescue.ts` plays every person with their own empty storage: the owner, the thief, a sister with the panic code, two guardians with one code each, and a new phone that has never seen the vault. Approvals travel through the live mailbox. They all run on one computer, so this is not a test on separate physical phones.
+
+<!-- BEGIN:evidence-separate -->
+Vault: [`CBCYLYFVDJ4RSODUJNQKI6I4GG5LFGPRHZL7GUJS757UNDNBLNP26KL6`](https://stellar.expert/explorer/testnet/contract/CBCYLYFVDJ4RSODUJNQKI6I4GG5LFGPRHZL7GUJS757UNDNBLNP26KL6).
+
+| Step | Should | Transaction |
+|---|---|---|
+| The owner makes a vault with $100 | succeed | [ff0d1dce](https://stellar.expert/explorer/testnet/tx/ff0d1dced716a1ce86cfffc53e9778107983de4ab62527a36793da5a29fdb9b7) |
+| The thief queues the $85 | succeed | [ec134ed8](https://stellar.expert/explorer/testnet/tx/ec134ed88076e2f7f779021a95a35691fe893438ea51b359c9178a6f90db6d76) |
+| The sister freezes it with the panic code | succeed | [62be6175](https://stellar.expert/explorer/testnet/tx/62be61751d67e90ae6c84826a0612887afed8dddca67cb1d9756eb4245b34b3e) |
+| Two guardians approve separately and recovery starts | succeed | [932d2651](https://stellar.expert/explorer/testnet/tx/932d2651ae94acd117cb8749819efed888c1d356294feced4854f4070bb5b734) |
+| The thief cannot veto it | be refused | [753b795b](https://stellar.expert/explorer/testnet/tx/753b795bf36d9a3828a9957a9d6d468d7a739429806205d7f8f8c783d0520320) |
+| The new key finishes the recovery | succeed | [dcf83801](https://stellar.expert/explorer/testnet/tx/dcf838015bfe5208bda294d271838b5ca93f99c9ffc18b1a3724dae0d0d1239c) |
+| The new key pays $5 | succeed | [3a43ae1c](https://stellar.expert/explorer/testnet/tx/3a43ae1c0f1054c9022df7a957b4bcf6875b5ddfc77d7feec32a8f9529975f5c) |
+<!-- END:evidence-separate -->
+
+The thief's veto reached the ledger and was rejected there. Repeat it with `npx tsx scripts/rescue.ts` (about 3 minutes, new vault).
+
+## An allowance key, and a freeze from the phone alone
+
+The vault can also give a second key a small allowance: listed shops only, a limit per payment and per day, an end date, and a stop when [Reflector](https://reflector.network)'s price feed says the dollar token has left $1. Adding such a key waits like any other risky change. The game does not show it; `scripts/allowance.ts` runs it on testnet (about 12 minutes).
+
+The run ends with the owner freezing the vault from the phone itself, without the paper card.
+
+<!-- BEGIN:evidence-allowance -->
+Vault: [`CCCOSGDILO2QWXJGAB26WF7C6J7QGCHEVME3PRGIHZOBGOEE5IRSTDIO`](https://stellar.expert/explorer/testnet/contract/CCCOSGDILO2QWXJGAB26WF7C6J7QGCHEVME3PRGIHZOBGOEE5IRSTDIO).
+
+| Step | Should | Transaction |
+|---|---|---|
+| The owner makes a vault with $100 | succeed | [d66baceb](https://stellar.expert/explorer/testnet/tx/d66baceb55d3696f7f3ae5a401da1a12df0f243c3df1d44e121b0149cde180f6) |
+| The owner asks for an allowance key | succeed | [326cdb42](https://stellar.expert/explorer/testnet/tx/326cdb4292425ec7f936162cb16cdf754727aea01f5bafe433e24d755aeb684b) |
+| Adding it before the delay is refused | be refused (#114) | simulation, no ledger entry |
+| After the delay the key is added | succeed | [94327676](https://stellar.expert/explorer/testnet/tx/943276766ef2e43ea38e9297b925a79d93fbbe507995103509b87547a2a66733) |
+| The allowance key pays the shop $5, checked against Reflector's price | succeed | [aa1773df](https://stellar.expert/explorer/testnet/tx/aa1773df245b1c8ea10bb154ab4d1cf573954f8733ecebd178390c94cddd74c6) |
+| Paying anyone else is refused | be refused (#120) | simulation, no ledger entry |
+| More than $5 at a time is refused | be refused (#122) | simulation, no ledger entry |
+| More than $8 a day is refused | be refused (#123) | simulation, no ledger entry |
+| The phone alone freezes the vault | succeed | [66eb5e00](https://stellar.expert/explorer/testnet/tx/66eb5e00f3bb40a9252716f55d0accae4d764db402d08e89d9fc540957da9579) |
+| The allowance key is dead after the freeze | be refused (#106) | simulation, no ledger entry |
+| The phone alone cannot unfreeze it | be refused (#107) | [47c6c7b7](https://stellar.expert/explorer/testnet/tx/47c6c7b745be25ded7b5aefed1723fe466b1ec26eeea09c2275214bf299b7885) |
+<!-- END:evidence-allowance -->
+
 ## Demo and production delays
 
 | | Demo | Production |

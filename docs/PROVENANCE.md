@@ -4,7 +4,10 @@ What was built when, by whom, and on top of what.
 
 ## During the hackathon
 
-Stellar Hacks: Full Orbit ran from 14 to 29 December 2026. The dates below come from the git history of the author's own development repository, where this work started before being given its own folder. That earlier history is private and is not part of this repository, so you cannot check these dates from here.
+Stellar Hacks: Full Orbit ran from 14 to 29 December 2026. The dates below come from the git history of the author's own development repository, where this work started before being given its own folder. That earlier history is private and is not part of this repository, so you cannot check these dates from here. Two of them left a trace on the public testnet:
+
+- 22 December, 03:07 UTC: [the first version 1 contract code is uploaded](https://stellar.expert/explorer/testnet/tx/ea0485795562aab5466f3302c644fbab7de651506c9a257a722d024e1f6c48e2).
+- 23 December, 03:32 UTC: [the passkey verifier that the vault still uses is uploaded](https://stellar.expert/explorer/testnet/tx/62f1f65e5c98890d10211b1e3bf4a5385016d7e0c1149cf2d748b6813248200a), by the same account.
 
 | Date (2026) | Work |
 |---|---|

@@ -9,11 +9,12 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
 | `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 1 minute after the install |
+| `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 15 s |
 | `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
 | `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | 10 minutes or more on the first run (builds the toolchain image) |
 | `node scripts/check-repo.mjs` | Node | `Repository checks passed.` | seconds |
 
-The web tests drive a real browser: Google Chrome at `/usr/bin/google-chrome`, or install one with `npx playwright-core install chromium`. If `TMPDIR` is a very long path, Chrome fails to start; use a short one.
+The web tests drive a real browser. They look for Chrome, Chromium, Edge or Brave on Linux and macOS, then for one installed with `npx playwright-core install chromium`. Without a browser those tests are skipped with a notice, and fail in CI. If `TMPDIR` is a very long path, Chrome fails to start; use a short one.
 
 Times are from a developer machine and depend on the network. If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot and a public RPC server; if one is slow or down, run it again.
 
@@ -28,7 +29,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), evidence and repository checks |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
@@ -45,6 +46,10 @@ Times are from a developer machine and depend on the network. If the port is bus
 | Backup keys are post-quantum | `ml_dsa_65_verify` in `contracts/hybrid-verifier/src/lib.rs`; `get_config` on a vault shows backup keys starting `04ffff…`; the run's damaged-signature step |
 | The panic key cannot move money | the testnet run's second vault |
 | Alerts arrive with the page closed | `npm run build && npm run test:push -w web`: real Chrome, real push servers, a real queued theft on testnet |
+| The cap holds whatever the thief tries, in any order | `contracts/smart-vault/src/tests_random.rs` plays random robberies against the contract; `testnet-robberies.json` records 100 on testnet, and `./demo.sh verify` reads them back |
+| Recovery works from a phone that has never seen the vault | `npx tsx scripts/rescue.ts` on testnet (about 3 minutes); `npm run test:rescue -w web` does it on the live page with five separate browser profiles; `sdk/test/rescue.test.ts` and `web/test/rescue.test.ts` |
+| The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |
+| The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/test/exposure.test.ts`; try any address at `/#check` |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
 | The deployed vault is this source | `./demo.sh contracts` rebuilds it and compares the hash with the published one; so does the contracts job in CI |
 | No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |
