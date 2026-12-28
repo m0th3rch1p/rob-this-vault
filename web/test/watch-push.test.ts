@@ -227,23 +227,31 @@ test("the real service worker shows a push with no page involved", async () => {
   await sister.getByRole("button", { name: BUTTON }).click();
   await sister.getByText(CLOSED).waitFor();
   const devtools = await context.newCDPSession(sister);
-  // The browser also names what earlier tests registered for this address. Theirs are gone or older, and ids only grow.
-  let newest = 0;
-  devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations.forEach((r) => { if (!r.isDeleted) newest = Math.max(newest, Number(r.registrationId)); }));
+  // The browser may also name what earlier tests registered for this address, and every profile counts from 0, so an id
+  // does not say whose it is. The push goes to all of them; only this profile's worker can show it on this page.
+  const known = new Map<string, boolean>();
+  const trace: unknown[] = [];
+  const failed: string[] = [];
+  devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations.forEach((r) => { known.set(r.registrationId, !r.isDeleted); trace.push([Date.now(), r.registrationId, r.isDeleted]); }));
+  devtools.on("ServiceWorker.workerVersionUpdated", (e) => e.versions.forEach((v) => trace.push([Date.now(), v.registrationId, v.status, v.runningStatus])));
+  devtools.on("ServiceWorker.workerErrorReported", (e) => failed.push(e.errorMessage.errorMessage));
   await devtools.send("ServiceWorker.enable");
-  // They are named soon after, all together; on a busy machine that can take a while.
-  for (let i = 0; i < 100 && !newest; i++) await sister.waitForTimeout(100);
-  await sister.waitForTimeout(300);
-  await devtools.send("ServiceWorker.deliverPushMessage", {
-    origin: app.url, registrationId: String(newest), data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }),
-  });
+  const deliver = async () => {
+    for (const [registrationId, live] of known) {
+      if (live) await devtools.send("ServiceWorker.deliverPushMessage", { origin: app.url, registrationId, data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }) });
+    }
+  };
   const shown = `navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((all) => all.map((n) => n.title + " | " + n.body))`;
   // Polled from here: an in-page predicate that returns a promise would count as true before it settles.
+  // On a busy machine the browser sometimes drops what its tools deliver, so it is sent again every 3 seconds.
   let titles: string[] = [];
-  for (let i = 0; i < 100 && !titles.length; i++) {
+  for (let i = 0; i < 150 && !titles.length; i++) {
+    if (i % 30 === 3) await deliver();
+    if (i === 33) console.log("sent again:", JSON.stringify(trace));
+    await sister.waitForTimeout(100);
     titles = (await sister.evaluate(shown)) as string[];
-    if (!titles.length) await sister.waitForTimeout(100);
   }
+  assert.deepEqual(failed, [], "the worker itself reported no error");
   assert.deepEqual(titles, [`Money is leaving the vault | $85 is waiting to leave. Open to stop it. Vault ${address.slice(0, 4)}…${address.slice(-4)}.`]);
 });
 
