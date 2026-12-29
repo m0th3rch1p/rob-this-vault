@@ -107,10 +107,11 @@ export function publicKeyFromAttestation(attestationObject: Uint8Array): Uint8Ar
 
 const buffer = (b: Uint8Array): ArrayBuffer => new Uint8Array(b).buffer;
 
-function rethrow(e: unknown): never {
+/** `plain` is for the reader: what the browser says itself is about its own parts, such as "the credential manager". */
+function rethrow(e: unknown, plain: string): never {
   const name = e instanceof Error ? e.name : "";
   if (name === "NotAllowedError" || name === "AbortError") throw new PasskeyCancelled("The passkey request was cancelled or ran out of time.");
-  throw e;
+  throw new Error(plain, { cause: e });
 }
 
 export function browserPasskeys(
@@ -146,7 +147,7 @@ export function browserPasskeys(
           },
         }) as PublicKeyCredential | null;
       } catch (e) {
-        rethrow(e);
+        rethrow(e, "This device could not make a passkey.");
       }
       if (!credential) throw new PasskeyCancelled("No passkey was created.");
       const response = credential.response as AuthenticatorAttestationResponse;
@@ -173,7 +174,7 @@ export function browserPasskeys(
               },
             }) as PublicKeyCredential | null;
           } catch (e) {
-            rethrow(e);
+            rethrow(e, "This device could not use its passkey.");
           }
           if (!credential) throw new PasskeyCancelled("The passkey request was cancelled or ran out of time.");
           const r = credential.response as AuthenticatorAssertionResponse;

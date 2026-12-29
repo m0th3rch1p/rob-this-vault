@@ -73,6 +73,13 @@ test("dismissing the prompt is reported as cancelled", async () => {
   await assert.rejects(passkeys.signer({ credentialId: Uint8Array.of(1), publicKey }).sign(new Uint8Array(32)), PasskeyCancelled);
 });
 
+test("a device that cannot make a passkey says so in plain words", async () => {
+  // Brave on a phone without Google's services.
+  const credentials = { create: async () => { throw Object.assign(new Error("An unknown error occurred while talking to the credential manager."), { name: "NotReadableError" }); } } as unknown as CredentialsContainer;
+  const passkeys = browserPasskeys(random, { credentials, hostname: "vault.test", publicKeyCredential: {} as typeof PublicKeyCredential });
+  await assert.rejects(passkeys.create("owner"), { message: "This device could not make a passkey." });
+});
+
 test("public key from the attestation object when getPublicKey is missing", () => {
   const bstr = (b: Uint8Array) => concat(b.length < 24 ? Uint8Array.of(0x40 + b.length) : Uint8Array.of(0x58, b.length), b);
   const tstr = (s: string) => concat(Uint8Array.of(0x60 + s.length), utf8(s));
