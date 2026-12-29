@@ -46,7 +46,18 @@ export async function readEvidence(root = resolve(here, "..")) {
   // Written by scripts/survey.ts.
   const survey = existsSync(counted) ? JSON.parse(await readFile(counted, "utf8")) : null;
   const latch = latchId && survey?.latch ? { url: `${EXPLORER}/contract/${latchId}`, ...survey.latch } : null;
-  return { code, production, links, highlights, latch, survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey } };
+  const demands = join(root, "testnet-demands.json");
+  return { code, production, links, highlights, latch, spot: existsSync(demands) ? readDemands(JSON.parse(await readFile(demands, "utf8"))) : null, survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey } };
+}
+
+/** For the page's game: of every vault one payment with each PIN, in the order in which they were made. Which is which stays here. */
+function readDemands({ sights, rounds, result }) {
+  const games = Object.entries(sights).map(([vault, sight]) => {
+    const mine = rounds.filter((r) => r.vault === vault);
+    const two = ["pin", "alarm"].map((pin) => mine.find((r) => r.pin === pin));
+    return { vault, sight, to: two[0].to, payments: mine.filter((r) => two.includes(r)).map(({ tx, at, until, number }) => ({ tx, at, until, number })) };
+  });
+  return { rounds: rounds.length, details: result.details, right: result.right, games };
 }
 
 /**

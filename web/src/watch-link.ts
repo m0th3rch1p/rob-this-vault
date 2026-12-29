@@ -6,6 +6,7 @@ export const CHECK = "#check/";
 export const FORCED = "#forced";
 export const ROBBERS = "#robber-test";
 export const LATCH = "#latch";
+export const SPOT = "#spot";
 const link = (kind: string, rest: string) => `${location.origin}${location.pathname}${kind}${rest}`;
 export const watchLink = (address: string) => link(WATCH, address);
 export const rescueLink = (address: string) => link(RESCUE, address);

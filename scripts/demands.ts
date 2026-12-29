@@ -13,16 +13,27 @@
  *   npx tsx scripts/demands.ts                           try it, write nothing (about two minutes)
  *   npx tsx scripts/demands.ts --publish                 write testnet-demands.json, whatever the result
  *   npx tsx scripts/demands.ts --read                    guess again, from the recorded seconds and the ledger as it is now
+ *
+ * The page's game (web/src/spot.tsx) shows two of the recorded demands and asks which one called for help.
  */
 import { randomInt } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { browserDeps } from "../sdk/src/browser-deps";
 import { FORCED_VAULT_KEY, createForcedPhone } from "../sdk/src/forced";
 import { alarmSight, carriesAlarm, signedBy } from "../sdk/src/hidden-alarm";
-import { TESTNET, fromBase64, fromHex, memoryStorage, toHex, type Outcome } from "../sdk/src/index";
+import { TESTNET, decodeInvocation, fromBase64, fromHex, memoryStorage, toHex, toNative, type Outcome } from "../sdk/src/index";
 
 export interface Demand { vault: string; pin: "pin" | "alarm"; seconds: number; tx: string }
-export interface Demands { network: "testnet"; date: string; /** Vault to the key that shows its alarms, in hex. */ sights: Record<string, string>; rounds: Demand[]; unfinished: string[] }
+/** What anybody can read in a demand: when, to whom, the ledger it was signed up to, and its number. */
+export interface Shown { at: string; to: string; until: number; number: string }
+/** How often the program was right, how often with swapped answers, and how many things it could look at besides the seconds. */
+export interface Result { details: number; right: number; low: number; high: number }
+export interface Demands {
+  network: "testnet"; date: string;
+  /** Vault to the key that shows its alarms, in hex. */
+  sights: Record<string, string>;
+  result?: Result; rounds: (Demand & Partial<Shown>)[]; unfinished: string[];
+}
 /** A transaction as Horizon gives it to anybody. */
 export interface Public { successful: boolean; envelope_xdr: string; result_xdr: string; fee_charged: string; max_fee: string; created_at: string; ledger: number }
 
@@ -43,6 +54,11 @@ export function clues(round: Demand, tx: Public | null): number[] {
     // Counted from both ends, because the middle can have another length.
     ...words, ...[...words].reverse(),
   ];
+}
+
+export function shown(tx: Public, vault: string): Shown {
+  const { credentials, invocation } = signedBy(fromBase64(tx.envelope_xdr), vault)[0]!;
+  return { at: tx.created_at, to: String(toNative(decodeInvocation(invocation)!.call.args[1]!)), until: credentials!.signatureExpirationLedger, number: String(credentials!.nonce) };
 }
 
 /**
@@ -117,16 +133,23 @@ export async function lookUp({ rounds }: Demands): Promise<Public[]> {
   return found;
 }
 
-async function report(book: Demands): Promise<void> {
+async function report(book: Demands): Promise<Demands> {
   const { rounds, unfinished } = book;
   const of = (pin: Demand["pin"]) => rounds.filter((r) => r.pin === pin).map((r) => r.seconds);
   for (const pin of ["pin", "alarm"] as const) console.log(`${pin === "pin" ? "PIN      " : "alarm PIN"} ${of(pin).length} times, half of them within ${median(of(pin)).toFixed(1)} s, from ${Math.min(...of(pin)).toFixed(1)} to ${Math.max(...of(pin)).toFixed(1)} s`);
   const ledger = await lookUp(book);
-  const score = (name: string, { right, low, high }: ReturnType<typeof guess>) => console.log(`${name}: ${right} of ${rounds.length} right. With the answers swapped at random it gets ${low} to ${high}, so ${right > high ? "SOMETHING GIVES THE PIN AWAY" : "it found nothing"}.`);
+  const score = (name: string, found: ReturnType<typeof guess>) => {
+    const { right, low, high } = found;
+    console.log(`${name}: ${right} of ${rounds.length} right. With the answers swapped at random it gets ${low} to ${high}, so ${right > high ? "SOMETHING GIVES THE PIN AWAY" : "it found nothing"}.`);
+    return found;
+  };
   score("From the seconds alone", guess(rounds, rounds.map((r) => clues(r, null))));
   const all = rounds.map((r, i) => clues(r, ledger[i]!));
-  score(`From the seconds and ${Math.min(...all.map((c) => c.length)) - 1} things on the public ledger`, guess(rounds, all));
+  const details = Math.min(...all.map((c) => c.length)) - 1;
+  const found = score(`From the seconds and ${details} things on the public ledger`, guess(rounds, all));
   console.log(`With the key: ${sorted(book, ledger)} of ${rounds.length} right. ${unfinished.length} phones did not finish.`);
+  const { network, date, sights } = book;
+  return { network, date, sights, result: { details, ...found }, rounds: rounds.map(({ vault, pin, seconds, tx }, i) => ({ vault, pin, seconds, tx, ...shown(ledger[i]!, vault) })), unfinished };
 }
 
 async function phone(n: number, each: number, book: Demands): Promise<void> {
@@ -160,7 +183,8 @@ async function phone(n: number, each: number, book: Demands): Promise<void> {
 if (process.argv[1]?.endsWith("demands.ts")) {
   const args = process.argv.slice(2);
   const number = (name: string, or: number) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or);
-  if (args.includes("--read")) await report(JSON.parse(readFileSync(file, "utf8")) as Demands);
+  const save = (book: Demands) => { if (args.includes("--publish")) writeFileSync(file, `${JSON.stringify(book, null, 1)}\n`); };
+  if (args.includes("--read")) save(await report(JSON.parse(readFileSync(file, "utf8")) as Demands));
   else {
     const book: Demands = { network: "testnet", date: new Date().toISOString().slice(0, 10), sights: {}, rounds: [], unfinished: [] };
     // Five demands: a vault lets no more than that wait at a time.
@@ -168,8 +192,9 @@ if (process.argv[1]?.endsWith("demands.ts")) {
       await sleep(n * 1_500);
       try { await phone(n, number("--rounds", 5), book); } catch (e) { book.unfinished.push(e instanceof Error ? e.message : String(e)); console.log(book.unfinished.at(-1)); }
     }));
-    if (args.includes("--publish")) writeFileSync(file, `${JSON.stringify(book, null, 1)}\n`);
-    await report(book);
+    // First as it is, in case the ledger cannot be read afterwards.
+    save(book);
+    save(await report(book));
     process.exit(book.rounds.length ? 0 : 1);
   }
 }

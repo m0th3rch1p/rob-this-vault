@@ -2,4 +2,6 @@
 declare const __PUSH__: { url: string; key: string; bot?: string } | null;
 declare const __EVIDENCE__: { survey: { date: string; readable: number; oneKey: number } | null; latch: { url: string; date: string; readable: number; oneKey: number; onTestedPrograms: number } | null; code: string | null; production: string | null; links: Array<{ label: string; url: string }>;
   highlights: Array<{ stamp: string; tone: string; label: string; url: string }>;
+  /** Recorded demands, two of each vault, and how a program did on all of them. See scripts/demands.ts. */
+  spot: { rounds: number; details: number; right: number; games: Array<{ vault: string; sight: string; to: string; payments: Array<{ tx: string; at: string; until: number; number: string }> }> } | null;
 };

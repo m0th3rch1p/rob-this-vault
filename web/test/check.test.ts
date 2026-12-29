@@ -5,6 +5,7 @@ import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { encodeStrKey } from "@maweng/orbit-sdk";
+import { EXAMPLES } from "../src/examples";
 import { audit } from "./audit";
 import { skipped, test } from "./browser";
 import { start } from "./harness";
@@ -21,6 +22,7 @@ const WALLETS: Record<string, object> = {
   [address(1)]: wallet(0, [1], [dollars("1003.1554640"), { balance: "22.9000000", asset_type: "native" }]),
   [address(2)]: wallet(2, [1, 1, 1], [dollars("70.0")]),
   [address(3)]: wallet(0, [1], []),
+  [EXAMPLES[0].address]: wallet(0, [1], [dollars("100.0")]),
 };
 let site: Awaited<ReturnType<typeof start>>;
 let context: BrowserContext;
@@ -89,6 +91,16 @@ test("other wallets get other answers", async () => {
   await check(page, address(1));
   await page.getByText("The Stellar network did not answer.").waitFor();
   await clean(page, "no answer");
+});
+
+test("somebody without an address can look at one of ours", async () => {
+  const page = await open();
+  await page.getByRole("button", { name: EXAMPLES[0].name }).click();
+  await says(page, "Everything. At once.");
+  assert.equal(await page.getByLabel("Your public Stellar address").inputValue(), EXAMPLES[0].address);
+  assert.equal(new URL(page.url()).hash, `#check/${EXAMPLES[0].address}`);
+  assert.deepEqual(await page.locator(".examples button").allTextContents(), EXAMPLES.slice(1).map((e) => e.name), "the others stay, to compare");
+  await clean(page, "example");
 });
 
 test("a secret key is removed and sent nowhere", async () => {

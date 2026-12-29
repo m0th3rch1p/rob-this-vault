@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { amount, explain, type Outcome, type WalletCheck } from "@maweng/orbit-sdk";
 import { problemText } from "./copy";
-import { H1 } from "./parts";
+import { EXAMPLES } from "./examples";
+import { Button, H1 } from "./parts";
 import { CHECK, LATCH } from "./watch-link";
 
 export interface CheckPort {
@@ -81,6 +82,12 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
             </section>
           )}
         </div>
+        <section class="examples" aria-labelledby="examples">
+          <h2 id="examples">Or look at one of our test wallets</h2>
+          {EXAMPLES.filter((e) => e.address !== found?.address).map((e) => (
+            <Button key={e.address} kind="quiet" onClick={() => { setText(e.address); void check(e.address); }}>{e.name}</Button>
+          ))}
+        </section>
         {found && found.verdict.kind !== "vault" && found.verdict.kind !== "latched" && (
           <section class="three">
             {say?.bad && survey && (

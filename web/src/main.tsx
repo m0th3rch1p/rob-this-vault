@@ -8,8 +8,9 @@ import { GuardianPage } from "./guardian";
 import { LatchPage } from "./latch";
 import { RescuePage } from "./rescue";
 import { RobberPage } from "./robber";
+import { SpotPage } from "./spot";
 import { Watch } from "./watch";
-import { CHECK, FORCED, GUARDIAN, LATCH, RESCUE, ROBBERS, WATCH } from "./watch-link";
+import { CHECK, FORCED, GUARDIAN, LATCH, RESCUE, ROBBERS, SPOT, WATCH } from "./watch-link";
 import "./styles.css";
 
 const root = document.getElementById("app")!;
@@ -29,6 +30,8 @@ if (location.hash === FORCED) {
   render(<>{strip}<RobberPage test={openRobbers()} /></>, root);
 } else if (location.hash === LATCH) {
   render(<>{strip}<LatchPage demo={openLatch()} /></>, root);
+} else if (location.hash === SPOT && __EVIDENCE__.spot) {
+  render(<>{strip}<SpotPage spot={__EVIDENCE__.spot} /></>, root);
 } else if (checked !== null) {
   render(<>{strip}<CheckPage first={checked} port={{ checkWallet, looksSecret }} /></>, root);
 } else if (asked !== null) {
@@ -44,5 +47,5 @@ if (location.hash === FORCED) {
 }
 // A link pasted into an open tab only changes the fragment.
 addEventListener("hashchange", () => {
-  if (["#check", FORCED, ROBBERS, LATCH, WATCH, RESCUE, GUARDIAN].some((kind) => location.hash.startsWith(kind))) location.reload();
+  if (["#check", FORCED, ROBBERS, LATCH, SPOT, WATCH, RESCUE, GUARDIAN].some((kind) => location.hash.startsWith(kind))) location.reload();
 });

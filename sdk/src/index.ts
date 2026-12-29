@@ -18,7 +18,7 @@ export * from "./contract";
 export * from "./engine";
 export * from "./errors";
 export * from "./footprint";
-export { alarmSight } from "./hidden-alarm";
+export { alarmSight, hiddenNonce } from "./hidden-alarm";
 export * from "./latch";
 export * from "./rules";
 export { freezeAsHelper, freezeWithCode, guardPass, watchVault, type GuardPass } from "./watch";

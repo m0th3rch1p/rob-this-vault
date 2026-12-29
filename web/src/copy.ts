@@ -6,6 +6,8 @@ export const itemLabel = (label: string) => label.replace(/\.00\b/g, "");
 /** Money first, then rule changes. */
 export const moneyFirst = <T extends { kind: string }>(items: T[]) => [...items].sort((a, b) => Number(b.kind === "transfer") - Number(a.kind === "transfer"));
 export const ledger = (n: number) => n.toLocaleString("en-US");
+/** A signed payment's number as it stands in the transaction: 8 bytes. As a decimal, one in two has a minus sign, which looks like a signal and is none. */
+export const bytesOf = (number: string | bigint) => BigInt.asUintN(64, BigInt(number)).toString(16).padStart(16, "0").match(/.{4}/g)!.join(" ");
 
 export function about(ledgers: number, secondsPerLedger: number): string {
   const seconds = Math.max(0, Math.round(ledgers * secondsPerLedger));

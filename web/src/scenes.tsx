@@ -3,10 +3,17 @@ import type { ComponentChildren } from "preact";
 import type { ActionId, EngineState, SetupStep } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
-import { rescueLink, watchLink } from "./watch-link";
+import { FORCED, LATCH, SPOT, rescueLink, watchLink } from "./watch-link";
 import { CHOICES, RULES, SETUP, about, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
 import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, Asking, latest, type Ctx } from "./parts";
+
+const DOORS = [
+  [SPOT, "Which payment calls for help?", "Two payments, one alarm. 20 seconds."],
+  [FORCED, "What if they force you?", "The alarm PIN looks the same to them."],
+  ["#check", "Check your own wallet", "How much could a thief take from it?"],
+  [LATCH, "Protect the wallet you have", "One signature puts these rules on it."],
+] as const;
 
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
@@ -32,9 +39,10 @@ export function Opening({ ctx }: { ctx: Ctx }) {
           )}
           <p class="small">About five minutes. Test money only.</p>
         </div>
-        <nav class="doors" aria-label="Two other ways in">
-          <a class="choice" href="#forced"><span class="choice-label">What if they force you?</span><span class="choice-hint">Type an alarm PIN. The robber sees the same screen.</span></a>
-          <a class="choice" href="#check"><span class="choice-label">Check your own wallet</span><span class="choice-hint">What could a thief take from it? See how to stop it.</span></a>
+        <nav class="doors" aria-label="Other ways in">
+          {DOORS.map(([href, label, hint]) => (href !== SPOT || __EVIDENCE__.spot) && (
+            <a key={href} class="choice" href={href}><span class="choice-label">{label}</span><span class="choice-hint">{hint}</span></a>
+          ))}
         </nav>
         <NoticeBox ctx={ctx}>
           <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>

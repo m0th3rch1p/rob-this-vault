@@ -4,7 +4,7 @@
 // the vault was made, and nothing else from this page.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type WatchUpdate, type WatchView } from "@maweng/orbit-sdk";
-import { about, money, problemText } from "./copy";
+import { about, bytesOf, money, problemText } from "./copy";
 import { helperLink, keyFrom, keyText, type Guard } from "./helper";
 import { Button, H1 } from "./parts";
 import { PayPhone } from "./payphone";
@@ -52,9 +52,6 @@ function Sister({ address, view, link, freeze }: { address: string; view: WatchV
     </section>
   );
 }
-
-/** The number as it stands in the transaction: 8 bytes. As a decimal, one in two has a minus sign, which looks like a signal and is none. */
-const bytesOf = (number: string) => BigInt.asUintN(64, BigInt(number)).toString(16).padStart(16, "0").match(/.{4}/g)!.join(" ");
 
 /** The last two payments as anybody can look them up. Their numbers are all that is different. */
 function Everyone({ signed }: { signed: WatchView["signed"] }) {

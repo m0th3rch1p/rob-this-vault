@@ -1,17 +1,19 @@
 /**
- * Checks what this repository claims against the public ledger. No keys, nothing is sent, about a minute.
+ * Checks what this repository claims against the public ledger. No keys, nothing is sent, about 15 seconds.
  *
  *   ./demo.sh verify
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
 import {
-  LEDGERS_PER_DAY, Rpc, TESTNET, codeLedgerKey, feeKeyFromSeed, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
+  LEDGERS_PER_DAY, Rpc, TESTNET, checkWallet, codeLedgerKey, feeKeyFromSeed, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
   toHex, TestnetChain, type VaultConfig,
 } from "../sdk/src/index";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { readLatch } from "../sdk/src/smart-account";
+import { EXAMPLES } from "../web/src/examples";
 import type { Robbery } from "./robberies";
-import { clues, guess, lookUp, sorted, type Demands } from "./demands";
+import { clues, guess, lookUp, shown, sorted, type Demands } from "./demands";
 
 interface Step { step: string; expected?: "success" | "refused"; tx?: string }
 interface Recorded {
@@ -29,18 +31,39 @@ interface Recorded {
 const recorded = JSON.parse(readFileSync(new URL("../testnet-deployment.json", import.meta.url), "utf8")) as Recorded;
 let failed = 0;
 let passed = 0;
+/** What the part that is running has found. */
+const found = new AsyncLocalStorage<string[]>();
 function check(name: string, ok: boolean, detail = ""): void {
   if (ok) passed += 1;
   else failed += 1;
-  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
+  found.getStore()!.push(`${ok ? "PASS" : "FAIL"} ${name}${detail ? `: ${detail}` : ""}`);
 }
 
-/** Runs `work` over a list, a few at a time: the public servers are shared. */
-async function each<T>(items: T[], work: (item: T) => Promise<void>, atOnce = 6): Promise<void> {
-  const rest = [...items];
-  await Promise.all(Array.from({ length: atOnce }, async () => {
-    for (let item = rest.shift(); item !== undefined; item = rest.shift()) await work(item);
-  }));
+/** All parts at the same time. What they find is printed in their order. */
+async function all(parts: Array<() => Promise<void>>): Promise<void> {
+  const running = parts.map((part) => {
+    const lines: string[] = [];
+    return found.run(lines, part).then(() => lines);
+  });
+  // One that fails is reported when its turn comes.
+  for (const part of running) part.catch(() => {});
+  for (const part of running) for (const line of await part) console.log(line);
+}
+
+/** The public server is shared, so it gets ten questions at a time. */
+const AT_ONCE = 10;
+let asking = 0;
+const queue: Array<() => void> = [];
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (asking >= AT_ONCE) await new Promise<void>((go) => queue.push(go));
+  else asking += 1;
+  try {
+    return await work();
+  } finally {
+    const next = queue.shift();
+    if (next) next();
+    else asking -= 1;
+  }
 }
 
 /** Whether the transaction reached the ledger, and whether it succeeded there. */
@@ -62,10 +85,10 @@ const chain = new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, 
 
 async function transactions(title: string, steps: Array<{ step: string; tx: string; succeeds: boolean }>): Promise<void> {
   const wrong: string[] = [];
-  await each(steps, async ({ step, tx, succeeds }) => {
-    const found = await onLedger(tx);
-    if (found !== succeeds) wrong.push(`${step} (${tx.slice(0, 8)}) ${found === null ? "is not on the ledger" : found ? "succeeded" : "failed"}`);
-  });
+  await Promise.all(steps.map(async ({ step, tx, succeeds }) => {
+    const it = await inTurn(() => onLedger(tx));
+    if (it !== succeeds) wrong.push(`${step} (${tx.slice(0, 8)}) ${it === null ? "is not on the ledger" : it ? "succeeded" : "failed"}`);
+  }));
   const good = steps.filter((s) => s.succeeds).length;
   check(title, !wrong.length, wrong.length ? wrong.join("; ") : `${good} succeeded, ${steps.length - good} rejected, as recorded`);
 }
@@ -90,28 +113,28 @@ const postQuantum = (config: VaultConfig): boolean => {
 async function robberies(): Promise<void> {
   const file = new URL("../testnet-robberies.json", import.meta.url);
   if (!existsSync(file)) return;
-  const { robberies: all, unfinished } = JSON.parse(readFileSync(file, "utf8")) as { robberies: Robbery[]; unfinished: unknown[] };
+  const { robberies: robbed, unfinished } = JSON.parse(readFileSync(file, "utf8")) as { robberies: Robbery[]; unfinished: unknown[] };
   const base64 = (key: Uint8Array) => Buffer.from(key).toString("base64");
   let asRecorded = 0;
   let sameCode = 0;
-  for (let i = 0; i < all.length; i += 50) {
-    const part = all.slice(i, i + 50).map((r) => ({
+  for (let i = 0; i < robbed.length; i += 50) {
+    const part = robbed.slice(i, i + 50).map((r) => ({
       ...r, instance: base64(instanceLedgerKey(r.vault)), balance: base64(balanceLedgerKey(TESTNET.dollar.contract, r.vault)),
     }));
     const answer = await rpc.call<{ entries?: Array<{ key: string; xdr: string }> }>("getLedgerEntries", { keys: part.flatMap((p) => [p.instance, p.balance]) });
-    const found = new Map((answer.entries ?? []).map((e) => [e.key, new Uint8Array(Buffer.from(e.xdr, "base64"))]));
+    const entries = new Map((answer.entries ?? []).map((e) => [e.key, new Uint8Array(Buffer.from(e.xdr, "base64"))]));
     for (const p of part) {
-      const instance = found.get(p.instance);
-      const balance = found.get(p.balance);
+      const instance = entries.get(p.instance);
+      const balance = entries.get(p.balance);
       if (instance && decodeVaultInstance(instance).wasmHash === TESTNET.contracts.vaultWasmHash) sameCode += 1;
       // Seven decimals on the ledger, two in the record. Anyone may add money later, so more is not wrong.
       if (balance && decodeBalanceEntry(balance) >= BigInt(p.leftCents) * 100_000n) asRecorded += 1;
     }
   }
-  const most = Math.max(...all.map((r) => r.thiefGotCents)) / 100;
-  check(`${all.length} robbed vaults run the published code`, sameCode === all.length, `${sameCode} of ${all.length}`);
-  check(`${all.length} robbed vaults still hold what the thief could not take`, asRecorded === all.length, `${asRecorded} of ${all.length}; the most a thief got was $${most}; ${unfinished.length} more runs did not finish`);
-  const some = [...all].sort(() => Math.random() - 0.5).slice(0, 5);
+  const most = Math.max(...robbed.map((r) => r.thiefGotCents)) / 100;
+  check(`${robbed.length} robbed vaults run the published code`, sameCode === robbed.length, `${sameCode} of ${robbed.length}`);
+  check(`${robbed.length} robbed vaults still hold what the thief could not take`, asRecorded === robbed.length, `${asRecorded} of ${robbed.length}; the most a thief got was $${most}; ${unfinished.length} more runs did not finish`);
+  const some = [...robbed].sort(() => Math.random() - 0.5).slice(0, 5);
   await transactions("Transactions of 5 of them, picked at random", some.flatMap((r) => [
     ...Object.entries(r.accepted).map(([step, tx]) => ({ step, tx, succeeds: true })),
     ...Object.entries(r.rejected).map(([step, tx]) => ({ step, tx, succeeds: false })),
@@ -129,6 +152,8 @@ async function demands(): Promise<void> {
   check(`${rounds.length} demands for $85 are on the ledger as ordinary payments`, accepted === rounds.length, `${accepted} of ${rounds.length}`);
   const right = sorted(book, ledger);
   check("The hidden alarm is in those made with the alarm PIN, and in no other", right === rounds.length, `${right} of ${rounds.length}, with the vaults' keys`);
+  const told = rounds.filter((r, i) => Object.entries(shown(ledger[i]!, r.vault)).every(([name, is]) => r[name as keyof typeof r] === is)).length;
+  check("The page's game shows them as they are on the ledger", told === rounds.length, `${told} of ${rounds.length}`);
   const blind = guess(rounds, rounds.map((r, i) => clues(r, ledger[i]!)));
   check("Without a key it cannot be told", blind.right <= blind.high, `a program that tries the seconds and every part of each transaction is right ${blind.right} times; with the answers swapped at random, ${blind.low} to ${blind.high} times`);
 }
@@ -146,51 +171,50 @@ async function latch(wallets: Array<{ program: string; wallet: string; steps: St
   check("Each of them still carries it", carried.every((state) => state?.settings.daily === 150_000_000n), "$15 a day");
 }
 
+/** Every vault and wallet named in the record or on the page. */
+function vaults(): Array<() => Promise<void>> {
+  const { phone, separate, allowance, forced } = recorded;
+  const open = (config: VaultConfig): [string, boolean] => ["is open again after its recovery", config.freezeKind === "none"];
+  const backups = (config: VaultConfig): [string, boolean] => ["backup keys are post-quantum", postQuantum(config)];
+  return [
+    () => vault("Demo vault", recorded.vaults.demo, (config) => [open(config), backups(config)]),
+    () => vault("Production vault", recorded.vaults.production, (config) => [
+      ["payments above the cap wait a day", config.policy.transferDelayLedgers === LEDGERS_PER_DAY, `${config.policy.transferDelayLedgers} ledgers`],
+      ["recovery waits two days", config.policy.recoveryDelayLedgers === 2 * LEDGERS_PER_DAY, `${config.policy.recoveryDelayLedgers} ledgers`],
+      backups(config),
+    ]),
+    ...(phone ? [() => vault("Phone vault", phone.vault, (config) => [open(config)])] : []),
+    ...(separate ? [() => vault("Vault recovered by separate people", separate.vault, (config) => [open(config), backups(config)])] : []),
+    ...(allowance ? [() => vault("Vault with the allowance key", allowance.vault, (config) => [["is still frozen by its own phone", config.freezeKind === "panic"]])] : []),
+    ...Object.entries(forced?.vaults ?? {}).map(([who, address]) => () => vault(who === "alarm" ? "Vault of the forced owner" : "Vault of the owner with the PIN", address, (config) => [
+      ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
+    ])),
+    ...EXAMPLES.map(({ name, address, verdict }) => async () => {
+      const it = await checkWallet(address);
+      check(`The page's example is still ${name[0]!.toLowerCase()}${name.slice(1)}`, "verdict" in it && it.verdict.kind === verdict && it.holdings.length > 0, "verdict" in it ? it.verdict.kind : it.detail);
+    }),
+  ];
+}
+
+async function code(): Promise<void> {
+  const it = await liveUntil(rpc, codeLedgerKey(fromHex(TESTNET.contracts.vaultWasmHash)));
+  check("The vault code is stored on the network", !!it && it.until > it.latest, it ? `paid for ${((it.until - it.latest) / LEDGERS_PER_DAY).toFixed(0)} more days` : "");
+}
+
 async function main(): Promise<void> {
   console.log("Reading Stellar testnet. No keys are used and nothing is sent.\n");
-  await transactions("The recorded story", withTx(recorded.steps));
-  if (recorded.phone) await transactions("The story on a physical phone", withTx(recorded.phone.steps));
-  if (recorded.separate) await transactions("The recovery between separate people", withTx(recorded.separate.steps));
-  if (recorded.allowance) await transactions("The allowance key and the freeze from the phone alone", withTx(recorded.allowance.steps));
-  if (recorded.forced) await transactions("The payment under threat, with and without the alarm PIN", withTx(recorded.forced.steps));
-  if (recorded.latch) await latch(recorded.latch.wallets);
-  if (recorded.history) await transactions("The dated early uploads", withTx(recorded.history));
-
-  await vault("Demo vault", recorded.vaults.demo, (config) => [
-    ["is open again after its recovery", config.freezeKind === "none"],
-    ["backup keys are post-quantum", postQuantum(config)],
+  const story = (title: string, steps: Step[] | undefined) => (steps ? [() => transactions(title, withTx(steps))] : []);
+  const wallets = recorded.latch?.wallets;
+  await all([
+    ...story("The recorded story", recorded.steps),
+    ...story("The story on a physical phone", recorded.phone?.steps),
+    ...story("The recovery between separate people", recorded.separate?.steps),
+    ...story("The allowance key and the freeze from the phone alone", recorded.allowance?.steps),
+    ...story("The payment under threat, with and without the alarm PIN", recorded.forced?.steps),
+    ...(wallets ? [() => latch(wallets)] : []),
+    ...story("The dated early uploads", recorded.history),
+    ...vaults(), robberies, demands, code,
   ]);
-  await vault("Production vault", recorded.vaults.production, (config) => [
-    ["payments above the cap wait a day", config.policy.transferDelayLedgers === LEDGERS_PER_DAY, `${config.policy.transferDelayLedgers} ledgers`],
-    ["recovery waits two days", config.policy.recoveryDelayLedgers === 2 * LEDGERS_PER_DAY, `${config.policy.recoveryDelayLedgers} ledgers`],
-    ["backup keys are post-quantum", postQuantum(config)],
-  ]);
-  if (recorded.phone) await vault("Phone vault", recorded.phone.vault, (config) => [["is open again after its recovery", config.freezeKind === "none"]]);
-
-  if (recorded.separate) {
-    await vault("Vault recovered by separate people", recorded.separate.vault, (config) => [
-      ["is open again after its recovery", config.freezeKind === "none"],
-      ["backup keys are post-quantum", postQuantum(config)],
-    ]);
-  }
-
-  if (recorded.allowance) {
-    await vault("Vault with the allowance key", recorded.allowance.vault, (config) => [["is still frozen by its own phone", config.freezeKind === "panic"]]);
-  }
-
-  if (recorded.forced) {
-    for (const [who, address] of Object.entries(recorded.forced.vaults)) {
-      await vault(who === "alarm" ? "Vault of the forced owner" : "Vault of the owner with the PIN", address, (config) => [
-        ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
-      ]);
-    }
-  }
-
-  await robberies();
-  await demands();
-
-  const code = await liveUntil(rpc, codeLedgerKey(fromHex(TESTNET.contracts.vaultWasmHash)));
-  check("The vault code is stored on the network", !!code && code.until > code.latest, code ? `paid for ${((code.until - code.latest) / LEDGERS_PER_DAY).toFixed(0)} more days` : "");
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exitCode = failed ? 1 : 0;
 }

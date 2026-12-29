@@ -4,7 +4,7 @@
 
 Somebody has your unlocked phone, or stands next to you and tells you to pay. In most self-custody wallets, whoever can sign owns the money. Here a signature is not enough to take the savings.
 
-**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Watch the video](https://youtu.be/LsxuBqu0ob4) (2:20) · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check) · [Protect a wallet you already have](https://maweng-orbit.binasta.workers.dev/#latch)
+**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Watch the video](https://youtu.be/LsxuBqu0ob4) (2:20) · [Spot the hidden alarm](https://maweng-orbit.binasta.workers.dev/#spot) (20 seconds) · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check) · [Protect a wallet you already have](https://maweng-orbit.binasta.workers.dev/#latch)
 
 | You type your PIN | You type your alarm PIN | Your sister's phone | Anybody else who looks up your wallet |
 |---|---|---|---|
@@ -41,7 +41,8 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | | [Put the latch on a wallet](https://maweng-orbit.binasta.workers.dev/#latch) that runs a program from mainnet, and see the same key refused | 2 minutes |
 | | `npx rob-this-vault` does the same in a terminal, with a link for every step | 90 seconds |
 | | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on the ledger, without keys | 20 seconds |
-| Innovation | [An alarm that hides inside the payment itself](docs/HIDDEN-ALARM.md), so that neither the robber nor the public ledger shows it; [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
+| Innovation | [Two real payments, one of them calls for help. Which?](https://maweng-orbit.binasta.workers.dev/#spot) No vault, no wallet | 20 seconds |
+| | [An alarm that hides inside the payment itself](docs/HIDDEN-ALARM.md), so that neither the robber nor the public ledger shows it; [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
 | Market fit | [Who it is for, with a count of real smart accounts on mainnet](#who-it-is-for), and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
 | Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts`, [an example in Stellar's Smart Account Kit](examples/smart-account-kit) | 2 to 15 minutes |
 
@@ -100,7 +101,7 @@ How we looked for a difference:
 | 60 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from eleven vaults and guesses on the twelfth | right 21 times. With the answers swapped at random it gets 18 to 44, so it found nothing ([testnet-demands.json](testnet-demands.json)) |
 | The same 60, by somebody who has the vaults' keys | right 60 times |
 
-`./demo.sh verify` does the last two again from the public ledger. Or look yourself: [this $85 payment](https://stellar.expert/explorer/testnet/tx/0a1750d45b8bc30db9e68070b595548d5061e4636eda81b48dd833d4c3bfca66) and [this one](https://stellar.expert/explorer/testnet/tx/90b645346697c23e7bb3c043a86e0cc10084d7ea30d0efe8168444b5fd56b5b6) come from the same vault, and one of them called for help. The answer is in [testnet-demands.json](testnet-demands.json).
+`./demo.sh verify` does the last two again from the public ledger. Or [try it yourself](https://maweng-orbit.binasta.workers.dev/#spot): the page shows two of these payments, you say which one called for help, and your browser works out the answer with the vault's key ([testnet-demands.json](testnet-demands.json)).
 
 What it cannot do: once the vault is frozen, everyone can see that, and the money does not come. Somebody who copies the phone's storage can try all 10,000 PINs and then find the alarms. If the service promises to watch and then fails for the rest of the delay, and no helper is there, in person or with a page or a computer that watches, the money leaves. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
 
@@ -108,7 +109,7 @@ What it cannot do: once the vault is frozen, everyone can see that, and the mone
 
 ## For the wallet you already have
 
-The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. It reads the rules of [OpenZeppelin smart accounts](sdk/src/smart-account.ts) too. Where a contract decides in its own way, it says that it cannot tell.
+The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. Without an address at hand, look at one of our three test wallets there. It reads the rules of [OpenZeppelin smart accounts](sdk/src/smart-account.ts) too. Where a contract decides in its own way, it says that it cannot tell.
 
 If the answer is "everything" and the wallet is an OpenZeppelin smart account, [the latch](https://maweng-orbit.binasta.workers.dev/#latch) puts the vault's rules on it. **One signature attaches it.** The money stays in the wallet and the address stays the same. From then on the key can send a daily amount at once. The rest has to be announced and waits, and so does taking the latch off, adding a key or replacing the wallet's code. A paper code freezes the wallet, and two helpers can give it a new key.
 

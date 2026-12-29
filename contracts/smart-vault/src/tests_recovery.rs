@@ -61,6 +61,42 @@ fn the_timelock_boundary_is_exact_and_rotation_is_complete() {
     assert_eq!(finalize(&f), err(VaultError::NoPendingRecovery));
 }
 
+/// With a short delay, the thief's day is not over yet when the vault gets its new owner.
+#[test]
+fn the_new_owner_starts_with_a_clean_day() {
+    let f = Setup {
+        transfer_delay: 120,
+        recovery_delay: 12,
+        ..Setup::full()
+    }
+    .build();
+    assert!(f.owner_send(CAP));
+    // The thief stops the guardians, which also ends instant payments for a while.
+    assert_eq!(f.recover_with_guardians(0, 1, &TestKey::new(30)), Ok(()));
+    assert_eq!(f.veto(), Ok(()));
+    let new = TestKey::new(31);
+    assert_eq!(f.recover_with_key(&new), Ok(()));
+    f.advance(12);
+    assert_eq!(f.client().instant_remaining(), 0);
+    assert_eq!(finalize(&f), Ok(()));
+    assert_eq!(f.client().instant_remaining(), CAP);
+    assert!(f.send(f.owner_rule(), &new, CAP));
+}
+
+#[test]
+fn setting_the_same_recovery_key_again_changes_nothing() {
+    let f = Fixture::enrolled();
+    let (config, rules) = (f.config(), f.client().get_rules());
+    let same = Change::SetRecoveryKey(vec![&f.e, f.recovery.key(&f.e)]);
+    let id = f.queue_change(same).unwrap();
+    f.advance(PRODUCTION_TRANSFER_DELAY);
+    assert_eq!(code(f.client().try_execute_change(&id)), Ok(()));
+    let news = SettingsChanged {}.to_xdr(&f.e, &f.vault);
+    assert!(!f.e.events().all().events().contains(&news));
+    assert_eq!((f.config(), f.client().get_rules()), (config, rules));
+    assert_eq!(f.recover_with_key(&TestKey::new(30)), Ok(()));
+}
+
 #[test]
 fn a_solo_veto_revokes_the_credential_when_another_remains() {
     let f = Fixture::enrolled();
