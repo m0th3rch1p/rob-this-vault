@@ -334,6 +334,28 @@ fn session_expires_after_its_last_ledger() {
 }
 
 #[test]
+fn a_session_may_last_30_days_and_keeps_its_place_to_the_last_ledger() {
+    let f = quick().build();
+    let until = |ledger: u32, seed: u8| SessionGrant {
+        key: TestKey::new(seed).key(&f.e),
+        expires_at_ledger: ledger,
+        ..f.grant()
+    };
+    let longest = until(f.now() + MAX_SESSION_LEDGERS, 60);
+    assert!(f.queue_change(Change::AddSession(longest)).is_ok());
+
+    // The second is added in the last ledger of the first.
+    let delay = f.setup.transfer_delay;
+    let first = f.add_session(&until(f.now() + 2 * delay, 61));
+    f.add_session(&until(f.now() + 1_000, 62));
+    let pays = || f.check(&[first], &[&TestKey::new(61)], &[f.transfer(&f.dest, 1)]);
+    assert_eq!(pays(), Ok(()));
+    assert!(f.client().get_sessions().contains_key(first));
+    f.advance(1);
+    assert!(pays().is_err());
+}
+
+#[test]
 fn oracle_failures_block_sessions_and_never_the_owner() {
     let (f, rule) = with_session();
     let now = f.e.ledger().timestamp();

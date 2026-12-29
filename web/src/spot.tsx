@@ -1,6 +1,6 @@
 // "Which one is calling for help?" Two recorded payments of one vault, as the public ledger shows them. The page is not
 // told the answer: after the pick it works out both numbers again, with the key that shows the alarms of this vault.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { STROOPS_PER_CENT, TESTNET, encodeInvocation, fromHex, hiddenNonce, vaultCalls } from "@maweng/orbit-sdk";
 import { bytesOf, ledger, money } from "./copy";
 import { Button, H1 } from "./parts";
@@ -27,7 +27,8 @@ export function SpotPage({ spot }: { spot: Spot }) {
 
   const screen = `${at}.${picked}`;
   const last = useRef(screen);
-  useEffect(() => {
+  // Before the new screen is painted, so that it never shows half way down.
+  useLayoutEffect(() => {
     document.documentElement.dataset.time = "night";
     document.title = "Which one is calling for help?";
     if (last.current === screen) return;

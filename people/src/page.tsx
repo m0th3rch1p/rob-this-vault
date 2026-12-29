@@ -1,6 +1,6 @@
 // The robber test as a link. Anyone watches two recorded payments on their own phone and says which one called for help.
 import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { randomPins } from "../../sdk/src/alarm-pin";
 import type { PhoneView, Receipt } from "../../sdk/src/forced";
 import { Button, H1 } from "../../web/src/parts";
@@ -176,7 +176,7 @@ function Page() {
   };
   const screen = step.is === "watch" ? `watch${step.turn}` : step.is;
   const last = useRef(screen);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.time = step.is === "watch" ? "night" : "day";
     if (last.current === screen) return;
     last.current = screen;

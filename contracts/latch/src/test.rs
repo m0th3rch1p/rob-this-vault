@@ -30,6 +30,8 @@ use stellar_accounts::smart_account::{
 
 use crate::*;
 
+/// Copies of the wallets that exist on mainnet.
+mod copies;
 /// The programs that wallets on mainnet run.
 mod mainnet;
 
@@ -83,6 +85,19 @@ impl Friendly {
     pub fn install(_e: Env, _params: Val, _rule: Val, _account: Address) {}
     pub fn uninstall(_e: Env, _rule: Val, _account: Address) {}
     pub fn enforce(_e: Env, _context: Context, _signers: Val, _rule: Val, _account: Address) {}
+}
+
+/// Wants a signature, like the threshold policy that many wallets on mainnet carry.
+#[contract]
+struct OneSignature;
+
+#[contractimpl]
+impl OneSignature {
+    pub fn install(_e: Env, _params: Val, _rule: Val, _account: Address) {}
+    pub fn uninstall(_e: Env, _rule: Val, _account: Address) {}
+    pub fn enforce(_e: Env, _context: Context, signers: Vec<Val>, _rule: Val, _account: Address) {
+        assert!(!signers.is_empty());
+    }
 }
 
 /// Stands for a wallet built with a library version whose rules have fewer fields.
@@ -150,6 +165,13 @@ struct Scene {
     nonce: Cell<i64>,
     /// The OpenZeppelin release the wallet's program was built with, 0.x.
     library: u32,
+    /// The wallet's rules for the key in the phone, the main one first, and the
+    /// number that key has in each.
+    rules: List<(u32, u32)>,
+    /// Its rules for other keys.
+    others: List<u32>,
+    /// The rule a rescue goes through. Nobody signs a rescue.
+    way_out: Cell<u32>,
 }
 
 fn key(seed: u8) -> SigningKey {
@@ -203,6 +225,9 @@ impl Scene {
             alarm: key(7),
             nonce: Cell::new(1),
             library,
+            rules: std::vec![(0, 0)],
+            others: List::new(),
+            way_out: Cell::new(0),
             e,
         }
     }
@@ -394,7 +419,7 @@ impl Scene {
         e.set_auths(&[]);
         match out {
             Err(Ok(error)) => error.get_code(),
-            other => panic!("the latch has nothing against it: {other:?}"),
+            other => panic!("the latch has nothing against {name}: {other:?}"),
         }
     }
 
@@ -407,13 +432,57 @@ impl Scene {
         )
     }
 
+    fn main(&self) -> u32 {
+        self.rules[0].0
+    }
     fn attach(&self, rule: u32, settings: &Settings) -> Result<(), u32> {
         let args = (rule, self.latch.clone(), settings.clone()).into_val(&self.e);
         self.act(rule, &[&self.owner], &self.wallet, "add_policy", args)
     }
+    /// Puts the latch on every rule of the wallet, whatever it has there already. One
+    /// signature each, and the main rule last, because afterwards everything waits.
+    fn protect(&self) {
+        let main = self.rule(self.main());
+        if !field::<Vec<Address>>(&self.e, &main, "policies").is_empty() {
+            self.add_way_out();
+        }
+        let mine = self.rules.iter().rev().map(|(rule, _)| *rule);
+        for rule in self.others.iter().copied().chain(mine) {
+            let args = (rule, self.latch.clone(), self.settings()).into_val(&self.e);
+            let said = self.act(
+                self.main(),
+                &[&self.owner],
+                &self.wallet,
+                "add_policy",
+                args,
+            );
+            assert_eq!(said, OK);
+        }
+    }
+    /// Another policy may ask for a signature, and a rescue has none. So it gets a rule
+    /// of its own, with the latch and without any key.
+    fn add_way_out(&self) {
+        let e = &self.e;
+        let mut latch = Map::<Address, Val>::new(e);
+        latch.set(self.latch.clone(), self.settings().into_val(e));
+        let args = (
+            ContextRuleType::CallContract(self.wallet.clone()),
+            String::from_str(e, "rescue"),
+            None::<u32>,
+            Vec::<Signer>::new(e),
+            latch,
+        )
+            .into_val(e);
+        let (main, keys) = (self.main(), [&self.owner]);
+        assert_eq!(
+            self.act(main, &keys, &self.wallet, "add_context_rule", args),
+            OK
+        );
+        self.way_out.set(self.state().rules.last().unwrap());
+    }
     fn pay_with(&self, k: &SigningKey, token: &Address, amount: i128) -> Result<(), u32> {
         self.act(
-            0,
+            self.main(),
             &[k],
             token,
             "transfer",
@@ -427,7 +496,7 @@ impl Scene {
     /// The wallet calls something through its own `execute`.
     fn execute(&self, contract: &Address, name: &str, args: Vec<Val>) -> Result<(), u32> {
         self.act(
-            0,
+            self.main(),
             &[&self.owner],
             &self.wallet,
             "execute",
@@ -486,20 +555,33 @@ impl Scene {
         }
     }
     /// Gives the wallet `new` instead of the key in the phone.
-    fn plan(&self, new: &SigningKey) -> [Call; 2] {
-        let gone = if self.library == 5 {
-            (0u32, self.signer(&self.owner)).into_val(&self.e)
+    fn plan(&self, new: &SigningKey) -> List<Call> {
+        let e = &self.e;
+        let mut plan = List::new();
+        for (rule, id) in &self.rules {
+            let gone = if self.library == 5 {
+                (*rule, self.signer(&self.owner)).into_val(e)
+            } else {
+                (*rule, *id).into_val(e)
+            };
+            let new = (*rule, self.signer(new)).into_val(e);
+            plan.push(self.call(&self.wallet, "add_signer", new));
+            plan.push(self.call(&self.wallet, "remove_signer", gone));
+        }
+        plan
+    }
+    /// Takes the latch off the wallet's main rule.
+    fn off(&self) -> Call {
+        let args = if self.library == 5 {
+            (self.main(), self.latch.clone()).into_val(&self.e)
         } else {
-            (0u32, 0u32).into_val(&self.e)
+            let rule = self.rule(self.main());
+            let policies: Vec<Address> = field(&self.e, &rule, "policies");
+            let ids: Vec<u32> = field(&self.e, &rule, "policy_ids");
+            let at = policies.first_index_of(&self.latch).unwrap();
+            (self.main(), ids.get(at).unwrap()).into_val(&self.e)
         };
-        [
-            self.call(
-                &self.wallet,
-                "add_signer",
-                (0u32, self.signer(new)).into_val(&self.e),
-            ),
-            self.call(&self.wallet, "remove_signer", gone),
-        ]
+        self.call(&self.wallet, "remove_policy", args)
     }
     fn rescue(&self, plan: &[Call]) -> Vote {
         Vote::Rescue(Vec::from_iter(&self.e, plan.iter().cloned()))
@@ -507,7 +589,7 @@ impl Scene {
     /// Anybody sends this. No key signs it.
     fn unsigned(&self, call: &Call) -> bool {
         let name = call.function.to_string();
-        let entry = self.signed(0, &[], &call.contract, &name, &call.args);
+        let entry = self.signed(self.way_out.get(), &[], &call.contract, &name, &call.args);
         self.send(&entry, &call.contract, &name, &call.args).is_ok()
     }
 }
@@ -1232,6 +1314,49 @@ fn two_helpers_give_the_wallet_a_new_key_and_the_thief_cannot_stop_it() {
         );
         assert_eq!(s.balance(&s.wallet), 85);
     }
+}
+
+#[test]
+fn beside_another_policy_a_rescue_goes_through_a_rule_without_keys() {
+    let s = Scene::plain();
+    let e = &s.e;
+    let other = e.register(OneSignature, ());
+    let args = (0u32, other, ()).into_val(e);
+    assert_eq!(s.act(0, &[&s.owner], &s.wallet, "add_policy", args), OK);
+    s.protect();
+    let way_out = s.way_out.get();
+    assert_eq!(s.state().rules, vec![e, way_out, 0]);
+    assert_eq!((s.pay(16), s.pay(5)), (no(LatchError::MustWait), OK));
+
+    // That rule lets nothing else through, with the key or without it.
+    let send: Vec<Val> = (
+        s.token.clone(),
+        Symbol::new(e, "transfer"),
+        s.payment(1).args,
+    )
+        .into_val(e);
+    let mine = (0u32, s.signer(&key(66))).into_val(e);
+    for keys in [&[][..], &[&s.owner]] {
+        for (name, args) in [("execute", &send), ("add_signer", &mine)] {
+            let entry = s.signed(way_out, keys, &s.wallet, name, args);
+            assert!(s.send(&entry, &s.wallet, name, args).is_err(), "{name}");
+        }
+    }
+
+    let new = key(9);
+    let plan = s.plan(&new);
+    assert!(s.freeze(&s.paper));
+    for helper in &s.helpers[1..] {
+        assert_eq!(s.vote(helper, &s.rescue(&plan)), OK);
+    }
+    s.pass(2 * DELAY);
+    // Nobody signs a rescue, so the other policy refuses it on its own rule.
+    s.way_out.set(0);
+    assert!(!s.unsigned(&plan[0]));
+    s.way_out.set(way_out);
+    assert!(plan.iter().all(|call| s.unsigned(call)));
+    assert!(s.pay(1).is_err());
+    assert_eq!(s.pay_with(&new, &s.token, 5 * USD), OK);
 }
 
 #[test]

@@ -156,14 +156,15 @@ With only the wallet's key, the thief gets the daily amount until the paper code
 
 What it does not do:
 
-- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) says so.
+- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) says so, and [our code](../sdk/src/latch.ts) puts the latch on each of them, with one signature per rule.
 - **Allowances given before it was attached still count.** The token does not ask the wallet again.
 - **It knows one token.** Every payment in another token and every call to an app has to be announced first, each one separately.
 - **Payments signed in advance** within the daily amount stay valid until they expire.
-- **A rescue needs a rule on which the latch is the only policy.**
+- **A rescue needs a rule on which the latch is the only policy**, because nobody signs a rescue and another policy may ask for a signature. If the wallet has no such rule, our code adds one before it attaches the latch. It has no keys and is limited to calls to the wallet itself, so it lets through nothing but what the helpers agreed on.
+- **The wallet needs `add_policy` and `execute`.** Announcing goes through `execute`. Without it, the latch would hold everything over the daily amount for good. Our code checks before it asks for a signature.
 - **The wallet can no longer create contracts in its own name.** The latch always refuses that.
 
-Its money rules are proven for every input: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, on the exact programs that wallets run on mainnet too.
+Its money rules are proven for every input: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](../README.md#for-the-wallet-you-already-have).
 
 ## Not audited
 

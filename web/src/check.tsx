@@ -99,7 +99,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
               <li>Does a big payment wait, and can someone see it waiting?</li>
               <li>Can you stop it without the phone, and get the money back?</li>
             </ol>
-            {say?.bad && found.smart && <p class="lede"><a href={LATCH}>There is a fix for a wallet like this one, with one signature. Try it on testnet.</a></p>}
+            {say?.fix && <p class="lede"><a href={LATCH}>{say.fix} Try it on testnet.</a></p>}
             <p><a href="/">See a vault that answers yes to all three. Try to rob it.</a></p>
           </section>
         )}

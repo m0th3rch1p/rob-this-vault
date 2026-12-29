@@ -9,87 +9,34 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fromBase64, toBase64 } from "../sdk/src/bytes";
-import { judge, type HorizonAccount } from "../sdk/src/exposure";
 import { balanceLedgerKey, decodeBalanceEntry } from "../sdk/src/instance";
 import { MAINNET_READ } from "../sdk/src/network";
-import { Rpc, getJson, type FetchLike } from "../sdk/src/rpc";
 import { WALLET_PROGRAMS } from "../sdk/src/oz-account";
-import { accountPower, readAccountRules } from "../sdk/src/smart-account";
-import { encodeScVal, sc } from "../sdk/src/xdr";
+import { readAccountRules } from "../sdk/src/smart-account";
+import { ONE_KEY, findWallets, forEach, whoCanSend, type Answer } from "./mainnet-wallets";
 
-const fetchFn: FetchLike = (url, init) => fetch(url, init);
-const servers = MAINNET_READ.rpcUrls.map((url) => new Rpc(url, fetchFn));
-const rpc = servers[0]!;
-const WINDOW = 9_500;
+const { accounts, first, last, since } = await findWallets();
+console.log(`${accounts.size} accounts announced a rule between ledgers ${first} and ${last}, since ${since}`);
 
-const last = (await rpc.call<{ sequence: number }>("getLatestLedger")).sequence;
-const accounts = new Set<string>();
-let first = last;
-let since = "";
-const topic = toBase64(encodeScVal(sc.symbol("context_rule_added")));
-// The server scans about 10,000 ledgers per request and keeps about a week.
-for (let k = 1; k <= 20; k++) {
-  try {
-    const { events } = await rpc.call<{ events: Array<{ contractId: string; ledgerClosedAt: string }> }>("getEvents", {
-      startLedger: last - WINDOW * k, endLedger: last - WINDOW * (k - 1), filters: [{ type: "contract", topics: [[topic, "*"]] }], pagination: { limit: 1_000 },
-    });
-    if (events.length === 1_000) throw new Error("more events in one window than this script reads");
-    first = last - WINDOW * k;
-    for (const e of events) {
-      accounts.add(e.contractId);
-      if (!since || e.ledgerClosedAt < since) since = e.ledgerClosedAt;
-    }
-  } catch (e) {
-    if (/ledger range/.test((e as Error).message)) break;
-    throw e;
-  }
-}
-console.log(`${accounts.size} accounts announced a rule between ledgers ${first} and ${last}, since ${since.slice(0, 10)}`);
-
-type Answer = "one key sends everything" | "one ordinary account signs, and one key is enough there" | "one key sends some tokens" | "several must sign" | "a rule of its own decides" | "could not be read";
-const ONE_KEY: Answer[] = ["one key sends everything", "one ordinary account signs, and one key is enough there"];
 const answers = new Map<Answer, number>();
 const programs = new Map<string, Set<Answer>>();
 const perProgram = new Map<string, number>();
 let holding = 0;
 /** Accounts that one key can empty and whose exact program the latch (contracts/latch) is tested on. */
 let latchable = 0;
-const queue = [...accounts];
 
-async function answer(server: Rpc, address: string): Promise<Answer> {
-  const rules = await readAccountRules(server, address);
-  if (!rules) return "could not be read";
-  const power = accountPower(rules, address, [MAINNET_READ.dollar.contract, MAINNET_READ.nativeContract]);
-  if (power.kind === "tokens") return "one key sends some tokens";
-  if (power.kind === "several") return "several must sign";
-  if (power.kind === "unknown" || power.kind === "latched") return "a rule of its own decides";
-  if (power.address === null) return "one key sends everything";
-  if (!power.address.startsWith("G")) return "a rule of its own decides";
-  const { status, body } = await getJson(fetchFn, `${MAINNET_READ.horizonUrl}/accounts/${power.address}`);
-  // An address with no account yet has one key: its own.
-  const verdict = status === 404 ? "one-key" : judge(body as HorizonAccount, MAINNET_READ.dollar).verdict.kind;
-  return verdict === "one-key" ? "one ordinary account signs, and one key is enough there" : "several must sign";
-}
-
-await Promise.all(servers.flatMap((server) => [0, 1, 2, 3].map(async () => {
-  for (let address = queue.pop(); address; address = queue.pop()) {
-    let found: Answer = "could not be read";
-    try {
-      const [code, held] = await Promise.all([
-        server.contractCode(address),
-        server.call<{ entries?: Array<{ xdr: string }> }>("getLedgerEntries", { keys: [MAINNET_READ.dollar.contract, MAINNET_READ.nativeContract].map((t) => toBase64(balanceLedgerKey(t, address!))) }),
-      ]);
-      found = await answer(server, address);
-      if (code && code in WALLET_PROGRAMS && ONE_KEY.includes(found)) latchable += 1;
-      programs.set(code ?? "none", (programs.get(code ?? "none") ?? new Set()).add(found));
-      perProgram.set(code ?? "none", (perProgram.get(code ?? "none") ?? 0) + 1);
-      if (held.entries?.some((e) => decodeBalanceEntry(fromBase64(e.xdr)) > 0n)) holding += 1;
-    } catch (e) {
-      console.error(`  one account skipped: ${(e as Error).message.slice(0, 80)}`);
-    }
-    answers.set(found, (answers.get(found) ?? 0) + 1);
-  }
-})));
+await forEach(accounts, async (server, address) => {
+  const [code, held, found] = await Promise.all([
+    server.contractCode(address),
+    server.call<{ entries?: Array<{ xdr: string }> }>("getLedgerEntries", { keys: [MAINNET_READ.dollar.contract, MAINNET_READ.nativeContract].map((t) => toBase64(balanceLedgerKey(t, address))) }),
+    readAccountRules(server, address).then((rules) => whoCanSend(address, rules)),
+  ]);
+  if (code && code in WALLET_PROGRAMS && ONE_KEY.includes(found)) latchable += 1;
+  programs.set(code ?? "none", (programs.get(code ?? "none") ?? new Set()).add(found));
+  perProgram.set(code ?? "none", (perProgram.get(code ?? "none") ?? 0) + 1);
+  if (held.entries?.some((e) => decodeBalanceEntry(fromBase64(e.xdr)) > 0n)) holding += 1;
+  answers.set(found, (answers.get(found) ?? 0) + 1);
+});
 
 const count = (a: Answer) => answers.get(a) ?? 0;
 const alone = ONE_KEY.reduce((sum, a) => sum + count(a), 0);

@@ -23,7 +23,8 @@ if ("verdict" in found) console.log(explain(found).title);   // "Everything. At 
 ## Put the latch on an OpenZeppelin smart account
 
 A daily amount goes at once. Everything else is announced and waits, taking the latch off included. A paper code freezes
-the wallet, and two helpers can give it a new key. One signature attaches it, and the money stays where it is.
+the wallet, and two helpers can give it a new key. The money stays where it is. `attach` reads the wallet's rules and asks for
+one signature, or for more where the wallet has several rules or another policy.
 
 ```ts
 import { LEDGERS_PER_DAY, TESTNET, TestnetChain, WALLET_PROGRAMS, latchCodeSigner, latchOn, randomBytes } from "rob-this-vault";

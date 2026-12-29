@@ -83,7 +83,7 @@ test("mainnet first, then testnet; no answer is never read as safe", async () =>
 });
 
 test("the answer in words, for the page and for the command", () => {
-  const say = (verdict: WalletVerdict, units = 1n) => explain({ address: "", network: "testnet", explorerUrl: "", verdict, holdings: units ? [{ code: "USDC", issuer: null, units }] : [], smart: false, poolShares: false });
+  const say = (verdict: WalletVerdict, units = 1n) => explain({ address: "", network: "testnet", explorerUrl: "", verdict, holdings: units ? [{ code: "USDC", issuer: null, units }] : [], smart: false, latchSignatures: null, poolShares: false });
   const latched = (atOnceCents: number, delaySeconds: number, frozen = false): WalletVerdict => ({ kind: "latched", atOnceCents, delaySeconds, frozen });
   assert.deepEqual([say(latched(1500, 86_400)).title, say(latched(1500, 86_400)).text], ["At most $15 at once.", "This wallet has a latch. Anything else waits 24 hours, and a paper code stops it."]);
   assert.match(say(latched(1500, 60)).text, /waits about a minute,/);

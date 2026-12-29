@@ -225,7 +225,7 @@ Wallet: [`CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ`](https://ste
 | The stolen key is worth nothing | be refused | simulation, no ledger entry |
 | What is left | succeed | simulation, no ledger entry |
 
-The same 23 steps on the other 4 programs are in `testnet-deployment.json`.
+The same 23 steps on the other 4 programs, and on 2 wallets that carried another policy before, are in `testnet-deployment.json`.
 <!-- END:evidence-latch-steps -->
 
 Repeat it with `npx tsx scripts/latch.ts` (about 4 minutes, new wallets).

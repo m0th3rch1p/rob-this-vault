@@ -1,6 +1,6 @@
 /**
- * Signing for a smart account of another make: any contract built on OpenZeppelin's `stellar-accounts`, the library
- * most smart wallets on Stellar use. Its releases ask for slightly different bytes, so a wallet says which one it has.
+ * Signing for a smart account of another make: any contract built on OpenZeppelin's `stellar-accounts`. Its releases ask
+ * for slightly different bytes, so a wallet says which one it has.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
 import { authDigest, authPayloadScVal, signaturePayload, type ExternalSignature, type VaultSigner } from "./auth";

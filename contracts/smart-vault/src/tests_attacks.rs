@@ -604,6 +604,33 @@ fn rogue_guardians_can_be_replaced_before_they_may_try_again() {
     assert!(f.client().get_pending_recovery().is_none());
 }
 
+/// The wait was for the guardians who tried. Those who replace them can start at once.
+#[test]
+fn replacing_the_guardians_ends_the_wait() {
+    let f = Setup {
+        recovery: false,
+        ..demo()
+    }
+    .build();
+    let start = |pair: [&TestKey; 2]| {
+        let by = Initiator::Guardians(0, 1);
+        let rule = f.rule(Role::Guardians(0, 1));
+        f.initiate(rule, &pair, by, &TestKey::new(THIEF))
+    };
+    let old = [&f.guardians[0], &f.guardians[1]];
+    assert_eq!(start(old), Ok(()));
+    assert_eq!(f.veto_cosigned(&f.guardians[2]), Ok(()));
+    let new = [70, 71, 72].map(TestKey::new);
+    let set = Vec::from_array(&f.e, [0, 1, 2].map(|i: usize| new[i].key(&f.e)));
+    let change = f.queue_change(Change::SetGuardians(set)).unwrap();
+    f.advance(120);
+    assert_eq!(start(old), err(VaultError::RecoveryTooSoon));
+    f.client().execute_change(&change);
+    let told = SettingsChanged {}.to_xdr(&f.e, &f.vault);
+    assert!(f.e.events().all().events().contains(&told));
+    assert_eq!(start([&new[0], &new[1]]), Ok(()));
+}
+
 #[test]
 fn rogue_guardians_may_try_again_only_after_two_transfer_delays() {
     let f = Setup {
@@ -661,6 +688,25 @@ fn expired_queue_items_cannot_execute_and_free_their_slot() {
     // The last ledger it is still good for.
     f.advance(120 + QUEUE_EXPIRY_LEDGERS);
     assert_eq!(code(f.client().try_execute_transfer(&fresh)), Ok(()));
+}
+
+#[test]
+fn an_item_keeps_its_place_until_its_last_ledger_is_over() {
+    let f = demo().build();
+    let transfer = f.queue_transfer(&f.dest, USDC).unwrap();
+    let change = f.queue_change(Change::RaiseDailyCap(FUNDS)).unwrap();
+    let waiting = |after: u32| {
+        f.advance(after);
+        // Whatever is queued next clears away what has expired.
+        f.queue_transfer(&f.dest, USDC).unwrap();
+        let queue = f.client().get_queue();
+        [
+            queue.transfers.contains_key(transfer),
+            queue.changes.contains_key(change),
+        ]
+    };
+    assert_eq!(waiting(120 + QUEUE_EXPIRY_LEDGERS), [true, true]);
+    assert_eq!(waiting(1), [false, false]);
 }
 
 #[test]
@@ -946,12 +992,18 @@ fn constructor_rejects_a_bad_policy_and_bad_or_duplicate_keys() {
     };
     assert!(!deploy_fails(&f, good.clone(), good_protection.clone()));
     // Nobody could ever sign for a vault whose own key is malformed.
-    assert!(deploy_fails_for(
-        &f,
-        malformed.clone(),
-        good.clone(),
-        good_protection
-    ));
+    for kind in [KeyKind::P256, KeyKind::WebAuthn] {
+        let owner = Key {
+            kind,
+            ..malformed.clone()
+        };
+        assert!(deploy_fails_for(
+            &f,
+            owner,
+            good.clone(),
+            good_protection.clone()
+        ));
+    }
     for (i, (recovery, guardians, freeze)) in cases.into_iter().enumerate() {
         let protection = Protection {
             recovery_key: list(recovery),

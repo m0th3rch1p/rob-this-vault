@@ -4,20 +4,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { authDigest, signaturePayload, softwareSigner } from "../src/auth";
-import { concat, encodeStrKey } from "../src/bytes";
-import { decodeLatch, latchCodeSigner, walletCalls } from "../src/latch";
+import { concat, encodeStrKey, toBase64, toHex } from "../src/bytes";
+import type { TestnetChain } from "../src/chain";
+import type { Outcome } from "../src/engine-types";
+import { attachCalls, decodeLatch, latchCodeSigner, latchOn, walletCalls, type LatchSettings } from "../src/latch";
 import { TESTNET } from "../src/network";
 import { WALLET_PROGRAMS, signForWallet, walletCall, type AccountLibrary, type SmartWallet } from "../src/oz-account";
 import { p256Verify } from "../src/p256";
 import { panicSigner } from "../src/panic";
-import { accountPower, type AccountRule } from "../src/smart-account";
+import { accountPower, attachPlan, wayOut, type AccountRule } from "../src/smart-account";
+import type { SignedCall } from "../src/submit";
+import { hostInvoke } from "../src/tx";
 import { encodeInvocation, encodeScVal, sc, toNative, type ScVal } from "../src/xdr";
 
 const contract = (n: number) => encodeStrKey("contract", new Uint8Array(32).fill(n));
 const ME = contract(1);
 const DOLLAR = TESTNET.dollar.contract;
 const key = (id: string) => ({ id, address: null });
-const rule = (more: Partial<AccountRule>): AccountRule => ({ scope: "anything", signers: [key("a")], needed: 1, limit: null, latched: false, ...more });
+const rule = (more: Partial<AccountRule>): AccountRule => ({ id: 0, scope: "anything", signers: [key("a")], needed: 1, limit: null, latched: false, policies: 0, ...more });
 const power = (...rules: AccountRule[]) => accountPower(rules, ME, [DOLLAR]).kind;
 
 test("the wallet check trusts a latch only where no rule goes around it", () => {
@@ -29,6 +33,79 @@ test("the wallet check trusts a latch only where no rule goes around it", () => 
   assert.equal(power(rule({ latched: true }), rule({ scope: { contract: ME }, signers: [key("b")] })), "one");
   assert.notEqual(power(rule({ latched: true }), rule({ scope: { contract: DOLLAR }, limit: { units: 5n, ledgers: 9 } })), "latched", "the other rule adds to what can leave");
   assert.notEqual(power(rule({ latched: true, scope: { contract: DOLLAR } }), rule({ needed: null })), "latched");
+});
+
+test("every rule that can send gets the latch, the main one last", () => {
+  const plan = (...rules: AccountRule[]) => attachPlan(rules, ME);
+  const dollars = { scope: { contract: DOLLAR }, limit: { units: 5n, ledgers: 9 }, policies: 1 };
+  assert.deepEqual(plan(rule({})), { main: 0, rules: [0], wayOut: false });
+  assert.deepEqual(plan(rule({}), rule({ id: 2, ...dollars }), rule({ id: 3, ...dollars })), { main: 0, rules: [2, 3, 0], wayOut: false });
+  assert.deepEqual(plan(rule({ id: 1, scope: "other" }), rule({ id: 4 })), { main: 4, rules: [4], wayOut: false }, "a rule that cannot move money does not matter");
+  assert.deepEqual(plan(rule({ id: 1, ...dollars }), rule({ id: 6, scope: { contract: ME } })), { main: 6, rules: [1, 6], wayOut: false });
+  assert.equal(plan(rule({ signers: [key("a"), key("b")], needed: 2 })), null, "two have to sign: not one key's decision");
+  assert.equal(plan(rule({ needed: null })), null, "an unknown policy may say no to anything");
+});
+
+test("beside another policy a rescue gets a rule of its own, once", () => {
+  const alone = rule({ id: 1, scope: { contract: ME }, signers: [], needed: null, latched: true });
+  assert.deepEqual(attachPlan([rule({ policies: 1 })], ME), { main: 0, rules: [0], wayOut: true });
+  assert.deepEqual(attachPlan([rule({ policies: 1 }), alone], ME), { main: 0, rules: [0], wayOut: false }, "stopped halfway: it goes on");
+  assert.deepEqual(attachPlan([rule({ policies: 1, latched: true }), alone], ME), { main: 0, rules: [], wayOut: false }, "nothing left to do");
+  assert.equal(wayOut([rule({ policies: 1, latched: true }), alone]), 1);
+  assert.equal(wayOut([rule({ latched: true })]), 0);
+  assert.equal(wayOut([rule({ policies: 1, latched: true })]), null);
+  assert.equal(power(rule({ policies: 1, latched: true }), alone), "latched", "a rule without keys is no way around it");
+});
+
+/** A wallet whose rule carries a threshold policy, as 41 of those we copied from mainnet do. */
+test("the owner signs twice there, and nobody signs the rescue", async () => {
+  const [LATCH, POLICY] = [contract(7), contract(70)];
+  const wallet: SmartWallet = { address: ME, library: 8, verifiers: { p256: contract(8), webauthn: contract(9) } };
+  const external = sc.vec([sc.symbol("External"), sc.address(contract(8)), sc.bytes(new Uint8Array(65).fill(4))]);
+  const ruleOf = (type: ScVal[], signers: ScVal[], policies: string[]) => sc.struct({ context_type: sc.vec(type), signers: sc.vec(signers), policies: sc.vec(policies.map(sc.address)), valid_until: sc.void() });
+  const list: ScVal[] = [ruleOf([sc.symbol("Default")], [external], [POLICY])];
+  const answers = (): Array<[string, string, ScVal[], ScVal]> => [
+    [ME, "get_context_rules_count", [], sc.u32(list.length)], [POLICY, "get_threshold", [sc.u32(0), sc.address(ME)], sc.u32(1)],
+    ...(executes ? [[ME, "execute", [sc.address(ME), sc.symbol("get_context_rules_count"), sc.vec([])], sc.u32(1)] as [string, string, ScVal[], ScVal]] : []),
+    ...list.map((r, i): [string, string, ScVal[], ScVal] => [ME, "get_context_rule", [sc.u32(i)], r]),
+  ];
+  const signed: Array<{ fn: string; rule: number; keys: number }> = [];
+  let refuse = "";
+  let executes = false;
+  const chain = {
+    deps: { net: TESTNET, rpc: {
+      async simulate(envelope: Uint8Array) {
+        const hit = answers().find(([to, fn, args]) => toHex(envelope).includes(toHex(hostInvoke({ contract: to, fn, args }))));
+        return hit ? { latestLedger: 9, results: [{ xdr: toBase64(encodeScVal(hit[3])) }] } : { latestLedger: 9, error: "HostError: Error(WasmVm, MissingValue)" };
+      },
+    } },
+    async call(input: SignedCall): Promise<Outcome> {
+      if (input.call.fn === refuse) return { status: "refused" } as Outcome;
+      signed.push({ fn: input.call.fn, rule: input.ruleId, keys: input.signers.length });
+      if (input.call.fn === "add_context_rule") list.push(ruleOf([sc.symbol("CallContract"), sc.address(ME)], [], [LATCH]));
+      if (input.call.fn === "add_policy") list[0] = ruleOf([sc.symbol("Default")], [external], [POLICY, LATCH]);
+      return { status: "accepted" } as Outcome;
+    },
+  } as unknown as TestnetChain;
+  const settings: LatchSettings = { token: DOLLAR, daily: 5n, delayLedgers: 9, codes: [new Uint8Array(65).fill(4)], helpers: [contract(2), contract(3)] };
+  const on = latchOn(chain, LATCH, wallet);
+  const owner = softwareSigner(new Uint8Array(32).fill(9));
+
+  assert.equal((await on.attach(owner, settings)).status, "problem");
+  assert.deepEqual(signed, [], "a wallet that could never announce anything is left alone");
+  executes = true;
+  refuse = "add_policy";
+  assert.equal((await on.attach(owner, settings)).status, "refused");
+  refuse = "";
+  assert.equal((await on.attach(owner, settings)).status, "accepted");
+  assert.deepEqual(signed, [{ fn: "add_context_rule", rule: 0, keys: 1 }, { fn: "add_policy", rule: 0, keys: 1 }], "the second time it goes on where it stopped");
+  assert.equal((await on.attach(owner, settings)).status, "problem", "it is on already");
+  await on.finish(on.calls.addSigner(0, owner));
+  assert.deepEqual(signed.at(-1), { fn: "add_signer", rule: 1, keys: 0 });
+
+  const [first] = attachCalls(wallet, { main: 0, rules: [0], wayOut: true }, LATCH, settings);
+  const [type, , until, signers, policies] = first!.args.map(toNative);
+  assert.deepEqual([type, until, signers, Object.keys(policies as object)], [["CallContract", ME], null, [], [LATCH]]);
 });
 
 test("the state is read as the contract writes it", () => {

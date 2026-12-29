@@ -1,0 +1,15 @@
+{
+  "network": "mainnet",
+  "since": "2026-12-22",
+  "date": "2026-12-29",
+  "ledger": 66257967,
+  "wallets": 135,
+  "oneKeyCanEmpty": 130,
+  "robbedWithoutAndHeldWithTheLatch": 127,
+  "ofThoseBesideAnotherPolicy": 41,
+  "couldNotTakeTheLatch": {
+    "no function add_policy": 1,
+    "no function execute": 2
+  },
+  "programs": 4
+}

@@ -1179,6 +1179,253 @@
           }
         ]
       }
+    ],
+    "besideAPolicy": [
+      {
+        "program": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+        "policy": "CAGW4QPKAHGKSTVNFEZC57VJ2NPTE7WOZ5K7TDMIY2BKRMVJ7PYBRBEW",
+        "policyCode": "f72a11de6e2d5d2495d98fe61e04cd13544e64156a5a3be83ef8c2e403d14a94",
+        "wallet": "CA5UV5HM6KWNEQH5GTBJRMI6V6AFPKZF4Q7MUJ44QCQY6KZ5GJDLHTKI",
+        "steps": [
+          {
+            "step": "c514d35e with a policy: A wallet that runs this program, with one key",
+            "expected": "success",
+            "tx": "cc5eb5402370b724ba0aa94fda060bdac84aefbb18b6f1d6955c9e4fe46c47ca"
+          },
+          {
+            "step": "c514d35e with a policy: The wallet check says: everything, at once",
+            "expected": "success"
+          },
+          {
+            "step": "c514d35e with a policy: Without the latch the key sends $30 at once",
+            "expected": "success",
+            "tx": "d5edd8ea84180f6f8779c75dc1efb6390816469b7134f1cac03a570ae85266b9"
+          },
+          {
+            "step": "c514d35e with a policy: The owner attaches the latch, with two signatures",
+            "expected": "success",
+            "tx": "e8606ef37fc79574daed5a53df4477c90dfcf63db1a831490d363f90ae2532a2"
+          },
+          {
+            "step": "c514d35e with a policy: The wallet check says: $15 at once",
+            "expected": "success"
+          },
+          {
+            "step": "c514d35e with a policy: The same key asks for the other $70",
+            "expected": "refused",
+            "code": 7705,
+            "tx": "83d0e1cdda4b38f7a747e61d74093f6bcc5278286ba2e105624ec81149f31d5b"
+          },
+          {
+            "step": "c514d35e with a policy: The thief takes the latch off",
+            "expected": "refused",
+            "code": 7705,
+            "tx": "391eac5c381657ff1e05a76f1a43266d12f276457241e6767b161b591ba01bf7"
+          },
+          {
+            "step": "c514d35e with a policy: The thief adds a key",
+            "expected": "refused",
+            "code": 7705,
+            "tx": "b8694818706dbe80b6b948485f7d20e086a576dc11f6b3654cc0b20f2ff912a3"
+          },
+          {
+            "step": "c514d35e with a policy: The thief replaces the wallet's code",
+            "expected": "refused",
+            "code": 7705,
+            "tx": "3a20b12e6c3c581ce4ffffbd1deaa44a340687dc1590a583c800ed93d8113980"
+          },
+          {
+            "step": "c514d35e with a policy: The thief lets somebody else spend it",
+            "expected": "refused",
+            "code": 7705,
+            "tx": "cfca7d7a946f3791f682f915bb1f43ef95cb1e538d3d0ffe07cf693131ab990e"
+          },
+          {
+            "step": "c514d35e with a policy: $10 for lunch goes at once",
+            "expected": "success",
+            "tx": "aec9a20485487ab1469907e57e5acf996b354fa7cde51f0abe081ff197809cf3"
+          },
+          {
+            "step": "c514d35e with a policy: $6 more is over the day's $15",
+            "expected": "refused",
+            "code": 7705,
+            "tx": "ed2a5e07d4fc9172f3c14851b3088906c8057b8c3a5ed2a6d715d68dd0c2713e"
+          },
+          {
+            "step": "c514d35e with a policy: The thief announces $60",
+            "expected": "success",
+            "tx": "348cb5d948daa49d0f813722919606239f9110d591c9fede1406ce1edcc5d342"
+          },
+          {
+            "step": "c514d35e with a policy: Somebody types the paper code on another phone",
+            "expected": "success",
+            "tx": "dc910551d1a6cfef133847f295729d1ff4885e4190e7fb313ba8e4fd88b2d485"
+          },
+          {
+            "step": "c514d35e with a policy: What was waiting is gone",
+            "expected": "success"
+          },
+          {
+            "step": "c514d35e with a policy: Not even $1 leaves",
+            "expected": "refused",
+            "code": 7704
+          },
+          {
+            "step": "c514d35e with a policy: One helper votes for a new key",
+            "expected": "success",
+            "tx": "fbe1476edc9195839b8aa1f8981de9ba1aed4662388418ca2dddbc2912032b4c"
+          },
+          {
+            "step": "c514d35e with a policy: The second helper votes for the same",
+            "expected": "success",
+            "tx": "6f40e2fa66e3d5dd96221aa2cfe19bc54b1e88900f38c7550689b262b37fe53d"
+          },
+          {
+            "step": "c514d35e with a policy: After the wait anyone adds the new key",
+            "expected": "success",
+            "tx": "5831c9a5c4f54437dbbfe886bab0f872404ff242705f24f84b672c0561968542"
+          },
+          {
+            "step": "c514d35e with a policy: and removes the stolen one",
+            "expected": "success",
+            "tx": "5131ab26afa1cd280e9a66ee3935918ea3657d6a3571b419e5fcb9173bb010c0"
+          },
+          {
+            "step": "c514d35e with a policy: The new key pays $5",
+            "expected": "success",
+            "tx": "be88a368779f5064b28113086783a3e3d53502c6154a9650292e7863e85e432b"
+          },
+          {
+            "step": "c514d35e with a policy: The stolen key is worth nothing",
+            "expected": "refused"
+          },
+          {
+            "step": "c514d35e with a policy: What is left",
+            "expected": "success"
+          }
+        ]
+      },
+      {
+        "program": "f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783",
+        "policy": "CDFUHKIXM5BENMCINYPTD3LPGPD2AE4FBIHWRLCHSJITJHNSQA22TAJZ",
+        "policyCode": "3ab60a613d8d982748c9a3aa8cbfebd5b231938b648eba94b8573dbb38020b2d",
+        "wallet": "CCGKRVZFYWHFGRJM22BJJG6F7IXQHK7SDVVSNPRYAACDTRGM46TJ2LFL",
+        "steps": [
+          {
+            "step": "f340242d with a policy: A wallet that runs this program, with one key",
+            "expected": "success",
+            "tx": "4469aeea72a43e680d0dd56c88e5c90e0df96080a1fd37c8cc09f4b3fbba0145"
+          },
+          {
+            "step": "f340242d with a policy: The wallet check says: everything, at once",
+            "expected": "success"
+          },
+          {
+            "step": "f340242d with a policy: Without the latch the key sends $30 at once",
+            "expected": "success",
+            "tx": "863b80e9e5ac87996637f6469100478ccece3c7420128b7806da369acec405b8"
+          },
+          {
+            "step": "f340242d with a policy: The owner attaches the latch, with two signatures",
+            "expected": "success",
+            "tx": "a0269fede67283fc2a415e6672ddbe72541b9449d90344cd59dc28790fcec876"
+          },
+          {
+            "step": "f340242d with a policy: The wallet check says: $15 at once",
+            "expected": "success"
+          },
+          {
+            "step": "f340242d with a policy: The same key asks for the other $70",
+            "expected": "refused",
+            "code": 3002,
+            "tx": "29ee85a7ddd64606b64bb54ea2a1af3d1ce2358c5e48cf525d4ec4f7c11f7ceb"
+          },
+          {
+            "step": "f340242d with a policy: The thief takes the latch off",
+            "expected": "refused",
+            "code": 3002
+          },
+          {
+            "step": "f340242d with a policy: The thief adds a key",
+            "expected": "refused",
+            "code": 3002
+          },
+          {
+            "step": "f340242d with a policy: The thief replaces the wallet's code",
+            "expected": "refused",
+            "code": 3002
+          },
+          {
+            "step": "f340242d with a policy: The thief lets somebody else spend it",
+            "expected": "refused",
+            "code": 3002,
+            "tx": "efc4b77a75c939d4be812806d7589ed2b78a645b3a0d467eab2c91e99d454852"
+          },
+          {
+            "step": "f340242d with a policy: $10 for lunch goes at once",
+            "expected": "success",
+            "tx": "62c1908e096db0a0963fd8be75cc6f4b493ee4bf377f084f32ce7fbd569eaec6"
+          },
+          {
+            "step": "f340242d with a policy: $6 more is over the day's $15",
+            "expected": "refused",
+            "code": 3002,
+            "tx": "e21f568d4c9b9b44ade534846bcf84a53313cd002ef16442788ee9e2a87056b7"
+          },
+          {
+            "step": "f340242d with a policy: The thief announces $60",
+            "expected": "success",
+            "tx": "1dfc8b64f4937cf3656c972135a2cbdcd6653888eb080c5df6d21436c5f1bba3"
+          },
+          {
+            "step": "f340242d with a policy: Somebody types the paper code on another phone",
+            "expected": "success",
+            "tx": "437b1f7a57e42b756bdc2fa6a4ae6d128e97976496f8360fbb28f5f53cf54c35"
+          },
+          {
+            "step": "f340242d with a policy: What was waiting is gone",
+            "expected": "success"
+          },
+          {
+            "step": "f340242d with a policy: Not even $1 leaves",
+            "expected": "refused",
+            "code": 3002
+          },
+          {
+            "step": "f340242d with a policy: One helper votes for a new key",
+            "expected": "success",
+            "tx": "43523d38b3f4677d4a8e77137319c5ea6cfb4a3ff75c71347fe06906f9f4d38f"
+          },
+          {
+            "step": "f340242d with a policy: The second helper votes for the same",
+            "expected": "success",
+            "tx": "87e1cf6ea083dd4e0fcc67afbf75ce7a3d0a8095556be79c7c085621fccbb46c"
+          },
+          {
+            "step": "f340242d with a policy: After the wait anyone adds the new key",
+            "expected": "success",
+            "tx": "01083fae0d5bb48b0698042cd6e9f5e0c958ac6bc7e31319ed765b81c798f96a"
+          },
+          {
+            "step": "f340242d with a policy: and removes the stolen one",
+            "expected": "success",
+            "tx": "256545655e806b051a1aac6cd93244a57e5857eb36a4c7d57cea7f4e7c3ae7b3"
+          },
+          {
+            "step": "f340242d with a policy: The new key pays $5",
+            "expected": "success",
+            "tx": "c0713f44637bda54a711547e731f7a303eeea6a2380b01fe51748a7093f74e39"
+          },
+          {
+            "step": "f340242d with a policy: The stolen key is worth nothing",
+            "expected": "refused"
+          },
+          {
+            "step": "f340242d with a policy: What is left",
+            "expected": "success"
+          }
+        ]
+      }
     ]
   }
 }

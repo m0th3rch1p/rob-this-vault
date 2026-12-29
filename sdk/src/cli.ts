@@ -34,11 +34,12 @@ async function check(address: string): Promise<number> {
     say("detail" in found ? found.detail : "The ledger could not be read. Try again.");
     return 2;
   }
-  const { title, text } = explain(found);
+  const { title, text, fix } = explain(found);
   say(`A thief who can sign with this wallet's key could take:\n\n  ${bold(title)}\n\n${text}`);
   for (const h of found.holdings.slice(0, 5)) say(`  ${amount(h)}`);
   if (found.holdings.length > 5) say(`  and ${found.holdings.length - 5} more`);
   say(`\nRead from Stellar ${found.network}: ${found.explorerUrl}`);
+  if (fix) say(`${fix} See it on testnet: npx rob-this-vault`);
   return 0;
 }
 

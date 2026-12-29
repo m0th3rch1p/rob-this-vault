@@ -11,7 +11,8 @@ import { MAINNET_READ, TESTNET, TESTNET_NATIVE_CONTRACT } from "./network";
 import { centsOf } from "./queue-items";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { problem } from "./submit";
-import { accountPower, readAccountRules, readLatch } from "./smart-account";
+import { WALLET_PROGRAMS } from "./oz-account";
+import { accountPower, attachPlan, readAccountRules, readLatch } from "./smart-account";
 import { feeKeyFromSeed } from "./tx";
 
 /** The part of Horizon's account answer that is used. */
@@ -52,6 +53,8 @@ export interface WalletCheck {
   holdings: Holding[];
   /** An OpenZeppelin smart account: a contract whose rules say which keys may do what. */
   smart: boolean;
+  /** How many signatures put the latch on it. null: no key can do that alone, or we have not tried the latch on this program. */
+  latchSignatures: number | null;
   /** Pool shares are held too; they are not counted. */
   poolShares: boolean;
 }
@@ -111,7 +114,7 @@ async function account(net: Network, address: string, fetchFn: FetchLike): Promi
   const { status, body } = await getJson(fetchFn, `${net.horizonUrl}/accounts/${address}`);
   if (status === 404) return null;
   if (status !== 200 || !Array.isArray((body as HorizonAccount | null)?.signers)) throw new Unreachable(`network answered ${status}`);
-  return { address, network: net.name, explorerUrl: `${net.explorer}/account/${address}`, smart: false, ...judge(body as HorizonAccount, net.dollar) };
+  return { address, network: net.name, explorerUrl: `${net.explorer}/account/${address}`, smart: false, latchSignatures: null, ...judge(body as HorizonAccount, net.dollar) };
 }
 
 async function contract(net: Network, address: string, fetchFn: FetchLike): Promise<WalletCheck | null> {
@@ -128,6 +131,7 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
       let holdings = ordered(assets.map(({ code, issuer }, i) => ({ code, issuer, units: held[i]! })), net.dollar);
       let verdict: WalletVerdict = { kind: "contract" };
       let smart = false;
+      let latchSignatures: number | null = null;
       if (net.name === "testnet" && code === TESTNET.contracts.vaultWasmHash) {
         // Reads only: this key is never funded.
         const chain = new TestnetChain({ net: TESTNET, fetch: fetchFn, feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)) });
@@ -140,8 +144,11 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
         smart = rules !== null;
         const power = rules && accountPower(rules, address, assets.filter((_, i) => held[i]! > 0n).map((a) => a.contract));
         const keyCount = new Set(rules?.flatMap((r) => r.signers.map((s) => s.id))).size;
-        if (power?.kind === "one" && power.address === null) verdict = { kind: "one-key", keys: keyCount };
-        else if (power?.kind === "one" && power.address?.startsWith("G")) {
+        if (power?.kind === "one" && power.address === null) {
+          verdict = { kind: "one-key", keys: keyCount };
+          const plan = code in WALLET_PROGRAMS ? attachPlan(rules!, address) : null;
+          latchSignatures = plan && plan.rules.length + Number(plan.wayOut);
+        } else if (power?.kind === "one" && power.address?.startsWith("G")) {
           // An ordinary account signs for it: what that account asks for is what this one asks for.
           const signer = await account(net, power.address, fetchFn);
           verdict = signer ? signer.verdict : { kind: "own-rules" };
@@ -160,7 +167,7 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
         } else if (power) verdict = { kind: "own-rules" };
       }
       return {
-        address, network: net.name, explorerUrl: `${net.explorer}/contract/${address}`, verdict, smart, poolShares: false, holdings };
+        address, network: net.name, explorerUrl: `${net.explorer}/contract/${address}`, verdict, smart, latchSignatures, poolShares: false, holdings };
     } catch (e) {
       failure = e;
     }
@@ -203,10 +210,11 @@ const wait = (seconds: number) => {
   const minutes = Math.max(1, Math.round(seconds / 60));
   return seconds >= 7200 ? `${Math.round(seconds / 3600)} hours` : minutes === 1 ? "about a minute" : `${minutes} minutes`;
 };
+const signatures = (n: number) => (n === 1 ? "one signature" : `${n === 2 ? "two" : n} signatures`);
 const atOnce = (cents: number, held: number) => (cents > 0 ? `At most ${money(cents)} at once.` : held ? "Nothing more today." : "Nothing. It is empty.");
 
-/** What the answer means, in words: for the page and for the command. `bad`: one key can send everything. */
-export function explain({ verdict: v, holdings, smart }: WalletCheck): { title: string; text: string; bad: boolean } {
+/** What the answer means, in words: for the page and for the command. `bad`: one key can send everything. `fix`: what the latch would take. */
+export function explain({ verdict: v, holdings, smart, latchSignatures }: WalletCheck): { title: string; text: string; bad: boolean; fix?: string } {
   if (v.kind === "vault") {
     return v.frozen
       ? { title: "Nothing. It is frozen.", text: "This is a vault from this app, and its panic code was used.", bad: false }
@@ -221,7 +229,10 @@ export function explain({ verdict: v, holdings, smart }: WalletCheck): { title: 
   if (v.kind === "contract") return { title: "We cannot tell.", text: "This is a contract with its own rules. Ask who made it what one key may do.", bad: false };
   if (v.kind === "locked") return { title: "Nothing.", text: "The keys on this account are not enough to send money, even together.", bad: false };
   if (v.kind === "several-keys") return { title: "Nothing, with one key.", text: `Sending takes ${v.needed} of its ${v.keys} keys. That helps only if they are not all on the same phone, which nobody can see from here.`, bad: false };
+  const fix = !smart ? undefined : latchSignatures === null
+    ? "There is a fix for smart wallets, but we have not tried it on a program like this one."
+    : `There is a fix for a wallet like this one, with ${signatures(latchSignatures)}.`;
   return holdings.length
-    ? { title: "Everything. At once.", text: `${smart ? "This is a smart account, but its rules do not change that. " : ""}${v.keys > 1 ? `It has ${v.keys} keys, and one of them can send all this alone, with no limit and no wait.` : "One key can send all this, with no limit and no wait."}`, bad: true }
-    : { title: "Everything you put in.", text: `It is empty now. ${smart ? "It is a smart account, but its rules let one" : "One"} key ${smart ? "" : "can "}send whatever arrives, with no limit and no wait.`, bad: true };
+    ? { title: "Everything. At once.", text: `${smart ? "This is a smart account, but its rules do not change that. " : ""}${v.keys > 1 ? `It has ${v.keys} keys, and one of them can send all this alone, with no limit and no wait.` : "One key can send all this, with no limit and no wait."}`, bad: true, fix }
+    : { title: "Everything you put in.", text: `It is empty now. ${smart ? "It is a smart account, but its rules let one" : "One"} key ${smart ? "" : "can "}send whatever arrives, with no limit and no wait.`, bad: true, fix };
 }

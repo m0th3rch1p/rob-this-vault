@@ -8,7 +8,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 |---|---|---|---|
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
-| `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 1 minute after the install |
+| `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 4 minutes after the install |
 | `npx rob-this-vault` | Node 22.12+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
 | `npx rob-this-vault check <address>` | Node 22.12+, internet | what one key could send at once, read from the public ledger | seconds |
 | `npx rob-this-vault watch` | Node 22.12+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
@@ -37,7 +37,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance |
 | `people/` | "Spot the alarm": the robber test as a link, a small Cloudflare Worker of its own |
 | `examples/smart-account-kit` | The latch and the hidden alarm in a wallet made with Stellar's Smart Account Kit, through the npm package |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), 60 demands with a hidden alarm and a program that looks for it (`demands.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), 60 demands with a hidden alarm and a program that looks for it (`demands.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet, counted (`survey.ts`) and copied (`copies.ts`), mistakes on purpose (`mutants.sh`), ledger check (`check-ledger.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
@@ -65,9 +65,11 @@ Times are from a developer machine and depend on the network. If the port is bus
 | Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
 | The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts` and their tests; try any address at `/#check` |
 | Most new smart accounts on mainnet let one key send everything | `npx tsx scripts/survey.ts` counts them again from public data (about 3 minutes); the published totals are in `smart-accounts-survey.json` |
-| The latch works on the programs that wallets run on mainnet | `node scripts/programs.mjs` fetches them by hash; `./demo.sh contracts` runs the latch's tests on those bytes; `npx tsx scripts/latch.ts` does it on testnet (about 4 minutes); `./demo.sh verify` checks that the recorded wallets run them |
+| The latch works on the programs that wallets run on mainnet | `node scripts/programs.mjs` fetches them by hash; `./demo.sh contracts` runs the latch's tests on those bytes; `npx tsx scripts/latch.ts` does it on testnet (about 4 minutes), with `--beside` on wallets that carry a policy already; `./demo.sh verify` checks that the recorded wallets run them |
+| It holds on the wallets that exist on mainnet | `npx tsx scripts/copies.ts` copies every one-key wallet of the last week into the Soroban test host and robs it with and without the latch (about 5 minutes, Docker); `contracts/latch/src/test/copies.rs`; the published totals are in `mainnet-copies.json` |
 | A wallet built with Stellar's Smart Account Kit can add the latch and the hidden alarm | `examples/smart-account-kit` does it on testnet with the kit's own calls (about a minute) |
 | No 24 hours ever add up to more than the latch's limit, and nothing leaves a frozen wallet | `./demo.sh prove`: `contracts/latch/proofs/src/lib.rs` states them for every input; [what the proofs leave out](docs/THREAT-MODEL.md#the-latch) |
+| The contracts' tests notice small mistakes | `scripts/mutants.sh` makes 611 of them, one at a time (about 80 minutes; `scripts/mutants.sh -f contracts/latch/src/rules.rs` takes a few) |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
 | The deployed vault and latch are this source | `./demo.sh contracts` rebuilds them and compares the hashes with the published ones; so does the contracts job in CI |
 | No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |

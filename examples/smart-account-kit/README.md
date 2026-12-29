@@ -18,4 +18,10 @@ await kit.signAndSubmitAdmin(await kit.policies.add(0, latch, settings));
 auth.forEach((entry, i) => { auth[i] = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), sight, networkPassphrase, expiration)); });
 ```
 
+If the wallet's rule carries another policy already, such as a multisig, give a rescue a rule of its own first, because nobody signs a rescue. `attachPlan` from `rob-this-vault` says whether that is needed:
+
+```ts
+await kit.signAndSubmitAdmin(await kit.rules.add({ tag: "CallContract", values: [wallet] }, "rescue", [], new Map([[latch, settings]])));
+```
+
 [passkey.ts](passkey.ts) stands in for the phone's fingerprint reader, because this runs in a terminal. In a browser the kit asks the real one.

@@ -10,6 +10,7 @@ import { hostInvoke, unsignedEnvelope } from "./tx";
 import { decodeScVal, sc, toNative, type Native, type ScVal } from "./xdr";
 
 export interface AccountRule {
+  id: number;
   /** What its signers may do: anything, call one contract, or something that cannot move money. */
   scope: "anything" | "other" | { contract: string };
   /** Keys, or other Stellar addresses that sign in their own way. */
@@ -20,6 +21,8 @@ export interface AccountRule {
   limit: { units: bigint; ledgers: number } | null;
   /** It carries the latch (contracts/latch): whatever it does not send within the limit has to wait. */
   latched: boolean;
+  /** How many policies it has besides the latch. */
+  policies: number;
 }
 
 export type AccountPower =
@@ -48,7 +51,7 @@ async function read(rpc: Rpc, contract: string, fn: string, args: ScVal[]): Prom
 }
 
 /** What the standard policies ask for. */
-async function policies(rpc: Rpc, account: string, id: number, asked: string[], signers: number, latch: string | null): Promise<Pick<AccountRule, "needed" | "limit" | "latched">> {
+async function policies(rpc: Rpc, account: string, id: number, asked: string[], signers: number, latch: string | null): Promise<Pick<AccountRule, "needed" | "limit" | "latched" | "policies">> {
   const latched = latch !== null && asked.includes(latch);
   const addresses = asked.filter((a) => a !== latch);
   // With a policy, any one of the signers is enough unless the policy asks for more.
@@ -65,7 +68,7 @@ async function policies(rpc: Rpc, account: string, id: number, asked: string[], 
   }
   // With nothing beside it, the latch asks for every signer, as the account did before it came.
   if (latched && !addresses.length) needed = signers;
-  return { needed: signers === 0 ? null : needed, limit, latched };
+  return { needed: signers === 0 ? null : needed, limit, latched, policies: addresses.length };
 }
 
 /** null where the contract is not such an account. Rules that have ended are left out. `latch`: its address on this network. */
@@ -88,11 +91,35 @@ export async function readAccountRules(rpc: Rpc, account: string, latch: string 
     }));
     const asked = rule.policies as string[];
     return {
-      scope: type === "Default" ? "anything" : type === "CallContract" ? { contract: String(target) } : "other", signers,
-      ...(asked.length ? await policies(rpc, account, id, asked, signers.length, latch) : { needed: signers.length, limit: null, latched: false }),
+      id, scope: type === "Default" ? "anything" : type === "CallContract" ? { contract: String(target) } : "other", signers,
+      ...(asked.length ? await policies(rpc, account, id, asked, signers.length, latch) : { needed: signers.length, limit: null, latched: false, policies: 0 }),
     };
   }));
 }
+
+/** What has to be signed to put the latch on a wallet that exists already. */
+export interface AttachPlan {
+  /** The rule the wallet's key signs under. */
+  main: number;
+  /** The rules that still need the latch, the main one last: from then on everything waits. */
+  rules: number[];
+  /**
+   * Nobody signs a rescue, and another policy on the main rule may ask for a signature. The rescue then needs a rule of
+   * its own, with the latch and without any key. It comes first.
+   */
+  wayOut: boolean;
+}
+
+/** null where no single key has full control: such a wallet needs a plan of its own. */
+export function attachPlan(rules: AccountRule[], account: string): AttachPlan | null {
+  const main = rules.find((r) => r.needed === 1 && r.limit === null && (r.scope === "anything" || covers(r, account)));
+  if (!main) return null;
+  const open = rules.filter((r) => !r.latched && r.scope !== "other" && r !== main).map((r) => r.id);
+  return { main: main.id, rules: main.latched ? open : [...open, main.id], wayOut: main.policies > 0 && wayOut(rules) === null };
+}
+
+/** The rule a rescue goes through, or null while there is none. */
+export const wayOut = (rules: AccountRule[]): number | null => rules.find((r) => r.latched && !r.policies)?.id ?? null;
 
 /** `left`: what its key can still send at once today. */
 export async function readLatch(rpc: Rpc, latch: string, account: string): Promise<LatchState & { left: bigint } | null> {
@@ -101,9 +128,18 @@ export async function readLatch(rpc: Rpc, latch: string, account: string): Promi
   return found && left ? { ...found, left: BigInt(left.value as bigint) } : null;
 }
 
+const covers = (rule: AccountRule, contract: string): boolean => typeof rule.scope === "object" && rule.scope.contract === contract;
+
+/**
+ * Whether the wallet can make a call through its own `execute`. Announcing goes through it, so without it the latch would
+ * hold on to everything over the daily amount for good, and could not be taken off again.
+ */
+export async function hasExecute(rpc: Rpc, account: string): Promise<boolean> {
+  return await read(rpc, account, "execute", [sc.address(account), sc.symbol("get_context_rules_count"), sc.vec([])]) !== undefined;
+}
+
 /** The least it takes to empty the account. A rule over the account itself counts as full control: it can change the rules. */
 export function accountPower(rules: AccountRule[], account: string, tokens: string[]): AccountPower {
-  const covers = (rule: AccountRule, contract: string) => typeof rule.scope === "object" && rule.scope.contract === contract;
   const every = rules.filter((r) => r.limit === null && (r.scope === "anything" || covers(r, account)));
   const full = every.filter((r) => !r.latched);
   const alone = full.filter((r) => r.needed === 1);

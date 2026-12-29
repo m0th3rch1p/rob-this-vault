@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Fetches the programs that smart wallets on Stellar mainnet run, by their hash, into .cache/programs. The latch's tests
- * then run on the exact same bytes. They belong to their authors, so they are not part of this repository.
+ * Fetches the programs that smart wallets on Stellar mainnet run, by their hash, into .cache/programs, and the policy that
+ * many of those wallets carry. The latch is then tried on the exact same bytes. They belong to their authors, so they are
+ * not part of this repository.
  *
  *   node scripts/programs.mjs
  */
@@ -14,6 +15,9 @@ const PROGRAMS = [
   "f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783",
   "3e51f5b222dec74650f0b33367acb42a41ce497f72639230463070e666abba2c",
   "91a2cd56ba1a75d78eeb8ddc5d1841c5d439b7726a140bc84c850f73396298a9",
+  // OpenZeppelin's policy that asks for a number of signatures, in two releases.
+  "f72a11de6e2d5d2495d98fe61e04cd13544e64156a5a3be83ef8c2e403d14a94",
+  "3ab60a613d8d982748c9a3aa8cbfebd5b231938b648eba94b8573dbb38020b2d",
 ];
 const SERVERS = ["https://mainnet.sorobanrpc.com", "https://rpc.lightsail.network"];
 const CONTRACT_CODE = 7;
