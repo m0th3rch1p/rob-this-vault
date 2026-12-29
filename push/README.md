@@ -16,17 +16,27 @@ waiting to leave.
 | `POST /unsubscribe` | `{vault, endpoint}` | 200 `{ok}`, also when there was nothing to remove |
 | `POST /mailbox/<32 hex>` | `{note}` | 200 `{ok}`. Leaves a guardian's approval for the new phone |
 | `GET /mailbox/<32 hex>` | | 200 with the notes left there |
-| `GET /health` | | 200 `{ok, configured, lastCheck}` |
+| `POST /telegram` | what Telegram sends for the bot, with its secret header | 200; 403 for anybody else |
+| `GET /health` | | 200 `{ok, configured, telegram, lastCheck}` |
 
 The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` is `transfer-queued`, `change-queued`,
 `recovery-started`, `frozen`, `forced`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
 `web/public/sw.js` turns it into words and opens `/#watch/<vault>` on a tap.
 
+## Ringing on Telegram
+
+A website cannot ring a phone that is asleep. An app may. So the watch page can also open a Telegram bot, with the vault's
+address in the link. For money that is waiting to leave and for an alarm PIN, the bot sends a message every round, about every
+20 seconds, for 10 minutes, until somebody taps "I've seen it". A payment that waits a day is said again after 1, 6, 12
+and 20 hours. It stops by itself when the money is safe. `/stop` ends all alerts and forgets the chat.
+
+It is not a phone call: Telegram does not let bots call. Its messages are free.
+
 ## What it stores
 
 For each watched vault: its last seen state (owner and alarm public keys, freeze state and whether the alarm key made it, queued items, balance, recovery) and, per
-subscriber, the push endpoint, its two browser keys, an expiry, and alerts not yet delivered. All of it is deleted on
-unsubscribe, after 7 days without renewal, or when the push service answers 404 or 410.
+subscriber, the push endpoint and its two browser keys, or the number of the Telegram chat, an expiry, and alerts not yet delivered. No name and no phone number. All of it is deleted on
+unsubscribe or `/stop`, after 7 days without renewal, or when the push service answers 404 or 410 or the person has blocked the bot.
 
 The mailbox carries guardian approvals during a recovery. A note is a signature for one exact request, not a key, and
 the new phone checks each one itself, so a false or missing note can delay a recovery but not redirect it. Notes are
@@ -47,6 +57,11 @@ npx wrangler deploy
 npx wrangler secret put VAPID_PRIVATE_KEY < ~/vapid.key
 npx wrangler secret put VAPID_SUBJECT          # a contact the push services may use: an https: or mailto: address
 curl https://rob-this-vault-push.binasta.workers.dev/health     # expect "configured":true
+
+# Optional, for ringing: make a bot with @BotFather and put its token in a file outside the repository.
+npx wrangler secret put TELEGRAM_BOT_TOKEN < ~/bot.token
+node scripts/telegram.mjs ~/bot.token https://rob-this-vault-push.binasta.workers.dev   # prints the bot's name for ORBIT_TELEGRAM_BOT
+
 cd ..
 npm run build                                  # after putting the address and public key in web/push.json
 cd web && npx wrangler deploy

@@ -11,12 +11,14 @@ import { readVaults } from "./chain";
 import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
 import { MAILBOX, Mailbox, isBox } from "./mailbox";
 import { allowedEndpoint, allowedOrigin, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
-import { deliver, loadVapid, type PushFetch, type Vapid } from "./webpush";
+import { acknowledge, chatOf, endpointOfChat, say, send, understand, webhookSecret, WORDS } from "./telegram";
+import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from "./webpush";
 
 export const LIMITS = {
   perVault: 20,
   total: 500,
   bodyBytes: 4096,
+  updateBytes: 16_384,
   lifetimeMs: 7 * 24 * 3600_000,
   pollMs: 20_000,
   requestsPerMinute: 30,
@@ -27,6 +29,8 @@ export const LIMITS = {
   /** An undelivered alert older than this is no longer news. */
   messageMs: 24 * 3600_000,
   outbox: 30,
+  /** How often a chat rings again without an answer: once a round, for 10 minutes. */
+  rings: 30,
 } as const;
 
 /** The parts of Durable Object storage used here. */
@@ -45,9 +49,13 @@ interface Message extends Omit<Alert, "left"> {
   at?: number;
   /** Said before: dropped, unsent, once it is no longer true. */
   again?: true;
+  /** How many more times it rings unless somebody answers. Only in a chat. */
+  rings?: number;
   id: string; createdAt: number; attempts: number; notBefore: number;
 }
-export interface Subscriber extends Subscription { expiresAt: number; outbox: Message[] }
+/** A browser, or a Telegram chat, which has no keys. */
+type Address = Subscription | { endpoint: string };
+export type Subscriber = Address & { expiresAt: number; outbox: Message[] };
 export interface VaultRecord { state: VaultState; subscribers: Subscriber[] }
 
 export interface HubDeps {
@@ -56,7 +64,7 @@ export interface HubDeps {
   rpcFetch: FetchLike;
   pushFetch: PushFetch;
   now(): number;
-  secrets: { privateKey?: string; subject?: string };
+  secrets: { privateKey?: string; subject?: string; telegram?: string };
 }
 
 const PREFIX = "vault:";
@@ -65,13 +73,15 @@ const LOOK_MS = 6_000;
  * An alert, and when to say it again. Chrome on Android holds an alert back while the phone sleeps, keeps only the
  * latest one it held, and on some phones shows that only when something else wakes it. So what still matters is
  * repeated: a payment that waits a day after 1, 6, 12 and 20 hours, one that waits 10 minutes after 5 and 8, a forced owner after 2, 10 and 30.
+ * A Telegram chat can do better: there the first one rings until it is answered, and only what comes after that is repeated.
  */
-function messages({ left, ...alert }: Alert, now: number, ledgerSeconds: number): Message[] {
+function messages({ left, ...alert }: Alert, now: number, ledgerSeconds: number, chat: boolean): Message[] {
   const wait = left === undefined ? null : left * ledgerSeconds * 1000;
+  const rings = chat && (alert.kind === "forced" || alert.kind === "transfer-queued");
   const again = alert.kind === "forced" ? [2, 10, 30].map((m) => m * 60_000)
     : alert.kind === "transfer-queued" && wait !== null ? [1 / 24, 1 / 4, 1 / 2, 5 / 6].map((part) => wait * part).filter((ms) => ms >= 4 * 60_000) : [];
-  return [0, ...again].map((later) => ({
-    ...alert, ...(wait === null ? {} : { at: now + wait }), ...(later ? { again: true } : {}),
+  return [0, ...again.filter((ms) => !rings || ms > LIMITS.rings * LIMITS.pollMs)].map((later) => ({
+    ...alert, ...(wait === null ? {} : { at: now + wait }), ...(later ? { again: true } : rings ? { rings: LIMITS.rings } : {}),
     id: crypto.randomUUID(), createdAt: now + later, attempts: 0, notBefore: now + later,
   }));
 }
@@ -129,7 +139,7 @@ export class Hub {
     const now = this.deps.now();
     for (const subscriber of record.subscribers) {
       const waiting = subscriber.outbox.filter((m) => stillTrue(m, next));
-      subscriber.outbox = [...waiting, ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds))].slice(-LIMITS.outbox);
+      subscriber.outbox = [...waiting, ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chatOf(subscriber.endpoint) !== null))].slice(-LIMITS.outbox);
     }
     record.state = next;
     return true;
@@ -178,8 +188,9 @@ export class Hub {
       await this.locked(async () => {
         if ((await this.records()).size) await this.wake(this.deps.now() + LIMITS.pollMs);
       });
-      return reply(200, { ok: true, configured: (await this.keys()) !== null, lastCheck: this.lastCheck });
+      return reply(200, { ok: true, configured: (await this.keys()) !== null, telegram: !!this.deps.secrets.telegram, lastCheck: this.lastCheck });
     }
+    if (path === "/telegram") return this.chat(request, reply);
     const box = path.startsWith("/mailbox/") ? path.slice("/mailbox/".length) : null;
     if (box !== null) return this.post(request, box, origin, ip, reply);
     if (path !== "/subscribe" && path !== "/unsubscribe") return fail(404, "not-found");
@@ -242,7 +253,40 @@ export class Hub {
     return left === "left" ? reply(200, { ok: true }) : fail(left === "bad-note" ? 400 : 409, left);
   }
 
-  private add(vault: string, subscription: Subscription, state: VaultState): Promise<number | "vault-full" | "full"> {
+  /** What people do in the bot's chat. Telegram repeats a call that is not answered with 200, so only a stranger gets anything else. */
+  private async chat(request: Request, reply: (status: number, body: object) => Response): Promise<Response> {
+    const token = this.deps.secrets.telegram;
+    if (!token || request.method !== "POST" || request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== await webhookSecret(token)) return reply(403, { ok: false, error: "origin" });
+    let update: unknown = null;
+    try {
+      update = JSON.parse(await readLimited(request, LIMITS.updateBytes) ?? "");
+    } catch { /* nothing we can use */ }
+    const said = understand(update);
+    if (!said || await this.limited(`chat ${said.chat}`)) return reply(200, {});
+    const endpoint = endpointOfChat(said.chat);
+    if (said.does === "help") return reply(200, say(said.chat, WORDS.help));
+    if (said.does === "stop") {
+      const vaults = await this.locked(async () => [...(await this.records()).keys()].map((key) => key.slice(PREFIX.length)));
+      for (const vault of vaults) await this.remove(vault, endpoint);
+      return reply(200, say(said.chat, WORDS.stopped));
+    }
+    if (said.does === "seen") {
+      await this.locked(async () => {
+        const record = await this.deps.store.get<VaultRecord>(PREFIX + said.vault);
+        const subscriber = record?.subscribers.find((s) => s.endpoint === endpoint);
+        if (!record || !subscriber) return;
+        subscriber.outbox = subscriber.outbox.filter((m) => !m.again && m.rings === undefined);
+        await this.save(PREFIX + said.vault, record);
+      });
+      return reply(200, acknowledge(said.query, WORDS.seen));
+    }
+    const state = (await readVaults(this.deps.net, this.deps.rpcFetch, [{ vault: said.vault, balance: true }])).get(said.vault);
+    if (!state) return reply(200, say(said.chat, state === null ? WORDS.unknown : WORDS.later));
+    const added = await this.add(said.vault, { endpoint }, state);
+    return reply(200, say(said.chat, typeof added === "string" ? WORDS.full : WORDS.watching));
+  }
+
+  private add(vault: string, subscription: Address, state: VaultState): Promise<number | "vault-full" | "full"> {
     return this.locked(async () => {
       const now = this.deps.now();
       const key = PREFIX + vault;
@@ -260,7 +304,7 @@ export class Hub {
         for (const other of (await this.records()).values()) total += this.live(other).length;
         if (total >= LIMITS.total) return "full";
         // The one thing from before that is still worth an alert: money already waiting to leave.
-        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds)) });
+        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chatOf(subscription.endpoint) !== null)) });
       }
       await this.save(key, record);
       await this.wake(record.subscribers.some((s) => s.outbox.length) ? now : now + LIMITS.pollMs);
@@ -356,12 +400,12 @@ export class Hub {
 
   private async flush(): Promise<void> {
     const vapid = await this.keys();
-    if (!vapid) return;
     const now = this.deps.now();
     const due: Array<{ vault: string; subscriber: Subscriber }> = [];
     for (const [key, record] of await this.records()) {
       for (const subscriber of this.live(record)) {
-        if (subscriber.outbox.some((m) => m.notBefore <= now)) due.push({ vault: key.slice(PREFIX.length), subscriber });
+        const reachable = chatOf(subscriber.endpoint) !== null ? !!this.deps.secrets.telegram : vapid !== null;
+        if (reachable && subscriber.outbox.some((m) => m.notBefore <= now)) due.push({ vault: key.slice(PREFIX.length), subscriber });
       }
     }
     const since = (s: Subscriber) => Math.min(...s.outbox.map((m) => m.notBefore));
@@ -375,7 +419,15 @@ export class Hub {
     }
   }
 
-  private async sendBatch(vapid: Vapid, batch: Array<{ vault: string; subscriber: Subscriber }>, budget: number): Promise<number> {
+  private hand(vapid: Vapid | null, to: Subscriber, item: Message, vault: string, now: number): Promise<Delivery> {
+    const chat = chatOf(to.endpoint);
+    const { kind, amount, at } = item;
+    return chat !== null
+      ? send(this.deps.pushFetch, this.deps.secrets.telegram!, chat, { kind, amount, at, vault, rings: item.rings !== undefined || !!item.again }, now)
+      : deliver(this.deps.pushFetch, vapid!, to as Subscription, { kind, amount, at, item: item.item, vault }, now);
+  }
+
+  private async sendBatch(vapid: Vapid | null, batch: Array<{ vault: string; subscriber: Subscriber }>, budget: number): Promise<number> {
     let used = 0;
     await Promise.all(batch.map(async ({ vault, subscriber }) => {
       for (const item of subscriber.outbox) {
@@ -388,9 +440,7 @@ export class Hub {
         const stale = now - item.createdAt > LIMITS.messageMs;
         if (!stale && used >= budget) return;
         if (!stale) used += 1;
-        const result = stale
-          ? "drop"
-          : await deliver(this.deps.pushFetch, vapid, subscriber, { kind: item.kind, amount: item.amount, at: item.at, item: item.item, vault }, now);
+        const result = stale ? "drop" : await this.hand(vapid, subscriber, item, vault, now);
         await this.settle(vault, subscriber.endpoint, item.id, result);
         if (result === "gone" || result === "retry") return;
       }
@@ -399,7 +449,7 @@ export class Hub {
     return Math.max(1, used);
   }
 
-  private settle(vault: string, endpoint: string, id: string, result: "sent" | "gone" | "drop" | "retry"): Promise<void> {
+  private settle(vault: string, endpoint: string, id: string, result: Delivery): Promise<void> {
     return this.locked(async () => {
       const key = PREFIX + vault;
       const record = await this.deps.store.get<VaultRecord>(key);
@@ -412,7 +462,12 @@ export class Hub {
           item.attempts += 1;
           item.notBefore = this.deps.now() + Math.min(LIMITS.pollMs * 2 ** (item.attempts - 1), 15 * 60_000);
         }
-      } else subscriber.outbox = subscriber.outbox.filter((m) => m.id !== id);
+      } else {
+        const item = subscriber.outbox.find((m) => m.id === id);
+        // Rings again next round, as long as it is true and nobody has answered.
+        if (result === "sent" && item?.rings && item.rings > 1) Object.assign(item, { again: true, rings: item.rings - 1, notBefore: this.deps.now() + LIMITS.pollMs / 2 });
+        else subscriber.outbox = subscriber.outbox.filter((m) => m.id !== id);
+      }
       await this.save(key, record);
     });
   }

@@ -6,6 +6,7 @@ interface Env {
   HUB: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  TELEGRAM_BOT_TOKEN?: string;
 }
 
 export class PushHub {
@@ -18,7 +19,7 @@ export class PushHub {
       rpcFetch: (url, init) => fetch(url, init),
       pushFetch: (url, init) => fetch(url, init),
       now: () => Date.now(),
-      secrets: { privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT },
+      secrets: { privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT, telegram: env.TELEGRAM_BOT_TOKEN?.trim() },
     });
   }
 

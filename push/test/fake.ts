@@ -6,6 +6,7 @@ import { XdrWriter, sc, writeAddress, writeScVal, type ScVal } from "../../sdk/s
 import { encodeStrKey } from "../../sdk/src/bytes";
 import { Hub, type Store } from "../src/hub";
 import { fromBase64Url, toBase64Url } from "../src/validate";
+import { webhookSecret } from "../src/telegram";
 import { loadVapid } from "../src/webpush";
 
 export const HASH = "ab".repeat(32);
@@ -185,25 +186,36 @@ export { loadVapid, fromBase64Url };
 
 export const endpointOf = (n: number | string) => `https://fcm.googleapis.com/fcm/send/device-${n}`;
 
+export const BOT = "123456:not-a-real-bot";
+
 export async function world() {
   const rpc = new FakeRpc();
   const store = new FakeStore();
   const secret = await vapidSecret();
   const clock = { now: 1_800_000_000_000 };
   const pushes: Array<{ url: string; init: RequestInit }> = [];
+  /** What the Telegram bot sent, in order. */
+  const chats: Array<{ chat: number; text: string; buttons: string[] }> = [];
   /** Endpoint to the status its push service answers with; "down" throws. */
   const answers = new Map<string, number | "down">();
   const devices = new Map<string, Awaited<ReturnType<typeof device>>>();
   const deps = {
     store, net: NET, rpcFetch: rpc.fetch,
     pushFetch: async (url: string, init: RequestInit) => {
+      if (url === `https://api.telegram.org/bot${BOT}/sendMessage`) {
+        const { chat_id, text, reply_markup } = JSON.parse(init.body as string);
+        chats.push({ chat: chat_id, text, buttons: reply_markup.inline_keyboard.flat().map((b: { text: string }) => b.text) });
+        const status = answers.get(`chat ${chat_id}`) ?? 200;
+        if (status === "down") throw new Error("connection refused");
+        return { status };
+      }
       pushes.push({ url, init });
       const status = answers.get(url) ?? 201;
       if (status === "down") throw new Error("connection refused");
       return { status };
     },
     now: () => clock.now,
-    secrets: { privateKey: secret, subject: "https://example.org" } as { privateKey?: string; subject?: string },
+    secrets: { privateKey: secret, subject: "https://example.org", telegram: BOT } as { privateKey?: string; subject?: string; telegram?: string },
   };
   const hub = new Hub(deps);
   let caller = 0;
@@ -233,5 +245,14 @@ export async function world() {
     to: p.url, ...JSON.parse(await devices.get(p.url)!.open(p.init.body as Uint8Array)) as { kind: string; amount: number | null; vault: string },
   })));
   const kinds = async (ms?: number) => (await tick(ms)).map((m) => m.kind);
-  return { rpc, store, clock, devices, pushes, answers, deps, hub, post, subscribe, tick, kinds, opened };
+  /** Telegram's side: something a person did in the bot's chat. Returns what the bot answers. */
+  const telegram = async (update: object, secret?: string) => {
+    const response = await hub.handle(new Request("https://push.example/telegram", {
+      method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret ?? await webhookSecret(BOT) }, body: JSON.stringify(update),
+    }), "149.154.160.1");
+    return { status: response.status, body: await response.json() as { method?: string; text?: string; chat_id?: number } };
+  };
+  const type = (chat: number, text: string) => telegram({ message: { chat: { id: chat, type: "private" }, text } });
+  const tap = (chat: number, vault: string) => telegram({ callback_query: { id: "q1", data: `seen:${vault}`, message: { chat: { id: chat, type: "private" } } } });
+  return { rpc, store, clock, devices, pushes, chats, telegram, type, tap, answers, deps, hub, post, subscribe, tick, kinds, opened };
 }
