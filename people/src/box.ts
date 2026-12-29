@@ -12,7 +12,7 @@ export interface Store {
 }
 
 export type Would = "yes" | "maybe" | "no";
-/** `first` and `second` are places in recordings.json. */
+/** `first` and `second` are places in testnet-demands.json. */
 export interface Guess { first: number; second: number; picked: 1 | 2; right: boolean; hour: string; said?: true }
 export interface Words { would: Would; words: string; name?: string; hour: string }
 /** `happened`: a thief took their phone or made them pay. Only counted: it is never kept next to words or a name. */

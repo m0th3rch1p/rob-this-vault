@@ -1,7 +1,9 @@
 /** A stand-in for testnet that keeps just enough state for the engine's transitions. */
+import { toHex } from "../src/bytes";
 import { ChainProblem, type ChainPort, type Outfit } from "../src/chain";
 import type { PendingRecovery, Queue, Rule, VaultConfig, VaultKey } from "../src/contract";
 import { createEngine, DEMO, type EngineDeps } from "../src/engine";
+import { signersOf } from "../src/freeze";
 import type { Outcome } from "../src/engine-types";
 import type { Signed, SignedPayment } from "../src/hidden-alarm";
 import { TESTNET, type VaultNetwork } from "../src/network";
@@ -96,7 +98,12 @@ export class FakeChain implements ChainPort {
   async frozenBy(_vault: string, key: Uint8Array): Promise<boolean | null> {
     this.log.push("frozenBy");
     if (this.origin !== "calls") return this.origin;
-    return this.calls.some((c) => c.call.fn === "set_frozen" && toNative(c.call.args[0]!) === true && c.signers.some((s) => same(s.publicKey, key)));
+    for (const c of this.calls) {
+      if (c.call.fn !== "set_frozen" || toNative(c.call.args[0]!) !== true) continue;
+      const earlier = await c.authorize?.(c.call, 0n, 0) ?? [];
+      if (c.signers.some((s) => same(s.publicKey, key)) || earlier.flatMap(signersOf).includes(toHex(key))) return true;
+    }
+    return false;
   }
   /** What the owner signed since the vault was last opened, with the number that each payment carries. */
   signed: SignedPayment[] = [];
@@ -162,6 +169,8 @@ export class Ledger extends FakeChain {
     const no: Outcome = { status: "refused", code: 107, name: "Frozen", proof: { kind: "simulation", ledger: 1 } };
     const args = call.args.map(toNative);
     if (call.fn === "set_frozen") {
+      // Leaving a freeze starts a new epoch: what was signed before is void.
+      if (args[0] !== true && frozen) this.epoch = this.epoch.map((b) => b + 1);
       this.config = { ...this.config!, freezeKind: args[0] === true ? "panic" : "none" };
       this.queue = { transfers: [], changes: [] };
     }

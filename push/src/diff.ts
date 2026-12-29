@@ -16,6 +16,8 @@ export interface VaultState {
   freeze: VaultInstance["freeze"];
   /** Hex public key of the alarm PIN, or null. */
   alarmKey: string | null;
+  /** Hex. A signature made in one epoch of a vault is void in the next. */
+  epoch: string;
   /** The freeze is known to come from the alarm PIN. */
   forced: boolean;
   /** `cents` is null for a token that is not the test dollar. */
@@ -34,6 +36,7 @@ export function stateOf(vault: VaultInstance, ledger: number, balance: bigint | 
     owner: vault.owner,
     freeze: vault.freeze,
     alarmKey: vault.alarmKey,
+    epoch: vault.epoch,
     forced: false,
     transfers: vault.queue.transfers.map((t) => ({
       id: t.id, cents: t.token === dollar && vault.policyToken === dollar ? cents(t.amount) : null, executableAt: t.executableAtLedger,

@@ -6,7 +6,7 @@
  * carries an alarm that only the owner's helpers can see (hidden-alarm.ts), so neither the phone nor the public
  * ledger gives it away. The alert service freezes the vault before the money can leave.
  *
- * That needs somebody who is watching. The phone asks, with either PIN. When nobody answers, and when the payment
+ * That needs somebody who is watching. The phone asks, with either PIN. When nobody watches, and when the payment
  * that would carry the alarm does not go through, the alarm PIN freezes the vault at once, with a key that needs no
  * fingerprint. The screen stays the same: a large payment "waits", a small one is paid from pocket money, one day's
  * limit kept in an account of its own. But everybody can read a freeze on the ledger.
@@ -39,6 +39,12 @@ export const ANSWER_FLOOR_MS = 7_000;
 const MAX_WAITING = 5;
 const FREEZE_TRIES = 4;
 const DAY_MS = 24 * 3600_000;
+/**
+ * How long the last yes of a watcher counts when no answer comes. A robber may keep the phone from asking, on a network
+ * of their own. That does not keep the watcher from seeing the alarm, which is on the ledger. A day, in ledgers: a
+ * robber can also change the phone's clock.
+ */
+const YES_LEDGERS = 17_280;
 
 /** What the phone shows for one payment. Nothing here depends on which PIN was typed. */
 export interface Receipt { id: string; at: number; cents: number; kind: "paid" | "waits"; readyAtLedger: number | null }
@@ -54,19 +60,24 @@ export interface ForcedPhone {
   /** The alarm key, to hand to a helper right after `create`. After that only the alarm PIN opens it, and this is null. */
   alarmSeed(): Uint8Array | null;
   phone(): PhoneView | null;
+  /** Asks whether somebody is watching. `pay` does it too. Do it whenever the phone is opened: a yes counts for a day should later questions stay without an answer. */
+  askWatcher(): Promise<boolean>;
   pay(cents: number, pin: string): Promise<PayAnswer>;
   /** Safe again: the owner's key and the recovery card together open the vault. */
   release(): Promise<Outcome>;
   reset(): Promise<void>;
 }
 
-/** `shown` is the balance on the screen after the last payment, or null when the vault's own is shown. */
-interface Saved { box: PinBox; alarmKey: string; receipts: Receipt[]; shown: number | null }
+/**
+ * `shown` is the balance on the screen after the last payment, or null when the vault's own is shown. `yes`: when a
+ * watcher last said that it is watching. Its freeze was signed for one epoch of the vault, and is void in the next.
+ */
+interface Saved { box: PinBox; alarmKey: string; receipts: Receipt[]; shown: number | null; yes: { ledger: number; epoch: string } | null }
 
 export interface ForcedDeps extends EngineDeps {
   storage: KeyValue;
   sleep(ms: number): Promise<void>;
-  /** Whether somebody who has the alarm key is watching this vault now, and will freeze it in time. Nobody, if left out. */
+  /** Whether somebody is watching this vault for hidden alarms now, and will freeze it in time. Rejects when there is no answer. Nobody, if left out. */
   watched?(vault: string): Promise<boolean>;
   floorMs?: number;
   /** Only for tests: how slow one guess at a PIN is. */
@@ -120,6 +131,15 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     return out;
   }
 
+  async function askWatcher(vault: string): Promise<boolean> {
+    if (!deps.watched) return false;
+    const [said, epoch, ledger] = await Promise.all([deps.watched(vault).catch(() => null), chain.readEpoch(vault).then(toHex), chain.latestLedger()]);
+    if (!saved) return false;
+    const last = saved.yes;
+    if (said !== null) save({ ...saved, yes: said ? { ledger, epoch } : null });
+    return said ?? (!!last && last.epoch === epoch && ledger - last.ledger < YES_LEDGERS);
+  }
+
   async function send(cents: number, opened: { alarm: Uint8Array | null; pocket: Uint8Array }): Promise<Omit<Receipt, "id" | "at"> & { shown: number } | Problem> {
     const r = vaultOf();
     const { vault } = r;
@@ -128,7 +148,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     const [config, remaining, held, thief, pocket, watched] = await Promise.all([
       chain.readConfig(vault), chain.readInstantRemaining(vault), chain.dollars(vault), feeKeyFromSeed(fromHex(r.thiefSeed)), feeKeyFromSeed(opened.pocket),
       // Asked with either PIN, or the question itself would tell them apart.
-      deps.watched?.(vault).catch(() => false) ?? false,
+      askWatcher(vault),
     ]);
     const open = config.freezeKind === "none";
     const hides = open && alarm !== null && watched;
@@ -189,7 +209,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       const [made] = await Promise.all([
         // One day's limit goes to an account that only the two PINs open.
         engine.create(kind, { alarmKey, also: [{ key: await feeKeyFromSeed(seeds.pocket), dollars: DEMO.instantDailyCap }] }),
-        sealPins(pins.pin, pins.alarm, seeds, deps.random, deps.pinRounds).then((box) => save({ box, alarmKey, receipts: [], shown: null })),
+        sealPins(pins.pin, pins.alarm, seeds, deps.random, deps.pinRounds).then((box) => save({ box, alarmKey, receipts: [], shown: null, yes: null })),
       ]);
       return made;
     },
@@ -198,6 +218,10 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       const view = engine.getState().vault;
       if (!view || !saved) return null;
       return { balanceCents: saved.shown ?? view.balanceCents, receipts: saved.receipts, latestLedger: view.latestLedger, secondsPerLedger: view.secondsPerLedger };
+    },
+    askWatcher: async () => {
+      const vault = store.get()?.vault;
+      return !!vault && askWatcher(vault).catch(() => false);
     },
     async pay(cents, pin) {
       if (!saved) return problem("not-ready", "Choose your two PINs first.");

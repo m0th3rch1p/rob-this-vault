@@ -1,8 +1,8 @@
-/** The recorded payments that people watch: real ones on the test network, with the seconds each took. */
-import recordings from "../recordings.json";
+/** The recorded payments that people watch: real ones on the test network, with the seconds each took (scripts/demands.ts). */
+import { rounds } from "../../testnet-demands.json";
 
 export interface Round { pin: "pin" | "alarm"; seconds: number; tx: string }
-export const ROUNDS = recordings.rounds as Round[];
+export const ROUNDS = rounds as Round[];
 
 /** One of each kind, in a random order. Places in the list, as the box counts them. */
 export function draw(rounds: Round[], random: (below: number) => number): { first: number; second: number } {

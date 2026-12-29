@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { alertsBetween, changed, type VaultState } from "../src/diff";
 
-const base: VaultState = { ledger: 100, owner: "a", freeze: "none", alarmKey: null, forced: false, transfers: [], changes: [], recovery: null, balanceCents: 10_000 };
+const base: VaultState = { ledger: 100, owner: "a", freeze: "none", alarmKey: null, epoch: "01", forced: false, transfers: [], changes: [], recovery: null, balanceCents: 10_000 };
 const at = (patch: Partial<VaultState>): VaultState => ({ ...base, ledger: 200, ...patch });
 const theft = { id: 4, cents: 8500, executableAt: 150 };
 const between = (a: Partial<VaultState>, b: Partial<VaultState>) =>
@@ -34,6 +34,7 @@ test("nothing is said about what did not change", () => {
   const busy = { freeze: "panic" as const, transfers: [theft], changes: [1], recovery: 500 };
   assert.deepEqual(between(busy, busy), []);
   assert.equal(changed({ ...base, ...busy }, at(busy)), false);
+  assert.equal(changed(base, at({ epoch: "02" })), true, "frozen and opened again between two looks");
 });
 
 test("a second item alerts although the first is still there", () => {

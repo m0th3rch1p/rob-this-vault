@@ -5,19 +5,19 @@ import { CODES } from "../src/guard";
 import { LIMITS, type VaultRecord } from "../src/hub";
 import { WORDS } from "../src/telegram";
 import { toBase64Url } from "../src/validate";
-import { calm, endpointOf, vaultAddress, world, ORIGIN } from "./fake";
+import { calm, endpointOf, sightOf, vaultAddress, world, ORIGIN } from "./fake";
 
 const VAULT = vaultAddress(0);
 const [HELPER, STRANGER] = [endpointOf("helper"), endpointOf("stranger")];
 const seedOf = (n: number) => new Uint8Array(32).fill(n + 1);
 const SEED = seedOf(0);
-const text = toBase64Url(SEED);
+const [YES, NO] = ['{"ok":true,"guarded":true}', '{"ok":true,"guarded":false}'];
 
 /** A vault that is guarded since its phone made it, a helper, and somebody who only has the public link. */
 async function guarded(patch = {}) {
   const w = await world();
   w.rpc.vaults.set(VAULT, calm({ alarmSeed: SEED, ...patch }));
-  assert.equal((await w.post("/guard", { vault: VAULT, seed: text })).status, 200);
+  assert.equal((await w.give(VAULT, SEED)).status, 200);
   assert.equal((await w.subscribe(VAULT, "helper", SEED)).status, 200);
   assert.equal((await w.subscribe(VAULT, "stranger")).status, 200);
   /** As many rounds as said. Returns what each of the two heard. */
@@ -31,8 +31,7 @@ async function guarded(patch = {}) {
 
 test("the helper hears at once, nobody else does, and the vault is frozen before the money can leave", async () => {
   const w = await guarded();
-  const answer = await w.guarded(VAULT);
-  assert.equal(answer, '{"ok":true,"guarded":true}');
+  assert.equal(await w.guarded(VAULT), YES);
   const sent = w.rpc.ledger;
   w.rpc.pay(VAULT, { at: sent + 120, alarm: true });
   const first = await w.tick();
@@ -45,7 +44,7 @@ test("the helper hears at once, nobody else does, and the vault is frozen before
   let heard = { helper: [] as string[], stranger: [] as string[] };
   while (!w.freezes.length) {
     assert.equal(w.vault.freeze, 0);
-    assert.equal(await w.guarded(VAULT), answer, "whoever asks learns nothing");
+    assert.equal(await w.guarded(VAULT), YES, "whoever asks learns nothing");
     const more = await w.rounds(1);
     heard = { helper: [...heard.helper, ...more.helper], stranger: [...heard.stranger, ...more.stranger] };
   }
@@ -55,7 +54,15 @@ test("the helper hears at once, nobody else does, and the vault is frozen before
   assert.deepEqual([after.helper, after.stranger], [["forced"], ["forced"]], "a freeze is public, so now everybody hears");
   assert.equal(w.freezes.length, 1);
   assert.equal(w.record().guard!.alarm, undefined);
-  assert.equal(await w.guarded(VAULT), answer);
+});
+
+test("it holds no key: only what shows an alarm, and one freeze that somebody else signed", async () => {
+  const w = await guarded();
+  const kept = JSON.stringify([...w.store.data]);
+  assert.ok(kept.includes(sightOf(SEED)) && !kept.includes(toBase64Url(SEED)));
+  assert.deepEqual([...w.store.data.keys()].sort(), [`freeze:${VAULT}`, `vault:${VAULT}`]);
+  assert.equal(w.freezing.tried, 1, "it was tried on the network before the service said yes");
+  assert.equal(w.freezes.length, 0);
 });
 
 test("an ordinary payment is left alone, and nobody hears of an alarm", async () => {
@@ -101,58 +108,111 @@ test("only the alarm key opens this door", async () => {
   w.rpc.vaults.set(VAULT, calm({ alarmSeed: SEED }));
   w.rpc.vaults.set(vaultAddress(1), calm());
   const ask = async (path: string, body: object, options = {}) => { const r = await w.post(path, body, options); return [r.status, r.body!.error]; };
-  for (const path of ["/guard", "/chat-code"]) {
-    assert.deepEqual(await ask(path, { vault: VAULT, seed: toBase64Url(seedOf(5)) }), [403, "wrong-seed"]);
-    assert.deepEqual(await ask(path, { vault: vaultAddress(1), seed: text }), [403, "wrong-seed"], "a vault without an alarm PIN");
-    assert.deepEqual(await ask(path, { vault: vaultAddress(2), seed: text }), [404, "not-a-vault"]);
-    for (const seed of [undefined, null, "", "x", `${text}A`, 7, [text]]) assert.deepEqual(await ask(path, { vault: VAULT, seed }), [400, "bad-seed"]);
-    assert.deepEqual(await ask(path, { vault: VAULT, seed: text }, { origin: null }), [403, "origin"]);
+  const good = await w.pass(VAULT, SEED);
+  const other = await w.pass(VAULT, seedOf(5));
+  assert.deepEqual(await ask("/guard", other), [403, "wrong-key"]);
+  assert.deepEqual(await ask("/guard", { ...good, sight: other.sight }), [403, "wrong-key"], "the two have to come from one secret");
+  assert.deepEqual(await ask("/guard", { ...good, freeze: other.freeze }), [403, "wrong-key"]);
+  assert.deepEqual(await ask("/guard", { ...good, vault: vaultAddress(1) }), [403, "wrong-key"], "a vault without an alarm PIN");
+  assert.deepEqual(await ask("/guard", { ...good, vault: vaultAddress(2) }), [404, "not-a-vault"]);
+  assert.equal(w.freezing.tried, 0, "the network is not asked about any of these");
+  for (const freeze of [undefined, null, "", "x", 7, good.freeze.slice(4), good.freeze.slice(0, 400)]) assert.deepEqual(await ask("/guard", { ...good, freeze }), [400, "bad-freeze"]);
+  assert.deepEqual(await ask("/guard", { ...good, freeze: "A".repeat(LIMITS.guardBytes) }), [413, "too-large"]);
+  for (const [path, rest] of [["/guard", good], ["/chat-code", { vault: VAULT, sight: good.sight }]] as const) {
+    for (const sight of [undefined, null, "", "x", `${good.sight}A`, 7, [good.sight]]) assert.deepEqual(await ask(path, { ...rest, sight }), [400, "bad-sight"]);
+    assert.deepEqual(await ask(path, rest, { origin: null }), [403, "origin"]);
   }
-  assert.equal((await w.subscribe(VAULT, 1, seedOf(5))).status, 403);
-  assert.equal(await w.guarded(VAULT), '{"ok":true,"guarded":false}');
+  assert.deepEqual(await ask("/chat-code", { vault: VAULT, sight: good.sight }), [403, "not-guarded"]);
+  assert.equal(await w.guarded(VAULT), NO);
   assert.equal(await w.guarded("nonsense"), '{"ok":false,"error":"bad-vault"}');
   assert.equal(w.store.data.size, 0);
   const stranger = await w.hub.handle(new Request(`https://push.example/guard?vault=${VAULT}`), "10.9.9.9");
   assert.equal(stranger.status, 403);
   assert.equal((await w.hub.handle(new Request("https://push.example/subscribe", { headers: { Origin: ORIGIN } }), "10.9.9.9")).status, 405);
+  // Somebody with the wrong secret gets what everybody gets, and no more.
+  assert.equal((await w.give(VAULT, SEED)).status, 200);
+  assert.equal((await w.subscribe(VAULT, "liar", seedOf(5))).status, 200);
+  assert.deepEqual(await ask("/chat-code", { vault: VAULT, sight: other.sight }), [403, "not-guarded"]);
+  w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
+  assert.deepEqual((await w.tick()).map((m) => m.kind), ["transfer-queued"]);
 });
 
-test("yes means that the guard can act now: it has the key, and it sees the network", async () => {
+test("yes means that the guard can act now: it sees the network, and the vault would take its freeze", async () => {
   const w = await world();
   w.rpc.vaults.set(VAULT, calm({ alarmSeed: SEED }));
-  await w.post("/guard", { vault: VAULT, seed: text });
-  const yes = '{"ok":true,"guarded":true}';
-  const no = '{"ok":true,"guarded":false}';
-  assert.equal(await w.guarded(VAULT), yes, "even before its first round");
+  await w.give(VAULT, SEED);
+  assert.equal(await w.guarded(VAULT), YES, "even before its first round");
   w.rpc.broken = "down";
-  assert.equal(await w.guarded(VAULT), no, "it cannot reach the network");
-  await w.tick();
-  assert.equal(await w.guarded(VAULT), no);
+  assert.equal(await w.guarded(VAULT), '{"ok":false,"error":"unavailable"}', "it cannot reach the network, so it does not know: the phone goes by the last answer");
+  assert.deepEqual([(await w.give(VAULT, SEED)).status, (await w.subscribe(VAULT, 1, SEED)).status], [503, 503]);
   w.rpc.broken = null;
-  await w.tick();
-  assert.equal(await w.guarded(VAULT), yes);
+  assert.equal(await w.guarded(VAULT), YES);
 
   // It lasts seven days from the last time somebody asked, with nobody subscribed.
   w.clock.now += LIMITS.lifetimeMs - 100_000;
   await w.tick();
-  assert.equal(await w.guarded(VAULT), yes);
+  assert.equal(await w.guarded(VAULT), YES);
   w.clock.now += LIMITS.lifetimeMs - 60_000;
-  assert.equal(await w.guarded(VAULT), yes, "asking renewed it");
+  assert.equal(await w.guarded(VAULT), YES, "asking renewed it");
   w.clock.now += LIMITS.lifetimeMs + 1;
-  assert.equal(await w.guarded(VAULT), no);
+  assert.equal(await w.guarded(VAULT), NO);
   await w.tick();
-  assert.equal(w.store.data.size, 0, "the key is deleted with it");
+  assert.equal(w.store.data.size, 0, "the freeze is deleted with it");
   assert.equal(w.store.alarmAt, null);
 });
 
-test("a vault with a new alarm PIN is not guarded by the old one", async () => {
+test("asking does not keep a guard longer than its freeze lasts, but an alarm does", async () => {
+  const w = await guarded();
+  const day = 24 * 3600_000;
+  const later = async (days: number) => { w.clock.now += days * day; w.rpc.ledger += days * 17_280; await w.tick(); };
+  for (let days = 0; days < 85; days += 5) {
+    assert.equal(await w.guarded(VAULT), YES, `day ${days}`);
+    await later(5);
+  }
+  assert.equal(await w.guarded(VAULT), YES, "day 85");
+  w.rpc.pay(VAULT, { at: w.rpc.ledger + 17_280, alarm: true });
+  await w.tick();
+  w.clock.now += 3.5 * day;
+  assert.equal(await w.guarded(VAULT), NO, "two days before the freeze would run out");
+  while (!w.freezes.length) { w.rpc.ledger += 1_000; await w.tick(); }
+  assert.equal(w.vault.freeze, 2);
+  await w.tick();
+  await w.tick();
+  assert.deepEqual([...w.store.data.keys()], [], "and then it is over");
+});
+
+test("once the vault has been opened again the freeze is void, and so is the promise", async () => {
+  const w = await guarded();
+  await w.rounds(1);
+  Object.assign(w.vault, { freeze: 2, frozenBy: ["card"] });
+  assert.equal(await w.guarded(VAULT), NO, "a frozen vault: the alarm PIN has nothing to hide");
+  Object.assign(w.vault, { freeze: 0, epoch: 2, frozenBy: ["card", "opened"] });
+  assert.equal(await w.guarded(VAULT), NO, "at once, before the next round has seen it");
+  await w.rounds(1);
+  assert.deepEqual([w.record().guard, w.store.data.has(`freeze:${VAULT}`)], [undefined, false]);
+  const old = await w.pass(VAULT, SEED);
+  w.vault.epoch = 3;
+  assert.deepEqual([(await w.post("/guard", old)).body!.error, await w.guarded(VAULT)], ["void", NO], "signed too early");
+  assert.equal((await w.give(VAULT, SEED)).status, 200);
+  assert.equal(await w.guarded(VAULT), YES);
+  // The helper did not have to do anything for this one.
+  w.vault.frozenBy = [];
+  w.rpc.pay(VAULT, { cents: 100, alarm: true });
+  assert.ok((await w.rounds(1)).helper.includes("hidden-alarm"));
+});
+
+test("a vault with a new alarm PIN is not guarded by the old one, and its old helpers hear no secrets", async () => {
   const w = await guarded();
   await w.rounds(1);
   w.vault.alarmSeed = seedOf(3);
   await w.rounds(1);
-  assert.equal(await w.guarded(VAULT), '{"ok":true,"guarded":false}');
-  assert.equal((await w.post("/guard", { vault: VAULT, seed: toBase64Url(seedOf(3)) })).status, 200);
-  assert.equal(await w.guarded(VAULT), '{"ok":true,"guarded":true}');
+  assert.equal(await w.guarded(VAULT), NO);
+  assert.equal((await w.give(VAULT, seedOf(3))).status, 200);
+  assert.equal(await w.guarded(VAULT), YES);
+  await w.subscribe(VAULT, "new-helper", seedOf(3));
+  w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
+  const heard = await w.tick();
+  assert.deepEqual(heard.filter((m) => m.kind === "hidden-alarm").map((m) => m.to), [endpointOf("new-helper")]);
 });
 
 test("a freeze that fails is tried again every round, and holds up no news", async () => {
@@ -179,7 +239,9 @@ test("somebody else froze it first: there is nothing left to do, and an alarm fr
   assert.deepEqual((await w.rounds(1)).helper, ["frozen"]);
   await w.rounds(30);
   assert.equal(w.freezes.length, 0);
-  Object.assign(w.vault, { freeze: 0, frozenBy: ["card", "opened"] });
+  Object.assign(w.vault, { freeze: 0, epoch: 2, frozenBy: ["card", "opened"] });
+  await w.rounds(1);
+  assert.equal((await w.give(VAULT, SEED)).status, 200);
   await w.rounds(1);
   w.vault.frozenBy = [];
   w.rpc.pay(VAULT, { cents: 100 });
@@ -188,6 +250,15 @@ test("somebody else froze it first: there is nothing left to do, and an alarm fr
   // And the next one counts again.
   w.rpc.pay(VAULT, { cents: 100, alarm: true });
   assert.deepEqual((await w.rounds(1)).helper, ["hidden-alarm"]);
+});
+
+test("it does not matter who comes first, the helper or the guard", async () => {
+  const w = await world();
+  w.rpc.vaults.set(VAULT, calm({ alarmSeed: SEED }));
+  await w.subscribe(VAULT, "helper", SEED);
+  await w.give(VAULT, SEED);
+  w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
+  assert.deepEqual((await w.tick()).map((m) => m.kind), ["transfer-queued", "hidden-alarm"]);
 });
 
 test("a helper who joins late hears of an alarm that is still hidden, and a stranger does not", async () => {
@@ -208,13 +279,14 @@ test("a guard that was lost is put back by the helper's page, and finds the alar
   w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
   w.store.data.clear();
   w.rpc.ledger += 40;
+  await w.give(VAULT, SEED);
   await w.subscribe(VAULT, "helper", SEED);
   assert.deepEqual((await w.rounds(1)).helper, ["transfer-queued", "hidden-alarm"]);
 });
 
 test("a helper on Telegram: a link that works once, a ring that only they get, and a button that freezes the vault", async () => {
   const w = await guarded();
-  const code = async () => (await w.post("/chat-code", { vault: VAULT, seed: text })).body!.code!;
+  const code = async () => (await w.post("/chat-code", { vault: VAULT, sight: sightOf(SEED) })).body!.code!;
   const link = await code();
   assert.match(link, /^[0-9a-f]{32}$/);
   assert.equal((await w.type(1, `/start ${link}`)).body.text, WORDS.helping);
@@ -250,15 +322,16 @@ test("a helper on Telegram: a link that works once, a ring that only they get, a
 test("there is room for a number of guards and links, and what is over makes room", async () => {
   const w = await world();
   for (let i = 0; i <= LIMITS.guards; i++) w.rpc.vaults.set(vaultAddress(i), calm({ alarmSeed: SEED }));
-  const ask = async (i: number) => (await w.post("/guard", { vault: vaultAddress(i), seed: text })).status;
+  const ask = async (i: number) => (await w.give(vaultAddress(i), SEED)).status;
   for (let i = 0; i < LIMITS.guards; i++) assert.equal(await ask(i), 200);
   assert.equal(await ask(LIMITS.guards), 409);
   assert.equal(await ask(0), 200, "renewing takes no room");
   assert.equal((await w.subscribe(vaultAddress(LIMITS.guards), 1, SEED)).status, 200, "alerts still work without a guard");
-  for (let i = 0; i < CODES.most; i++) assert.equal((await w.post("/chat-code", { vault: VAULT, seed: text })).status, 200);
-  assert.equal((await w.post("/chat-code", { vault: VAULT, seed: text })).status, 409);
+  const code = async () => (await w.post("/chat-code", { vault: VAULT, sight: sightOf(SEED) })).status;
+  for (let i = 0; i < CODES.most; i++) assert.equal(await code(), 200);
+  assert.equal(await code(), 409);
   w.clock.now += CODES.lifetimeMs;
-  assert.equal((await w.post("/chat-code", { vault: VAULT, seed: text })).status, 200);
+  assert.equal(await code(), 200);
   assert.equal([...w.store.data.keys()].filter((k) => k.startsWith("code:")).length, 1);
 });
 
@@ -267,6 +340,7 @@ test("whatever happens at once, a round stays inside the 50 requests of the smal
   const vaults = Array.from({ length: 9 }, (_, i) => vaultAddress(i));
   for (const [i, vault] of vaults.entries()) {
     w.rpc.vaults.set(vault, calm({ alarmSeed: seedOf(i) }));
+    assert.equal((await w.give(vault, seedOf(i))).status, 200);
     assert.equal((await w.subscribe(vault, `h${i}`, seedOf(i))).status, 200);
     for (let n = 0; n < 5; n++) assert.equal((await w.subscribe(vault, `s${i}-${n}`)).status, 200);
   }

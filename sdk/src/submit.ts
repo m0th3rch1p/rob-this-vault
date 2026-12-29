@@ -240,7 +240,7 @@ async function run(deps: LedgerDeps, input: SignedCall): Promise<Outcome> {
     }
     if (last.hash === null) {
       // It may be on its way. Only move on once the signature is known to be unused.
-      if (input.signers.length === 0) return problem("timeout", "The fee service did not answer. Refresh in a moment to see whether it went through.");
+      if (auth.length === 0) return problem("timeout", "The fee service did not answer. Refresh in a moment to see whether it went through.");
       if (await nonceSpent(deps, input.vault, nonce)) {
         return problem("timeout", "It went through, but the fee service did not return a transaction id. Refresh to see the result.", false);
       }

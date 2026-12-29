@@ -1,11 +1,15 @@
 /** A stand-in for testnet, a push service, a browser's keys and Durable Object storage. */
-import { backupKey } from "../../sdk/src/backup";
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { authDigest, boundPayload, signaturePayload } from "../../sdk/src/auth";
+import { BACKUP_CONTEXT, backupKey } from "../../sdk/src/backup";
 import { concat, fromBase64, toBase64, toHex, utf8 } from "../../sdk/src/bytes";
+import type { ChainPort } from "../../sdk/src/chain";
 import { vaultCalls } from "../../sdk/src/contract";
+import { signFreeze } from "../../sdk/src/freeze";
 import { alarmSight, hiddenNonce } from "../../sdk/src/hidden-alarm";
 import { balanceLedgerKey, instanceLedgerKey } from "../../sdk/src/instance";
 import { TESTNET, type VaultNetwork } from "../../sdk/src/network";
-import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type ScVal } from "../../sdk/src/xdr";
+import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type AuthEntry, type ScVal } from "../../sdk/src/xdr";
 import { encodeStrKey } from "../../sdk/src/bytes";
 import { Hub, type Store } from "../src/hub";
 import { fromBase64Url, toBase64Url } from "../src/validate";
@@ -37,6 +41,8 @@ export interface FakeVault {
   frozenBy?: Array<"card" | "alarm" | "opened"> | "unknown";
   /** The secret behind the alarm PIN's key, where a test needs the real one. */
   alarmSeed?: Uint8Array;
+  /** Goes up whenever the vault leaves a freeze. */
+  epoch?: number;
   /** What the owner signed, and when. */
   signed?: Array<{ ledger: number; event: "transfer_queued" | "owner_spend"; envelope: Uint8Array }>;
 }
@@ -51,6 +57,17 @@ const known = new Map<string, Uint8Array>();
 function publicKey(seed: Uint8Array): Uint8Array {
   if (!known.has(toHex(seed))) known.set(toHex(seed), backupKey(seed));
   return known.get(toHex(seed))!;
+}
+const epochOf = (vault: FakeVault) => new Uint8Array(32).fill(vault.epoch ?? 1);
+/** The rule that the vault made for its alarm PIN. */
+const ALARM_RULE = 8;
+/** What the vault says to a signature, for real: by its alarm key, over its present epoch. */
+function takes(address: string, vault: FakeVault, { credentials, invocation }: AuthEntry): boolean {
+  const [, signers] = (credentials!.signature as { v: Array<[ScVal, { v: Array<[{ v: ScVal[] }, { v: Uint8Array }]> }]> }).v;
+  const [[key, bytes]] = signers![1].v as [[{ v: ScVal[] }, { v: Uint8Array }]];
+  const digest = authDigest(address, boundPayload(epochOf(vault), signaturePayload(NET.passphrase, credentials!, invocation)), [ALARM_RULE]);
+  return toHex((key.v[2] as { v: Uint8Array }).v) === toHex(publicKey(vault.alarmSeed!))
+    && ml_dsa65.verify(bytes.v.slice(1952), digest, bytes.v.slice(0, 1952), { context: BACKUP_CONTEXT });
 }
 const alarmKey = (vault: FakeVault) => (vault.alarmSeed ? sc.struct({ kind: sc.u32(0), public_key: sc.bytes(publicKey(vault.alarmSeed)) }) : key(ALARM));
 const map = (entries: Array<[number, ScVal]>): ScVal => ({ t: "map", v: entries.map(([id, v]) => [sc.u32(id), v]) });
@@ -67,6 +84,7 @@ export function instanceEntry(address: string, vault: FakeVault): Uint8Array {
   const storage: Array<[string, ScVal]> = [
     ["Owner", sc.struct({ key: key(vault.owner), rule_id: sc.u32(0) })],
     ["Policy", sc.struct({ token: sc.address(DOLLAR) })],
+    ["AuthEpoch", sc.bytes(epochOf(vault))],
   ];
   storage.push(["FreezeKeys", sc.vec([key(CARD), ...(vault.alarmPin || vault.alarmSeed ? [alarmKey(vault)] : [])].map((k, i) => sc.struct({ key: k, rule_id: sc.u32(7 + i) })))]);
   if (vault.freeze) storage.push(["Freeze", sc.u32(vault.freeze)]);
@@ -222,6 +240,7 @@ export { loadVapid, fromBase64Url };
 export const endpointOf = (n: number | string) => `https://fcm.googleapis.com/fcm/send/device-${n}`;
 
 export const BOT = "123456:not-a-real-bot";
+export const sightOf = (seed: Uint8Array): string => toBase64Url(alarmSight(seed));
 
 export async function world() {
   const rpc = new FakeRpc();
@@ -234,9 +253,9 @@ export async function world() {
   /** Endpoint to the status its push service answers with; "down" throws. */
   const answers = new Map<string, number | "down">();
   const devices = new Map<string, Awaited<ReturnType<typeof device>>>();
-  /** Freezes the service made, or tried to while `stuck`. */
+  /** Freezes the service sent, or tried to while `stuck`, and how many it tried out without sending. */
   const freezes: Array<{ vault: string; ledger: number }> = [];
-  const freezing = { stuck: false };
+  const freezing = { stuck: false, tried: 0 };
   const deps = {
     store, net: NET, rpcFetch: rpc.fetch,
     pushFetch: async (url: string, init: RequestInit) => {
@@ -252,11 +271,18 @@ export async function world() {
       if (status === "down") throw new Error("connection refused");
       return { status };
     },
-    freeze: async (address: string, seed: Uint8Array) => {
-      freezes.push({ vault: address, ledger: rpc.ledger });
-      const vault = rpc.vaults.get(address)!;
-      if (freezing.stuck || toHex(seed) !== toHex(vault.alarmSeed!)) throw new Error("not frozen");
-      Object.assign(vault, { freeze: 2, transfers: [], frozenBy: [...(vault.frozenBy ?? []), "alarm"] });
+    freeze: {
+      works: async (address: string, signed: AuthEntry) => {
+        freezing.tried += 1;
+        if (rpc.broken) throw new Error("no answer");
+        return takes(address, rpc.vaults.get(address)!, signed);
+      },
+      send: async (address: string, signed: AuthEntry) => {
+        freezes.push({ vault: address, ledger: rpc.ledger });
+        const vault = rpc.vaults.get(address)!;
+        if (freezing.stuck || !takes(address, vault, signed)) throw new Error("not frozen");
+        Object.assign(vault, { freeze: 2, transfers: [], frozenBy: [...(vault.frozenBy ?? []), "alarm"] });
+      },
     },
     now: () => clock.now,
     secrets: { privateKey: secret, subject: "https://example.org", telegram: BOT } as { privateKey?: string; subject?: string; telegram?: string },
@@ -275,8 +301,19 @@ export async function world() {
     const endpoint = endpointOf(n);
     const dev = devices.get(endpoint) ?? await device(endpoint);
     devices.set(endpoint, dev);
-    return post("/subscribe", { vault, subscription: dev.json, ...(seed ? { seed: toBase64Url(seed) } : {}) });
+    return post("/subscribe", { vault, subscription: dev.json, ...(seed ? { sight: sightOf(seed) } : {}) });
   };
+  /** What a phone or a helper's page hands over, made the way they make it. */
+  const pass = async (address: string, seed: Uint8Array) => {
+    const vault = rpc.vaults.get(address);
+    const chain = {
+      readConfig: async () => ({ freezeKeys: [CARD, 0].map((n) => ({ publicKey: n ? new Uint8Array(65).fill(n) : publicKey(seed) })) }),
+      readRules: async () => [{ id: 7, role: "Freeze", args: [] }, { id: ALARM_RULE, role: "Freeze", args: [] }],
+      readEpoch: async () => epochOf(vault ?? calm()), latestLedger: async () => rpc.ledger,
+    } as unknown as ChainPort;
+    return { vault: address, sight: sightOf(seed), freeze: toBase64Url(encodeAuthEntry((await signFreeze(chain, NET, address, seed))!)) };
+  };
+  const give = async (address: string, seed: Uint8Array) => post("/guard", await pass(address, seed));
   /** What a phone asks before it pays. */
   const guarded = async (vault: string) => {
     const response = await hub.handle(new Request(`https://push.example/guard?vault=${vault}`, { headers: { Origin: ORIGIN } }), `10.1.${caller >> 8}.${caller++ & 255}`);
@@ -303,5 +340,5 @@ export async function world() {
   };
   const type = (chat: number, text: string) => telegram({ message: { chat: { id: chat, type: "private" }, text } });
   const tap = (chat: number, vault: string, button = "seen") => telegram({ callback_query: { id: "q1", data: `${button}:${vault}`, message: { chat: { id: chat, type: "private" } } } });
-  return { rpc, store, clock, devices, pushes, chats, telegram, type, tap, answers, deps, hub, freezes, freezing, post, guarded, subscribe, tick, kinds, opened };
+  return { rpc, store, clock, devices, pushes, chats, telegram, type, tap, answers, deps, hub, freezes, freezing, post, pass, give, guarded, subscribe, tick, kinds, opened };
 }

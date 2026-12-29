@@ -6,6 +6,8 @@ import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
+import { fromBase64, toBase64 } from "../../sdk/src/bytes";
+import { alarmSight } from "../../sdk/src/hidden-alarm";
 import { skipped, test } from "./browser";
 import { FAST, ready, start } from "./harness";
 
@@ -296,25 +298,28 @@ test("the manifest loads under the policy, and nothing else went wrong", async (
   assert.deepEqual(errors, []);
 });
 
-test("a helper's page shows its key to the alert service for the guard, the alerts and the chat", async () => {
+test("a helper's page gives the alert service what it needs to guard the vault, and never the key", async () => {
   const { sister, address } = await watching();
   const KEY = `${"A".repeat(42)}E`;
+  const sight = toBase64(alarmSight(fromBase64(`${KEY}=`))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   const posts = (path: string) => sent.filter((s) => s.path === path).map((s) => s.body);
   await context.route(`${SERVICE}/chat-code`, async (route) => {
     sent.push({ path: "/chat-code", body: route.request().postDataJSON() });
     await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ ok: true, code: "ab".repeat(16) }) });
   });
-  assert.deepEqual([posts("/guard"), posts("/chat-code")], [[], []], "a watcher has no key to show");
+  assert.deepEqual([posts("/guard"), posts("/chat-code")], [[], []], "a watcher has nothing to give");
   await sister.goto("about:blank");
   await sister.goto(`${app.url}${FAST}#watch/${address}/${KEY}`);
   await sister.getByText("You are the helper of someone’s vault.").waitFor();
   const ring = sister.getByRole("link", { name: "Ring me on Telegram" });
-  await sister.waitForFunction(`document.querySelector('a[href^="https://t.me/"]')?.href.endsWith("start=${"ab".repeat(16)}")`);
-  assert.deepEqual([posts("/guard").at(0), posts("/chat-code").at(0)], [{ vault: address, seed: KEY }, { vault: address, seed: KEY }]);
+  await sister.locator(`a[href="https://t.me/StandInBot?start=${"ab".repeat(16)}"]`).waitFor();
+  assert.deepEqual([posts("/guard").at(0), posts("/chat-code").at(0)], [{ vault: address, sight, freeze: "BwcH".repeat(13) + "Bw" }, { vault: address, sight }]);
+  assert.ok(sent.findIndex((s) => s.path === "/guard") < sent.findIndex((s) => s.path === "/chat-code"), "a code is only for a vault that is guarded");
   assert.ok(!(await ring.getAttribute("href"))!.includes(KEY));
   await sister.getByRole("button", { name: BUTTON }).click();
   await sister.getByText(CLOSED).waitFor();
-  assert.equal(posts("/subscribe").at(-1).seed, KEY);
+  assert.equal(posts("/subscribe").at(-1).sight, sight);
+  assert.ok(!JSON.stringify(sent).includes(KEY.slice(0, 20)));
   await audit(sister, true).then((found) => assert.deepEqual(found, []));
 
   // The service is silent: better no link than one that would ring for less than it promises.

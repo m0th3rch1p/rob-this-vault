@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const node = (...args) => execFileSync(process.execPath, args, { stdio: ["ignore", "ignore", "inherit"] });
 node(at("scripts/pack.mjs"));
+const alarm = await readFile(at("docs/HIDDEN-ALARM.md"), "utf8");
+const [payment, first] = [alarm.match(/^[0-9a-f]{200,}$/m)[0], alarm.match(/^\| spare 0 \| (-?\d+) \|$/m)[1]];
 const folder = await mkdtemp(join(tmpdir(), "rtv-pack-"));
 try {
   const npm = (...args) => execFileSync("npm", [...args, "--no-audit", "--no-fund", "--loglevel", "error"], { cwd: folder, encoding: "utf8" });
@@ -18,20 +20,23 @@ try {
   await writeFile(join(folder, "package.json"), JSON.stringify({ name: "somebody-elses-app", private: true, type: "module" }));
   npm("install", `./${filename}`);
   await writeFile(join(folder, "use.ts"), `
-import { TESTNET, WALLET_PROGRAMS, explain, latchCodeSigner, latchOn, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
+import { TESTNET, WALLET_PROGRAMS, alarmSight, explain, hiddenNonce, latchCodeSigner, latchOn, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
 export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise<[Outcome, LatchState | null]> {
   const latch = latchOn(chain, TESTNET.contracts.latch, wallet);
   const codes = [latchCodeSigner(randomBytes(16)).publicKey];
   return [await latch.attach(softwareSigner(randomBytes(32)), { token: TESTNET.dollar.contract, daily: 1n, delayLedgers: 17_280, codes, helpers: ["G", "G"] }), await latch.state()];
 }
 const found: WalletCheck = { address: "", network: "mainnet", explorerUrl: "", verdict: { kind: "one-key", keys: 1 }, holdings: [], smart: false, poolShares: false };
-console.log(explain(found).title, Object.keys(WALLET_PROGRAMS).length);
+// The example in docs/HIDDEN-ALARM.md.
+const invocation = Uint8Array.from("${payment}".match(/../g)!, (byte) => parseInt(byte, 16));
+const number = hiddenNonce(alarmSight(Uint8Array.from({ length: 32 }, (_, i) => i)), TESTNET.passphrase, { address: "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U", expirationLedger: 6500100, invocation });
+console.log(explain(found).title, Object.keys(WALLET_PROGRAMS).length, number);
 `);
   for (const [module, moduleResolution] of [["NodeNext", "NodeNext"], ["ESNext", "Bundler"]]) {
     await writeFile(join(folder, "tsconfig.json"), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: "ES2022", lib: ["ES2022", "DOM"], types: [], module, moduleResolution }, include: ["use.ts"] }));
     node(at("node_modules/typescript/bin/tsc"), "-p", folder);
   }
-  assert.equal(execFileSync(process.execPath, ["--import", at("node_modules/tsx/dist/loader.mjs"), "use.ts"], { cwd: folder, encoding: "utf8" }).trim(), "Everything you put in. 5");
+  assert.equal(execFileSync(process.execPath, ["--import", at("node_modules/tsx/dist/loader.mjs"), "use.ts"], { cwd: folder, encoding: "utf8" }).trim(), `Everything you put in. 5 ${first}n`);
   const command = (...args) => spawnSync(join(folder, "node_modules/.bin/rob-this-vault"), args, { encoding: "utf8" });
   assert.match(command("--help").stdout, /rob-this-vault check <address>/);
   assert.deepEqual([command("--help").status, command("check").status, command("check", "hello").status], [0, 2, 2]);

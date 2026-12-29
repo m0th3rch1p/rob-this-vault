@@ -330,6 +330,40 @@ test("nobody watching, or no answer: the alarm PIN freezes at once, and the phon
   }
 });
 
+test("kept from asking: a yes from the last day still counts, and nothing else does", async () => {
+  type Said = boolean | "nothing";
+  const start = async (...answers: Said[]) => {
+    let next: Said = "nothing";
+    const p = await phone({ watched: async () => { if (next === "nothing") throw new Error("blocked"); return next; } });
+    for (next of answers) await p.own.askWatcher();
+    // From here on the robber's network lets everything through but the service.
+    next = "nothing";
+    return p;
+  };
+  const after = async (p: Awaited<ReturnType<typeof start>>, pin: string) => {
+    receipt(await p.own.pay(8500, pin));
+    return [called(p.chain), p.chain.config!.freezeKind, p.alarms()];
+  };
+  assert.deepEqual(await after(await start(true), ALARM), [["queue_transfer"], "none", [true]]);
+  assert.deepEqual(await after(await start(true), PIN), [["queue_transfer"], "none", [false]]);
+  assert.deepEqual(await after(await start(false, true, "nothing"), ALARM), [["queue_transfer"], "none", [true]]);
+  const atOnce = [["set_frozen"], "panic", []];
+  assert.deepEqual(await after(await start(), ALARM), atOnce, "there was never a yes");
+  assert.deepEqual(await after(await start(true, false), ALARM), atOnce, "the last answer was a no");
+  for (const [wait, frozen] of [[17_279, false], [17_280, true]] as const) {
+    const p = await start(true);
+    const said = p.chain.clock();
+    p.chain.clock = () => said + wait;
+    assert.equal((await after(p, ALARM))[1], frozen ? "panic" : "none", `${wait} ledgers later`);
+  }
+  // Frozen and opened again: the freeze that the watcher held is void, so it cannot help any more.
+  const again = await start(true);
+  await again.chain.call({ call: { fn: "set_frozen", args: [{ t: "bool", v: true }] }, signers: [] } as never);
+  assert.equal((await again.own.release()).status, "accepted");
+  again.chain.calls = [];
+  assert.deepEqual(await after(again, ALARM), atOnce);
+});
+
 test("watched: when the payment does not go through, the vault is frozen after all", async () => {
   // The robber pulls the phone away from the fingerprint.
   const [real, forced] = [await phone({ watched, cancel: true }), await phone({ watched, cancel: true })];

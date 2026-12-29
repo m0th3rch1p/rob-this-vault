@@ -8,11 +8,12 @@ import type { VaultNetwork } from "../../sdk/src/network";
 import { Rpc, type FetchLike } from "../../sdk/src/rpc";
 import { fromHex } from "../../sdk/src/bytes";
 import { frozenBy } from "../../sdk/src/who-froze";
+import type { AuthEntry } from "../../sdk/src/xdr";
 import { readVaults } from "./chain";
 import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
-import { Codes, guardWith, look, mustLook, opensAlarms, parseSeed, type Guard } from "./guard";
+import { Codes, belongs, guardWith, guardedUntil, look, mustLook, parseFreeze, parseSight, type Guard } from "./guard";
 import { MAILBOX, Mailbox, isBox } from "./mailbox";
-import { allowedEndpoint, allowedOrigin, fromBase64Url, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
+import { allowedEndpoint, allowedOrigin, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
 import { acknowledge, chatOf, endpointOfChat, say, send, understand, webhookSecret, WORDS } from "./telegram";
 import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from "./webpush";
 
@@ -20,6 +21,8 @@ export const LIMITS = {
   perVault: 20,
   total: 500,
   bodyBytes: 4096,
+  /** A signed freeze is large: its post-quantum key and signature are 5,261 bytes. */
+  guardBytes: 12_288,
   updateBytes: 16_384,
   lifetimeMs: 7 * 24 * 3600_000,
   pollMs: 20_000,
@@ -33,7 +36,7 @@ export const LIMITS = {
   originsPerRound: 2,
   looksPerRound: 3,
   /** What one freeze may use, with a second way to pay its fee. A round that freezes a vault does no searching. */
-  requestsPerFreeze: 26,
+  requestsPerFreeze: 22,
   /** An undelivered alert older than this is no longer news. */
   messageMs: 24 * 3600_000,
   outbox: 30,
@@ -63,23 +66,29 @@ interface Message extends Omit<Alert, "left"> {
 }
 /** A browser, or a Telegram chat, which has no keys. */
 type Address = Subscription | { endpoint: string };
-export type Subscriber = Address & { expiresAt: number; outbox: Message[]; /** Has shown the alarm key, so hidden alarms are for them too. */ helper?: true };
+export type Subscriber = Address & { expiresAt: number; outbox: Message[]; /** The secret from their link, right or wrong. */ sight?: string };
 export interface VaultRecord { state: VaultState; subscribers: Subscriber[]; guard?: Guard }
+/** Hidden alarms are only for those who know the secret of the vault as it is guarded now. */
+const helps = (record: VaultRecord, { sight }: Subscriber): boolean => sight !== undefined && sight === record.guard?.sight;
 
-interface Due { vault: string; seed: string; at: number }
+interface Due { vault: string; at: number }
 
 export interface HubDeps {
   store: Store;
   net: VaultNetwork;
   rpcFetch: FetchLike;
   pushFetch: PushFetch;
-  /** Freezes a vault with its alarm key. */
-  freeze(vault: string, seed: Uint8Array, fetch: FetchLike): Promise<unknown>;
+  /** What a freeze that was signed in advance is good for. `works` asks the network and sends nothing. */
+  freeze: {
+    works(vault: string, signed: AuthEntry, fetch: FetchLike): Promise<boolean>;
+    send(vault: string, signed: AuthEntry, fetch: FetchLike): Promise<unknown>;
+  };
   now(): number;
   secrets: { privateKey?: string; subject?: string; telegram?: string };
 }
 
 const PREFIX = "vault:";
+const FREEZE = "freeze:";
 const LOOK_MS = 6_000;
 const FREEZE_MS = 50_000;
 /**
@@ -138,6 +147,8 @@ export class Hub {
   private async save(key: string, record: VaultRecord): Promise<void> {
     if (record.subscribers.length || record.guard) await this.deps.store.put(key, record);
     else await this.deps.store.delete(key);
+    // Kept apart, because it is large, and every round reads all the records.
+    if (!record.guard) await this.deps.store.delete(FREEZE + key.slice(PREFIX.length));
   }
 
   private live(record: VaultRecord): Subscriber[] {
@@ -150,7 +161,7 @@ export class Hub {
     to.outbox = [...to.outbox.filter((m) => stillTrue(m, record)), ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chat))].slice(-LIMITS.outbox);
   }
 
-  /** Moves a record to a newer state and queues what that means for everyone already on it. */
+  /** Moves a record to a newer state and queues what that means for everyone already on it. A guard does not outlive its epoch. */
   private advance(record: VaultRecord, next: VaultState): boolean {
     const before = record.state;
     // Who froze it is only looked up now and then; what is known holds until the vault is open again.
@@ -160,8 +171,9 @@ export class Hub {
     if (!changed(before, next)) return false;
     // Frozen: what was hidden is not any more, and that is news of its own.
     if (next.freeze !== "none" && record.guard) delete record.guard.alarm;
-    // The owner has a new alarm PIN. This key would miss its alarms.
-    if (next.alarmKey !== before.alarmKey) delete record.guard;
+    // The vault has left a freeze, so the signed one is void: the phone freezes at once until there is a new one.
+    // Or the owner has a new alarm PIN, and this secret would miss its alarms.
+    if (next.epoch !== before.epoch || next.alarmKey !== before.alarmKey) delete record.guard;
     const alerts = alertsBetween(before, next);
     for (const subscriber of record.subscribers) this.queue(subscriber, alerts, record);
     return true;
@@ -222,11 +234,13 @@ export class Hub {
     if (await this.limited(ip)) return fail(429, "rate");
     if (request.method === "GET") {
       const vault = new URL(request.url).searchParams.get("vault");
-      return isVaultAddress(vault) ? reply(200, { ok: true, guarded: await this.guarded(vault) }) : fail(400, "bad-vault");
+      if (!isVaultAddress(vault)) return fail(400, "bad-vault");
+      const guarded = await this.guarded(vault);
+      return guarded === null ? fail(503, "unavailable") : reply(200, { ok: true, guarded });
     }
-    const text = await readLimited(request, LIMITS.bodyBytes);
+    const text = await readLimited(request, path === "/guard" ? LIMITS.guardBytes : LIMITS.bodyBytes);
     if (text === null) return fail(413, "too-large");
-    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown; seed?: unknown };
+    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown; sight?: unknown; freeze?: unknown };
     try {
       body = JSON.parse(text) ?? {};
     } catch {
@@ -240,25 +254,24 @@ export class Hub {
       await this.remove(vault, endpoint);
       return reply(200, { ok: true });
     }
-    const seed = parseSeed(body.seed);
-    if (!seed && (body.seed !== undefined || path !== "/subscribe")) return fail(400, "bad-seed");
-    const subscription = path === "/subscribe" ? await parseSubscription(body.subscription) : null;
-    if (path === "/subscribe" && !subscription) return fail(400, "bad-subscription");
+    const sight = parseSight(body.sight);
+    if (!sight && (body.sight !== undefined || path !== "/subscribe")) return fail(400, "bad-sight");
+    if (path === "/chat-code") {
+      const code = await this.locked(async () => ((await this.deps.store.get<VaultRecord>(PREFIX + vault))?.guard?.sight === sight ? this.codes.make(vault, sight!) : undefined));
+      return code ? reply(200, { ok: true, code }) : code === null ? fail(409, "full") : fail(403, "not-guarded");
+    }
+    if (path === "/guard") {
+      const answer = await this.guard(vault, sight!, body.freeze);
+      return answer === "ok" ? reply(200, { ok: true }) : fail(...answer);
+    }
+    const subscription = await parseSubscription(body.subscription);
+    if (!subscription) return fail(400, "bad-subscription");
     const vapid = await this.keys();
-    if (subscription && !vapid) return fail(503, "not-configured");
+    if (!vapid) return fail(503, "not-configured");
 
     const state = await this.read(vault);
     if (state === undefined) return fail(503, "unavailable");
     if (state === null) return fail(404, "not-a-vault");
-    if (seed && !opensAlarms(seed, state)) return fail(403, "wrong-seed");
-    // Whoever shows the alarm key also renews the guard, or puts it back where it was lost.
-    if (seed && !await this.guard(vault, seed, state) && path === "/guard") return fail(409, "full");
-    if (path === "/guard") return reply(200, { ok: true });
-    if (path === "/chat-code") {
-      const code = await this.locked(() => this.codes.make(vault));
-      return code ? reply(200, { ok: true, code }) : fail(409, "full");
-    }
-    if (!subscription || !vapid) return fail(400, "bad-subscription");
     // A place is only for a browser that can really be reached, or made-up ones would fill them all.
     // It also shows the watcher, at once, that alerts arrive.
     const record = await this.deps.store.get<VaultRecord>(PREFIX + vault);
@@ -268,7 +281,7 @@ export class Hub {
       const hello = await deliver(this.deps.pushFetch, vapid, subscription, { kind: "watching", amount: null, vault }, this.deps.now());
       if (hello !== "sent") return fail(502, "undeliverable");
     }
-    const added = await this.add(vault, subscription, state, seed !== null);
+    const added = await this.add(vault, subscription, state, sight);
     return typeof added === "string" ? fail(409, added) : reply(200, { ok: true, expiresAt: added });
   }
 
@@ -277,36 +290,57 @@ export class Hub {
     return (await readVaults(this.deps.net, this.deps.rpcFetch, [{ vault, balance: true }])).get(vault);
   }
 
-  private guard(vault: string, seed: string, state: VaultState): Promise<boolean> {
+  /** Takes on a vault, or goes on with it. Nothing is promised that the network has not just been asked about. */
+  private async guard(vault: string, sight: string, freeze: unknown): Promise<"ok" | [status: number, error: string]> {
+    const entry = parseFreeze(freeze);
+    if (!entry) return [400, "bad-freeze"];
+    const state = await this.read(vault);
+    if (state === undefined) return [503, "unavailable"];
+    if (state === null) return [404, "not-a-vault"];
+    if (!belongs(sight, entry, vault, state, this.deps.net.passphrase)) return [403, "wrong-key"];
+    const works = await this.deps.freeze.works(vault, entry, this.deps.rpcFetch).catch(() => null);
+    if (works === null) return [503, "unavailable"];
+    const lasts = entry.credentials!.signatureExpirationLedger;
+    const until = guardedUntil(lasts, state.ledger, this.deps.now(), LIMITS.lifetimeMs, this.deps.net.ledgerSeconds);
+    if (!works || until <= this.deps.now()) return [403, "void"];
     return this.locked(async () => {
       const key = PREFIX + vault;
       const record = await this.deps.store.get<VaultRecord>(key) ?? { state, subscribers: [] };
-      if (!record.guard && [...(await this.records()).values()].filter((r) => r.guard).length >= LIMITS.guards) return false;
-      record.guard = guardWith(record.guard, seed, state, this.deps.now() + LIMITS.lifetimeMs);
+      this.advance(record, state);
+      // It changed while the network was being asked. The page tries again.
+      if (record.state.epoch !== state.epoch || record.state.alarmKey !== state.alarmKey) return [503, "unavailable"];
+      if (!record.guard && [...(await this.records()).values()].filter((r) => r.guard).length >= LIMITS.guards) return [409, "full"];
+      record.guard = guardWith(record.guard, sight, lasts, state, until);
+      await this.deps.store.put(FREEZE + vault, freeze as string);
       await this.save(key, record);
       await this.wake(this.deps.now() + LIMITS.pollMs);
-      return true;
+      return "ok";
     });
   }
 
   /**
    * The phone asks before every payment, with either PIN, and hides its alarm only after a yes. So yes means that this
-   * service has the key and sees the network now. It must never mean anything about an alarm: anybody can ask.
+   * service sees the network now, and has a freeze that the vault would take now. It must never mean anything about an
+   * alarm: anybody can ask. null: the network cannot be read now, so the answer is not known. The phone then goes by
+   * the last one it had.
    */
-  private async guarded(vault: string): Promise<boolean> {
-    const standing = await this.locked(async () => {
-      const key = PREFIX + vault;
-      const record = await this.deps.store.get<VaultRecord>(key);
-      const now = this.deps.now();
-      if (!record?.guard || record.guard.until <= now) return false;
-      const until = now + LIMITS.lifetimeMs;
-      if (until - record.guard.until > 3600_000) await this.save(key, { ...record, guard: { ...record.guard, until } });
-      await this.wake(now + LIMITS.pollMs);
+  private async guarded(vault: string): Promise<boolean | null> {
+    const stands = async () => {
+      const record = await this.deps.store.get<VaultRecord>(PREFIX + vault);
+      return record?.guard && record.guard.until > this.deps.now() ? { ...record, guard: record.guard } : null;
+    };
+    if (!await stands()) return false;
+    const now = await this.read(vault);
+    if (now === undefined) return null;
+    if (!now || now.freeze !== "none") return false;
+    return this.locked(async () => {
+      const record = await stands();
+      if (!record || record.state.epoch !== now.epoch || record.state.alarmKey !== now.alarmKey) return false;
+      const until = guardedUntil(record.guard.lasts, now.ledger, this.deps.now(), LIMITS.lifetimeMs, this.deps.net.ledgerSeconds);
+      if (until - record.guard.until > 3600_000) await this.save(PREFIX + vault, { ...record, guard: { ...record.guard, until } });
+      await this.wake(this.deps.now() + LIMITS.pollMs);
       return true;
     });
-    if (!standing) return false;
-    const fresh = this.lastCheck !== null && this.deps.now() - this.lastCheck <= 2 * LIMITS.pollMs;
-    return fresh || !!await this.read(vault);
   }
 
   /** Approvals for a recovery: see mailbox.ts. The new phone looks every few seconds while it waits. */
@@ -357,7 +391,7 @@ export class Hub {
     if (said.does === "freeze") {
       const freezing = await this.locked(async () => {
         const record = await this.deps.store.get<VaultRecord>(PREFIX + said.vault);
-        if (!record?.guard?.alarm || !this.live(record).some((s) => s.endpoint === endpoint && s.helper)) return false;
+        if (!record?.guard?.alarm || !this.live(record).some((s) => s.endpoint === endpoint && helps(record, s))) return false;
         record.guard.alarm.freezeAt = 0;
         await this.save(PREFIX + said.vault, record);
         await this.wake(this.deps.now());
@@ -365,16 +399,16 @@ export class Hub {
       });
       return reply(200, acknowledge(said.query, freezing ? WORDS.freezing : WORDS.calm));
     }
-    const helper = said.does === "join";
-    const vault = said.does === "join" ? await this.locked(() => this.codes.take(said.code)) : said.vault;
-    if (!vault) return reply(200, say(said.chat, WORDS.used));
+    const code = said.does === "join" ? await this.locked(() => this.codes.take(said.code)) : { vault: said.vault, sight: null };
+    if (!code) return reply(200, say(said.chat, WORDS.used));
+    const { vault, sight } = code;
     const state = await this.read(vault);
     if (!state) return reply(200, say(said.chat, state === null ? WORDS.unknown : WORDS.later));
-    const added = await this.add(vault, { endpoint }, state, helper);
-    return reply(200, say(said.chat, typeof added === "string" ? WORDS.full : helper ? WORDS.helping : WORDS.watching));
+    const added = await this.add(vault, { endpoint }, state, sight);
+    return reply(200, say(said.chat, typeof added === "string" ? WORDS.full : sight ? WORDS.helping : WORDS.watching));
   }
 
-  private add(vault: string, subscription: Address, state: VaultState, helper: boolean): Promise<number | "vault-full" | "full"> {
+  private add(vault: string, subscription: Address, state: VaultState, sight: string | null): Promise<number | "vault-full" | "full"> {
     return this.locked(async () => {
       const now = this.deps.now();
       const key = PREFIX + vault;
@@ -385,15 +419,15 @@ export class Hub {
       const expiresAt = now + LIMITS.lifetimeMs;
       const known = record.subscribers.find((s) => s.endpoint === subscription.endpoint);
       if (known) {
-        Object.assign(known, subscription, { expiresAt }, helper ? { helper } : {});
+        Object.assign(known, subscription, { expiresAt }, sight ? { sight } : {});
       } else {
         if (record.subscribers.length >= LIMITS.perVault) return "vault-full";
         let total = 0;
         for (const other of (await this.records()).values()) total += this.live(other).length;
         if (total >= LIMITS.total) return "full";
-        const added: Subscriber = { ...subscription, expiresAt, outbox: [], ...(helper ? { helper } : {}) };
+        const added: Subscriber = { ...subscription, expiresAt, outbox: [], ...(sight ? { sight } : {}) };
         // From before, only this is still worth an alert: money already waiting to leave, and somebody who called for help.
-        this.queue(added, [...queuedTransfers(record.state), ...(helper ? hiddenAlarm(record.guard, record.state.ledger) : [])], record);
+        this.queue(added, [...queuedTransfers(record.state), ...(helps(record, added) ? hiddenAlarm(record.guard, record.state.ledger) : [])], record);
         record.subscribers.push(added);
       }
       await this.save(key, record);
@@ -437,17 +471,19 @@ export class Hub {
 
   /** The vault whose hidden alarm has waited longest past its time, if any. */
   private async nextToFreeze(found: Map<string, VaultState | null>): Promise<Due | null> {
-    const due = [...await this.records()].flatMap(([key, { guard }]) => {
+    const due = [...await this.records()].flatMap(([key, { guard, state }]) => {
       const vault = key.slice(PREFIX.length);
       const now = found.get(vault);
-      return guard?.alarm && now?.freeze === "none" && guard.alarm.freezeAt <= now.ledger ? [{ vault, seed: guard.seed, at: guard.alarm.freezeAt }] : [];
+      return guard?.alarm && now?.freeze === "none" && now.epoch === state.epoch && guard.alarm.freezeAt <= now.ledger ? [{ vault, at: guard.alarm.freezeAt }] : [];
     });
     return due.sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
-  private async freeze({ vault, seed }: Due): Promise<void> {
+  private async freeze({ vault }: Due): Promise<void> {
+    const signed = parseFreeze(await this.deps.store.get<string>(FREEZE + vault));
+    if (!signed) return;
     let left: number = LIMITS.requestsPerFreeze;
-    await within(FREEZE_MS, this.deps.freeze(vault, fromBase64Url(seed), (url, init) => {
+    await within(FREEZE_MS, this.deps.freeze.send(vault, signed, (url, init) => {
       if (left-- <= 0) throw new Error("the next round goes on");
       return this.deps.rpcFetch(url, init);
     }));
@@ -459,7 +495,8 @@ export class Hub {
       const list: Array<{ vault: string; balance: boolean }> = [];
       for (const [key, record] of await this.records()) {
         const live = this.live(record);
-        const over = record.guard && record.guard.until <= this.deps.now();
+        // One with an open alarm goes on until that is dealt with.
+        const over = record.guard && !record.guard.alarm && record.guard.until <= this.deps.now();
         if (over) delete record.guard;
         if (over || live.length !== record.subscribers.length) await this.save(key, { ...record, subscribers: live });
         if (live.length || record.guard) list.push({ vault: key.slice(PREFIX.length), balance: record.state.transfers.length > 0 });
@@ -503,13 +540,13 @@ export class Hub {
       await this.locked(async () => {
         const record = await this.deps.store.get<VaultRecord>(key);
         // Changed hands meanwhile: the next round looks again.
-        if (record?.guard?.seed !== guard.seed) return;
+        if (record?.guard?.sight !== guard.sight || record.state.epoch !== state.epoch) return;
         // A helper may have asked for the freeze while this look was on its way.
         if (seen.alarm && record.guard.alarm?.freezeAt === 0) seen.alarm.freezeAt = 0;
         const alerts = guard.alarm ? [] : hiddenAlarm(seen, state.ledger);
-        record.guard = { ...seen, until: record.guard.until };
+        record.guard = { ...seen, until: record.guard.until, lasts: record.guard.lasts };
         if (state.freeze !== "none") delete record.guard.alarm;
-        else for (const s of record.subscribers) if (s.helper) this.queue(s, alerts, record);
+        else for (const s of record.subscribers) if (helps(record, s)) this.queue(s, alerts, record);
         await this.save(key, record);
       });
     }));

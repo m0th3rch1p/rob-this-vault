@@ -23,7 +23,7 @@ export function createEngine() {
 
 const watch = createScriptedWatch(localStorage, { ledgerMs: number("ledgerMs") });
 (window as unknown as { scriptedWatch: object }).scriptedWatch = Object.assign(watch.control, { freeze: watch.freezeWithCode });
-export const { watchVault, freezeWithCode, freezeAsHelper } = watch;
+export const { watchVault, freezeWithCode, freezeAsHelper, guardPass } = watch;
 
 const rescue = createScriptedRescue(localStorage, { ledgerMs: number("ledgerMs") });
 rescue.control.noPasskeys = query.has("nopasskey");

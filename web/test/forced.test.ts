@@ -55,6 +55,11 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     test(`at ${width}: the phone looks the same after either PIN, at every moment`, async () => {
       // The phone answers after a second and a half, whatever it had to do.
       const pages = await Promise.all([PIN, ALARM].map(async (pin) => ({ pin, page: await robbed(width, height, FAST.replace("actionMs=60", "actionMs=1500")) })));
+      for (const { page } of pages) {
+        // The page asks when it opens, and once more when the service has said that it will watch.
+        for (const end = Date.now() + 5_000; await page.evaluate("scriptedForced.asked") as number < 2; await page.waitForTimeout(50)) assert.ok(Date.now() < end, "the service was not asked");
+        await control(page, "c.asked = 0");
+      }
       // Only the phone is compared: the lesson around it is for the reader, and its length would move the phone.
       for (const { page } of pages) await show(page, ".stage > :not(.payphone), .honesty, .devbanner", "none");
       for (const cents of [/^Send \$85/, /^Send \$10/]) {
@@ -177,6 +182,17 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     assert.ok(await page.evaluate("scriptedForced.ledger.clock()") as number < leaves);
     assert.deepEqual(await page.evaluate("[scriptedForced.ledger.config.freezeKind, scriptedForced.ledger.queue.transfers.length]"), ["panic", 0]);
     assert.match(await page.locator(".payphone").innerText(), /Waiting/, "the phone does not know");
+    await page.context().close();
+  });
+
+  test("a robber who keeps the phone from asking the alert service gains nothing", async () => {
+    const page = await robbed();
+    for (const end = Date.now() + 5_000; await page.evaluate("scriptedForced.asked") as number < 2; await page.waitForTimeout(50)) assert.ok(Date.now() < end, "the service was not asked");
+    await control(page, "c.blocked = true");
+    await press(page, /^Send \$85/);
+    await type(page, ALARM);
+    await sister(page, "Only she can see this.");
+    assert.equal(await page.evaluate("scriptedForced.ledger.config.freezeKind"), "none");
     await page.context().close();
   });
 

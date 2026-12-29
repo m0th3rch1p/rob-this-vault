@@ -228,7 +228,8 @@ function Page() {
   return (
     <main class="watch forced">
       <H1>{picked === alarm ? `Yes, the ${NAMES[alarm - 1]} one.` : `No. It was the ${NAMES[alarm - 1]} one.`}</H1>
-      <p class="lede">While you watched it, the savings were locked and the alarm went out. The $85 never left. <a href={`https://stellar.expert/explorer/testnet/tx/${rounds[alarm - 1]!.tx}`} target="_blank" rel="noreferrer">See the lock on the public ledger</a></p>
+      <p class="lede">That payment carried a hidden call for help. My family’s phones can see it, and the savings are locked before the $85 can leave.</p>
+      <p>Both payments are on the public ledger: {rounds.map((round, i) => <>{i > 0 && " and "}<a href={`https://stellar.expert/explorer/testnet/tx/${round.tx}`} target="_blank" rel="noreferrer">the {NAMES[i]}</a></>)}. Without my family’s key, you cannot tell them apart there either.</p>
       {box && box.people > 1 && <p class="small" role="status">So far {box.rightPeople} of {box.people} people picked the right one. Guessing gets about half.</p>}
       {box ? <Opinion id={box.id} onDone={() => setStep({ is: "thanks" })} /> : !game.counted ? <Button onClick={() => setStep({ is: "thanks" })}>Done</Button> : <p class="small" role="status">Counting your answer…</p>}
     </main>

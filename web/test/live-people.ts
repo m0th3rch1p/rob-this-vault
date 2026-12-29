@@ -9,7 +9,15 @@ export const site = process.argv[2] ?? "https://maweng-orbit.binasta.workers.dev
 export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
 /** SERVICE=http://localhost:8787: the pages talk to an alert service that runs here (`npx wrangler dev` in push/) instead of the deployed one. */
 export async function useService(context: BrowserContext, instead = process.env.SERVICE): Promise<void> {
-  if (instead) await context.route(`${push.ORBIT_PUSH_URL}/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(push.ORBIT_PUSH_URL, instead) }) }));
+  if (!instead) return;
+  await context.route(`${push.ORBIT_PUSH_URL}/**`, async (route) => {
+    try {
+      await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(push.ORBIT_PUSH_URL, instead) }) });
+    } catch {
+      // Not running, or the browser was closed meanwhile.
+      await route.abort().catch(() => {});
+    }
+  });
 }
 
 export async function people(prefix: string) {
@@ -34,7 +42,7 @@ export async function people(prefix: string) {
       const page = await context.newPage();
       page.setDefaultTimeout(150_000);
       page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
-      page.on("console", (m) => m.type() === "error" && problems.push(`${name}: ${m.text().slice(0, 200)}`));
+      page.on("console", (m) => m.type() === "error" && problems.push(`${name}: ${m.text().slice(0, 200)} ${m.location().url.slice(0, 120)}`));
       if (passkey) {
         const devtools = await context.newCDPSession(page);
         await devtools.send("WebAuthn.enable");

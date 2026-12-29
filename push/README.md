@@ -1,9 +1,10 @@
-# Closed-page alerts
+# Closed-page alerts, and the guard for hidden alarms
 
 A Cloudflare Worker (`rob-this-vault-push`) that sends a Web Push when something happens to a watched vault, so the
-watcher does not need the page open. It holds no vault key and cannot move or freeze anything.
+watcher does not need the page open. It also watches for [alarms hidden in payments](../docs/HIDDEN-ALARM.md) and freezes
+the vault before the money can leave. It holds no key of any vault and can never move money.
 
-About every 20 seconds, and only while someone is subscribed, it reads the watched vaults from testnet (up to 100
+About every 20 seconds, and only while someone is subscribed or a vault is guarded, it reads the watched vaults from testnet (up to 100
 ledger entries per call) and notifies on: transfer queued, rule change queued, recovery started, frozen, alarm PIN used, queued money
 collected, unfrozen, and recovered. What was already true when you subscribed is not news, except money already
 waiting to leave.
@@ -12,16 +13,33 @@ waiting to leave.
 
 | Call | Body | Answers |
 |---|---|---|
-| `POST /subscribe` | `{vault, subscription, hello?}` (`hello: true` sends the first message again, as a test; `subscription` is `PushSubscription.toJSON()`) | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-vault`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `not-a-vault`; 409 `vault-full`, `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
+| `POST /subscribe` | `{vault, subscription, hello?, sight?}` (`hello: true` sends the first message again, as a test; `subscription` is `PushSubscription.toJSON()`; `sight` asks for hidden alarms too, and a wrong one is not commented on) | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-vault`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `not-a-vault`; 409 `vault-full`, `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
 | `POST /unsubscribe` | `{vault, endpoint}` | 200 `{ok}`, also when there was nothing to remove |
+| `POST /guard` | `{vault, sight, freeze}`: what shows the vault's hidden alarms, and one freeze that its alarm key has signed (both base64url) | 200 `{ok}` once the network has confirmed that the freeze would work; again renews. 400 `bad-sight`, `bad-freeze`; 403 `wrong-key`, `void`; 404 `not-a-vault`; 409 `full`; 413; 503 `unavailable` |
+| `GET /guard?vault=…` | | 200 `{ok, guarded}`. The phone asks before every payment. It says nothing about alarms. 503 when the network cannot be read |
+| `POST /chat-code` | `{vault, sight}` | 200 `{ok, code}`: works once, within an hour, to start the Telegram bot as a helper. 403 `not-guarded` |
 | `POST /mailbox/<32 hex>` | `{note}` | 200 `{ok}`. Leaves a guardian's approval for the new phone |
 | `GET /mailbox/<32 hex>` | | 200 with the notes left there |
 | `POST /telegram` | what Telegram sends for the bot, with its secret header | 200; 403 for anybody else |
 | `GET /health` | | 200 `{ok, configured, telegram, lastCheck}` |
 
 The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` is `transfer-queued`, `change-queued`,
-`recovery-started`, `frozen`, `forced`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
+`recovery-started`, `frozen`, `forced`, `hidden-alarm`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
 `web/public/sw.js` turns it into words and opens `/#watch/<vault>` on a tap.
+
+## Guarding a vault
+
+After the alarm PIN the payment itself carries an alarm that only somebody with the vault's *sight* can see. For a guarded vault
+this service looks for it in every payment, tells those who have shown it the same sight, and nobody else, and sends the
+signed freeze an hour before the money can leave, or with a quarter of the time left, if that is shorter.
+
+- It checks that the sight and the freeze come from the vault's own alarm key, and tries the freeze out on the network, before it says yes.
+- The freeze works for that vault only, and is void once the vault has been frozen and opened again.
+- A guard ends after 7 days in which no phone has asked about it, two days before the signed freeze runs out (it is good for 90 days), or when the vault gets a new alarm key.
+- Signing happens on the phone. One post-quantum signature took us up to 26 ms of computing, and the free plan promises 10 ms for a request.
+
+`npx tsx push/test/live-guard.ts`, from the repository root, tries it on testnet with two real vaults, in about nine minutes. On 29 December 2026 the freeze went out 4 ledgers after its
+time, 26 ledgers before the first payment could leave, with 5 requests; the other vault, which had paid the same with the everyday PIN, was left alone.
 
 ## Ringing on Telegram
 
@@ -35,7 +53,8 @@ It is not a phone call: Telegram does not let bots call. Its messages are free.
 ## What it stores
 
 For each watched vault: its last seen state (owner and alarm public keys, freeze state and whether the alarm key made it, queued items, balance, recovery) and, per
-subscriber, the push endpoint and its two browser keys, or the number of the Telegram chat, an expiry, and alerts not yet delivered. No name and no phone number. All of it is deleted on
+subscriber, the push endpoint and its two browser keys, or the number of the Telegram chat, the sight if they gave one, an expiry, and alerts not yet delivered. For a guarded vault also its sight, the signed freeze, how
+far its payments have been searched, and an alarm that is open. No name and no phone number. A subscriber is deleted on
 unsubscribe or `/stop`, after 7 days without renewal, or when the push service answers 404 or 410 or the person has blocked the bot.
 
 The mailbox carries guardian approvals during a recovery. A note is a signature for one exact request, not a key, and
@@ -71,6 +90,15 @@ cd web && npx wrangler deploy
 while it is open. A half or wrong setting stops the build. A new key pair makes browsers subscribe again the next time
 their watch page is opened.
 
+## Run it here
+
+```sh
+node push/scripts/vapid.mjs ~/local.key          # prints a public key
+cd push && npx wrangler dev --port 8787 --var VAPID_SUBJECT:https://example.org --var "VAPID_PRIVATE_KEY:$(cat ~/local.key)"
+```
+
+In another terminal, from the repository root: `ORBIT_PUSH_KEY=<that public key> npm run build`, then any test below with `SERVICE=http://localhost:8787`.
+
 ## Check it for real
 
 ```sh
@@ -79,8 +107,9 @@ npm run build && npm run test:push -w web
 
 Creates a vault on testnet, turns alerts on in Google Chrome, closes the page, queues the $85 theft and waits for the
 notification to come through Google's push servers. On 28 December 2026 it arrived 5 seconds after the theft was
-queued from a local page, and 13 seconds from the live page; after the last change 15 seconds, and 4 after an alarm PIN
-(`ALARM=1`). A check runs every 20 seconds, so expect up to about 25.
+queued from a local page, and 13 seconds from the live page. On 29 December, with this service running on our own computer: 12 seconds,
+17 for an alarm that was hidden in a payment (`ALARM=hidden`), and 14 for an alarm PIN on a vault that nobody guarded (`ALARM=public`).
+A check runs every 20 seconds, so expect up to about 25.
 
 ## What Chrome on Android does with an alert
 
@@ -104,7 +133,8 @@ are better than one.
 
 ## Limits
 
-- 20 subscriptions per vault, 500 in all, 30 requests a minute per address, 4 KB per request.
+- 20 subscriptions per vault, 500 in all, 200 guarded vaults, 30 requests a minute per address, 4 KB per request (12 KB for a signed freeze).
+- One round freezes one vault, or searches at most 3 for hidden alarms. What does not fit is done 20 seconds later.
 - Only the push services of Google, Mozilla, Apple and Microsoft are accepted as endpoints.
 - Calls from a page are accepted from the live demo and from `http://localhost`.
 - One alarm sends at most 40 messages; the rest follow 20 seconds later.

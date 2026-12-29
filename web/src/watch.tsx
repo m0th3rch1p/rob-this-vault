@@ -1,9 +1,9 @@
 // What a trusted person sees through a watch link. One question, answered at a glance: is money leaving?
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
+import type { GuardPass, Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
-import { chatCode, guardAt, keyText } from "./helper";
+import { chatCode, guardAt, sightText } from "./helper";
 import { notice } from "../../sdk/src/notices";
 import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
 
@@ -11,6 +11,7 @@ export interface WatchPort {
   watchVault: (address: string, onUpdate: (u: WatchUpdate) => void, options?: { alarmSeed?: Uint8Array | null }) => () => void;
   freezeWithCode: (address: string, code: string) => Promise<Outcome>;
   freezeAsHelper: (address: string, seed: Uint8Array) => Promise<Outcome>;
+  guardPass: (address: string, seed: Uint8Array) => Promise<GuardPass | null>;
 }
 
 /** A sleeping phone stops checking; past this, old news is not shown as the state of things. */
@@ -151,14 +152,14 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
   );
 }
 
-/** A web notification can wait until a sleeping phone wakes up. An app's message need not. */
-function Ring({ push, address, helper }: { push: Push; address: string; helper: Uint8Array | null }) {
+/** A web notification can wait until a sleeping phone wakes up. An app's message need not. `ready`: the service has been asked to guard the vault. */
+function Ring({ push, address, helper, ready }: { push: Push; address: string; helper: Uint8Array | null; ready: boolean }) {
   /** What the bot is started with. A helper's chat needs a code, or it would only get what everybody can get. */
   const [start, setStart] = useState<string | null>(helper ? null : address);
   const [silent, setSilent] = useState(false);
   useEffect(() => {
-    if (helper) void chatCode(push, address, helper).then((code) => (code ? setStart(code) : setSilent(true)));
-  }, []);
+    if (helper && ready) void chatCode(push, address, helper).then((code) => (code ? setStart(code) : setSilent(true)));
+  }, [ready]);
   return (
     <section class="notify">
       <h2>Will you hear it at night?</h2>
@@ -295,15 +296,18 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
     }, { alarmSeed: helper });
   }, [address, port, round, valid]);
 
-  // A helper's page also keeps the guard standing, and puts it back should the service have lost it.
+  // A helper's page also keeps the guard standing. It puts it back when the service has lost it, or when the vault has
+  // been opened again: a freeze that was signed before is void then.
   const helps = !!helper && !!view?.helper;
+  const frozen = !!view && view.freeze !== "none";
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
     if (!helps || !push) return;
-    const give = () => void guardAt(push).give(address, helper);
+    const give = () => void guardAt(push, port.guardPass).give(address, helper).then(() => setAsked(true));
     give();
     const timer = setInterval(give, RENEW_MS);
     return () => clearInterval(timer);
-  }, [helps]);
+  }, [helps, frozen]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5000);
@@ -316,7 +320,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
     try {
       await navigator.serviceWorker.register("/sw.js");
       const registration = await navigator.serviceWorker.ready;
-      const result = push ? await startPush(push, registration, address, false, helper && keyText(helper)) : null;
+      const result = push ? await startPush(push, registration, address, false, helper && sightText(helper)) : null;
       if (round !== stops.current) {
         // Stopped while the answer was on its way.
         if (push && result === "on") await stopPush(push, registration, address);
@@ -382,7 +386,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
   const sendTest = async () => {
     if (test === "sending" || !push || !worker.current) return;
     setTest("sending");
-    setTest(await startPush(push, worker.current, address, true, helper && keyText(helper)) === "on" ? "sent" : "failed");
+    setTest(await startPush(push, worker.current, address, true, helper && sightText(helper)) === "on" ? "sent" : "failed");
   };
 
   const stop = async () => {
@@ -488,7 +492,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
               <div><dt>Can leave without waiting</dt><dd>{frozenNow ? "Nothing" : `Up to ${money(view.capCents)} a day`}</dd></div>
             </dl>
             <Notifications state={alerts} test={test} sendTest={() => void sendTest()} pushes={!!push && canPush()} stuck={stuck} ask={() => void ask()} stop={() => void stop()} />
-            {push?.bot && <Ring push={push} address={address} helper={helps ? helper : null} key={String(helps)} />}
+            {push?.bot && <Ring push={push} address={address} helper={helps ? helper : null} ready={asked} key={String(helps)} />}
             {helper && !helps && <p class="small" role="alert">The key in your link does not fit this vault any more. Ask the owner for a new link, or you will not see a hidden alarm.</p>}
             <p class="small">
               Checked at {new Date(view.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.{" "}

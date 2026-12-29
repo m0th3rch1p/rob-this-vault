@@ -10,11 +10,13 @@ Somebody has your unlocked phone, or stands next to you and tells you to pay. In
 |---|---|---|
 | ![The phone says $85, waiting](docs/images/robber-pin.png) | ![The phone says $85, waiting](docs/images/robber-alarm.png) | ![Her page says: the alarm PIN was used, do not call or message their phone](docs/images/sister-alarm.png) |
 
-The first two pictures were taken on Stellar testnet, one after each PIN. They are the same file, byte for byte: `sha256sum docs/images/robber-*.png`. The seconds before that screen tell little either: a program with a stopwatch demanded $85 from ten vaults, 60 times, and guessed the PIN from the time alone. It was right 33 times; a coin gets about 30 ([testnet-timing.json](testnet-timing.json)).
+The first two pictures were taken on Stellar testnet, one after each PIN. They are the same file, byte for byte: `sha256sum docs/images/robber-*.png`.
+
+**The public ledger does not give it away either.** After the alarm PIN the phone makes the same payment as always. The alarm is hidden inside it, in a number that every such payment has. Without a key it looks random; with the key, your sister's phone sees it at once. We demanded $85 from twelve vaults, 60 times, and let a program look for a difference: in the seconds before the answer and in every part of every transaction. It found none. With the vaults' keys, 60 of 60 were told apart ([the test](#what-if-they-force-you), [how it works](docs/HIDDEN-ALARM.md)).
 
 | Promise | What makes it true |
 |---|---|
-| **You can't be forced** | Two PINs, and both work. The alarm PIN shows the robber the same screen, freezes the vault and tells the people you chose |
+| **You can't be forced** | Two PINs, and both work. The alarm PIN shows the robber the same screen and makes the same payment, with an alarm inside that only the people you chose can see. The vault freezes before the money can leave |
 | **You can't be emptied** | The phone alone can send $15 a day. Everything bigger waits about a day, where others can see it |
 | **You can take it back** | A code on paper freezes the vault and throws the theft away. A recovery key, or 2 of 3 guardians, move the vault to a new phone, and the thief cannot cancel that |
 
@@ -39,7 +41,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | | [Put the latch on a wallet](https://maweng-orbit.binasta.workers.dev/#latch) that runs a program from mainnet, and see the same key refused | 2 minutes |
 | | `npx rob-this-vault` does the same in a terminal, with a link for every step | 90 seconds |
 | | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on the ledger, without keys | 20 seconds |
-| Innovation | [An alarm PIN that hides inside the delay](#what-if-they-force-you); [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
+| Innovation | [An alarm that hides inside the payment itself](docs/HIDDEN-ALARM.md), so that neither the robber nor the public ledger shows it; [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
 | Market fit | [Who it is for, with a count of real smart accounts on mainnet](#who-it-is-for), and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
 | Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts` | 2 to 15 minutes |
 
@@ -74,22 +76,32 @@ Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute
 
 Under threat, the phone can send at most the daily cap at once, and nothing on it can hurry the rest. But you may need help, and you cannot ask for it with a robber watching. So the phone can have two PINs, and both work. [Try it](https://maweng-orbit.binasta.workers.dev/#forced):
 
-| They say | Your PIN | Your alarm PIN | The phone shows |
-|---|---|---|---|
-| "Send me everything" | $85 is queued and waits | The vault freezes. Nothing is queued | The same: "Waiting" |
-| "Then send me $10" | $10 is paid from the vault | The vault freezes. $10 is paid from pocket money kept apart | The same: "Paid" |
+| They say | Your PIN | Your alarm PIN | The phone shows | The public ledger shows |
+|---|---|---|---|---|
+| "Send me everything" | $85 is queued and waits | The same, with an alarm inside | "Waiting", both times | The same payment, both times |
+| "Then send me $10" | $10 is paid | The same, with an alarm inside | "Paid", both times | The same payment, both times |
 
-- **It needs no fake wallet.** A large payment from this vault always waits, so "Waiting" is an ordinary screen and the alarm hides inside it.
+- **The payment is the alarm.** Every payment by a smart wallet on Stellar carries a number that only has to be new, so wallets pick it at random. After the alarm PIN the phone works it out from a secret and from the payment. Nobody can tell the two apart without that secret, which your sister's phone has. The phone sends nothing else, so whoever stops the alarm stops the payment too. [How it works, with numbers to test against, so that other wallets can do it](docs/HIDDEN-ALARM.md).
+- **It needs no fake wallet.** A large payment from this vault always waits, so "Waiting" is an ordinary screen.
 - **It makes no difference if the robber knows about alarm PINs.** They can demand both and still not see which is which. The real PIN does not give them the savings either.
-- **Somebody hears it.** The freeze is signed by a key used for nothing else, so anyone with the watch link sees "The alarm PIN was used", and the alert service tells them. The phone itself contacts nobody but the network.
-- **No fingerprint is needed for the alarm.** It goes out before the usual prompt appears, so refusing the prompt does not stop it.
-- **The phone alone cannot undo it.** Opening the vault again takes the phone and the recovery card.
+- **The vault freezes in time, and not sooner.** A freeze is public. So our [alert service](push) waits, and freezes the vault an hour before the money can leave, or with a quarter of the time left if that is shorter. It has no key for that, only one freeze that was signed in advance. Your sister can do it earlier with one tap.
+- **The phone hides the alarm only while somebody is watching.** It asks before every payment, with either PIN. If nobody is, the alarm PIN freezes the vault at once, where everyone can see it, and the phone still shows the same. Blocking the service on the phone's network does not help the robber: its last yes counts for a day, and it finds the alarm on the ledger, not on the phone.
+- **The phone alone cannot undo a freeze.** Opening the vault again takes the phone and the recovery card.
 
-The tests compare the two phones pixel by pixel, and play 80 random sets of demands with random PINs: answers, balances, prompts and what the robber receives are the same as without an alarm. [Recorded on testnet](docs/DEPLOYMENT.md#paying-under-threat).
+How we looked for a difference:
 
-What it cannot do: the cover lasts as long as the delay, because then the money does not come. The freeze is public, so a robber who looks up the vault on the ledger can see it. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
+| What was compared | Result |
+|---|---|
+| Every change of the phone's screen, its pixels, the fingerprint prompts, the question to the service | the same with both PINs ([web/test/forced.test.ts](web/test/forced.test.ts)) |
+| 60 random sets of demands, and what the ledger has afterwards | the same but for the numbers ([sdk/test/forced.test.ts](sdk/test/forced.test.ts)) |
+| 60 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from eleven vaults and guesses on the twelfth | right 21 times. With the answers swapped at random it gets 18 to 44, so it found nothing ([testnet-demands.json](testnet-demands.json)) |
+| The same 60, by somebody who has the vaults' keys | right 60 times |
 
-**Someone else can watch.** The owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. With the panic code, that person can freeze the vault from there. They can also turn on alerts: a small service ([push/](push)) checks the vault about every 20 seconds and sends a notification even when the page is closed, without an app, an account or a phone number. In our six tests in Chrome on a computer the alert arrived 2 to 15 seconds after the theft was queued or the alarm PIN was used. On an Android phone it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again.
+`./demo.sh verify` does the last two again from the public ledger.
+
+What it cannot do: once the vault is frozen, everyone can see that, and the money does not come. Somebody who copies the phone's storage can try all 10,000 PINs and then find the alarms. If the service promises to watch and then fails for the rest of the delay, and no helper reacts, the money leaves. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
+
+**Someone else can watch.** The owner can give a sister or friend a link that shows what is waiting to leave and how long is left. A helper's link also shows hidden alarms and freezes the vault with one tap; with the plain link, that takes the panic code. They can also turn on alerts: a small service ([push/](push)) checks the vault about every 20 seconds and sends a notification even when the page is closed, without an app, an account or a phone number. In our six tests in Chrome on a computer the alert arrived 2 to 15 seconds after the theft was queued or the alarm PIN was used. On an Android phone it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again.
 
 ## For the wallet you already have
 
@@ -145,6 +157,7 @@ flowchart LR
   D["Other device (panic code)"] --> W
   R["Recovery key or 2 guardians"] --> W
   V -. "read every 20 s" .-> A["Alert service"] -. "push" .-> D
+  A -. "a freeze signed in advance" .-> N
   W --> S["Fee sponsor"] --> N["Stellar testnet"]
   N --> V["Smart vault: __check_auth"]
   V --> X["Verifier contracts (P-256, passkey, ML-DSA-65)"]
@@ -182,8 +195,8 @@ Many projects here ask what happens once somebody else can sign. This is what we
 | Project | What it does about a thief who can sign | What is different here |
 |---|---|---|
 | [PullCord](https://github.com/orjinameh/Pullcord) | Delays large transfers, alerts through Telegram, and a rescue key freezes the stolen key and moves everything to a safe address | Its rescue key can empty the vault alone, and without that file nobody can pull the cord. Here the paper code can only freeze |
-| [Vaultline](https://github.com/vickman787/vaultline) | A daily limit, a hold that guardians can cancel, and a second PIN that opens a decoy wallet | Its off-phone key can withdraw everything alone. Here no single key can, guardians can also recover the vault, and the alarm needs no decoy: the screen stays the same |
-| [DecoyKey](https://github.com/techAlhaji/DecoyKey) | A second passkey that locks the wallet while the payment looks successful | Its normal passkey still pays. Here the wait and the limit hold for the real PIN too |
+| [Vaultline](https://github.com/vickman787/vaultline) | A daily limit, a hold that guardians can cancel, and a second PIN that opens a decoy wallet | Its alarm locks the vault with a call of its own, which everyone can see on the ledger, and its off-phone key can withdraw everything alone. Here the alarm is inside the payment, the screen stays the same, and no single key can take everything |
+| [DecoyKey](https://github.com/techAlhaji/DecoyKey) | A second passkey that locks the wallet while the payment looks successful | Its alarm is a transfer from the wallet to itself, which everyone can see on the ledger, and its normal passkey still pays. Here the wait and the limit hold for the real PIN too |
 | [Countersign](https://github.com/DiegoPoveda01/countersign) | Two keys, approved destinations, a daily limit and a 24-hour wait with a veto, for exchanges and custodians. It has run on mainnet | This is for one person with one phone, who may be forced |
 | [Stolen Key](https://github.com/VladimirRadev/stolen-key) | A daily limit on the everyday key, which it publishes for anyone to rob | Its owner key can do everything at once. Here no single key can |
 | [Dialtone](https://github.com/edycutjong/dialtone) | Payments to new people wait, against phone scams | Its phone can still pay people on the list up to the cap, and alerts need an open page |
@@ -205,7 +218,7 @@ Many projects here ask what happens once somebody else can sign. This is what we
 
 **Why not `soroban-sdk` 30 everywhere?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.
 
-What is new here is the set of rules: an alarm that hides inside an ordinary wait, a code that can only freeze, and a recovery the stolen phone cannot veto after a panic. The timelock, the guardians, the daily cap and duress PINs are old ideas.
+What is new here: an alarm that travels inside an ordinary payment (we looked for another wallet that does this and found none), a code that can only freeze, and a recovery the stolen phone cannot veto after a panic. The timelock, the guardians, the daily cap and duress PINs are old ideas, and so is hiding a message in a random-looking number.
 
 ## Honest limits
 
@@ -217,7 +230,7 @@ What is new here is the set of rules: an alarm that hides inside an ordinary wai
 - The passkey verifier does not check the website origin on-chain.
 - A guardian who approves without calling you can be tricked by a thief. The app asks for the call; it cannot check that it happened.
 - The demo creates all the cards in one browser and shows them there. A real setup would create each guardian's key on the guardian's own device.
-- Someone has to notice. Alerts depend on one small service and on the browser's push service, and either can be late or down. They last 7 days unless the watch page is opened again.
+- Someone has to notice. Alerts, and the freeze after a hidden alarm, depend on one small service. It can be late or down, and so can the browser's push service. Alerts last 7 days unless the watch page is opened again.
 - Alerts on an iPhone need the page on the Home Screen, which we have not tested.
 - There is no mobile app and no mainnet fee sponsor. The demo is a web page that keeps testnet keys in the browser.
 

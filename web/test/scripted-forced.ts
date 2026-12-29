@@ -3,13 +3,15 @@
 import { createForcedPhone } from "../../sdk/src/forced";
 import { createRobberTest } from "../../sdk/src/robber-test";
 import { RecordStore, type KeyValue } from "../../sdk/src/store";
+import { sendFreeze, signFreeze } from "../../sdk/src/freeze";
 import { freezeWith, watchWith } from "../../sdk/src/watch";
+import type { AuthEntry } from "../../sdk/src/xdr";
 import { Ledger, NET, fakePasskeys } from "../../sdk/test/fake-chain";
 import type { WatchUpdate } from "@maweng/orbit-sdk";
 
 export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledgerMs = 5_000, noPasskeys = false, noGuard = false }: { floorMs?: number; ledgerMs?: number; noPasskeys?: boolean; noGuard?: boolean } = {}) {
   const ledger = new Ledger();
-  const control = { ledger, prompts: 0, cancel: false, offset: 0, asked: 0 };
+  const control = { ledger, prompts: 0, cancel: false, offset: 0, asked: 0, blocked: false };
   ledger.clock = () => 6_400_000 + Math.floor(Date.now() / ledgerMs) + control.offset;
   const passkeys = fakePasskeys();
   const schedule = (run: () => void, ms: number) => {
@@ -30,7 +32,11 @@ export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledge
     random: (n) => crypto.getRandomValues(new Uint8Array(n)), now: () => Date.now(), schedule,
     // Pauses between tries are as short as the script's other waits.
     sleep: (ms) => new Promise((done) => setTimeout(done, Math.min(ms, floorMs))), floorMs, pinRounds: 1_000,
-    watched: async (vault) => { control.asked += 1; return !noGuard && guard.stands(vault); },
+    watched: async (vault) => {
+      control.asked += 1;
+      if (control.blocked) throw new Error("no answer");
+      return !noGuard && guard.stands(vault);
+    },
     passkeys: {
       ...passkeys,
       available: async () => !noPasskeys,
@@ -47,16 +53,23 @@ export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledge
   const watchForced = (address: string, onUpdate: (u: WatchUpdate) => void, options: { alarmSeed?: Uint8Array | null } = {}) =>
     watchWith({ net: NET, chain: ledger, now: () => Date.now(), schedule }, address, onUpdate, 100, options.alarmSeed);
   const freezeAsHelper = (address: string, seed: Uint8Array) => freezeWith({ net: NET, chain: ledger }, address, seed);
-  // What the alert service does with the key. It has no news to send here.
-  const guarded = new Set<string>();
+  // What the alert service does with a signed freeze. It has no news to send here.
+  const signed = new Map<string, { freeze: AuthEntry; epoch: string }>();
+  const stands = async (address: string) => signed.get(address)?.epoch === String(ledger.epoch);
   const guard = {
     async give(address: string, seed: Uint8Array) {
-      if (noGuard) return false;
-      if (!guarded.has(address)) watchForced(address, (u) => { if (u.status === "ok" && u.view.hidden && u.view.hidden.freezesAtLedger <= u.view.latestLedger) void freezeAsHelper(address, seed); }, { alarmSeed: seed });
-      guarded.add(address);
+      const epoch = String(ledger.epoch);
+      const freeze = noGuard ? null : await signFreeze(ledger, NET, address, seed);
+      if (!freeze) return false;
+      if (!signed.has(address)) {
+        watchForced(address, async (u) => {
+          if (u.status === "ok" && u.view.hidden && u.view.hidden.freezesAtLedger <= u.view.latestLedger && await stands(address)) void sendFreeze(ledger, address, signed.get(address)!.freeze);
+        }, { alarmSeed: seed });
+      }
+      signed.set(address, { freeze, epoch });
       return true;
     },
-    stands: async (address: string) => guarded.has(address),
+    stands,
   };
   return { control, phone, watchForced, freezeAsHelper, guard };
 }

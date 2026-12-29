@@ -1,5 +1,6 @@
 // A scripted RobberyEngine for tests and `--scripted` development. It talks to no network and proves nothing.
-import type { ActionId, Actor, EngineState, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView, WatchAlert, WatchUpdate } from "@maweng/orbit-sdk";
+import { alarmSight } from "../../sdk/src/hidden-alarm";
+import type { ActionId, Actor, EngineState, GuardPass, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView, WatchAlert, WatchUpdate } from "@maweng/orbit-sdk";
 
 export const SENTINEL = "SCRIPTED TEST ENGINE";
 // The shape of a real code: 7 groups of 4, Crockford base32.
@@ -260,6 +261,7 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
     freezeAsHelper(address: string, seed: Uint8Array): Promise<Outcome> {
       return this.freezeWithCode(address, seed.length === 32 ? PANIC_CODE : "");
     },
+    guardPass: async (_address: string, seed: Uint8Array): Promise<GuardPass> => ({ sight: alarmSight(seed), freeze: new Uint8Array(40).fill(7) }),
     async freezeWithCode(address: string, code: string): Promise<Outcome> {
       await new Promise((done) => setTimeout(done, 80));
       if (control.down) return { status: "problem", reason: control.down, detail: "scripted failure", retryable: true };

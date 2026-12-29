@@ -8,7 +8,7 @@ import { decodeStrKey, toHex } from "./bytes";
 import { ChainProblem, TestnetChain, randomBytes, type ChainPort } from "./chain";
 import type { VaultConfig } from "./contract";
 import type { Outcome, WatchAlert, WatchUpdate, WatchView } from "./engine-types";
-import { freezeBy, panicFreeze } from "./freeze";
+import { freezeBy, panicFreeze, signFreeze } from "./freeze";
 import { alarmSight, carriesAlarm, freezeAt, type SignedPayment } from "./hidden-alarm";
 import { TESTNET, type VaultNetwork } from "./network";
 import { centsOf, queueItems } from "./queue-items";
@@ -16,7 +16,7 @@ import type { FetchLike } from "./rpc";
 import { explorerTx, problem, problemFrom } from "./submit";
 import { feeKeyFromSeed, type FeeKey } from "./tx";
 import { alarmKeyOf } from "./who-froze";
-import { decodeInvocation, toNative } from "./xdr";
+import { decodeInvocation, encodeAuthEntry, toNative } from "./xdr";
 
 const DEFAULT_INTERVAL_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
@@ -209,6 +209,20 @@ export async function freezeWith(deps: Pick<WatchDeps, "net" | "chain">, address
 /** Freeze a vault with the code from the card, from any device. */
 export function freezeWithCode(address: string, code: string, options: { fetch?: typeof fetch } = {}): Promise<Outcome> {
   return freezeWith({ net: TESTNET, chain: keylessChain(browserFetch(options.fetch)) }, address, code);
+}
+
+/** What it takes to guard a vault for somebody. Neither part is a key that can sign, and neither can move money. */
+export interface GuardPass {
+  /** Shows the vault's hidden alarms. */
+  sight: Uint8Array;
+  /** One freeze, signed: the XDR of an authorization. */
+  freeze: Uint8Array;
+}
+
+/** Made with the alarm key, which stays on this device. null: it is not, or not any more, the alarm key of this vault. */
+export async function guardPass(address: string, alarmSeed: Uint8Array, options: { fetch?: typeof fetch } = {}): Promise<GuardPass | null> {
+  const freeze = await signFreeze(keylessChain(browserFetch(options.fetch)), TESTNET, address, alarmSeed);
+  return freeze && { sight: alarmSight(alarmSeed), freeze: encodeAuthEntry(freeze) };
 }
 
 /** The same with the alarm key from a helper's link. */

@@ -44,6 +44,8 @@ export interface VaultInstance {
   freeze: FreezeKind;
   /** Hex public key of the alarm PIN, where the vault has one. See who-froze.ts. */
   alarmKey: string | null;
+  /** Hex. Every signature covers it, and it changes when the vault leaves a freeze: older signatures are void then. */
+  epoch: string;
   queue: Queue;
   pending: PendingRecovery | null;
 }
@@ -77,6 +79,8 @@ export function decodeVaultInstance(xdr: Uint8Array): VaultInstance {
   if (!freeze) throw new Error("unknown freeze state");
   const queue = storage.get("Queue");
   const pending = storage.get("Pending");
+  const epoch = storage.get("AuthEpoch");
+  if (epoch?.t !== "bytes") throw new Error("the vault has no AuthEpoch");
   const freezeKeys = storage.get("FreezeKeys");
   const alarm = freezeKeys && (toNative(freezeKeys) as Array<{ key: Native }>)[1];
   return {
@@ -85,6 +89,7 @@ export function decodeVaultInstance(xdr: Uint8Array): VaultInstance {
     policyToken,
     freeze,
     alarmKey: alarm ? toHex(decodeKey(alarm.key).publicKey) : null,
+    epoch: toHex(epoch.v),
     queue: queue ? decodeQueue(queue) : { transfers: [], changes: [] },
     pending: pending ? decodePending(pending) : null,
   };

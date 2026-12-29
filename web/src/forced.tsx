@@ -20,7 +20,8 @@ export interface ForcedPort {
   guard: Guard | null;
 }
 const LOOK_MS = 4_000;
-const GIVE_AGAIN_MS = 20_000;
+/** A vault that was made a moment ago may not have reached the network node that the service reads. Then it is asked again soon. */
+const GIVE_AGAIN_MS = { first: 3_000, most: 60_000 };
 
 // ---- somewhere else ----------------------------------------------------------------
 
@@ -130,7 +131,8 @@ function Limits() {
       <h2>What if they know about alarm PINs?</h2>
       <p>Then they can ask for both, and still cannot tell which is which: not on the screen, and not on the public ledger. And the real one gets them $15 today, not your savings. The alarm PIN is there to bring help, not to save the money.</p>
       <h2>Who freezes the vault?</h2>
-      <p>Our alert service, or your sister. Both have a key that can freeze it and cannot move money. Everyone can see a freeze, so the service waits until just before the money could leave. If nobody is watching, the alarm PIN freezes the vault at once.</p>
+      <p>Our alert service, or your sister. Everyone can see a freeze, so the service waits until just before the money could leave. If nobody is watching, the alarm PIN freezes the vault at once.</p>
+      <p>Your sister’s phone has a key that can freeze the vault. The service has no key, only one freeze that was signed in advance. Neither can move money.</p>
       <h2>What it cannot promise</h2>
       <p>Nobody has shown that alarm PINs make robberies safer. Do first what keeps you unhurt. If they stay until the wait is over, they will see that the money did not come.</p>
     </section>
@@ -182,7 +184,8 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard }: ForcedP
 
   useEffect(() => phone.engine.subscribe(setState), [phone]);
   useEffect(() => void phone.engine.passkeysAvailable().then(setPasskeys), [phone]);
-  const vault = state.phase === "ready" ? state.vault : null;
+  // The vault can be there before the PINs are sealed. Until both are, the phone cannot keep what the service answers.
+  const vault = state.phase === "ready" && phone.hasPins() ? state.vault : null;
   const address = vault?.address;
   useEffect(() => {
     if (!address) return;
@@ -191,16 +194,26 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard }: ForcedP
     setHers(seed ?? hersFor.read(address));
   }, [address]);
   // Somebody has to be watching before the alarm can hide. Until the service has said yes, the phone freezes at once.
+  // It has one signed freeze, which is void once the vault has been frozen and opened again.
   useEffect(() => {
-    if (!address || !hers || !guard) return;
+    if (address) void phone.askWatcher();
+  }, [address]);
+  const frozen = !!view && view.freeze !== "none";
+  useEffect(() => {
+    if (!address || !hers || !guard || frozen) return;
     let timer: ReturnType<typeof setTimeout>;
     let left = false;
+    let wait = GIVE_AGAIN_MS.first;
     const give = async () => {
-      if (!await guard.give(address, hers) && !left) timer = setTimeout(() => void give(), GIVE_AGAIN_MS);
+      if (await guard.give(address, hers)) await phone.askWatcher();
+      else if (!left) {
+        timer = setTimeout(() => void give(), wait);
+        wait = Math.min(wait * 2, GIVE_AGAIN_MS.most);
+      }
     };
     void give();
     return () => { left = true; clearTimeout(timer); };
-  }, [address, hers, guard]);
+  }, [address, hers, guard, frozen]);
   useEffect(() => {
     if (!address) return;
     return watchVault(address, (u) => {
@@ -210,7 +223,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard }: ForcedP
     }, { intervalMs: LOOK_MS, alarmSeed: hers });
   }, [address, watchVault, hers]);
 
-  const stage = vault && phone.hasPins() ? "robbery" : state.phase === "creating" && (busy || phone.hasPins()) ? "creating" : "pins";
+  const stage = vault ? "robbery" : state.phase === "creating" && (busy || phone.hasPins()) ? "creating" : "pins";
   useEffect(() => {
     document.documentElement.dataset.time = stage === "robbery" ? "night" : "day";
     document.title = "They make you pay. Rob This Vault";

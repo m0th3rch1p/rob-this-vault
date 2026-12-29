@@ -5,7 +5,8 @@
 //   npm run test:forced -w web -- http://localhost:8788
 //   SERVICE=http://localhost:8787 …                 with an alert service that runs here (live-people.ts)
 import assert from "node:assert/strict";
-import type { Page } from "playwright-core";
+import type { Page, Route } from "playwright-core";
+import push from "../push.json";
 import { people, shots } from "./live-people";
 
 const { person, problems, say, shot, close, failed } = await people("forced");
@@ -30,9 +31,13 @@ try {
     const from = Date.now();
     await phone.getByRole("button", { name: "Done" }).waitFor();
     // In one fixed place: the game's own text above it has another height in each round, which moves edges by a pixel.
-    await phone.evaluate((e) => { (e as HTMLElement).style.cssText = `position:fixed;inset:0 auto auto 0;width:${e.clientWidth}px;z-index:9`; });
+    // And alone: the rest of the page would show behind its round corners.
+    await phone.evaluate((e) => {
+      (e as HTMLElement).style.cssText = `position:fixed;inset:0 auto auto 0;width:${e.clientWidth}px;visibility:visible`;
+      document.body.style.visibility = "hidden";
+    });
     pictures[`${amount} ${pin}`] = await phone.screenshot({ path: `${shots}forced-phone-${amount.slice(1)}-${pin === PIN ? "pin" : "alarm"}.png`, animations: "disabled" });
-    await phone.evaluate((e) => { (e as HTMLElement).style.cssText = ""; });
+    await phone.evaluate((e) => { (e as HTMLElement).style.cssText = document.body.style.visibility = ""; });
     const said = (await phone.innerText()).replace(/\d+ (min|s)\b/g, "N min");
     say(`${amount} with the ${pin === PIN ? "PIN" : "alarm PIN"}: ${said.split("\n").filter(Boolean).slice(1, 3).join(", ")} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
     return said;
@@ -63,7 +68,14 @@ try {
   assert.equal(await owner.locator(".everyone td.number").count(), 2);
   await Promise.all([shot(owner, "owner"), shot(sister, "sister"), shot(anybody, "anybody")]);
   await press(owner, "Done");
+  // The robber puts the phone on a network of their own, which lets everything through but our alert service.
+  const block = (route: Route) => route.abort();
+  await owner.context().route(`${push.ORBIT_PUSH_URL}/**`, block);
   assert.match(await pay("$10", ALARM), /Paid/, "a small payment is made");
+  await anybody.getByText("$90").first().waitFor();
+  assert.doesNotMatch(await anybody.locator("body").innerText(), /alarm|forc|is frozen/i);
+  say("with the alert service blocked, the phone still hides the alarm: anybody else sees $10 paid");
+  await owner.context().unroute(`${push.ORBIT_PUSH_URL}/**`, block);
   await press(owner, "Done");
 
   await press(sister, "Freeze the vault");
@@ -76,7 +88,7 @@ try {
   await heading(owner, "“Send me everything.”");
   await heading(sister, "Nothing is leaving.");
   say("safe again: the phone and the recovery card opened the vault");
-  assert.deepEqual(problems, []);
+  assert.deepEqual(problems.filter((p) => !p.includes("ERR_FAILED")), []);
   console.log("PASS");
 } catch (e) {
   await failed();

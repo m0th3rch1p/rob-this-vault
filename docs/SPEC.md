@@ -123,4 +123,5 @@ Story: the judge owns the vault, then plays the thief, then the victim. One page
 ## 5. Watch link
 A delay only helps if someone notices. `/#watch/<vault address>` is a read-only page for a trusted person: balance, freeze state, anything
 queued with its countdown, and an opt-in browser notification when something new is queued, the vault freezes or a recovery starts. It holds no key and can move
-nothing. If that person also holds the panic code they can freeze from the same page. With the page closed, alerts come from the service in `push/` through Web Push. Where that is not possible the page says that it must stay open.
+nothing. If that person also holds the panic code they can freeze from the same page. A helper's link, `/#watch/<vault address>/<alarm key>`, also shows alarms that are hidden in payments
+([HIDDEN-ALARM.md](HIDDEN-ALARM.md)) and freezes with one tap. The page takes the key out of the address bar and keeps it in the browser; it cannot move money. With the page closed, alerts come from the service in `push/` through Web Push. Where that is not possible the page says that it must stay open.

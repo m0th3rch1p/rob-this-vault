@@ -35,7 +35,7 @@ number = the first 8 bytes, read as a signed integer, of
 
 To look for an alarm, read the authorization entries of the wallet's transactions and work out the number for `spare` 0 to 3. A random number matches by chance about once in 5 × 10¹⁸ payments.
 
-Two keys come out of this, on purpose. The *alarm key* can freeze the vault. The *sight* is made from it and cannot be turned back, so it can be shown to somebody who should only see the alarms.
+Two secrets come out of this, on purpose. The *alarm key* can freeze the vault. The *sight* is made from it and cannot be turned back, so it can be given to somebody who should only see the alarms.
 
 An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault `CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U`, expiry 6500100, and `queue_transfer` of 850000000 with this payment in hex:
 
@@ -51,32 +51,35 @@ An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault 
 | spare 2 | -8680910822747492615 |
 | spare 3 | -2624631146253813314 |
 
-The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts), about 130 lines with comments. In the npm package: `alarmSight`, `alarmNumbers`, `carriesAlarm`, `signedSince`.
+The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts), about 130 lines with comments. In the npm package: `alarmSight`, `hiddenNonce`, `carriesAlarm`, `signedBy`.
 
 ## Who watches, and when the vault is frozen
 
 An alarm that nobody reads is worse than one that everybody sees. So the phone hides it only while somebody watches.
 
-1. When the vault is made, the phone gives the alarm key to a person the owner trusts, as a link, and to [our alert service](../push). It keeps no open copy: after that only the alarm PIN opens it.
-2. Before every payment, with either PIN, the phone asks the service whether it is watching this vault. The answer says nothing about alarms.
-3. **Yes:** the payment is made as always, and after the alarm PIN its number carries the alarm. **No, or no answer in three seconds:** the alarm PIN freezes the vault at once, where everyone can see it, and the phone shows the same screen as before.
-4. If the payment does not go through, for example because the fingerprint was refused, nothing carried the alarm, so the phone freezes the vault then.
-5. The service looks at a guarded vault about every 20 seconds. When it finds an alarm it tells the people who have shown it the alarm key, and nobody else.
-6. It freezes the vault as late as is safe: a quarter of the wait before the first waiting payment can leave, and never less than an hour before in a real vault, where payments wait a day. If nothing waits, it freezes before the daily limit starts again. Freezing throws away everything that waits.
+1. When the vault is made, the phone gives the alarm key to a person the owner trusts, as a link. It keeps no open copy: after that only the alarm PIN opens it.
+2. [Our alert service](../push) does not get the key. It gets the sight and **one freeze that the alarm key has signed already**, for this vault and nothing else. It tries the freeze out on the network before it agrees to watch. The freeze is good for 90 days. It is void once the vault has been frozen and opened again, and then the helper's page signs a new one.
+3. Before every payment, with either PIN, the phone asks the service whether it is watching this vault. The answer says nothing about alarms.
+4. **Yes:** the payment is made as always, and after the alarm PIN its number carries the alarm. **No:** the alarm PIN freezes the vault at once, where everyone can see it, and the phone shows the same screen as before.
+5. **No answer in three seconds:** a yes from the last day still counts. Otherwise a robber could put the phone on a network that blocks the service, and look for the freeze. Keeping the phone from asking does not keep the service from seeing the alarm, because the service reads the ledger and not the phone. The day is counted in ledgers, as a robber can also change the phone's clock.
+6. If the payment does not go through, for example because the fingerprint was refused, nothing carried the alarm, so the phone freezes the vault then.
+7. The service looks at a guarded vault about every 20 seconds. When it finds an alarm it tells the people who have shown it the sight, and nobody else.
+8. It freezes the vault as late as is safe: an hour before the first waiting payment can leave, or a quarter of the time that is left, if that is shorter. If nothing waits, it freezes before the daily limit starts again. Freezing throws away everything that waits.
 
 A helper can freeze it earlier with one tap.
 
 ## What was checked
 
-- **With the key, all of them; without it, a coin.** Twelve vaults on testnet were told 60 times to send $85, with either PIN in random order. The recorded payments, and the keys to check them with, are in [testnet-demands.json](../testnet-demands.json). A program then tried to tell the PINs apart from the seconds before the answer and from every part of every transaction, learning from eleven vaults and guessing on the twelfth. The result is in [the README](../README.md#what-if-they-force-you), and `./demo.sh verify` works it out again.
+- **With the key, all of them; without it, no better than chance.** Twelve vaults on testnet were told 60 times to send $85, with either PIN in random order. The recorded payments, and the keys to check them with, are in [testnet-demands.json](../testnet-demands.json). With the keys all 60 are told apart. A program without them had the seconds before each answer and 780 things about each transaction. It learned from eleven vaults, guessed on the twelfth, and was right 21 times. With the answers swapped at random it is right 18 to 44 times, so it found nothing. We also planted clues to see what the program would miss: one that is right in 85 of 100 payments was found every time, weaker ones not always. `./demo.sh verify` works it out again.
 - **The phone.** Every change of its screen, its pixels, the fingerprint prompts and the questions it asks are compared between the two PINs ([forced.test.ts](../web/test/forced.test.ts)), and 60 random sets of demands leave the same ledger behind apart from the numbers ([forced.test.ts](../sdk/test/forced.test.ts)).
-- **The freeze.** `npx tsx push/test/live-guard.ts` makes two real vaults on testnet and waits until the service has frozen the right one in time (about nine minutes).
+- **The freeze.** `npx tsx push/test/live-guard.ts` makes two real vaults on testnet and waits until the service has frozen the right one in time (about nine minutes). On 29 December 2026 it did so 26 ledgers, about two minutes, before the first payment could leave.
 
 ## What it cannot do
 
 - **It does not hide the freeze.** From then on everyone can see that the alarm key was used. The cover is there for the time the robber is.
 - **It needs a watcher who works.** If the service says yes and then fails for the rest of the wait, and no helper reacts, the payment leaves. Freezing at once has no such gap, but everyone sees it. We chose the hidden one because the wait of a real vault leaves about 23 hours to notice and repair a service, and none to undo that a robber has noticed an alarm.
-- **Our service holds a key.** It could freeze the vaults it guards without a reason, or tell somebody about an alarm. It could never move money, and the owner opens a frozen vault with the phone and the recovery card.
+- **It does not hold against somebody who takes the phone apart.** There are only 10,000 PINs. Whoever copies the phone's storage can try them all, gets the alarm key, and can then see on the ledger whether it was used.
+- **Our service is trusted with a little.** It could freeze a vault it guards without a reason, once, or tell somebody about an alarm. It has no key and could never move money, and the owner opens a frozen vault with the phone and the recovery card.
 - **The helper's link is a secret.** Whoever has it sees every alarm of that vault, old ones too. Show it as a code from screen to screen, or delete the message afterwards: a robber may read the chats on the phone.
 - **It says that the alarm PIN was used, not why.** It can be shown to others later, for example to the police, but it does not prove that there was a robber.
 

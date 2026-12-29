@@ -1,6 +1,7 @@
 /** The Cloudflare shell around `Hub`: one Durable Object, its storage and its alarm. */
+import { freezeWorks, sendFreeze } from "../../sdk/src/freeze";
 import { TESTNET } from "../../sdk/src/network";
-import { freezeWith, keylessChain } from "../../sdk/src/watch";
+import { keylessChain } from "../../sdk/src/watch";
 import { Hub, type Store } from "./hub";
 
 interface Env {
@@ -19,7 +20,10 @@ export class PushHub {
       net: TESTNET,
       rpcFetch: (url, init) => fetch(url, init),
       pushFetch: (url, init) => fetch(url, init),
-      freeze: (vault, seed, fetchFn) => freezeWith({ net: TESTNET, chain: keylessChain(fetchFn) }, vault, seed),
+      freeze: {
+        works: (vault, signed, fetchFn) => freezeWorks(keylessChain(fetchFn), vault, signed),
+        send: (vault, signed, fetchFn) => sendFreeze(keylessChain(fetchFn), vault, signed),
+      },
       now: () => Date.now(),
       secrets: { privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT, telegram: env.TELEGRAM_BOT_TOKEN?.trim() },
     });

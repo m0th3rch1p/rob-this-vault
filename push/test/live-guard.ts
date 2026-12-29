@@ -7,7 +7,8 @@ import { FORCED_VAULT_KEY, createForcedPhone } from "../../sdk/src/forced";
 import { memoryStorage } from "../../sdk/src/index";
 import { TESTNET } from "../../sdk/src/network";
 import type { FetchLike } from "../../sdk/src/rpc";
-import { freezeWith, keylessChain, watchWith } from "../../sdk/src/watch";
+import { freezeWorks, sendFreeze } from "../../sdk/src/freeze";
+import { guardPass, keylessChain, watchWith } from "../../sdk/src/watch";
 import type { WatchView } from "../../sdk/src/engine-types";
 import { Hub, LIMITS } from "../src/hub";
 import { webhookSecret } from "../src/telegram";
@@ -25,7 +26,7 @@ const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const told: Array<{ chat: number; text: string }> = [];
 let requests = 0;
 const counted: FetchLike = (url, init) => { requests += 1; return fetch(url, init as RequestInit); };
-let freeze = { requests: 0, answer: null as unknown };
+let sending = { requests: 0, answer: null as unknown };
 const hub = new Hub({
   store: new FakeStore(), net: TESTNET, rpcFetch: counted,
   pushFetch: async (_url, init) => {
@@ -34,10 +35,12 @@ const hub = new Hub({
     told.push({ chat: chat_id, text });
     return { status: 200 };
   },
-  freeze: async (vault, seed, fetchFn) => {
-    freeze = { requests: 0, answer: null };
-    const chain = keylessChain((url, init) => { freeze.requests += 1; requests += 1; return fetchFn(url, init); });
-    freeze.answer = await freezeWith({ net: TESTNET, chain }, vault, seed);
+  freeze: {
+    works: (vault, signed, fetchFn) => freezeWorks(keylessChain(fetchFn), vault, signed),
+    send: async (vault, signed, fetchFn) => {
+      sending = { requests: 0, answer: null };
+      sending.answer = await sendFreeze(keylessChain((url, init) => { sending.requests += 1; return fetchFn(url, init); }), vault, signed);
+    },
   },
   now: () => Date.now(), secrets: { telegram: BOT },
 });
@@ -55,8 +58,10 @@ async function phone() {
   assert.equal(made.status, "accepted", JSON.stringify(made));
   const vault = it.engine.getState().vault!.address;
   const seed = it.alarmSeed()!;
-  assert.deepEqual(await ask("/guard", { vault, seed: toBase64Url(seed) }), { ok: true });
-  const { code } = await ask("/chat-code", { vault, seed: toBase64Url(seed) });
+  const pass = (await guardPass(vault, seed))!;
+  const sight = toBase64Url(pass.sight);
+  assert.deepEqual(await ask("/guard", { vault, sight, freeze: toBase64Url(pass.freeze) }), { ok: true });
+  const { code } = await ask("/chat-code", { vault, sight });
   await start(HELPER, code!);
   await start(STRANGER, vault);
   const pay = async (cents: number, pin: keyof typeof PINS) => {
@@ -107,16 +112,16 @@ try {
   do { await sleep(5_000); frozen = await look(forced.vault, forced.seed); } while (frozen.freeze === "none" && frozen.latestLedger < leaves);
   assert.equal(frozen.freeze, "panic");
   assert.ok(frozen.latestLedger < leaves, "in time");
-  say(`frozen by the service ${leaves - frozen.latestLedger} ledgers before the first payment could leave, ${frozen.latestLedger - hers.hidden!.freezesAtLedger} after its time; ${freeze.requests} requests, at most ${most} in a round (${LIMITS.requestsPerRound} planned)`);
+  say(`frozen by the service ${leaves - frozen.latestLedger} ledgers before the first payment could leave, ${frozen.latestLedger - hers.hidden!.freezesAtLedger} after its time; ${sending.requests} requests, at most ${most} in a round (${LIMITS.requestsPerRound} planned)`);
   assert.deepEqual([frozen.queue.length, frozen.forced, frozen.hidden], [0, true, null]);
-  assert.ok(freeze.requests <= LIMITS.requestsPerFreeze && most <= 50);
+  assert.ok(sending.requests <= LIMITS.requestsPerFreeze && most <= 50);
   assert.equal((await look(calm.vault, null)).freeze, "none");
   assert.ok(!told.some((m) => m.chat === STRANGER && m.text.startsWith("The alarm PIN was used")), "a stranger is never told of a hidden alarm");
   while (!told.some((m) => m.chat === STRANGER && m.text.startsWith("The alarm PIN froze the vault"))) { assert.ok(Date.now() - at < 700_000); await sleep(1_000); }
   say("now that it is public, everybody is told");
   console.log("PASS");
 } catch (e) {
-  console.error("FAIL", e, freeze.answer, told.slice(-4));
+  console.error("FAIL", e, sending.answer, told.slice(-4));
   process.exitCode = 1;
 } finally {
   running = false;

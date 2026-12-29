@@ -32,9 +32,10 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that |
 | `web/` | The single-page app; static output in `web/dist` |
-| `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), a robber with a stopwatch (`timing.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
-| `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
+| `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance |
+| `people/` | "Spot the alarm": the robber test as a link, a small Cloudflare Worker of its own |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), 60 demands with a hidden alarm and a program that looks for it (`demands.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
+| `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
 ## Verify each claim
@@ -53,7 +54,10 @@ Times are from a developer machine and depend on the network. If the port is bus
 | The cap holds whatever the thief tries, in any order | `contracts/smart-vault/src/tests_random.rs` plays random robberies against the contract; `testnet-robberies.json` records 100 on testnet, and `./demo.sh verify` reads them back |
 | Recovery works from a phone that has never seen the vault | `npx tsx scripts/rescue.ts` on testnet (about 3 minutes); `npm run test:rescue -w web` does it on the live page with five separate browser profiles; `sdk/test/rescue.test.ts` and `web/test/rescue.test.ts` |
 | The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |
-| With the alarm PIN the phone looks as it does with the normal PIN, and the vault is frozen | `sdk/test/forced.test.ts` (random demands), `web/test/forced.test.ts` (every change of the screen and its pixels), `npx tsx scripts/forced.ts` on testnet (about 3 minutes); `npx tsx scripts/timing.ts` guesses the PIN from the seconds alone; `npm run test:forced -w web` does it on the live page with a second person watching |
+| With the alarm PIN the phone looks as it does with the normal PIN | `sdk/test/forced.test.ts` (random demands), `web/test/forced.test.ts` (every change of the screen and its pixels); `npm run test:forced -w web` does it on the live page (about 2 minutes) with a helper and a stranger watching from browsers of their own |
+| The public ledger does not show that the alarm PIN was used, until the vault is frozen | `./demo.sh verify` reads the 60 recorded payments again: with the vaults' keys all are told apart, and the program without them does no better than with swapped answers; `npx tsx scripts/demands.ts` tries it with new vaults (about 2 minutes); `sdk/test/hidden-alarm.test.ts` has the numbers from [docs/HIDDEN-ALARM.md](docs/HIDDEN-ALARM.md) |
+| After a hidden alarm the vault freezes before the money can leave | `npx tsx push/test/live-guard.ts` on testnet (about 9 minutes); `push/test/guard.test.ts` |
+| With nobody watching, the alarm PIN freezes the vault at once | `npx tsx scripts/forced.ts` on testnet (about 3 minutes) |
 | Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
 | The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts` and their tests; try any address at `/#check` |
 | Most new smart accounts on mainnet let one key send everything | `npx tsx scripts/survey.ts` counts them again from public data (about 3 minutes); the published totals are in `smart-accounts-survey.json` |
