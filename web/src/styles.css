@@ -39,7 +39,7 @@ main:focus { outline: none; }
 .welcome { color: var(--quiet); margin-bottom: .75rem; }
 
 /* Buttons. One filled button per screen. */
-.btn { font: inherit; font-weight: 700; min-height: 3rem; padding: .7rem 1.25rem; border: 2px solid var(--fg); border-radius: .25rem; cursor: pointer; user-select: none; text-align: center; }
+.btn { font: inherit; font-weight: 700; min-height: 3rem; padding: .7rem 1.25rem; border: 2px solid var(--fg); border-radius: .25rem; cursor: pointer; -webkit-user-select: none; user-select: none; text-align: center; }
 a.btn { text-decoration: none; }
 .btn.primary { background: var(--btn-bg); color: var(--btn-fg); border-color: var(--btn-bg); box-shadow: 0 3px 0 var(--quiet); }
 .btn.primary:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--quiet); }
@@ -76,6 +76,8 @@ a.btn { text-decoration: none; }
 .evidence p { color: var(--quiet); margin-top: .25rem; max-width: 34rem; }
 .evidence ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .evidence a { display: inline-block; padding-block: .6rem; }
+.evidence .highlights + p { margin-top: .75rem; }
+.evidence p a { display: inline; }
 .highlights { display: grid !important; gap: .5rem !important; margin-block: .6rem .25rem; }
 .highlights a { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; height: 100%; width: 100%; padding: .7rem .8rem; background: var(--surface); border: 1px solid var(--line); text-decoration: none; font-size: .9375rem; line-height: 1.3; }
 .highlights a span:last-child { text-decoration: underline; text-underline-offset: .18em; }
@@ -112,7 +114,7 @@ li.failed .tick { border-style: dashed; }
 .papercard { text-align: left; font-family: "Courier Prime", ui-monospace, monospace; background: #fffdf6; color: var(--ink); border: 1px solid #b9b09b; box-shadow: 6px 7px 0 rgb(0 0 0 / .18); padding: 1.1rem 1.25rem 1.25rem; transform: rotate(-1.5deg); width: min(100%, 24rem); align-self: center; }
 .papercard figcaption { display: flex; flex-direction: column; border-bottom: 2px solid var(--red); padding-bottom: .6rem; font-size: .9375rem; line-height: 1.35; color: var(--ink); }
 .papercard figcaption strong { font-size: 1.5rem; text-transform: uppercase; }
-.papercard .code { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .5rem .25rem; font-weight: 700; font-size: clamp(1.375rem, 7vw, 1.75rem); line-height: 1.25; margin-block: 1rem; user-select: all; }
+.papercard .code { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .5rem .25rem; font-weight: 700; font-size: clamp(1.375rem, 7vw, 1.75rem); line-height: 1.25; margin-block: 1rem; -webkit-user-select: all; user-select: all; }
 .papercard .card-foot { font-size: .875rem; }
 .papercard .card-vault { margin-top: .6rem; border-top: 1px dashed #b9b09b; padding-top: .5rem; font-size: .75rem; color: #4d5156; overflow-wrap: anywhere; }
 :root[data-time] .papercard { --red: #a81c12; }
@@ -340,7 +342,7 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 .helpers { width: min(100%, 34rem); text-align: left; }
 .helpers ol { list-style: none; margin: .5rem 0; padding: 0; border-top: 2px solid var(--fg); }
 .helpers li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); padding-block: .4rem; }
-.helper-code { display: block; font: 700 .9375rem/1.4 "Courier Prime", ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+.helper-code { display: block; font: 700 .9375rem/1.4 "Courier Prime", ui-monospace, monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 /* The wallet check */
 .check h1 { font-size: clamp(2.25rem, 9vw, 3.75rem); }
 .check form { display: flex; flex-direction: column; gap: .5rem; }
@@ -443,7 +445,7 @@ main.forced .how p + h2 { margin-top: 1rem; }
 /* The latch */
 .making { list-style: none; margin: 0; padding: 0; font-size: 1.125rem; display: flex; flex-direction: column; gap: .5rem; color: var(--quiet); }
 .making [aria-current] { color: var(--fg); font-weight: 700; }
-.latch .code { font-weight: 700; font-size: 1.125rem; line-height: 1.5; font-variant-numeric: tabular-nums; user-select: all; }
+.latch .code { font-weight: 700; font-size: 1.125rem; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-user-select: all; user-select: all; }
 .tries { list-style: none; margin: 0; padding: 0; }
 .tries li { border-top: 1px solid var(--line); padding-block: .8rem; }
 .tries.latest:not(:empty) { border-left: 6px solid var(--fg); padding: .2rem 0 .2rem .9rem; }

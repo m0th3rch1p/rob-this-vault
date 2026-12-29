@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before } from "node:test";
-import { chromium, type Browser, type Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { audit } from "../../web/test/audit";
-import { launchOptions, skipped, test } from "../../web/test/browser";
+import { launchBrowser, skipped, test } from "../../web/test/browser";
 import type { Guess, Tally, Words } from "../src/box";
 import { ROUNDS } from "../src/rounds";
 import { servePeople } from "./serve";
@@ -10,7 +10,7 @@ import { servePeople } from "./serve";
 let browser: Browser;
 let site: Awaited<ReturnType<typeof servePeople>>;
 if (!skipped) {
-  before(async () => { [site, browser] = await Promise.all([servePeople(), chromium.launch(launchOptions())]); });
+  before(async () => { [site, browser] = await Promise.all([servePeople(), launchBrowser()]); });
   after(async () => { await browser.close(); await site.close(); });
 }
 

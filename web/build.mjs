@@ -42,12 +42,14 @@ export async function readEvidence(root = resolve(here, "..")) {
       if (step) highlights.push({ stamp, tone, label, url: `${EXPLORER}/tx/${step.tx}` });
     }
   }
-  const counted = join(root, "smart-accounts-survey.json");
-  // Written by scripts/survey.ts.
-  const survey = existsSync(counted) ? JSON.parse(await readFile(counted, "utf8")) : null;
-  const latch = latchId && survey?.latch ? { url: `${EXPLORER}/contract/${latchId}`, ...survey.latch } : null;
-  const demands = join(root, "testnet-demands.json");
-  return { code, production, links, highlights, latch, spot: existsSync(demands) ? readDemands(JSON.parse(await readFile(demands, "utf8"))) : null, survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey } };
+  const read = async (name) => (existsSync(join(root, name)) ? JSON.parse(await readFile(join(root, name), "utf8")) : null);
+  // Written by scripts/survey.ts, copies.ts, demands.ts and robberies.ts.
+  const [survey, copies, demands, robbed] = await Promise.all(["smart-accounts-survey.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json"].map(read));
+  return {
+    code, production, links, highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
+    survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey },
+    latch: latchId && copies && { url: `${EXPLORER}/contract/${latchId}`, date: copies.date, wallets: copies.wallets, oneKey: copies.oneKeyCanEmpty, held: copies.robbedWithoutAndHeldWithTheLatch },
+  };
 }
 
 /** For the page's game: of every vault one payment with each PIN, in the order in which they were made. Which is which stays here. */

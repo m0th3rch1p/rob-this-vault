@@ -2,9 +2,9 @@
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import type { AddressInfo } from "node:net";
-import { launchOptions } from "./browser";
+import { launchBrowser } from "./browser";
 // @ts-expect-error plain JS modules
 import { buildWeb } from "../build.mjs";
 // @ts-expect-error plain JS modules
@@ -20,7 +20,7 @@ export async function start(options: { evidenceRoot?: string; push?: { url: stri
   const url = `http://localhost:${(server.address() as AddressInfo).port}`;
   let browser: Browser;
   try {
-    browser = await chromium.launch(launchOptions());
+    browser = await launchBrowser();
   } catch (error) {
     // Without this the listening server keeps the test run alive for ever.
     server.close();

@@ -54,7 +54,7 @@ test("evidence links come from the published deployment file, and only from it",
   const root = await mkdtemp(join(web, ".meta-build-"));
   try {
     await writeFile(join(root, "package.json"), "{}");
-    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], latch: null, spot: null, survey: null });
+    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], latch: null, spot: null, survey: null, robberies: null });
     const id = (c: string) => `C${c.repeat(55)}`;
     await writeFile(join(root, "testnet-deployment.json"), JSON.stringify({
       contracts: { "passkey verifier": { id: id("A") }, "the latch": { id: id("E") } },
@@ -62,9 +62,11 @@ test("evidence links come from the published deployment file, and only from it",
       steps: [{ step: "Thief takes $85", ok: true, tx: "a".repeat(64) }, { step: "Recovery finishes", ok: false, tx: "b".repeat(64) }, { step: "Victim enters the panic code", ok: true }],
     }));
     assert.equal((await readEvidence(root)).latch, null, "without the count there is nothing to say about it");
-    await writeFile(join(root, "smart-accounts-survey.json"), JSON.stringify({ date: "2026-12-28", readable: 9, oneKey: 8, latch: { date: "2026-12-29", readable: 7, oneKey: 6, onTestedPrograms: 5 } }));
-    const { production, links, highlights, latch } = await readEvidence(root);
-    assert.deepEqual([latch.url.endsWith(id("E")), latch.date, latch.readable, latch.oneKey, latch.onTestedPrograms], [true, "2026-12-29", 7, 6, 5]);
+    await writeFile(join(root, "smart-accounts-survey.json"), JSON.stringify({ date: "2026-12-28", readable: 9, oneKey: 8 }));
+    await writeFile(join(root, "mainnet-copies.json"), JSON.stringify({ date: "2026-12-29", wallets: 7, oneKeyCanEmpty: 6, robbedWithoutAndHeldWithTheLatch: 5 }));
+    const { production, links, highlights, latch, survey } = await readEvidence(root);
+    assert.deepEqual([latch.url.endsWith(id("E")), latch.date, latch.wallets, latch.oneKey, latch.held], [true, "2026-12-29", 7, 6, 5]);
+    assert.deepEqual(survey, { date: "2026-12-28", readable: 9, oneKey: 8 });
     assert.ok(production.endsWith(id("D")));
     assert.deepEqual(links.map((l: { label: string }) => l.label), ["A vault like yours, with demo delays", "A vault with real delays: 24 and 48 hours", "Passkey verifier contract"]);
     assert.deepEqual(highlights.map((h: { stamp: string }) => h.stamp), ["Refused"], "only steps that passed and have a transaction");

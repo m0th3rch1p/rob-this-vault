@@ -8,7 +8,7 @@ import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
 import { fromBase64, toBase64 } from "../../sdk/src/bytes";
 import { alarmSight } from "../../sdk/src/hidden-alarm";
-import { skipped, test } from "./browser";
+import { reload, skipped, test, testInChrome } from "./browser";
 import { FAST, ready, start } from "./harness";
 
 const SERVICE = "https://rob-this-vault-push.binasta.workers.dev";
@@ -112,7 +112,7 @@ test("closed-page alerts: asked on the tap, renewed on return, stopped on reques
   await sister.waitForTimeout(600);
   assert.deepEqual(await sister.evaluate("window.shown"), [], "the service worker shows the pushed one: the page must not add a second");
 
-  await sister.reload();
+  await reload(sister);
   await sister.getByText(CLOSED).waitFor();
   assert.equal(await sister.evaluate("window.asked"), 0, "renewing needs no prompt");
   assert.deepEqual(paths(), ["/subscribe", "/subscribe"]);
@@ -121,7 +121,7 @@ test("closed-page alerts: asked on the tap, renewed on return, stopped on reques
   await sister.getByRole("button", { name: BUTTON }).waitFor();
   assert.deepEqual(sent.at(-1), { path: "/unsubscribe", body: { vault: address, endpoint: "https://fcm.googleapis.com/fcm/send/stand-in" } });
   assert.equal(await sister.evaluate("localStorage.getItem('stand-in')"), null, "no other vault uses it");
-  await sister.reload();
+  await reload(sister);
   await sister.getByRole("button", { name: BUTTON }).waitFor();
   assert.equal(sent.length, 3, "stopped stays stopped");
 });
@@ -218,7 +218,7 @@ test("alerts that the browser has taken back are not called on, and one tap brin
   assert.equal(await sister.getByText(CLOSED).count(), 0);
   await clean(sister, "alerts taken back");
   await snap(sister, "alerts-lost");
-  await sister.reload();
+  await reload(sister);
   await sister.getByText("This browser has turned your alerts off.").waitFor();
   await sister.evaluate(`window.answer = "granted"`);
   await sister.getByRole("button", { name: BUTTON }).click();
@@ -256,7 +256,7 @@ test("the Home Screen is mentioned on an iPhone that needs it, and nowhere else"
   assert.equal(await elsewhere.sister.getByText("Home Screen").count(), 0);
 });
 
-test("the real service worker shows a push with no page involved", async () => {
+testInChrome("the real service worker shows a push with no page involved", async () => {
   const { sister, address } = await watching();
   await sister.getByRole("button", { name: BUTTON }).click();
   await sister.getByText(CLOSED).waitFor();
@@ -289,7 +289,7 @@ test("the real service worker shows a push with no page involved", async () => {
   assert.deepEqual(titles, ["Money is leaving the vault | $85 is waiting. It leaves in 10 minutes unless someone freezes the vault."]);
 });
 
-test("the manifest loads under the policy, and nothing else went wrong", async () => {
+testInChrome("the manifest loads under the policy, and nothing else went wrong", async () => {
   const { sister } = await watching();
   const devtools = await context.newCDPSession(sister);
   const manifest = await devtools.send("Page.getAppManifest");
@@ -325,7 +325,7 @@ test("a helper's page gives the alert service what it needs to guard the vault, 
   // The service is silent: better no link than one that would ring for less than it promises.
   service = "down";
   await context.unroute(`${SERVICE}/chat-code`);
-  await sister.reload();
+  await reload(sister);
   await sister.getByText("Open this page again to connect Telegram.").waitFor();
   assert.equal(await ring.count(), 0);
 });

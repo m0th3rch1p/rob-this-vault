@@ -4,16 +4,17 @@
 //   npm run test:rescue -w web -- http://localhost:8788
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
+import { passkeys } from "./browser";
 import { people } from "./live-people";
 
 const { person, problems, say, shot, close, failed } = await people("rescue");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name }).waitFor();
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
 const copied = (page: Page) => page.evaluate("navigator.clipboard.readText()") as Promise<string>;
 
 try {
   const owner = await person("owner", "", true);
-  await press(owner, "Create the vault with a passkey");
+  await press(owner, passkeys ? "Create the vault with a passkey" : /browser key/);
   await owner.getByRole("button", { name: "Hand the phone to the thief" }).waitFor();
   say("the owner has a vault");
   await owner.getByText("Do it with real people and a second phone").click();
@@ -35,7 +36,7 @@ try {
   say("the sister froze it");
 
   const phone = await person("new phone", link.hash, true);
-  await press(phone, "Make a passkey on this phone");
+  await press(phone, passkeys ? "Make a passkey on this phone" : /browser key|key in this browser/);
   await heading(phone, "Who can help?");
   await phone.getByLabel("Guardian 1").uncheck();
   await phone.getByLabel("Guardian 3").check();

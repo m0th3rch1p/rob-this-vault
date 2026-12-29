@@ -6,7 +6,7 @@ import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
-import { skipped, test } from "./browser";
+import { isOwnFile, skipped, test } from "./browser";
 import { evidenceFixture } from "./fixture";
 import { start } from "./harness";
 
@@ -43,7 +43,7 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
   test(`at ${width}: every pair has one alarm, and the page finds the recorded one`, async () => {
     const page = await open(width, height);
     const asked: string[] = [];
-    page.on("request", (r) => !r.url().endsWith("/favicon.svg") && asked.push(r.url()));
+    page.on("request", (r) => !isOwnFile(r.url()) && asked.push(r.url()));
     await clean(page, "before");
     await page.screenshot({ path: `${shots}${width}-spot.png`, fullPage: true });
     const vaults = new Set<string>();

@@ -9,9 +9,9 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
 | `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 4 minutes after the install |
-| `npx rob-this-vault` | Node 22.12+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
-| `npx rob-this-vault check <address>` | Node 22.12+, internet | what one key could send at once, read from the public ledger | seconds |
-| `npx rob-this-vault watch` | Node 22.12+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
+| `npx rob-this-vault` | Node 20.19+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
+| `npx rob-this-vault check <address>` | Node 20.19+, internet | what one key could send at once, read from the public ledger | seconds |
+| `npx rob-this-vault watch` | Node 20.19+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
 | `cd examples/smart-account-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about a minute after the install |
 | `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 20 s |
 | `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
@@ -19,7 +19,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `./demo.sh prove` | Docker | `7 successfully verified harnesses, 0 failures` | under a minute, after a first setup of about 8 minutes and 3 GB |
 | `node scripts/check-repo.mjs` | Node | `Repository checks passed.` | seconds |
 
-The web tests drive a real browser. They look for Chrome, Chromium, Edge or Brave on Linux and macOS, then for one installed with `npx playwright-core install chromium`. Without a browser those tests are skipped with a notice, and fail in CI. If `TMPDIR` is a very long path, Chrome fails to start; use a short one.
+The web tests drive a real browser. They look for Chrome, Chromium, Edge or Brave on Linux and macOS, then for one installed with `npx playwright-core install chromium`. Without a browser those tests are skipped with a notice, and fail in CI. If `TMPDIR` is a very long path, Chrome fails to start; use a short one. For Safari’s engine and for Firefox: `npx playwright-core install webkit firefox`, then `TEST_BROWSER=webkit npm test -w web`, or `firefox`. We have not used a real Mac or iPhone.
 
 Times are from a developer machine and depend on the network. If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot and a public RPC server; if one is slow or down, run it again.
 

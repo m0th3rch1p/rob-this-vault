@@ -85,4 +85,4 @@ An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it w
 [your-wallet.ts](https://github.com/m0th3rch1p/rob-this-vault/blob/main/scripts/your-wallet.ts) makes a vault, pays, queues,
 watches it from another device and freezes it with the paper code, in about 60 lines.
 
-Works in browsers and in Node 22.12 or newer. ES modules only. Apache-2.0.
+Works in browsers and in Node 20.19 or newer. ES modules only. Apache-2.0.

@@ -1,9 +1,9 @@
 // People with a browser profile of their own, for the tests that run on a real page and the test network.
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { chromium, type BrowserContext, type Page } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 import push from "../push.json";
-import { launchOptions } from "./browser";
+import { isNoise, launchBrowser, passkeys } from "./browser";
 
 export const site = process.argv[2] ?? "https://maweng-orbit.binasta.workers.dev";
 export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
@@ -22,7 +22,7 @@ export async function useService(context: BrowserContext, instead = process.env.
 
 export async function people(prefix: string) {
   await mkdir(shots, { recursive: true });
-  const browser = await chromium.launch(launchOptions());
+  const browser = await launchBrowser();
   const began = Date.now();
   const problems: string[] = [];
   return {
@@ -42,8 +42,8 @@ export async function people(prefix: string) {
       const page = await context.newPage();
       page.setDefaultTimeout(150_000);
       page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));
-      page.on("console", (m) => m.type() === "error" && problems.push(`${name}: ${m.text().slice(0, 200)} ${m.location().url.slice(0, 120)}`));
-      if (passkey) {
+      page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && problems.push(`${name}: ${m.text().slice(0, 200)} ${m.location().url.slice(0, 120)}`));
+      if (passkey && passkeys) {
         const devtools = await context.newCDPSession(page);
         await devtools.send("WebAuthn.enable");
         await devtools.send("WebAuthn.addVirtualAuthenticator", {

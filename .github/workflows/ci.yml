@@ -44,6 +44,29 @@ jobs:
       - run: npm --prefix examples/smart-account-kit install --no-audit --no-fund && npm --prefix examples/smart-account-kit run typecheck
       - run: ./demo.sh --smoke
 
+  browsers:
+    name: the pages in ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Chrome is in the job above. WebKit is the engine of Safari.
+        engine: [webkit, firefox]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.12.0"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.engine }}
+      - run: npm test -w web
+        env:
+          TEST_BROWSER: ${{ matrix.engine }}
+
   secrets:
     name: secret scan
     runs-on: ubuntu-24.04

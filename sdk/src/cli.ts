@@ -102,6 +102,11 @@ async function guard(given?: string): Promise<number> {
   return 2;
 }
 
+// An older Node has no `crypto` of its own, and would end in a stack trace.
+if (Number(process.versions.node.split(".")[0]) < 20) {
+  say(`This needs Node 20.19 or newer. Here is ${process.version}.`);
+  process.exit(2);
+}
 const [command, address, ...rest] = process.argv.slice(2);
 process.exitCode = command === undefined ? await rob()
   : command === "check" && address ? await check([address, ...rest].join(" "))

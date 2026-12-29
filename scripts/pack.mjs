@@ -48,7 +48,8 @@ await writeFile(`${out}/package.json`, `${JSON.stringify({
   homepage: "https://maweng-orbit.binasta.workers.dev",
   type: "module",
   sideEffects: false,
-  engines: root.engines,
+  // What the @noble packages need. Working on this repository takes a newer one.
+  engines: { node: ">=20.19" },
   bin: { "rob-this-vault": "dist/cli.js" },
   exports: { ".": { types: "./types/package.d.ts", default: "./dist/index.js" }, "./package.json": "./package.json" },
   types: "./types/package.d.ts",

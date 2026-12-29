@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
-const node = (...args) => execFileSync(process.execPath, args, { stdio: ["ignore", "ignore", "inherit"] });
+// What it prints goes to stderr: the compiler tells there what is wrong.
+const node = (...args) => execFileSync(process.execPath, args, { stdio: ["ignore", 2, "inherit"] });
 node(at("scripts/pack.mjs"));
 const alarm = await readFile(at("docs/HIDDEN-ALARM.md"), "utf8");
 const [payment, first] = [alarm.match(/^[0-9a-f]{200,}$/m)[0], alarm.match(/^\| spare 0 \| (-?\d+) \|$/m)[1]];
@@ -29,7 +30,7 @@ export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise
 /** For wallets that sign and send with another library. */
 export const settings = (): Uint8Array => latchParams({ token: TESTNET.dollar.contract, daily: 1n, delayLedgers: 17_280, codes: [], helpers: [] });
 export const alarmed = (entry: Uint8Array): Uint8Array => hideAlarm(entry, new Uint8Array(32), TESTNET.passphrase, 1);
-const found: WalletCheck = { address: "", network: "mainnet", explorerUrl: "", verdict: { kind: "one-key", keys: 1 }, holdings: [], smart: false, poolShares: false };
+const found: WalletCheck = { address: "", network: "mainnet", explorerUrl: "", verdict: { kind: "one-key", keys: 1 }, holdings: [], smart: false, latchSignatures: null, poolShares: false };
 // The example in docs/HIDDEN-ALARM.md.
 const invocation = Uint8Array.from("${payment}".match(/../g)!, (byte) => parseInt(byte, 16));
 const number = hiddenNonce(alarmSight(Uint8Array.from({ length: 32 }, (_, i) => i)), TESTNET.passphrase, { address: "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U", expirationLedger: 6500100, invocation });

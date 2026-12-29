@@ -12,7 +12,7 @@ const DOORS = [
   [SPOT, "Which payment calls for help?", "Two payments, one alarm. 20 seconds."],
   [FORCED, "What if they force you?", "The alarm PIN looks the same to them."],
   ["#check", "Check your own wallet", "How much could a thief take from it?"],
-  [LATCH, "Protect the wallet you have", "One signature puts these rules on it."],
+  [LATCH, "Protect the wallet you have", "Adds these rules. Your money stays put."],
 ] as const;
 
 export function Opening({ ctx }: { ctx: Ctx }) {

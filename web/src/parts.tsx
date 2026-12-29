@@ -242,7 +242,7 @@ export function Record({ ctx, full }: { ctx: Ctx; full?: boolean }) {
 }
 
 export function Evidence() {
-  const { code, links, highlights } = __EVIDENCE__;
+  const { code, links, highlights, robberies, spot, latch } = __EVIDENCE__;
   return (
     <section class="evidence">
       <h2>{highlights.length ? "It has already happened on the test network" : "Check it yourself"}</h2>
@@ -256,6 +256,9 @@ export function Evidence() {
             </li>
           ))}
         </ul>
+      )}
+      {code && robberies && spot && latch && (
+        <p>We also robbed {robberies} vaults by script, searched {spot.rounds} payments for the hidden alarm, and robbed copies of {latch.held} real wallets from mainnet. <a href={`${code}#how-it-is-tested`} target="_blank" rel="noreferrer">How it is tested</a></p>
       )}
       {links.length || code ? (
         <ul class="links">

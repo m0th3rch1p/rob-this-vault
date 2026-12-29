@@ -7,7 +7,7 @@ import type { BrowserContext, Page } from "playwright-core";
 import { encodeStrKey } from "@maweng/orbit-sdk";
 import { EXAMPLES } from "../src/examples";
 import { audit } from "./audit";
-import { skipped, test } from "./browser";
+import { isOwnFile, skipped, test } from "./browser";
 import { start } from "./harness";
 
 const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
@@ -106,7 +106,7 @@ test("somebody without an address can look at one of ours", async () => {
 test("a secret key is removed and sent nowhere", async () => {
   const page = await open();
   const everything: string[] = [];
-  page.on("request", (r) => !r.url().endsWith("/favicon.svg") && everything.push(r.url()));
+  page.on("request", (r) => !isOwnFile(r.url()) && everything.push(r.url()));
   await check(page, `S${"A".repeat(55)}`);
   await page.getByText("We removed it and sent it nowhere.").waitFor();
   assert.equal(await page.getByLabel("Your public Stellar address").inputValue(), "");

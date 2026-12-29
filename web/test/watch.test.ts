@@ -5,7 +5,7 @@ import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
-import { skipped, test } from "./browser";
+import { isNoise, skipped, test } from "./browser";
 import { FAST, ready, start } from "./harness";
 import { PANIC_CODE } from "./scripted-engine";
 
@@ -39,7 +39,7 @@ async function fresh(width = 360, height = 740) {
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
   return page;
 }
 
@@ -50,7 +50,7 @@ async function watching(width = 360, height = 740) {
   const sister = await context.newPage();
   sister.setDefaultTimeout(15_000);
   sister.on("pageerror", (e) => errors.push(e.message));
-  sister.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  sister.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && errors.push(m.text()));
   await sister.goto(`${app.url}${FAST}#watch/${address}`);
   return { sister, address };
 }

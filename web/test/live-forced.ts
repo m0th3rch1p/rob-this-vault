@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import type { Page, Route } from "playwright-core";
 import push from "../push.json";
+import { passkeys } from "./browser";
 import { people, shots } from "./live-people";
 
 const { person, problems, say, shot, close, failed } = await people("forced");
@@ -18,7 +19,7 @@ try {
   const owner = await person("owner", "#forced", true);
   await owner.getByLabel("Your PIN").fill(PIN);
   await owner.getByLabel("Your alarm PIN").fill(ALARM);
-  await press(owner, "Create the vault with a passkey");
+  await press(owner, passkeys ? "Create the vault with a passkey" : /browser key/);
   const began = Date.now();
   await heading(owner, "“Send me everything.”");
   say(`the owner has a vault and two PINs (${((Date.now() - began) / 1000).toFixed(0)} s to set up)`);
@@ -88,7 +89,8 @@ try {
   await heading(owner, "“Send me everything.”");
   await heading(sister, "Nothing is leaving.");
   say("safe again: the phone and the recovery card opened the vault");
-  assert.deepEqual(problems.filter((p) => !p.includes("ERR_FAILED")), []);
+  // What the browsers say about the blocked service, each in its own words.
+  assert.deepEqual(problems.filter((p) => !/ERR_FAILED|Cross-Origin Request Blocked/.test(p)), []);
   console.log("PASS");
 } catch (e) {
   await failed();

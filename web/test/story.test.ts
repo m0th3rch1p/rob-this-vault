@@ -294,9 +294,9 @@ describe("failure states", () => {
   test("the panic code is pleasant to type by hand", async () => {
     await fresh();
     await ready(page, app.url);
-    // A slow phone: nothing may take the cursor away once the field can be typed in.
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
+    // A slow phone, where the browser can play one: nothing may take the cursor away once the field can be typed in.
+    const cdp = await page.context().newCDPSession(page).catch(() => null);
+    await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 20 });
     await page.evaluate(() => {
       const type = () => {
         const field = document.querySelector<HTMLTextAreaElement>("#panic");
@@ -309,7 +309,7 @@ describe("failure states", () => {
     await button("Switch to the victim").click();
     await page.locator("body[data-kept]").waitFor();
     assert.equal(await page.evaluate(() => document.body.dataset.kept), "true", "the code field lost the cursor");
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const field = page.getByLabel("Panic code");
     await field.pressSequentially("7k3mq9tdx2hv5nrc");
     assert.equal(await field.inputValue(), "7K3M-Q9TD-X2HV-5NRC");
