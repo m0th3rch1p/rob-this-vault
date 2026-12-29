@@ -16,7 +16,10 @@ function worker(pages: Array<{ url: string }> = []) {
     self: {
       addEventListener: (name: string, handler: (event: any) => void) => handlers.set(name, handler),
       skipWaiting: () => {},
-      registration: { showNotification: async (title: string, options: unknown) => shown.push({ title, options }) },
+      registration: {
+        showNotification: async (title: string, options: unknown) => shown.push({ title, options }),
+        getNotifications: async () => shown.map((n) => ({ data: n.options.data, close: () => done.push(`close ${n.title}`) })),
+      },
       clients: {
         matchAll: async () => pages.map((p) => ({ ...p, focus: async () => done.push(`focus ${p.url}`) })),
         openWindow: async (url: string) => done.push(`open ${url}`),
@@ -47,6 +50,22 @@ test("every kind of push has its own words, the same as on an open page", async 
     assert.equal(options.icon, undefined, "nothing to download before it shows");
   }
   assert.equal(new Set(w.shown.map((n) => n.title)).size, KINDS.length);
+});
+
+test("a reminder replaces the first alert, and a freeze clears what was waiting", async () => {
+  const w = worker();
+  const send = (kind: string, item?: number, vault = VAULT) => w.push(JSON.stringify({ kind, amount: 8500, item, vault }));
+  await send("transfer-queued", 4);
+  await send("transfer-queued", 4);
+  await send("transfer-queued", 5);
+  const tags = w.shown.map((n) => n.options.tag);
+  assert.equal(tags[0], tags[1]);
+  assert.notEqual(tags[1], tags[2], "two payments, two notices");
+  assert.ok(w.shown.every((n) => n.options.renotify === true), "and it sounds again");
+  await send("transfer-queued", 4, `C${"B".repeat(55)}`);
+  assert.deepEqual(w.done, []);
+  await send("forced");
+  assert.deepEqual(w.done, Array(3).fill("close Money is leaving the vault"), "not the other vault's");
 });
 
 test("an alert says when, and never asks to be opened", async () => {

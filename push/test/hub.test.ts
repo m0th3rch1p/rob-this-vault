@@ -22,7 +22,7 @@ test("state that was already there is not news, but money already waiting is, on
   assert.deepEqual(await w.kinds(), []);
 
   const t = await watched({ transfers: [theft] });
-  assert.deepEqual(await t.tick(), [{ to: endpointOf(1), kind: "transfer-queued", amount: 8500, at: 1_800_000_500_000, vault: VAULT }]);
+  assert.deepEqual(await t.tick(), [{ to: endpointOf(1), kind: "transfer-queued", amount: 8500, at: 1_800_000_500_000, item: 3, vault: VAULT }]);
   assert.deepEqual(await t.kinds(), []);
   await t.subscribe(VAULT);
   assert.deepEqual(await t.kinds(), [], "renewing does not repeat it");
@@ -164,6 +164,41 @@ test("someone joining does not swallow news for those already watching", async (
   w.rpc.ledger += 1;
   await w.subscribe(VAULT, 2);
   assert.deepEqual((await w.tick()).map((m) => [m.to, m.kind]), [[endpointOf(1), "frozen"]]);
+});
+
+test("what still matters is said again, and not once it is over", async () => {
+  const over = async (w: Awaited<ReturnType<typeof watched>>, rounds: number) => {
+    const said: string[] = [];
+    for (let i = 0; i < rounds; i++) for (const m of await w.tick()) said.push(`${Math.round((w.clock.now - 1_800_000_000_000) / 60_000)} min ${m.kind}`);
+    return said;
+  };
+  // Ten minutes to wait, as in the demo: 120 ledgers.
+  const waiting = () => ({ transfers: [{ ...theft, at: 1120 }] });
+  assert.deepEqual(await over(await watched(waiting()), 28), ["0 min transfer-queued", "5 min transfer-queued", "8 min transfer-queued"]);
+
+  const day = await watched({ transfers: [{ ...theft, at: 1000 + 17_280 }] });
+  const hours: number[] = [];
+  for (let i = 1; i <= 48; i++) if ((await day.kinds(30 * 60_000)).length) hours.push(i / 2);
+  assert.deepEqual(hours, [0.5, 1, 6, 12, 20], "at the first look, then through the day");
+
+  const stopped = await watched(waiting());
+  assert.deepEqual(await over(stopped, 5), ["0 min transfer-queued"]);
+  Object.assign(stopped.vault, { transfers: [], freeze: 2 });
+  assert.deepEqual(await over(stopped, 40), ["2 min frozen"], "the reminders are gone with the payment");
+  assert.equal(stopped.record()!.subscribers[0]!.outbox.length, 0);
+
+  const forced = await watched({ alarmPin: true });
+  Object.assign(forced.vault, { freeze: 2, frozenBy: ["alarm"] });
+  assert.deepEqual(await over(forced, 40), ["0 min forced", "2 min forced", "10 min forced"]);
+  Object.assign(forced.vault, { freeze: 0, frozenBy: ["alarm", "opened"] });
+  assert.deepEqual(await over(forced, 60), ["14 min unfrozen"], "safe again: the last reminder is not sent");
+});
+
+test("a reminder for later does not hold up other news", async () => {
+  const w = await watched({ transfers: [{ ...theft, at: 1120 }] });
+  assert.deepEqual(await w.kinds(), ["transfer-queued"]);
+  w.vault.changes = [7];
+  assert.deepEqual(await w.kinds(), ["change-queued"]);
 });
 
 test("one stale alert is dropped after a day", async () => {

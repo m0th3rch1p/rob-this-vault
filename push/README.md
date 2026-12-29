@@ -79,6 +79,14 @@ the browser has turned the alerts off.
 
 Some phones let a browser in the background run for a few seconds only. The alert therefore needs no download: no icon.
 
+A phone in deep sleep is a limit that no website can lift: Chrome hands alerts to Android's job scheduler, which waits until
+the phone wakes. With the screen just switched off the alert showed within 2 seconds. In deep sleep, which battery saver
+brings on within a minute, it showed when the phone was woken, and once not even then: Chrome keeps only the latest alert it
+held, and that phone's battery manager let it out only when the next one came. So an alert that still matters is sent again,
+and takes the place of the first: a payment that waits 24 hours after 1, 6, 12 and 20 hours, one that waits 10 minutes after
+5 and 8, and an alarm PIN after 2, 10 and 30 minutes. It stops when the vault is frozen, or open again. Two people watching
+are better than one.
+
 ## Limits
 
 - 20 subscriptions per vault, 500 in all, 30 requests a minute per address, 4 KB per request.

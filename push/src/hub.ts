@@ -40,7 +40,13 @@ export interface Store {
   deleteAlarm(): Promise<void>;
 }
 
-interface Message extends Omit<Alert, "left"> { /** When it can happen. */ at?: number; id: string; createdAt: number; attempts: number; notBefore: number }
+interface Message extends Omit<Alert, "left"> {
+  /** When it can happen. */
+  at?: number;
+  /** Said before: dropped, unsent, once it is no longer true. */
+  again?: true;
+  id: string; createdAt: number; attempts: number; notBefore: number;
+}
 export interface Subscriber extends Subscription { expiresAt: number; outbox: Message[] }
 export interface VaultRecord { state: VaultState; subscribers: Subscriber[] }
 
@@ -55,8 +61,22 @@ export interface HubDeps {
 
 const PREFIX = "vault:";
 const LOOK_MS = 6_000;
-const message = ({ left, ...alert }: Alert, now: number, ledgerSeconds: number): Message =>
-  ({ ...alert, ...(left === undefined ? {} : { at: now + left * ledgerSeconds * 1000 }), id: crypto.randomUUID(), createdAt: now, attempts: 0, notBefore: now });
+/**
+ * An alert, and when to say it again. Chrome on Android holds an alert back while the phone sleeps, keeps only the
+ * latest one it held, and on some phones shows that only when something else wakes it. So what still matters is
+ * repeated: a payment that waits a day after 1, 6, 12 and 20 hours, one that waits 10 minutes after 5 and 8, a forced owner after 2, 10 and 30.
+ */
+function messages({ left, ...alert }: Alert, now: number, ledgerSeconds: number): Message[] {
+  const wait = left === undefined ? null : left * ledgerSeconds * 1000;
+  const again = alert.kind === "forced" ? [2, 10, 30].map((m) => m * 60_000)
+    : alert.kind === "transfer-queued" && wait !== null ? [1 / 24, 1 / 4, 1 / 2, 5 / 6].map((part) => wait * part).filter((ms) => ms >= 4 * 60_000) : [];
+  return [0, ...again].map((later) => ({
+    ...alert, ...(wait === null ? {} : { at: now + wait }), ...(later ? { again: true } : {}),
+    id: crypto.randomUUID(), createdAt: now + later, attempts: 0, notBefore: now + later,
+  }));
+}
+const stillTrue = (m: Message, state: VaultState): boolean =>
+  !m.again || (m.kind === "forced" ? state.forced : state.transfers.some((t) => t.id === m.item));
 
 export class Hub {
   private turn: Promise<unknown> = Promise.resolve();
@@ -108,7 +128,8 @@ export class Hub {
     const alerts = alertsBetween(before, next);
     const now = this.deps.now();
     for (const subscriber of record.subscribers) {
-      subscriber.outbox = [...subscriber.outbox, ...alerts.map((a) => message(a, now, this.deps.net.ledgerSeconds))].slice(-LIMITS.outbox);
+      const waiting = subscriber.outbox.filter((m) => stillTrue(m, next));
+      subscriber.outbox = [...waiting, ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds))].slice(-LIMITS.outbox);
     }
     record.state = next;
     return true;
@@ -239,7 +260,7 @@ export class Hub {
         for (const other of (await this.records()).values()) total += this.live(other).length;
         if (total >= LIMITS.total) return "full";
         // The one thing from before that is still worth an alert: money already waiting to leave.
-        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).map((a) => message(a, now, this.deps.net.ledgerSeconds)) });
+        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds)) });
       }
       await this.save(key, record);
       await this.wake(record.subscribers.some((s) => s.outbox.length) ? now : now + LIMITS.pollMs);
@@ -343,8 +364,9 @@ export class Hub {
         if (subscriber.outbox.some((m) => m.notBefore <= now)) due.push({ vault: key.slice(PREFIX.length), subscriber });
       }
     }
+    const since = (s: Subscriber) => Math.min(...s.outbox.map((m) => m.notBefore));
     // Longest waiting first, so a failing service cannot keep the others out.
-    due.sort((a, b) => a.subscriber.outbox[0]!.notBefore - b.subscriber.outbox[0]!.notBefore);
+    due.sort((a, b) => since(a.subscriber) - since(b.subscriber));
     let budget: number = Math.max(LIMITS.sendsPerAlarm - this.spent, 10);
     while (due.length && budget > 0) {
       // Six at a time is what a worker may hold open.
@@ -358,13 +380,17 @@ export class Hub {
     await Promise.all(batch.map(async ({ vault, subscriber }) => {
       for (const item of subscriber.outbox) {
         const now = this.deps.now();
-        if (item.notBefore > now) return;
+        // News keeps its order behind one that has to be tried again. A reminder for later holds nothing up.
+        if (item.notBefore > now) {
+          if (item.again) continue;
+          return;
+        }
         const stale = now - item.createdAt > LIMITS.messageMs;
         if (!stale && used >= budget) return;
         if (!stale) used += 1;
         const result = stale
           ? "drop"
-          : await deliver(this.deps.pushFetch, vapid, subscriber, { kind: item.kind, amount: item.amount, at: item.at, vault }, now);
+          : await deliver(this.deps.pushFetch, vapid, subscriber, { kind: item.kind, amount: item.amount, at: item.at, item: item.item, vault }, now);
         await this.settle(vault, subscriber.endpoint, item.id, result);
         if (result === "gone" || result === "retry") return;
       }

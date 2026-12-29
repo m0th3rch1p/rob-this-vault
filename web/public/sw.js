@@ -37,11 +37,18 @@ self.addEventListener("push", (event) => {
   const [title, body] = Object.hasOwn(NOTICES, news?.kind) ? NOTICES[news.kind] : ["Something changed in the vault", () => "The watch page shows what changed."];
   const vault = vaultOf(news?.vault);
   // No icon: the browser would download it before it shows anything, and some phones let it run for 5 seconds only.
-  event.waitUntil(self.registration.showNotification(title, {
+  // One notice for each thing: a reminder takes the place of the first alert and sounds again.
+  const same = vault && Object.hasOwn(NOTICES, news.kind) ? { tag: `${vault}:${news.kind}:${news.item ?? ""}`, renotify: true } : {};
+  const show = self.registration.showNotification(title, {
+    ...same,
     // `at`: when it can leave, by the service's clock. Worked out here, because a push can arrive late.
     body: body(dollars(news?.amount), wait(Number.isFinite(news?.at) ? news.at - Date.now() : null)),
     requireInteraction: true,
-    data: { vault },
+    data: { vault, kind: news?.kind },
+  });
+  // A freeze has thrown away whatever was waiting, so nothing says any more that it is leaving.
+  event.waitUntil(news?.kind !== "frozen" && news?.kind !== "forced" ? show : show.then(() => self.registration.getNotifications()).then((all) => {
+    for (const n of all) if (n.data?.vault === vault && (n.data?.kind === "transfer-queued" || n.data?.kind === "change-queued")) n.close();
   }));
 });
 
