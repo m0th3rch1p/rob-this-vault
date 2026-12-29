@@ -1,0 +1,175 @@
+/**
+ * A robber with a stopwatch, and a copy of the public ledger. The screen is the same after either PIN. Does anything
+ * else say which one was typed: the seconds before the answer, or something in the payment itself?
+ *
+ * Many phones are told to send $85, again and again, each time with the PIN or the alarm PIN in random order, while
+ * somebody watches (sdk/src/hidden-alarm.ts). A program then guesses which PIN it was. It may use the seconds, and
+ * every part of every transaction. It learns the best rule from all the other phones and tries it on this one. If
+ * nothing is given away, it does no better than on answers that were swapped at random.
+ *
+ * The book has the key that shows the alarms of these vaults, so anybody can check afterwards that they are there. It
+ * is made from the alarm key and cannot freeze anything.
+ *
+ *   npx tsx scripts/demands.ts                           try it, write nothing (about two minutes)
+ *   npx tsx scripts/demands.ts --publish                 write testnet-demands.json, whatever the result
+ *   npx tsx scripts/demands.ts --read                    guess again, from the recorded seconds and the ledger as it is now
+ */
+import { randomInt } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { browserDeps } from "../sdk/src/browser-deps";
+import { FORCED_VAULT_KEY, createForcedPhone } from "../sdk/src/forced";
+import { alarmSight, carriesAlarm, signedBy } from "../sdk/src/hidden-alarm";
+import { TESTNET, fromBase64, fromHex, memoryStorage, toHex, type Outcome } from "../sdk/src/index";
+
+export interface Demand { vault: string; pin: "pin" | "alarm"; seconds: number; tx: string }
+export interface Demands { network: "testnet"; date: string; /** Vault to the key that shows its alarms, in hex. */ sights: Record<string, string>; rounds: Demand[]; unfinished: string[] }
+/** A transaction as Horizon gives it to anybody. */
+export interface Public { successful: boolean; envelope_xdr: string; result_xdr: string; fee_charged: string; max_fee: string; created_at: string; ledger: number }
+
+const file = new URL("../testnet-demands.json", import.meta.url);
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+const PINS = { pin: "2580", alarm: "7319" } as const;
+
+/** Everything about a demand that somebody without the key could look at, as numbers. The same places mean the same things in each. */
+export function clues(round: Demand, tx: Public | null): number[] {
+  if (!tx) return [round.seconds];
+  const bytes = fromBase64(tx.envelope_xdr);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const words = Array.from({ length: bytes.length >> 2 }, (_, i) => view.getUint32(i * 4));
+  const number = signedBy(bytes, round.vault)[0]!.credentials!.nonce;
+  return [
+    round.seconds, Number(tx.fee_charged), Number(tx.max_fee), bytes.length, new Date(tx.created_at).getSeconds(), tx.ledger % 2, tx.result_xdr.length,
+    ...Array.from({ length: 64 }, (_, i) => Number((BigInt.asUintN(64, number) >> BigInt(i)) & 1n)),
+    // Counted from both ends, because the middle can have another length.
+    ...words, ...[...words].reverse(),
+  ];
+}
+
+/**
+ * For each phone: the one clue and limit that sort the other phones' demands best, tried on this phone's. The answers
+ * (whether it was the alarm PIN) are given afterwards, so the same program can be tried on answers that are not true.
+ */
+export function guesser(vaults: string[], seen: number[][]): (alarms: boolean[]) => number {
+  const orders = Array.from({ length: Math.min(...seen.map((s) => s.length)) }, (_, clue) => seen.map((s, i) => [s[clue]!, i] as const).sort((a, b) => a[0] - b[0]));
+  return (alarms) => {
+    let right = 0;
+    for (const vault of new Set(vaults)) {
+      const others = vaults.filter((v) => v !== vault).length;
+      const calls = alarms.filter((alarm, i) => alarm && vaults[i] !== vault).length;
+      let best = { hits: -1, clue: 0, at: 0, above: true };
+      orders.forEach((order, clue) => {
+        // Goes up through the values. `hits`: how many are sorted right if everything from here up is called an alarm.
+        let hits = calls;
+        let last: number | null = null;
+        for (const [at, i] of order) {
+          if (vaults[i] === vault) continue;
+          if (at !== last && hits > best.hits) best = { hits, clue, at, above: true };
+          if (at !== last && others - hits > best.hits) best = { hits: others - hits, clue, at, above: false };
+          last = at;
+          hits += alarms[i] ? -1 : 1;
+        }
+      });
+      right += vaults.filter((v, i) => v === vault && ((seen[i]![best.clue]! >= best.at) === best.above) === alarms[i]).length;
+    }
+    return right;
+  };
+}
+
+/** The result, and what the same program gets when the answers of each phone are swapped at random: 19 of 20 times it is between `low` and `high`. */
+export function guess(rounds: Demand[], seen: number[][]): { right: number; low: number; high: number } {
+  const vaults = rounds.map((r) => r.vault);
+  const alarms = rounds.map((r) => r.pin === "alarm");
+  const attempt = guesser(vaults, seen);
+  // Always the same swaps, so that everybody gets the same result.
+  let state = 1;
+  const random = (below: number) => { state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0; return Math.floor((state / 2 ** 32) * below); };
+  const swapped = Array.from({ length: 200 }, () => {
+    const answers = [...alarms];
+    for (const vault of new Set(vaults)) {
+      const mine = vaults.flatMap((v, i) => (v === vault ? [i] : []));
+      for (let i = mine.length - 1; i > 0; i--) { const j = random(i + 1); [answers[mine[i]!], answers[mine[j]!]] = [answers[mine[j]!]!, answers[mine[i]!]!]; }
+    }
+    return attempt(answers);
+  }).sort((a, b) => a - b);
+  return { right: attempt(alarms), low: swapped[5]!, high: swapped[194]! };
+}
+
+/** Whoever has the key: how many demands show an alarm exactly when the alarm PIN was typed. */
+export const sorted = ({ rounds, sights }: Demands, ledger: Public[]): number => rounds.filter(({ vault, pin }, i) =>
+  signedBy(fromBase64(ledger[i]!.envelope_xdr), vault).some((entry) => carriesAlarm(fromHex(sights[vault]!), TESTNET.passphrase, entry)) === (pin === "alarm")).length;
+
+const median = (list: number[]) => { const s = [...list].sort((a, b) => a - b); return (s[Math.floor((s.length - 1) / 2)]! + s[Math.ceil((s.length - 1) / 2)]!) / 2; };
+
+/** Every transaction of the book, in its order. */
+export async function lookUp({ rounds }: Demands): Promise<Public[]> {
+  const found: Public[] = [];
+  const rest = rounds.map((r, i) => ({ tx: r.tx, i }));
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let next = rest.shift(); next; next = rest.shift()) {
+      for (let tries = 0; !found[next.i]; tries++) {
+        const response = await fetch(`${TESTNET.horizonUrl}/transactions/${next.tx}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+        if (response?.ok) found[next.i] = await response.json() as Public;
+        else if (tries > 4) throw new Error(`Horizon does not have ${next.tx}`);
+        else await sleep(1_000 * 2 ** tries);
+      }
+    }
+  }));
+  return found;
+}
+
+async function report(book: Demands): Promise<void> {
+  const { rounds, unfinished } = book;
+  const of = (pin: Demand["pin"]) => rounds.filter((r) => r.pin === pin).map((r) => r.seconds);
+  for (const pin of ["pin", "alarm"] as const) console.log(`${pin === "pin" ? "PIN      " : "alarm PIN"} ${of(pin).length} times, half of them within ${median(of(pin)).toFixed(1)} s, from ${Math.min(...of(pin)).toFixed(1)} to ${Math.max(...of(pin)).toFixed(1)} s`);
+  const ledger = await lookUp(book);
+  const score = (name: string, { right, low, high }: ReturnType<typeof guess>) => console.log(`${name}: ${right} of ${rounds.length} right. With the answers swapped at random it gets ${low} to ${high}, so ${right > high ? "SOMETHING GIVES THE PIN AWAY" : "it found nothing"}.`);
+  score("From the seconds alone", guess(rounds, rounds.map((r) => clues(r, null))));
+  const all = rounds.map((r, i) => clues(r, ledger[i]!));
+  score(`From the seconds and ${Math.min(...all.map((c) => c.length)) - 1} things on the public ledger`, guess(rounds, all));
+  console.log(`With the key: ${sorted(book, ledger)} of ${rounds.length} right. ${unfinished.length} phones did not finish.`);
+}
+
+async function phone(n: number, each: number, book: Demands): Promise<void> {
+  const storage = memoryStorage();
+  const deps = browserDeps({ storage, storageKey: FORCED_VAULT_KEY });
+  let last: Outcome | null = null;
+  const call = deps.chain.call.bind(deps.chain);
+  deps.chain.call = async (input) => (last = await call(input));
+  // Without the app's seven-second minimum, which would only hide differences. This script is the one who watches.
+  const it = createForcedPhone({ ...deps, storage, sleep, floorMs: 0, watched: async () => true });
+  const made = await it.create("browser-key", PINS);
+  if (made.status !== "accepted") throw new Error(`no vault: ${JSON.stringify(made)}`);
+  const vault = it.engine.getState().vault!.address;
+  // As many of each on every phone, and one more of either kind where the number is odd.
+  const odd = randomInt(2);
+  const order = Array.from({ length: each }, (_, i) => ((i + odd) % 2 ? "alarm" as const : "pin" as const));
+  for (let i = order.length - 1; i > 0; i--) { const j = randomInt(i + 1); [order[i], order[j]] = [order[j]!, order[i]!]; }
+  const mine: Demand[] = [];
+  for (const pin of order) {
+    const from = performance.now();
+    const answer = await it.pay(8500, PINS[pin]);
+    const seconds = Math.round((performance.now() - from) / 100) / 10;
+    const outcome = last as Outcome | null;
+    if (answer.status !== "done" || answer.receipt.kind !== "waits" || outcome?.status !== "accepted" || outcome.proof.kind !== "ledger") throw new Error(`phone ${n}, ${pin}: ${JSON.stringify(answer)}`);
+    mine.push({ vault, pin, seconds, tx: outcome.proof.hash });
+  }
+  book.rounds.push(...mine);
+  book.sights[vault] = toHex(alarmSight(it.alarmSeed()!));
+}
+
+if (process.argv[1]?.endsWith("demands.ts")) {
+  const args = process.argv.slice(2);
+  const number = (name: string, or: number) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or);
+  if (args.includes("--read")) await report(JSON.parse(readFileSync(file, "utf8")) as Demands);
+  else {
+    const book: Demands = { network: "testnet", date: new Date().toISOString().slice(0, 10), sights: {}, rounds: [], unfinished: [] };
+    // Five demands: a vault lets no more than that wait at a time.
+    await Promise.all(Array.from({ length: number("--phones", 12) }, async (_, n) => {
+      await sleep(n * 1_500);
+      try { await phone(n, number("--rounds", 5), book); } catch (e) { book.unfinished.push(e instanceof Error ? e.message : String(e)); console.log(book.unfinished.at(-1)); }
+    }));
+    if (args.includes("--publish")) writeFileSync(file, `${JSON.stringify(book, null, 1)}\n`);
+    await report(book);
+    process.exit(book.rounds.length ? 0 : 1);
+  }
+}

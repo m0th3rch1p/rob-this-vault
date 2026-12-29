@@ -1,7 +1,9 @@
-// Paying with a robber watching, on a real page and testnet. The owner has a passkey (Chrome's virtual one) and two PINs;
-// the sister has a browser profile of her own and knows only the link. Not part of `npm test`.
+// Paying with a robber watching, on a real page and testnet. The owner has a passkey (Chrome's virtual one) and two PINs.
+// The sister has a browser profile of her own and her link. A third person has only the vault's address, like anybody who
+// looks it up on the public ledger. Not part of `npm test`.
 //   npm run test:forced -w web                      the published page
 //   npm run test:forced -w web -- http://localhost:8788
+//   SERVICE=http://localhost:8787 …                 with an alert service that runs here (live-people.ts)
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { people, shots } from "./live-people";
@@ -35,24 +37,40 @@ try {
     say(`${amount} with the ${pin === PIN ? "PIN" : "alarm PIN"}: ${said.split("\n").filter(Boolean).slice(1, 3).join(", ")} (${((Date.now() - from) / 1000).toFixed(1)} s)`);
     return said;
   };
-  const link = (await owner.getByRole("link", { name: "Open her page" }).getAttribute("href"))!;
-  const sister = await person("sister", new URL(link, "https://x.invalid").hash);
-  await heading(sister, "Nothing is leaving.");
+  const { hash } = new URL((await owner.getByRole("link", { name: "Open her page" }).getAttribute("href"))!, "https://x.invalid");
+  const [, address, key] = hash.match(/^#watch\/(C[A-Z2-7]{55})\/([\w-]{43})$/)!;
+  const [sister, anybody] = await Promise.all([person("sister", hash), person("anybody", `#watch/${address}`)]);
+  await Promise.all([heading(sister, "Nothing is leaving."), heading(anybody, "Nothing is leaving.")]);
+  assert.ok(!sister.url().includes(key!), "the key does not stay in the address bar");
 
   const calm = await pay("$85", PIN);
-  await heading(sister, "Money is leaving.");
-  say("the sister sees the $85 waiting");
+  await Promise.all([heading(sister, "Money is leaving."), heading(anybody, "Money is leaving.")]);
+  say("everybody who looks sees the $85 waiting");
   await press(owner, "Done");
   const forced = await pay("$85", ALARM);
   assert.equal(forced, calm, "the phone says the same");
   assert.ok(pictures[`$85 ${PIN}`]!.equals(pictures[`$85 ${ALARM}`]!), "and shows the same, to the pixel");
   await heading(sister, "The alarm PIN was used.");
   await sister.getByText("Do not call or message their phone.").waitFor();
-  say("the sister sees the alarm, from the public network only");
+  await sister.getByText("Until then, only you can see this alarm.").waitFor();
+  say("the sister sees the alarm");
+  // Both payments are on the anybody's page by now, or will be: only then does it count that there is nothing else.
+  await anybody.locator(".leaving li").nth(1).waitFor();
+  await heading(anybody, "Money is leaving.");
+  assert.doesNotMatch(await anybody.locator("body").innerText(), /alarm|forc/i);
+  say("anybody else sees two payments of $85 that wait, and no alarm");
   await heading(owner, "They saw the same screen twice.");
-  await Promise.all([shot(owner, "owner"), shot(sister, "sister")]);
+  assert.equal(await owner.locator(".everyone td.number").count(), 2);
+  await Promise.all([shot(owner, "owner"), shot(sister, "sister"), shot(anybody, "anybody")]);
   await press(owner, "Done");
-  assert.match(await pay("$10", ALARM), /Paid/, "a small payment is made even though the vault is frozen");
+  assert.match(await pay("$10", ALARM), /Paid/, "a small payment is made");
+  await press(owner, "Done");
+
+  await press(sister, "Freeze the vault");
+  await Promise.all([sister, anybody].map((page) => page.getByText("The money is safe: the vault is frozen and nothing can leave.").waitFor()));
+  await heading(anybody, "The alarm PIN was used.");
+  say("the sister froze it, and now everybody can see that");
+  assert.match(await pay("$10", ALARM), /Waiting|Paid/, "the phone still pays, or lets it wait, as it would on any day");
 
   await press(owner, "Open the vault again");
   await heading(owner, "“Send me everything.”");

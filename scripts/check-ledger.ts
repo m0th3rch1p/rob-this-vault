@@ -11,7 +11,7 @@ import {
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { readLatch } from "../sdk/src/smart-account";
 import type { Robbery } from "./robberies";
-import { guess, type Timing } from "./timing";
+import { clues, guess, lookUp, sorted, type Demands } from "./demands";
 
 interface Step { step: string; expected?: "success" | "refused"; tx?: string }
 interface Recorded {
@@ -121,12 +121,19 @@ async function robberies(): Promise<void> {
   ]));
 }
 
-/** The robber with a stopwatch: every timed payment is on the ledger, and the guesses are made again from the recorded seconds. */
-async function timing(): Promise<void> {
-  const file = new URL("../testnet-timing.json", import.meta.url);
+/** The robber with a stopwatch and a copy of the ledger, who guesses again here; and whoever has the key, who does not have to guess. */
+async function demands(): Promise<void> {
+  const file = new URL("../testnet-demands.json", import.meta.url);
   if (!existsSync(file)) return;
-  const { rounds } = JSON.parse(readFileSync(file, "utf8")) as Timing;
-  await transactions(`${rounds.length} timed demands for $85 (from the seconds alone, the PIN is guessed ${guess(rounds)} times)`, rounds.map(({ pin, tx }) => ({ step: pin, tx, succeeds: true })));
+  const book = JSON.parse(readFileSync(file, "utf8")) as Demands;
+  const { rounds } = book;
+  const ledger = await lookUp(book);
+  const accepted = ledger.filter((tx) => tx.successful).length;
+  check(`${rounds.length} demands for $85 are on the ledger as ordinary payments`, accepted === rounds.length, `${accepted} of ${rounds.length}`);
+  const right = sorted(book, ledger);
+  check("The hidden alarm is in those made with the alarm PIN, and in no other", right === rounds.length, `${right} of ${rounds.length}, with the vaults' keys`);
+  const blind = guess(rounds, rounds.map((r, i) => clues(r, ledger[i]!)));
+  check("Without a key it cannot be told", blind.right <= blind.high, `a program that tries the seconds and every part of each transaction is right ${blind.right} times; with the answers swapped at random, ${blind.low} to ${blind.high} times`);
 }
 
 /** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
@@ -183,7 +190,7 @@ async function main(): Promise<void> {
   }
 
   await robberies();
-  await timing();
+  await demands();
 
   const code = await liveUntil(rpc, codeLedgerKey(fromHex(TESTNET.contracts.vaultWasmHash)));
   check("The vault code is stored on the network", !!code && code.until > code.latest, code ? `paid for ${((code.until - code.latest) / LEDGERS_PER_DAY).toFixed(0)} more days` : "");

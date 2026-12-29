@@ -1,11 +1,16 @@
 // People with a browser profile of their own, for the tests that run on a real page and the test network.
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type BrowserContext, type Page } from "playwright-core";
+import push from "../push.json";
 import { launchOptions } from "./browser";
 
 export const site = process.argv[2] ?? "https://maweng-orbit.binasta.workers.dev";
 export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
+/** SERVICE=http://localhost:8787: the pages talk to an alert service that runs here (`npx wrangler dev` in push/) instead of the deployed one. */
+export async function useService(context: BrowserContext, instead = process.env.SERVICE): Promise<void> {
+  if (instead) await context.route(`${push.ORBIT_PUSH_URL}/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(push.ORBIT_PUSH_URL, instead) }) }));
+}
 
 export async function people(prefix: string) {
   await mkdir(shots, { recursive: true });
@@ -25,6 +30,7 @@ export async function people(prefix: string) {
     /** `passkey`: Chrome's virtual authenticator answers every prompt. */
     async person(name: string, path: string, passkey = false): Promise<Page> {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] });
+      await useService(context);
       const page = await context.newPage();
       page.setDefaultTimeout(150_000);
       page.on("pageerror", (e) => problems.push(`${name}: ${e.message}`));

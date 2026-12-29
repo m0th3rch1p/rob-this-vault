@@ -52,6 +52,9 @@ function Sister({ address, view, link, freeze }: { address: string; view: WatchV
   );
 }
 
+/** The number as it stands in the transaction: 8 bytes. As a decimal, one in two has a minus sign, which looks like a signal and is none. */
+const bytesOf = (number: string) => BigInt.asUintN(64, BigInt(number)).toString(16).padStart(16, "0").match(/.{4}/g)!.join(" ");
+
 /** The last two payments as anybody can look them up. Their numbers are all that is different. */
 function Everyone({ signed }: { signed: WatchView["signed"] }) {
   const two = signed.slice(-2);
@@ -64,13 +67,13 @@ function Everyone({ signed }: { signed: WatchView["signed"] }) {
         <tbody>
           {two.map((p) => (
             <tr key={p.txHash}>
-              <td><a href={p.explorerUrl} target="_blank" rel="noreferrer" aria-label={`${p.usdCents === null ? "Payment" : money(p.usdCents)} with number ${p.number} on the ledger`}>{p.usdCents === null ? "Payment" : money(p.usdCents)}</a></td>
-              <td class="number">{p.number}</td>
+              <td><a href={p.explorerUrl} target="_blank" rel="noreferrer" aria-label={`${p.usdCents === null ? "Payment" : money(p.usdCents)} with number ${bytesOf(p.number)} on the ledger`}>{p.usdCents === null ? "Payment" : money(p.usdCents)}</a></td>
+              <td class="number" title={p.number}>{bytesOf(p.number)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p>The ledger does not say. Every payment on Stellar has such a number, and phones pick it at random. Your alarm PIN makes it a signal that looks just as random. Only the key on your sister’s phone can tell.</p>
+      <p>The ledger does not say. Every payment by a smart wallet on Stellar has such a number, and phones pick it at random. Your alarm PIN makes it a signal that looks just as random. Only the key on your sister’s phone can tell.</p>
     </section>
   );
 }
