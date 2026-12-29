@@ -10,7 +10,7 @@ Somebody has your unlocked phone, or stands next to you and tells you to pay. In
 |---|---|---|
 | ![The phone says $85, waiting](docs/images/robber-pin.png) | ![The phone says $85, waiting](docs/images/robber-alarm.png) | ![Her page says: the alarm PIN was used, do not call or message their phone](docs/images/sister-alarm.png) |
 
-The first two pictures were taken on Stellar testnet, one after each PIN. They are the same file, byte for byte: `sha256sum docs/images/robber-*.png`.
+The first two pictures were taken on Stellar testnet, one after each PIN. They are the same file, byte for byte: `sha256sum docs/images/robber-*.png`. The seconds before that screen tell little either: a program with a stopwatch demanded $85 from ten vaults, 60 times, and guessed the PIN from the time alone. It was right 33 times; a coin gets about 30 ([testnet-timing.json](testnet-timing.json)).
 
 | Promise | What makes it true |
 |---|---|

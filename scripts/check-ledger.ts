@@ -11,6 +11,7 @@ import {
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { readLatch } from "../sdk/src/smart-account";
 import type { Robbery } from "./robberies";
+import { guess, type Timing } from "./timing";
 
 interface Step { step: string; expected?: "success" | "refused"; tx?: string }
 interface Recorded {
@@ -120,6 +121,14 @@ async function robberies(): Promise<void> {
   ]));
 }
 
+/** The robber with a stopwatch: every timed payment is on the ledger, and the guesses are made again from the recorded seconds. */
+async function timing(): Promise<void> {
+  const file = new URL("../testnet-timing.json", import.meta.url);
+  if (!existsSync(file)) return;
+  const { rounds } = JSON.parse(readFileSync(file, "utf8")) as Timing;
+  await transactions(`${rounds.length} timed demands for $85 (from the seconds alone, the PIN is guessed ${guess(rounds)} times)`, rounds.map(({ pin, tx }) => ({ step: pin, tx, succeeds: true })));
+}
+
 /** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
 async function latch(wallets: Array<{ program: string; wallet: string; steps: Step[] }>): Promise<void> {
   await transactions(`The latch on ${wallets.length} programs from mainnet`, wallets.flatMap((w) => withTx(w.steps)));
@@ -174,6 +183,7 @@ async function main(): Promise<void> {
   }
 
   await robberies();
+  await timing();
 
   const code = await liveUntil(rpc, codeLedgerKey(fromHex(TESTNET.contracts.vaultWasmHash)));
   check("The vault code is stored on the network", !!code && code.until > code.latest, code ? `paid for ${((code.until - code.latest) / LEDGERS_PER_DAY).toFixed(0)} more days` : "");
