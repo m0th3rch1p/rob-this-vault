@@ -41,6 +41,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/pack-test.mjs
+      - run: npm --prefix examples/smart-account-kit install --no-audit --no-fund && npm --prefix examples/smart-account-kit run typecheck
       - run: ./demo.sh --smoke
 
   secrets:

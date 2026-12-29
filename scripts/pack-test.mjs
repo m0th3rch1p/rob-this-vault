@@ -20,12 +20,15 @@ try {
   await writeFile(join(folder, "package.json"), JSON.stringify({ name: "somebody-elses-app", private: true, type: "module" }));
   npm("install", `./${filename}`);
   await writeFile(join(folder, "use.ts"), `
-import { TESTNET, WALLET_PROGRAMS, alarmSight, explain, hiddenNonce, latchCodeSigner, latchOn, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
+import { TESTNET, WALLET_PROGRAMS, alarmSight, explain, hiddenNonce, hideAlarm, latchCodeSigner, latchOn, latchParams, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
 export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise<[Outcome, LatchState | null]> {
   const latch = latchOn(chain, TESTNET.contracts.latch, wallet);
   const codes = [latchCodeSigner(randomBytes(16)).publicKey];
   return [await latch.attach(softwareSigner(randomBytes(32)), { token: TESTNET.dollar.contract, daily: 1n, delayLedgers: 17_280, codes, helpers: ["G", "G"] }), await latch.state()];
 }
+/** For wallets that sign and send with another library. */
+export const settings = (): Uint8Array => latchParams({ token: TESTNET.dollar.contract, daily: 1n, delayLedgers: 17_280, codes: [], helpers: [] });
+export const alarmed = (entry: Uint8Array): Uint8Array => hideAlarm(entry, new Uint8Array(32), TESTNET.passphrase, 1);
 const found: WalletCheck = { address: "", network: "mainnet", explorerUrl: "", verdict: { kind: "one-key", keys: 1 }, holdings: [], smart: false, poolShares: false };
 // The example in docs/HIDDEN-ALARM.md.
 const invocation = Uint8Array.from("${payment}".match(/../g)!, (byte) => parseInt(byte, 16));

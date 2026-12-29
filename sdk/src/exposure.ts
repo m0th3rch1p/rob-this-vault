@@ -130,7 +130,7 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
       let smart = false;
       if (net.name === "testnet" && code === TESTNET.contracts.vaultWasmHash) {
         // Reads only: this key is never funded.
-        const chain = new TestnetChain({ net: TESTNET, fetch: fetchFn, feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)), channelsKeys: { get: async () => null, set: async () => {} } });
+        const chain = new TestnetChain({ net: TESTNET, fetch: fetchFn, feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)) });
         const { policy, freezeKind } = await chain.readConfig(address);
         const frozen = freezeKind !== "none";
         verdict = { kind: "vault", frozen, delaySeconds: policy.transferDelayLedgers * TESTNET.ledgerSeconds, atOnceCents: frozen ? 0 : Math.min(centsOf(policy.instantDailyCap), centsOf(held[0]!)) };

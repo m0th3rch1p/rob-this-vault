@@ -51,7 +51,7 @@ An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault 
 | spare 2 | -8680910822747492615 |
 | spare 3 | -2624631146253813314 |
 
-The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts), about 130 lines with comments. In the npm package: `alarmSight`, `hiddenNonce`, `carriesAlarm`, `signedBy`.
+The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts), about 130 lines with comments. In the npm package: `alarmSight`, `hiddenNonce`, `carriesAlarm`, `signedBy`, and `hideAlarm` for a wallet whose authorization entries another library makes. [An example](../examples/smart-account-kit) does it in a wallet made with Stellar's Smart Account Kit.
 
 ## Who watches, and when the vault is frozen
 

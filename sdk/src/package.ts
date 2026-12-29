@@ -4,11 +4,11 @@
 export { amount, checkWallet, explain, looksSecret, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 
 // The latch: a daily limit, a wait and a freeze for an OpenZeppelin smart account that exists already.
-export { createWallet, latchCodeSigner, latchOn, walletCalls, type HelperVote, type LatchOn, type LatchSettings, type LatchState } from "./latch";
+export { createWallet, latchCodeSigner, latchOn, latchParams, walletCalls, type HelperVote, type LatchOn, type LatchSettings, type LatchState } from "./latch";
 export { WALLET_PROGRAMS, signForWallet, type AccountLibrary, type SmartWallet } from "./oz-account";
 
 // An alarm that hides in the number of a payment. For any smart account whose signer picks the nonce.
-export { alarmNumbers, alarmSight, carriesAlarm, hiddenNonce, signedBy, type ToSign } from "./hidden-alarm";
+export { alarmNumbers, alarmSight, carriesAlarm, hiddenNonce, hideAlarm, signedBy, type ToSign } from "./hidden-alarm";
 
 // The vault.
 export { backupKey } from "./backup";

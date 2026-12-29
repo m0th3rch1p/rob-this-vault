@@ -15,11 +15,7 @@ const show = (what: string, out: Outcome) => console.log(what, "->", out.status,
 
 // Your network connection, and an account that pays the fees when no sponsor does. It has no power over the vault.
 const payer = await feeKeyFromSeed(randomBytes(32));
-let channelsKey: string | null = null;
-const chain = new TestnetChain({
-  net, fetch: (url, init) => fetch(url, init), feeKey: async () => payer,
-  channelsKeys: { get: async () => channelsKey, set: async (key) => { channelsKey = key; } },
-});
+const chain = new TestnetChain({ net, fetch: (url, init) => fetch(url, init), feeKey: async () => payer });
 await chain.ensureAccount(payer);
 
 // 1. The keys. Only the owner's stays on the phone. The others go on paper or to people, each made where it will be kept.

@@ -163,7 +163,6 @@ export function watchWith(
 /** No owner key: simulations name a public account, and a fee account is made only if the relayer cannot pay. */
 export function keylessChain(fetchFn: FetchLike): TestnetChain {
   let payer: Promise<FeeKey> | null = null;
-  let channelsKey: string | null = null;
   const chain: TestnetChain = new TestnetChain({
     net: TESTNET,
     fetch: fetchFn,
@@ -172,7 +171,6 @@ export function keylessChain(fetchFn: FetchLike): TestnetChain {
       await chain.ensureAccount(key);
       return key;
     })),
-    channelsKeys: { get: async () => channelsKey, set: async (k) => { channelsKey = k; } },
   });
   return chain;
 }

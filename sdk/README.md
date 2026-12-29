@@ -43,7 +43,16 @@ await latch.freeze(latchCodeSigner(paper));                      // from any dev
 ```
 
 `owner` is the key your app already has. In a browser that is a passkey: `browserPasskeys(randomBytes).signer(key)`.
-What the latch does not do is in the
+
+With Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit) you need none of that. The kit adds the latch with a call it has already:
+
+```ts
+const settings = xdr.ScVal.fromXdr(latchParams({ token, daily: 15_0000000n, delayLedgers: LEDGERS_PER_DAY, codes: [paper.publicKey], helpers }));
+await kit.signAndSubmitAdmin(await kit.policies.add(0, TESTNET.contracts.latch, settings));
+```
+
+[The whole example](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/smart-account-kit) makes a wallet with the kit, robs it, adds
+the latch and robs it again. What the latch does not do is in the
 [threat model](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/THREAT-MODEL.md#the-latch).
 
 ## Hide a call for help in a payment
@@ -52,12 +61,15 @@ For any Soroban smart account, whatever its contract: the signer picks a number 
 PIN that number can carry an alarm. Without the secret it looks random, to the robber and to everybody who reads the ledger.
 
 ```ts
-import { alarmSight, carriesAlarm, hiddenNonce, signedBy } from "rob-this-vault";
+import { alarmSight, carriesAlarm, hiddenNonce, hideAlarm, signedBy } from "rob-this-vault";
 
 const sight = alarmSight(alarmKey);                              // 32 random bytes, shared with a helper beforehand
 
 // On the phone, after the alarm PIN, in place of the random nonce:
 const nonce = hiddenNonce(sight, networkPassphrase, { address, expirationLedger, invocation });
+
+// Or, when another library makes the authorization entries (XDR in, XDR out; sign it afterwards):
+const entry = hideAlarm(entryXdr, sight, networkPassphrase, expirationLedger);
 
 // On the helper's phone, for a transaction of that wallet:
 const alarm = signedBy(envelopeXdr, address).some((entry) => carriesAlarm(sight, networkPassphrase, entry));

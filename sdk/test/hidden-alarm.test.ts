@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { concat, encodeStrKey, toBase64, toHex } from "../src/bytes";
-import { alarmNumbers, alarmSight, carriesAlarm, freezeAt, hiddenNonce, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
+import { alarmNumbers, alarmSight, carriesAlarm, freezeAt, hiddenNonce, hideAlarm, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
 import { TESTNET } from "../src/network";
 import { Rpc } from "../src/rpc";
 import { feeBumpEnvelope, feeKeyFromSeed, hostInvoke, unsignedEnvelope } from "../src/tx";
-import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeScVal, type AuthEntry, type InvokeContract, type ScVal } from "../src/xdr";
+import { XdrWriter, decodeAuthEntry, encodeAuthEntry, encodeInvocation, sc, writeScVal, type AuthEntry, type InvokeContract, type ScVal } from "../src/xdr";
 
 const NETWORK = TESTNET.passphrase;
 const address = (n: number) => encodeStrKey("contract", new Uint8Array(32).fill(n));
@@ -38,6 +38,18 @@ test("the alarm is seen with its key, and only in the payment it was made for", 
     ["no signature of its own", carriesAlarm(SIGHT, NETWORK, { credentials: null, invocation: toSign().invocation })],
   ];
   for (const [what, seen] of others) assert.equal(seen, false, what);
+});
+
+test("an entry that another library made can carry an alarm: only its number and its last ledger change", () => {
+  for (const version of [1, 2] as const) {
+    const made = entry(1234n, toSign({ expirationLedger: 0 }), version);
+    const hidden = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), SIGHT, NETWORK, 6_500_100));
+    assert.deepEqual(hidden, { ...made, credentials: { ...made.credentials!, nonce: hiddenNonce(SIGHT, NETWORK, toSign()), signatureExpirationLedger: 6_500_100 } });
+    const again = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), SIGHT, NETWORK, 6_500_100, 1));
+    assert.notEqual(again.credentials!.nonce, hidden.credentials!.nonce);
+    for (const one of [hidden, again]) assert.ok(carriesAlarm(SIGHT, NETWORK, one));
+  }
+  assert.throws(() => hideAlarm(encodeAuthEntry({ credentials: null, invocation: toSign().invocation }), SIGHT, NETWORK, 6_500_100), /no number to use/);
 });
 
 test("without the key the numbers look random: every bit is set about half the time, and none repeats", () => {

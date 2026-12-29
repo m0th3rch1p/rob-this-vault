@@ -15,7 +15,7 @@ import { P256_N } from "./p256";
 import { decodePanicCode } from "./panic";
 import { problem } from "./submit";
 import type { FeeKey } from "./tx";
-import { sc, toNative, type InvokeContract, type Native, type ScVal } from "./xdr";
+import { encodeScVal, sc, toNative, type InvokeContract, type Native, type ScVal } from "./xdr";
 
 export interface LatchSettings {
   /** The token with a daily limit. Everything else always waits. */
@@ -44,6 +44,8 @@ export type HelperVote = { open: LatchSettings } | { rescue: InvokeContract[] };
 const settingsScVal = (s: LatchSettings): ScVal => sc.struct({
   token: sc.address(s.token), daily: sc.i128(s.daily), delay: sc.u32(s.delayLedgers), codes: sc.vec(s.codes.map(sc.bytes)), helpers: sc.vec(s.helpers.map(sc.address)),
 });
+/** The settings as the bytes of an XDR `ScVal`, for a wallet that adds policies with a client of its own. */
+export const latchParams = (settings: LatchSettings): Uint8Array => encodeScVal(settingsScVal(settings));
 const callScVal = (c: InvokeContract): ScVal => sc.struct({ contract: sc.address(c.contract), function: sc.symbol(c.fn), args: sc.vec(c.args) });
 
 /** The key a paper code stands for. The same writing as a vault's panic code, but a key of its own. */

@@ -45,10 +45,7 @@ async function story(program: string): Promise<{ program: string; wallet: string
   const own = WALLET_PROGRAMS[program] === 5 ? [3002] : [];
   const MUST_WAIT = [7705, ...own];
   const FROZEN = [7704, ...own];
-  let channelsKey: string | null = null;
-  const chain = new TestnetChain({
-    net, fetch: (url, init) => fetch(url, init), feeKey: async () => payer!, channelsKeys: { get: async () => channelsKey, set: async (key) => { channelsKey = key; } },
-  });
+  const chain = new TestnetChain({ net, fetch: (url, init) => fetch(url, init), feeKey: async () => payer! });
   await chain.ensureAccount(payer!);
   await chain.outfit(payer!, [{ key: payer!, dollars: dollars(100) }, { key: thief!, dollars: 0n }, { key: helper1!, dollars: 0n }, { key: helper2!, dollars: 0n }]);
   const owner = softwareSigner(p256RandomScalar(randomBytes));

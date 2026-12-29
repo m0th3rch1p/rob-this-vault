@@ -212,6 +212,8 @@ export interface ChannelsKeyStore {
   get(): Promise<string | null>;
   set(key: string): Promise<void>;
 }
+/** Asks for a new key each time the program starts. */
+export const forgetfulKeyStore = (key: string | null = null): ChannelsKeyStore => ({ get: async () => key, set: async (next) => { key = next; } });
 
 /** OpenZeppelin's hosted Channels. No key is shipped: each browser asks the testnet generator for its own. */
 export class ChannelsSponsor implements FeeSponsor {

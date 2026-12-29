@@ -9,7 +9,7 @@ import { contractErrorCode } from "./errors";
 import { signedSince, type Signed } from "./hidden-alarm";
 import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
-import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
+import { ChannelsSponsor, LocalFeeSponsor, forgetfulKeyStore, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
 import { problem, problemFrom, settle, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
 import { contractIdFor, hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation, type PlainOperation } from "./tx";
 import { frozenBy } from "./who-froze";
@@ -63,7 +63,8 @@ export interface TestnetChainOptions {
   feeKey(): Promise<FeeKey>;
   /** Pays when the relayer cannot, where that is not the account simulations name. */
   payerKey?(): Promise<FeeKey>;
-  channelsKeys: ChannelsKeyStore;
+  /** Where the sponsor's key is kept. Without it, until the program ends. */
+  channelsKeys?: ChannelsKeyStore;
   now?: () => number;
   random?: (n: number) => Uint8Array;
   sleep?: (ms: number) => Promise<void>;
@@ -85,7 +86,7 @@ export class TestnetChain implements ChainPort {
     const rpc = new Rpc(options.net.rpcUrl, options.fetch);
     const now = options.now ?? Date.now;
     const sponsors: FeeSponsor[] = [];
-    if (options.net.channels) sponsors.push(new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys, 45_000));
+    if (options.net.channels) sponsors.push(new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys ?? forgetfulKeyStore(), 45_000));
     sponsors.push(new LocalFeeSponsor(rpc, options.net, () => (options.payerKey ?? options.feeKey)(), now));
     this.deps = {
       rpc, net: options.net, sponsors, now,

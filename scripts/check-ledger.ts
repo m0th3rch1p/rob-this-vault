@@ -58,10 +58,7 @@ async function onLedger(hash: string): Promise<boolean | null> {
 
 const rpc = new Rpc(TESTNET.rpcUrl, (url, init) => fetch(url, init));
 /** Only reads are made with it: the key is thrown away and never funded. */
-const chain = new TestnetChain({
-  net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)),
-  channelsKeys: { get: async () => null, set: async () => {} },
-});
+const chain = new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)) });
 
 async function transactions(title: string, steps: Array<{ step: string; tx: string; succeeds: boolean }>): Promise<void> {
   const wrong: string[] = [];

@@ -22,6 +22,9 @@ jobs:
             run: npx tsx scripts/testnet.ts
           - claim: after a hidden alarm the vault freezes before the money can leave
             run: npx tsx push/test/live-guard.ts
+          - claim: a wallet of Stellar's Smart Account Kit takes the latch and hides an alarm
+            install: examples/smart-account-kit
+            run: npm --prefix examples/smart-account-kit start
           - claim: the recorded evidence is still on the ledger
             run: npx tsx scripts/check-ledger.ts
     steps:
@@ -33,6 +36,10 @@ jobs:
           node-version: "22.12.0"
           cache: npm
       - run: npm ci
+      - if: matrix.install
+        run: npm --prefix "$FOLDER" install --no-audit --no-fund
+        env:
+          FOLDER: ${{ matrix.install }}
       # The test network and its faucet have bad minutes. Three failures in a row are a real one.
       - env:
           RUN: ${{ matrix.run }}

@@ -43,7 +43,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on the ledger, without keys | 20 seconds |
 | Innovation | [An alarm that hides inside the payment itself](docs/HIDDEN-ALARM.md), so that neither the robber nor the public ledger shows it; [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
 | Market fit | [Who it is for, with a count of real smart accounts on mainnet](#who-it-is-for), and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
-| Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts` | 2 to 15 minutes |
+| Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts`, [an example in Stellar's Smart Account Kit](examples/smart-account-kit) | 2 to 15 minutes |
 
 ## Three mechanisms
 
@@ -172,13 +172,14 @@ The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin
 
 People who keep savings in dollars on a phone, in places where a phone can be snatched while it is unlocked. Once the thief holds an unlocked phone, a wallet that trusts one signature has nothing left to check.
 
-- **The problem is real.** In Nairobi, people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations, and stolen phones are first used to take online loans and withdraw mobile money ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)). That report is about mobile money, not crypto wallets; dollars in a self-custody wallet add one more thing to take, with no bank to call.
+- **The problem is real.** In Nairobi, people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations, and stolen phones are first used to take online loans and withdraw mobile money ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)). That report is about mobile money, not crypto wallets; dollars in a self-custody wallet add one more thing to take, with no bank to call. People who hold crypto are attacked for it too: CertiK verified [52 such attacks in the first half of 2026](https://www.certik.com/blog/intel3d-wrench-h1-2026), a third more than a year before.
 - **Smart wallets do not solve it by default.** They can have limits and extra keys, but somebody has to set them up. We counted:
 
   <!-- BEGIN:evidence-survey -->
   Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. Counted again on 2026-12-29, when fewer were left in the servers' week of history: 97 of 102, and 96 of those 97 run a program [the latch](#for-the-wallet-you-already-have) is tested on. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
   <!-- END:evidence-survey -->
-- **The idea is already accepted elsewhere.** Apple's [Stolen Device Protection](https://support.apple.com/120340) makes some security changes on an iPhone wait an hour. Here the money itself waits, and the contract enforces it whatever the phone does.
+- **People already use limits like these.** More than [5 million customers of the Brazilian bank Nubank](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes) have switched on a mode that caps payments whenever the phone is away from a Wi-Fi they trust. Apple's [Stolen Device Protection](https://support.apple.com/120340) makes some security changes on an iPhone wait an hour. There a bank or a phone enforces the rule. Here a contract does, whatever the phone says.
+- **It is what wallets are asked for.** The same CertiK report says: "A victim who can unilaterally transfer all assets can be coerced into doing so." It asks wallet makers to "support delayed withdrawals, emergency freezes, spending caps", and families to "establish emergency code words". This vault has all three, the latch adds them to a wallet that exists already, and the alarm PIN is a code word that the payment itself carries.
 
 ## Put it in your own wallet
 
@@ -189,6 +190,13 @@ npm install rob-this-vault           # the same in your app: the check, the latc
 ```
 
 The game is one client of the vault. A wallet that already has a passkey can use the vault without it: [scripts/your-wallet.ts](scripts/your-wallet.ts) makes a vault, pays, queues, watches it from another device and freezes it with the paper code, in about 60 lines. The package comes from [sdk/](sdk); [its README](sdk/README.md) shows the check and the latch in code.
+
+**Your wallet is built with Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit)?** Then the latch is two lines, and the hidden alarm is one more. [The example](examples/smart-account-kit) makes a wallet with the kit on testnet, robs it, adds both and robs it again (about a minute):
+
+```ts
+const settings = xdr.ScVal.fromXdr(latchParams({ token, daily, delayLedgers: LEDGERS_PER_DAY, codes: [paper.publicKey], helpers }));
+await kit.signAndSubmitAdmin(await kit.policies.add(0, TESTNET.contracts.latch, settings));
+```
 
 ## Compared with other work
 
@@ -214,6 +222,7 @@ Many projects here ask what happens once somebody else can sign. This is what we
 |---|---|
 | `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](Cargo.toml), the vault and the passkey verifier |
 | OpenZeppelin `stellar-accounts` 0.8.0 (October 2026) | [contracts/smart-vault](contracts/smart-vault) |
+| Smart Account Kit 0.11.1 (December 2026) | [examples/smart-account-kit](examples/smart-account-kit): the latch and the hidden alarm in a wallet made with the kit |
 | Reflector price feed (SEP-40) | [contracts/smart-vault/src/oracle.rs](contracts/smart-vault/src/oracle.rs): an allowance key pays only while the dollar token is worth about a dollar. Contract and testnet run only, not in the game |
 | Protocol 30 `ml_dsa_65_verify` through `soroban-sdk` 30.1.0 (December 2026) | [contracts/hybrid-verifier](contracts/hybrid-verifier) |
 | `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](scripts/Dockerfile) |
