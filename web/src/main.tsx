@@ -1,12 +1,13 @@
 import { render } from "preact";
 import { App } from "./app";
 import { CheckPage } from "./check";
-import { banner, checkWallet, createEngine, freezeWithCode, looksSecret, openForced, openGuardian, openRescue, watchVault } from "./engine";
+import { banner, checkWallet, createEngine, freezeWithCode, looksSecret, openForced, openGuardian, openRescue, openRobbers, watchVault } from "./engine";
 import { ForcedPage } from "./forced";
 import { GuardianPage } from "./guardian";
 import { RescuePage } from "./rescue";
+import { RobberPage } from "./robber";
 import { Watch } from "./watch";
-import { CHECK, FORCED, GUARDIAN, RESCUE, WATCH } from "./watch-link";
+import { CHECK, FORCED, GUARDIAN, RESCUE, ROBBERS, WATCH } from "./watch-link";
 import "./styles.css";
 
 const root = document.getElementById("app")!;
@@ -22,6 +23,8 @@ const strip = banner && <p class="devbanner">{banner}</p>;
 
 if (location.hash === FORCED) {
   render(<>{strip}<ForcedPage {...openForced()} /></>, root);
+} else if (location.hash === ROBBERS) {
+  render(<>{strip}<RobberPage test={openRobbers()} /></>, root);
 } else if (checked !== null) {
   render(<>{strip}<CheckPage first={checked} port={{ checkWallet, looksSecret }} /></>, root);
 } else if (asked !== null) {
@@ -37,5 +40,5 @@ if (location.hash === FORCED) {
 }
 // A link pasted into an open tab only changes the fragment.
 addEventListener("hashchange", () => {
-  if (["#check", FORCED, WATCH, RESCUE, GUARDIAN].some((kind) => location.hash.startsWith(kind))) location.reload();
+  if (["#check", FORCED, ROBBERS, WATCH, RESCUE, GUARDIAN].some((kind) => location.hash.startsWith(kind))) location.reload();
 });

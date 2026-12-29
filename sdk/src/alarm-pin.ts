@@ -30,6 +30,14 @@ export function pinTrouble(pin: string, alarm: string): string | null {
   return null;
 }
 
+/** Two PINs drawn at random that pass the same rules as chosen ones. */
+export function randomPins(random: (n: number) => Uint8Array): { pin: string; alarm: string } {
+  for (;;) {
+    const [pin, alarm] = [0, 1].map(() => random(4).reduce((digits, byte) => `${digits}${byte % 10}`, "")) as [string, string];
+    if (!pinTrouble(pin, alarm)) return { pin, alarm };
+  }
+}
+
 const plain = (b: Uint8Array): ArrayBuffer => new Uint8Array(b).buffer;
 
 async function keyFor(pin: string, salt: Uint8Array, rounds: number): Promise<CryptoKey> {

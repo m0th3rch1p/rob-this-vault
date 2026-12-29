@@ -3,7 +3,7 @@ import { fromHex } from "./bytes";
 import { ChainProblem, TestnetChain, randomBytes } from "./chain";
 import type { EngineDeps } from "./engine";
 import { TESTNET } from "./network";
-import { RecordStore, memoryStorage } from "./store";
+import { RecordStore, memoryStorage, type KeyValue } from "./store";
 import { problem } from "./submit";
 import { feeKeyFromSeed } from "./tx";
 import { browserPasskeys } from "./webauthn";
@@ -17,7 +17,7 @@ export function defaultStorage(): Storage {
   }
 }
 
-export function browserDeps(options: { storage?: Storage; fetch?: typeof fetch; storageKey?: string }): EngineDeps {
+export function browserDeps(options: { storage?: KeyValue; fetch?: typeof fetch; storageKey?: string }): EngineDeps {
   const net = TESTNET;
   const fetchFn = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const store = new RecordStore(options.storage ?? defaultStorage(), options.storageKey);

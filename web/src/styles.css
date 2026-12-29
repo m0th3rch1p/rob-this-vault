@@ -390,6 +390,15 @@ main.forced .how p + h2 { margin-top: 1rem; }
 .sisterphone h2 { font: 900 2.25rem/1 Archivo, system-ui, sans-serif; font-stretch: 62%; }
 .sisterphone.is-forced h2 { background: var(--red); color: #fff; padding: .5rem .7rem .6rem; border-radius: .25rem; }
 .safe { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+/* The robber test */
+.picks { width: 100%; }
+.picks .choice { min-height: 5.5rem; text-align: center; display: block; }
+.picks .choice-label { font-size: 1.5rem; }
+/* A phone keeps the hover look where the last tap was: it would push people towards one answer. */
+.picks .choice:hover { border-color: var(--line); }
+.forced textarea, .line { font: inherit; width: 100%; padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: .25rem; background: #fff; color: var(--ink); }
+.check-line { display: flex; align-items: center; gap: .6rem; min-height: 3rem; font-weight: 700; }
+.check-line input { width: 1.5rem; height: 1.5rem; accent-color: var(--ink); }
 
 /* What to do when the alarm PIN was used, in order. The panel it sits in styles its own list of payments. */
 .leaving .advice { margin: .75rem 0 0; padding-left: 1.4rem; list-style: decimal; }

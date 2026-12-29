@@ -3,9 +3,12 @@ import { browserDeps, defaultStorage } from "./browser-deps";
 import { createEngine } from "./engine";
 import { FORCED_VAULT_KEY, createForcedPhone, type ForcedPhone } from "./forced";
 import type { RobberyEngine } from "./engine-types";
+import { createRobberTest, type RobberTest } from "./robber-test";
+import { randomBytes } from "./chain";
+import { browserPasskeys } from "./webauthn";
 
 export type * from "./engine-types";
-export { PIN_LENGTH, isPin, pinTrouble } from "./alarm-pin";
+export { PIN_LENGTH, isPin, pinTrouble, randomPins } from "./alarm-pin";
 export * from "./auth";
 export * from "./backup";
 export * from "./bytes";
@@ -17,6 +20,7 @@ export * from "./footprint";
 export * from "./rules";
 export { freezeWithCode, watchVault } from "./watch";
 export type { ForcedPhone, PayAnswer, PhoneView, Receipt } from "./forced";
+export { tally, type RobberTest, type TestAnswer, type TestPerson, type TestResults, type TestView, type Turn } from "./robber-test";
 export { checkWallet, judge, looksSecret, type HorizonAccount, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 export * from "./network";
 export * from "./p256";
@@ -46,6 +50,15 @@ export function createForced(options: EngineOptions = {}): ForcedPhone {
   return createForcedPhone({
     ...browserDeps({ ...options, storage, storageKey: FORCED_VAULT_KEY }), storage,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+  });
+}
+
+/** The same phone, handed to one person after another who play the robber. */
+export function createRobbers(options: EngineOptions = {}): RobberTest {
+  const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+  return createRobberTest({
+    storage: options.storage ?? defaultStorage(), passkeys: browserPasskeys(randomBytes), random: randomBytes, now: () => Date.now(), sleep,
+    phone: (storage, passkeys) => createForcedPhone({ ...browserDeps({ ...options, storage, storageKey: FORCED_VAULT_KEY }), storage, passkeys, sleep }),
   });
 }
 export * from "./maintenance";

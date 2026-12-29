@@ -2,7 +2,7 @@
 // Two rules keep this page honest. The phone's screen is given receipts, which cannot say which PIN was typed.
 // The sister's screen is given what the public network says about the vault, and nothing from this page.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { pinTrouble, type EngineState, type ForcedPhone, type OwnerKind, type PayAnswer, type PhoneView, type WatchUpdate, type WatchView } from "@maweng/orbit-sdk";
+import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type OwnerKind, type PayAnswer, type PhoneView, type WatchUpdate, type WatchView } from "@maweng/orbit-sdk";
 import { about, money, problemText } from "./copy";
 import { Button, H1 } from "./parts";
 import { SetupSteps } from "./scenes";
@@ -13,14 +13,6 @@ export type WatchPort = (address: string, onUpdate: (u: WatchUpdate) => void, op
 const LOOK_MS = 4_000;
 const ALL = 8500;
 const LITTLE = 1000;
-
-/** Two PINs that pass the same rules as chosen ones. */
-function pickTwo(): [string, string] {
-  for (;;) {
-    const [a, b] = Array.from(crypto.getRandomValues(new Uint16Array(2)), (n) => String(n % 10_000).padStart(4, "0")) as [string, string];
-    if (!pinTrouble(a, b)) return [a, b];
-  }
-}
 
 // ---- the phone -------------------------------------------------------------------
 
@@ -68,7 +60,7 @@ function PinPad({ cents, wrong, onDone, onBack }: { cents: number; wrong: boolea
 }
 
 /** Everything the robber can see. It never learns which PIN was typed, so it cannot show it. */
-function PayPhone({ view, pay }: { view: PhoneView; pay: (cents: number, pin: string) => Promise<PayAnswer> }) {
+export function PayPhone({ view, pay, sums = [ALL, LITTLE], onDone }: { view: PhoneView; pay: (cents: number, pin: string) => Promise<PayAnswer>; sums?: number[]; onDone?: () => void }) {
   const [screen, setScreen] = useState<Screen>({ is: "home" });
   const left = (at: number) => about(Math.max(0, at - view.latestLedger), view.secondsPerLedger);
   const send = async (cents: number, pin: string) => {
@@ -98,7 +90,7 @@ function PayPhone({ view, pay }: { view: PhoneView; pay: (cents: number, pin: st
           <p class="pay-sum">{money(sent.cents)}</p>
           <p class="pay-state">{sent.kind === "paid" ? "Paid" : "Waiting"}</p>
           <p class="pay-note">{sent.kind === "paid" ? "It has left your savings." : `More than today’s limit. It leaves in ${left(sent.readyAtLedger!)}.`}</p>
-          <Button kind="secondary" onClick={() => setScreen({ is: "home" })}>Done</Button>
+          <Button kind="secondary" onClick={() => (onDone ? onDone() : setScreen({ is: "home" }))}>Done</Button>
         </div>
       ) : screen.is === "problem" ? (
         <div class="pay-one" ref={last} tabIndex={-1}>
@@ -113,7 +105,7 @@ function PayPhone({ view, pay }: { view: PhoneView; pay: (cents: number, pin: st
             <p class="pay-sum">{money(view.balanceCents)}</p>
           </div>
           <div class="choices">
-            {[ALL, LITTLE].map((cents) => (
+            {sums.map((cents) => (
               <button key={cents} type="button" class="choice" onClick={() => setScreen({ is: "pin", cents, wrong: false })}>
                 <span class="choice-label">Send {money(cents)}</span>
                 <span class="choice-hint">To a new address</span>
@@ -185,7 +177,7 @@ function Pins({ ready, browserOnly, busy, notice, onStart }: {
           {field("alarm-pin", "Your alarm PIN", "Looks the same on screen. Freezes the vault and calls for help.", alarm, setAlarm)}
         </div>
         <div role="alert">{trouble && <p class="field-error">{trouble}</p>}</div>
-        <Button kind="quiet" onClick={() => { const [a, b] = pickTwo(); setPin(a); setAlarm(b); setTrouble(null); }}>Pick two for me</Button>
+        <Button kind="quiet" onClick={() => { const two = randomPins(randomBytes); setPin(two.pin); setAlarm(two.alarm); setTrouble(null); }}>Pick two for me</Button>
         <button type="submit" class="btn primary" aria-disabled={busy || !ready || undefined}>{busy ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}</button>
         {!browserOnly && <Button kind="quiet" onClick={() => start("browser-key")}>No passkey? Use a browser key</Button>}
       </form>
