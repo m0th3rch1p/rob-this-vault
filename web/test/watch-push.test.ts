@@ -25,7 +25,7 @@ const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
 
 before(async () => {
   if (skipped) return;
-  app = await start({ push: { url: SERVICE, key: KEY } });
+  app = await start({ push: { url: SERVICE, key: KEY, bot: "StandInBot" } });
   await mkdir(shots, { recursive: true });
 });
 after(() => app?.stop());
@@ -294,4 +294,12 @@ test("the manifest loads under the policy, and nothing else went wrong", async (
   assert.deepEqual(manifest.errors, []);
   assert.match(manifest.data ?? "", /standalone/);
   assert.deepEqual(errors, []);
+});
+
+test("the ringing bot opens on this vault", async () => {
+  const { sister, address } = await watching();
+  const link = sister.getByRole("link", { name: "Ring me on Telegram" });
+  assert.equal(await link.getAttribute("href"), `https://t.me/StandInBot?start=${address}`);
+  assert.deepEqual(await audit(sister, true), []);
+  await sister.screenshot({ path: `${shots}360-watch-ring.png`, fullPage: true });
 });

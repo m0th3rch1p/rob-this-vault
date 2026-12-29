@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs && node serve.mjs",
     "dev:scripted": "node build.mjs --scripted && node serve.mjs --dir dist-scripted",
-    "test": "node --import tsx --test test/bundle.test.ts test/harness.test.ts test/sw.test.ts && node --import tsx --test --test-concurrency=1 test/story.test.ts test/watch.test.ts test/watch-push.test.ts test/rescue.test.ts test/check.test.ts test/forced.test.ts test/robber.test.ts test/latch.test.ts",
+    "test": "node --import tsx --test --test-concurrency=2 test/*.test.ts",
     "test:push": "node --import tsx test/live-push.ts",
     "test:forced": "node --import tsx test/live-forced.ts",
     "test:rescue": "node --import tsx test/live-rescue.ts",

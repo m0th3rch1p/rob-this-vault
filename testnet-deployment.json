@@ -574,12 +574,12 @@
     "wallets": [
       {
         "program": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
-        "wallet": "CCEKKQPARUXSS7MN5ZELKMAAPTGNJ45K3PEDNMOOE2WDNA45O7PUB5EZ",
+        "wallet": "CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ",
         "steps": [
           {
             "step": "c514d35e: A wallet that runs this program, with one key",
             "expected": "success",
-            "tx": "d7674eb47bc8bf63d721196eab87c8bd533c8179e694ad5681db0e276dd1ad58"
+            "tx": "8a2a27bb5a0131fba627572a18f6c875346c24948730ad45c32cf371522bbdae"
           },
           {
             "step": "c514d35e: The wallet check says: everything, at once",
@@ -588,12 +588,12 @@
           {
             "step": "c514d35e: Without the latch the key sends $30 at once",
             "expected": "success",
-            "tx": "7473affde6de1758311cff3ded82e74bbc725d590c7f8231c41cf518f2222925"
+            "tx": "63d77d988f898d2d4a7eb77af08ef8ef7d53a961bc2d1a4ae70e3eeafbb59d73"
           },
           {
             "step": "c514d35e: The owner attaches the latch, with one signature",
             "expected": "success",
-            "tx": "7c8e02a5c99b5f58dab51fc183b7a27e7c4dca0ec985da2f839873f638566dff"
+            "tx": "3398bfebccf583136b54994c2be614827f5e950dccadc82c2064cfb13398933f"
           },
           {
             "step": "c514d35e: The wallet check says: $15 at once",
@@ -603,52 +603,52 @@
             "step": "c514d35e: The same key asks for the other $70",
             "expected": "refused",
             "code": 7705,
-            "tx": "21bdd83ff91db6b812c7ab83076595d7137d36b391783aaacf815984097c9e97"
+            "tx": "6c27da85b75cc35297d5056ff9c2d9b757b85c59d67bd5cc12deda0b3007582d"
           },
           {
             "step": "c514d35e: The thief takes the latch off",
             "expected": "refused",
             "code": 7705,
-            "tx": "dcec2134784c51d837d3d9aa0208e0583e2aa03216c4dd21e1bd93c047f97930"
+            "tx": "c491beea30e4c41c120707467441e7ea2e30e14669a657dd7fe7501169d916a0"
           },
           {
             "step": "c514d35e: The thief adds a key",
             "expected": "refused",
             "code": 7705,
-            "tx": "fab98a2083794180104bb677f9a479423b07ecc7ae1cf5b577c8506f86241201"
+            "tx": "0e496c55a1f3de5f56ee5ccf450f3dd8517ce861f72300bf059f671ad80f1ec9"
           },
           {
             "step": "c514d35e: The thief replaces the wallet's code",
             "expected": "refused",
             "code": 7705,
-            "tx": "72b60e0bfa04a3b3e6e61bad580da617d5bc91e1021a9efbe2399cfc71679310"
+            "tx": "35fc2cc6d1bd5b75a0cd82a2b51050f9a06389ce3346106d3c454a581c0c4c55"
           },
           {
             "step": "c514d35e: The thief lets somebody else spend it",
             "expected": "refused",
             "code": 7705,
-            "tx": "27c163ec0fd7beea53f1c0c5be2e089c099a2200f1dae7326152789af2a2f3a1"
+            "tx": "bab4f8a1bfbe706cf05c1b193c52573e34a81b7f40c91e4235951c3ba97df646"
           },
           {
             "step": "c514d35e: $10 for lunch goes at once",
             "expected": "success",
-            "tx": "d289a4b9787c38dd8326431ca0c673cb9b0ead6063d5ec21f2c8738d9bde68b8"
+            "tx": "0a0b17f8f0ebe40a7e860a7b56f81a965225c7d7794e6d85ef441790209a18cf"
           },
           {
             "step": "c514d35e: $6 more is over the day's $15",
             "expected": "refused",
             "code": 7705,
-            "tx": "68fcc538a2c1393722259a3a8c833b4681b78d406bb5707abd73393a2d0a1eb6"
+            "tx": "3e0e11ecaf05107a3652ea40785474882aa9fe2e760558d26388b892b6b4414f"
           },
           {
             "step": "c514d35e: The thief announces $60",
             "expected": "success",
-            "tx": "e464c51d55c9922037637080c9cfcd60e80f980cd6866489a9dc4d264aeee928"
+            "tx": "47a9bf1f72acb9d278fbfeb125c6f5a91fe9edf65f1c634ed6aed8b3554d6b28"
           },
           {
             "step": "c514d35e: Somebody types the paper code on another phone",
             "expected": "success",
-            "tx": "e1fad270f409d8208a6e2ab1d8cd03deec0e561862c6fffc30d1c6815db19f64"
+            "tx": "46a62d52f830025462692ba96c6afc8134557fe3a4a5f91ef013168222c12712"
           },
           {
             "step": "c514d35e: What was waiting is gone",
@@ -662,27 +662,27 @@
           {
             "step": "c514d35e: One helper votes for a new key",
             "expected": "success",
-            "tx": "307fabf4638b037317897ad994a2bada52f2f47995612bf4a215a977171c654b"
+            "tx": "0f1d33e134a50df760d51d3ea3a63abdae7052e16eea51c6dbaed9c51b695444"
           },
           {
             "step": "c514d35e: The second helper votes for the same",
             "expected": "success",
-            "tx": "cfc73fa5c230da5edc7e0336b11c0e50e63a02631d7764c685b1615d906d38ae"
+            "tx": "bd350ada16f77e45d803f101fa3fd884197d4da0bfe52b269e3173eebd02de27"
           },
           {
             "step": "c514d35e: After the wait anyone adds the new key",
             "expected": "success",
-            "tx": "a8a854a91bb36c7af017db558ac0cfdc625db68d07947c2d49368c793dd81207"
+            "tx": "eb47ac0a2bdcde5016bf5472563aef06b6803d34f0d37e80baa42ddfea0302d8"
           },
           {
             "step": "c514d35e: and removes the stolen one",
             "expected": "success",
-            "tx": "b08db4bab126757d9ae56a12defed817418b361c3e200fed2777ca6ce37238cc"
+            "tx": "b657f0aa68f16e8fe2638a98c7c0c8977e13056a4ab9f58fa6aabee269a7c473"
           },
           {
             "step": "c514d35e: The new key pays $5",
             "expected": "success",
-            "tx": "d032a7f29d24818ec0fa24d738501633d6b54d359f3f0a3edc9193ada98ba451"
+            "tx": "30ce67dbf21157eb8d5fe721ee534dc1f19154075b6deb528ebbb21702aca6bb"
           },
           {
             "step": "c514d35e: The stolen key is worth nothing",
@@ -696,12 +696,12 @@
       },
       {
         "program": "1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a",
-        "wallet": "CCPBGE3747MNWAHMJGMDM2CPWQ6UV7GMOBYYLDJZN4FMUSTFDN7PUZNE",
+        "wallet": "CCQMRCNN3VWJMSJ422SVJDOC7PPCHBBXDGBNBA3DUZUFUTH6Q32S2C5V",
         "steps": [
           {
             "step": "1b5f4534: A wallet that runs this program, with one key",
             "expected": "success",
-            "tx": "10aeff3fd3acaa2a9476cc4f87f77bf7e4630eeb8b8208a44def0f60439b333a"
+            "tx": "888d42f202755ea122594cbf547c3c8f7298d9d33cbd2e3161d1612d6eb928f7"
           },
           {
             "step": "1b5f4534: The wallet check says: everything, at once",
@@ -710,12 +710,12 @@
           {
             "step": "1b5f4534: Without the latch the key sends $30 at once",
             "expected": "success",
-            "tx": "ad5bf4cf01c16f7e14247fa0f20db963d1e2f08160e12685dd4d436b808cb4fa"
+            "tx": "0f54c49ba5f02c12df7f4ba35fbeaec32ca0fe36c158b34b264f238c05662c6e"
           },
           {
             "step": "1b5f4534: The owner attaches the latch, with one signature",
             "expected": "success",
-            "tx": "51d40eda4e5dcb7f037ae1ef914e15dd94593a95a917200daaa45ac35b7e64bf"
+            "tx": "27b2f8332f090a9abde790d6b8adc35e728f73c9c9997cfacb5eaa2d465dec2f"
           },
           {
             "step": "1b5f4534: The wallet check says: $15 at once",
@@ -725,52 +725,52 @@
             "step": "1b5f4534: The same key asks for the other $70",
             "expected": "refused",
             "code": 7705,
-            "tx": "aca7ef2e21db6d25f9f52bc2e03b5641f49429c006155b79653abd1db5148dd3"
+            "tx": "51fcb6246299bedca764bc5cbdca68be28d4e9d5fcde69702a273c9a8c3f7b04"
           },
           {
             "step": "1b5f4534: The thief takes the latch off",
             "expected": "refused",
             "code": 7705,
-            "tx": "276183ce5eb42a4722e37d18cf93ab91a48836aaedc65773c017d814b25dd800"
+            "tx": "0edf3f7b3a6c5e3768f596559f497addf76ea60b71a275afb811bb933700af76"
           },
           {
             "step": "1b5f4534: The thief adds a key",
             "expected": "refused",
             "code": 7705,
-            "tx": "866630ba2bbfa17078854f5e016e18afbf8e2c6ec4f373f5ff76476f01d56a35"
+            "tx": "49cb06d4955d87441867ce3b0a825b851782e8c021dceaf335681cc7c985c4f9"
           },
           {
             "step": "1b5f4534: The thief replaces the wallet's code",
             "expected": "refused",
             "code": 7705,
-            "tx": "543ac9f8369a094eb152d71ddab705c6d6ff2b7d443984735b83a61fc7a2e24b"
+            "tx": "8c41fa30f30e0553ecac42fef713c43fa1b15e97ad6bda80068f0430281c67ba"
           },
           {
             "step": "1b5f4534: The thief lets somebody else spend it",
             "expected": "refused",
             "code": 7705,
-            "tx": "6b0ce2d0ec65bcaeaa5b0f636d296f5dbf86953dd04e8edb1f86f5e5c1ce8bcb"
+            "tx": "6688f4a34967ff711a6e717d2af10dc80f95c907370494721aeb147bef70c003"
           },
           {
             "step": "1b5f4534: $10 for lunch goes at once",
             "expected": "success",
-            "tx": "484069bd78261ed77d89728d60ffeb814091b59410070d3523eec54c86ac6c12"
+            "tx": "6787d5330d9b9a9a0cefb3f6dc7f6358501f4e15a2396f281bbf63a3aed17a42"
           },
           {
             "step": "1b5f4534: $6 more is over the day's $15",
             "expected": "refused",
             "code": 7705,
-            "tx": "d26852f7e11fba6bd0e03ef836b7fde8046cc6f7220d14ed7ad926a9634d8f3f"
+            "tx": "137630c815090d7a59a54eafa976119af3de40739909af5581682419f008f369"
           },
           {
             "step": "1b5f4534: The thief announces $60",
             "expected": "success",
-            "tx": "23209f0ee228a2e6e4e867f7f13c70742171ea3ede49e36f3cb5d2658d837393"
+            "tx": "e087735429b708546d6454ee4286108855dd921232af19b7d96d89f13b040df5"
           },
           {
             "step": "1b5f4534: Somebody types the paper code on another phone",
             "expected": "success",
-            "tx": "0c3a945760d32e72b64ccbc498bd6bb5f9a674097b361568b14ddc7c827059bd"
+            "tx": "070fe6ff3f051be4dbee4d6f99320a5971f6cfdbe80a1e03d5f1739515031cc3"
           },
           {
             "step": "1b5f4534: What was waiting is gone",
@@ -784,27 +784,27 @@
           {
             "step": "1b5f4534: One helper votes for a new key",
             "expected": "success",
-            "tx": "e9083157138ea55a531320696fde0498a633ee3e17d3e7947d699e75224a1627"
+            "tx": "6107c8c03aaf8ef4a6801387c198ee49f2a51340364bb1941a384c2f2191ca54"
           },
           {
             "step": "1b5f4534: The second helper votes for the same",
             "expected": "success",
-            "tx": "58fcbe724a88201e493bac934f527066477b363e8f722445cd99c189d86f00f9"
+            "tx": "769c3bfbf61287a6e92318750a4192524fd180eebc414379349e46b718ced9f5"
           },
           {
             "step": "1b5f4534: After the wait anyone adds the new key",
             "expected": "success",
-            "tx": "314142de863bc0cf6c99854fb1d26a596430f5de7a24763771f3306365c136d4"
+            "tx": "4b1664bde48884d4eb2365806c1911f706210aa0d73189cd08f5b0d529e18ac3"
           },
           {
             "step": "1b5f4534: and removes the stolen one",
             "expected": "success",
-            "tx": "ea9a3f251ad37acd37636dbdfb138f82494ba0a43e37feb539eb8ab43831d6fb"
+            "tx": "b67d313ae2123e7c145d4da2d4b8710752d10811ffc13c42f08f3008adb2dc4a"
           },
           {
             "step": "1b5f4534: The new key pays $5",
             "expected": "success",
-            "tx": "1e8a84d3ffe9d0e76a8b3ce08b770eca2f33f923e4125d4075ce0d0e4e2d22db"
+            "tx": "2d00e1c99ba6ea24a8260e07d54ba0fc30d79b39dcada18d99da3a1e0bb4a019"
           },
           {
             "step": "1b5f4534: The stolen key is worth nothing",
@@ -818,12 +818,12 @@
       },
       {
         "program": "f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783",
-        "wallet": "CB4NIGKTOWSGHJLR5V7CHZOY5IBNBV66TWAROCEZYSGKNH3NWEL6BOOY",
+        "wallet": "CA4K3BQPNJT52TPIEOSJHMQSMY3KSSBMGE5OE73A3UP3VL2DCYAKSFKJ",
         "steps": [
           {
             "step": "f340242d: A wallet that runs this program, with one key",
             "expected": "success",
-            "tx": "10863f86dea5f6eee8072484454e3b85f824fc53119ab9f3e74f8d9360454e34"
+            "tx": "0a642704dfa467b6454689bd404b85b72f8998694c29f566a891f6511b4f86c7"
           },
           {
             "step": "f340242d: The wallet check says: everything, at once",
@@ -832,12 +832,12 @@
           {
             "step": "f340242d: Without the latch the key sends $30 at once",
             "expected": "success",
-            "tx": "f70ee5c685efc2c02fc3a4d677791a8251afb72a3b76ee36bc77d2bb13881629"
+            "tx": "f18d62eef36bf8e9ec9fb40a44c084f12d722b2a977260376b4a253cc8c2304f"
           },
           {
             "step": "f340242d: The owner attaches the latch, with one signature",
             "expected": "success",
-            "tx": "642630fcbe24b8b04a073eee134a55569d0a1d0f4b8f726152a6594a3f1cfc0e"
+            "tx": "0d1f4ecd49f8ae078cdcaf9a55e048991b1c72b098cc522ad4e481ac8a60adf7"
           },
           {
             "step": "f340242d: The wallet check says: $15 at once",
@@ -847,7 +847,7 @@
             "step": "f340242d: The same key asks for the other $70",
             "expected": "refused",
             "code": 3002,
-            "tx": "024ed045bb7516b0670959c7c934ec10dafa6817002b8b2f1607ba13b4cd2f55"
+            "tx": "dd6df75ce4811c1f3172aa8c921fdb439c06f0d4265269ddb94a512ee4531f49"
           },
           {
             "step": "f340242d: The thief takes the latch off",
@@ -868,28 +868,28 @@
             "step": "f340242d: The thief lets somebody else spend it",
             "expected": "refused",
             "code": 3002,
-            "tx": "761509d32ca45d4caf4bae46b0e18d2ebb6f9c31f571190d151ca6596ca6f1ae"
+            "tx": "e2d1fd5774de794cacab2f790f9050698c252dd69d39e98bb55a7fcf647994c0"
           },
           {
             "step": "f340242d: $10 for lunch goes at once",
             "expected": "success",
-            "tx": "e469930cc6ddc2fe3401377bcff20193a610d1d68c30c0a0842529810ccd88eb"
+            "tx": "74b596c29358237bb064136301bf3b08cc583a5ae1bc4a3a9144d4a58628e51f"
           },
           {
             "step": "f340242d: $6 more is over the day's $15",
             "expected": "refused",
             "code": 3002,
-            "tx": "9906cab93b6712b3d6318ea7f144f591b8f5eae06e0eea6c0b425afdc1a00481"
+            "tx": "3a44afb6bb3257b7e1df9ed400106cb6f17d4d5eee758978d342ff17ee922de1"
           },
           {
             "step": "f340242d: The thief announces $60",
             "expected": "success",
-            "tx": "0a441d9aa57b742e228350d037a014a56c9f0707bd382ed22c8935fbcb3148d9"
+            "tx": "25aa0c65592ad2ab8b7daab1d163f8dec183cd72068c194e157acc08e8531b32"
           },
           {
             "step": "f340242d: Somebody types the paper code on another phone",
             "expected": "success",
-            "tx": "74962e9c73fdb7e1810273d5d625f1a1e8c366095a7a5bc339e87a2a624f50ae"
+            "tx": "7aefb8bb0a877b37746c934422b28100735b9409bc364b8626a8613ea59f4872"
           },
           {
             "step": "f340242d: What was waiting is gone",
@@ -903,27 +903,27 @@
           {
             "step": "f340242d: One helper votes for a new key",
             "expected": "success",
-            "tx": "1774454c7b02841e4ad0a9f61c0fe77870ea05301b359234419932bec7ead014"
+            "tx": "2eb2b6b52de2900a2477699e7f97f0b6bcbfa04a14cedca3b2ba87df00adb6c3"
           },
           {
             "step": "f340242d: The second helper votes for the same",
             "expected": "success",
-            "tx": "afe1a24fa5452ce01c170fc53db9aedf33678b29c756fe074a1b776fac5f92b9"
+            "tx": "893871d14e428480400d172f203b27aa7f34beff56fa6e27b38f9d42a18a6534"
           },
           {
             "step": "f340242d: After the wait anyone adds the new key",
             "expected": "success",
-            "tx": "abb0648f5ef83d97e53e44945c7648aa177a5972d69f5f1177c5281a777e1248"
+            "tx": "442f29e059353a42d6a7aa4de468291f6b9cea3d3adc0b2d881eb6d77db18a13"
           },
           {
             "step": "f340242d: and removes the stolen one",
             "expected": "success",
-            "tx": "34e4453f82410fc2eea3aceda68127f30cc23054b59390f1505afc3618447c11"
+            "tx": "256888de21239e7db2c5ef4928393503ed991c771e9f45a62601c2783a43cd48"
           },
           {
             "step": "f340242d: The new key pays $5",
             "expected": "success",
-            "tx": "cd14e56c24aea1a63b440e6ad764039202ac3e54fe99954580287b2168515e17"
+            "tx": "4cec680647ed7655707fc87c8a045a53aacc2de7b75b4ad1fc13e8aeea172fc1"
           },
           {
             "step": "f340242d: The stolen key is worth nothing",
@@ -937,12 +937,12 @@
       },
       {
         "program": "3e51f5b222dec74650f0b33367acb42a41ce497f72639230463070e666abba2c",
-        "wallet": "CDBHATKFS5GYWKDCV7BUJKKQ44A6UOBGKL3ND2YRVUB4CEN4JPYNROJK",
+        "wallet": "CBEDA32VUT6TSP3HGWGZYEUMPPKO6ABCSRVFHMNPMIUXN32DU32G64UK",
         "steps": [
           {
             "step": "3e51f5b2: A wallet that runs this program, with one key",
             "expected": "success",
-            "tx": "e8ff31d694343fc6f7ecb00dc9e53e8b366c2e08b11bc87192e030360e965367"
+            "tx": "4d74652a85282f303424f24e7894db31cc32d38f33353e32da1ae488e269169e"
           },
           {
             "step": "3e51f5b2: The wallet check says: everything, at once",
@@ -951,12 +951,12 @@
           {
             "step": "3e51f5b2: Without the latch the key sends $30 at once",
             "expected": "success",
-            "tx": "a20bbe20ccd689a55973f92a5e54124e60634ffba37d6362e6a5a77735c3a159"
+            "tx": "617ad21582d5e633798d0694216e5ad6bf6a628505986aa2e9ce2f6e8fa65a6e"
           },
           {
             "step": "3e51f5b2: The owner attaches the latch, with one signature",
             "expected": "success",
-            "tx": "be49475d8bbd52a3f471000fe8d585d0155ee148777c87a346068fefb738730d"
+            "tx": "cb101d770c905f16f89d50912a32c66e425d6953e4cecf4cbd70d4ca88988ad1"
           },
           {
             "step": "3e51f5b2: The wallet check says: $15 at once",
@@ -966,52 +966,52 @@
             "step": "3e51f5b2: The same key asks for the other $70",
             "expected": "refused",
             "code": 7705,
-            "tx": "70105ceb1fc9ecc7ad5b9a548768cba7fbbf6865ba85967c417631a1fb24d9d2"
+            "tx": "cf1e8833f1b384a2754d39b8f2251a2c762faec1367bec2df074b8df4c5df340"
           },
           {
             "step": "3e51f5b2: The thief takes the latch off",
             "expected": "refused",
             "code": 7705,
-            "tx": "bcae40e997a943753dcc7400a77ade9ad49c02fce50d8c795cf138e8657a4506"
+            "tx": "6571c21fee040309d673d16d7b85ed7d3211d5731d02ff27a3f26555562372a4"
           },
           {
             "step": "3e51f5b2: The thief adds a key",
             "expected": "refused",
             "code": 7705,
-            "tx": "e0983412f2e3abfe51a49a2ae79820dccfe1acb087d83ab42f47f6f9caf0c8e4"
+            "tx": "cb574482f92013850d5c0630acf81bbb2e1a6bf37b26fb97f89b6983017c813b"
           },
           {
             "step": "3e51f5b2: The thief replaces the wallet's code",
             "expected": "refused",
             "code": 7705,
-            "tx": "1fbce8f46b0688b29a01d7f587e6b5585b62c6687ff69bf8a231b397a114676f"
+            "tx": "bd484a60e2ce4a482bdcc99f3b0ba0c99a38ed0fb6d083cfc6796f0d66901fe9"
           },
           {
             "step": "3e51f5b2: The thief lets somebody else spend it",
             "expected": "refused",
             "code": 7705,
-            "tx": "b0ae6a90b9073f4900720d7cb945dc21627278d395a3c1fd3e7b2a55dc798ae9"
+            "tx": "c54921f27e68a91c5a09f2180cd05d1280ecff4b3e963964c71ab2f6415c7e37"
           },
           {
             "step": "3e51f5b2: $10 for lunch goes at once",
             "expected": "success",
-            "tx": "5d1010f6f80b2a0fb73f88e2e78b23e7cc1b2d27025a66e399a4a7f68f2aa5d5"
+            "tx": "dfc7be68e1e577ccb43eef993c7a538e1dad7519f26d87e0bc2ab06ce2ae8052"
           },
           {
             "step": "3e51f5b2: $6 more is over the day's $15",
             "expected": "refused",
             "code": 7705,
-            "tx": "0a70eb188c62974b1f23e7b9a183ed039f47364aa511dbde2ad956d94ee5a969"
+            "tx": "66c86f87d436fb20a7f90f8fe054eb0306466cf3e05d351e1eb64d560ed71c39"
           },
           {
             "step": "3e51f5b2: The thief announces $60",
             "expected": "success",
-            "tx": "1173ce5d07d474bb57376c1eb0edca0af192126055db086a69e8d09e499d51dd"
+            "tx": "df04e7cde9144d55143f1cd283d8e6321f3f9839c08d71129747ee8fa84ca02c"
           },
           {
             "step": "3e51f5b2: Somebody types the paper code on another phone",
             "expected": "success",
-            "tx": "0222c8eae66fa7baa1772086d0565a6a3f89c746e0ec53500a81b225e0fa4d9d"
+            "tx": "5c7032a49470da8272a7f684886cacef2ce71b6ac289ce7da567dd9d84945f68"
           },
           {
             "step": "3e51f5b2: What was waiting is gone",
@@ -1025,27 +1025,27 @@
           {
             "step": "3e51f5b2: One helper votes for a new key",
             "expected": "success",
-            "tx": "64ad21b3abaa1d2db32f21b46f51f34ddc0cff8e72a6b9b321fe06495648a056"
+            "tx": "ae734896ed4481f7a7ef8c165e200ebf395d5e471ea7db043540ae324da5cee9"
           },
           {
             "step": "3e51f5b2: The second helper votes for the same",
             "expected": "success",
-            "tx": "4e3b72cf647ae225f6a6e7856b62bc760b488aa9e36e2b5c5781e2a585913e21"
+            "tx": "bb5b7b6e335eacb0469c7eb707049b7b9958c7ca4285dc322a68d19883c9c1dc"
           },
           {
             "step": "3e51f5b2: After the wait anyone adds the new key",
             "expected": "success",
-            "tx": "54f35210a31eb5e10fa3e4addd3cbfe859bdeb61c945c9b073330814d0b893dd"
+            "tx": "b771bdca63ad0c04e964cefb1c3b5b6729af707f5b89d06c0e87966d2f2c0b6e"
           },
           {
             "step": "3e51f5b2: and removes the stolen one",
             "expected": "success",
-            "tx": "e801c84e9494e1548634f9ed4e808064187b944c70b5193095a538d23117dfd0"
+            "tx": "2a92170f99efcd0c288ad7497336c62d9ddcea9093165a30c24b7ac77c429f3c"
           },
           {
             "step": "3e51f5b2: The new key pays $5",
             "expected": "success",
-            "tx": "fd35eb21cbaa67a30be28cf06ac2cd2514c8721730ff4f473b201411c92a105b"
+            "tx": "3059bd0342378ae7953be6f7a3e9f6d2cda338c0e6201ad76dd44679e212dda6"
           },
           {
             "step": "3e51f5b2: The stolen key is worth nothing",
@@ -1059,12 +1059,12 @@
       },
       {
         "program": "91a2cd56ba1a75d78eeb8ddc5d1841c5d439b7726a140bc84c850f73396298a9",
-        "wallet": "CCNFYAFUBSOLBHTKN63BGQR33IAEWYSBOKRGBZ6ZSXPSDZFIZH6ESQLL",
+        "wallet": "CCXTE2RKSH7KU4RRYLAWFJJF65762AKE3QQTA6DIT75TZFUM4FTDA4CQ",
         "steps": [
           {
             "step": "91a2cd56: A wallet that runs this program, with one key",
             "expected": "success",
-            "tx": "dc33bfb098f5874c0d25f9eaaa20581749d1f958247cf10e2ea4b3fc095eeeef"
+            "tx": "3718762486b9a3cf8916f9f2c61940e9f09543e8ae0781b0125625b47ecfc2fb"
           },
           {
             "step": "91a2cd56: The wallet check says: everything, at once",
@@ -1073,12 +1073,12 @@
           {
             "step": "91a2cd56: Without the latch the key sends $30 at once",
             "expected": "success",
-            "tx": "3fd67d4ffd730acb505dd4b746bc50c4ca857dc4e1ff6672a11803ffb6e817bb"
+            "tx": "c71cb04426394fcd9f08d790228e4d233dd5cb5c27754f5289ab7e69859d101e"
           },
           {
             "step": "91a2cd56: The owner attaches the latch, with one signature",
             "expected": "success",
-            "tx": "8b96ebc6b9728e75bf62f3c35a218bcf5225735c8164eda3ec0745861fc23df2"
+            "tx": "bf570c355a992f30d6cd5bae0c10b4195891d319f4cf26cce2a7a941b2694ca5"
           },
           {
             "step": "91a2cd56: The wallet check says: $15 at once",
@@ -1088,52 +1088,52 @@
             "step": "91a2cd56: The same key asks for the other $70",
             "expected": "refused",
             "code": 7705,
-            "tx": "3bd8fc159e405cf319c435d7542a8d82e17ce4ac5ac45a09284df8362a40c0e4"
+            "tx": "2ab95de8d904c661b71dadc42b70f8402e766ad7bf8e8a34c8fa0ce0e0a9540f"
           },
           {
             "step": "91a2cd56: The thief takes the latch off",
             "expected": "refused",
             "code": 7705,
-            "tx": "04fa9341db31fcff078421445907f358a50363bd2debef4d4adbe94d625e0f94"
+            "tx": "2cf0232471e4c8f10609e87b5539b1cb1a393e54412c02c6f309737323801166"
           },
           {
             "step": "91a2cd56: The thief adds a key",
             "expected": "refused",
             "code": 7705,
-            "tx": "22c2fbbf25106c9f4b5ddf6bdf38d82ddbcaed2808054eab4074a0dffaf18db7"
+            "tx": "3470002b12abb409bb67b2c4b2313ff9ab993102ad76b070a2914534e9849422"
           },
           {
             "step": "91a2cd56: The thief replaces the wallet's code",
             "expected": "refused",
             "code": 7705,
-            "tx": "bc7cd969b08925438ad513ed85fadcadcbaf61a5c5d6f3b040493d4e4e327704"
+            "tx": "4f29732a03566bad7618e15e52946ed80e63e531564ba132d78795c58a53fb55"
           },
           {
             "step": "91a2cd56: The thief lets somebody else spend it",
             "expected": "refused",
             "code": 7705,
-            "tx": "3ca5bbf769e696cbbaac0fa4247a17218a2e0a6f8f1296ac41e7902642fdefd6"
+            "tx": "d790ef91938e27ae23be1a66a732199780d27309f3e7ada3e40bcc32f972c34e"
           },
           {
             "step": "91a2cd56: $10 for lunch goes at once",
             "expected": "success",
-            "tx": "d130d0eed9f0afa0a16a319e66a628d16de357f949d2fb4e964deb064b9ab3ed"
+            "tx": "9aa707d5af43e2b81ab040e05ae5c2a5a51da397e43503bd60bf2994c6953131"
           },
           {
             "step": "91a2cd56: $6 more is over the day's $15",
             "expected": "refused",
             "code": 7705,
-            "tx": "bf5beaff567b77c1b4a105177281a0bec9692408d9b829d638d36a04f9382879"
+            "tx": "ed882c22b6dace1a8c5caa153dec7851d38decb03f99e54db13858af3cd1d273"
           },
           {
             "step": "91a2cd56: The thief announces $60",
             "expected": "success",
-            "tx": "3edaabd1cf2dd0b7d44591772ab14edfc881e2ee239e8e9eb402b23b526978a6"
+            "tx": "be063a1c518bb2b2eb21c2d6228e45c6ac59221819cf8ed89a275ac7cf4587ab"
           },
           {
             "step": "91a2cd56: Somebody types the paper code on another phone",
             "expected": "success",
-            "tx": "58376afb6001329afb87d7534f1b4182db4fae5142cba1e6695367e8c618beb4"
+            "tx": "fcf6268d884f17797092246de5fb58d20cea24d5e92bdfb5dde70babc6a5c734"
           },
           {
             "step": "91a2cd56: What was waiting is gone",
@@ -1147,27 +1147,27 @@
           {
             "step": "91a2cd56: One helper votes for a new key",
             "expected": "success",
-            "tx": "a4137a4356f78eb737be99156b546360834075926f1d77b43ffc6699490e0ed9"
+            "tx": "b05f6133888d59dd50b3ece6939a78a727cbc3a924d175ad548840c201a5ec36"
           },
           {
             "step": "91a2cd56: The second helper votes for the same",
             "expected": "success",
-            "tx": "d9d37e275f45f31433e1747d98cf5e6e13ab239a38404d529c3a9235f760d8f9"
+            "tx": "f6a5e576bd04a52dedf84849d7e3b4211aab395e5e980fa4b3613a9a1bc434e1"
           },
           {
             "step": "91a2cd56: After the wait anyone adds the new key",
             "expected": "success",
-            "tx": "aa5958178b73b4e669fc397f5ea5241caad0f3b8ce1667d68d2554922587be27"
+            "tx": "c9b964917cb4a124d9ec7d005cabc003f9db14f7a8813e65157b26c82078b214"
           },
           {
             "step": "91a2cd56: and removes the stolen one",
             "expected": "success",
-            "tx": "ffa30bf5fa0c440c2c776ee3161c6fbffa44d367bddc7be2bc3007f2440504c4"
+            "tx": "d352995e58a347e08a9b21fcb177bf88e69ed86cccce3a83ae3eb71866a53b37"
           },
           {
             "step": "91a2cd56: The new key pays $5",
             "expected": "success",
-            "tx": "18a7cdf0f0bfd26eb673b92d606cd15f21f0db0de66c85e13f37d9859f30acc4"
+            "tx": "45f9c7838772a3174a4679397a7522814ebcd3ec5c1c5a88610294e504302a6f"
           },
           {
             "step": "91a2cd56: The stolen key is worth nothing",

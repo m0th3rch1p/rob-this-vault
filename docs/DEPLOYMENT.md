@@ -11,6 +11,7 @@ Stellar testnet only. Testnet is reset from time to time; after a reset the ids 
 | passkey verifier | [`CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW`](https://stellar.expert/explorer/testnet/contract/CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW) | - |
 | software key verifier (P-256 and ML-DSA-65) | [`CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4`](https://stellar.expert/explorer/testnet/contract/CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4) | [2512b62b](https://stellar.expert/explorer/testnet/tx/2512b62b9b14170a47212c2127a310f9ded81f529b0e1e2d81c97d9f3ee7b862) |
 | test dollar (USDC) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | - |
+| the latch | [`CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH`](https://stellar.expert/explorer/testnet/contract/CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH)<br>`9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af` | [07b305a3](https://stellar.expert/explorer/testnet/tx/07b305a3840c24d1dd01f5223560bc9d8059919783b0c6ec9de729eb109871c0) |
 | vault: demo | [`CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5`](https://stellar.expert/explorer/testnet/contract/CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5) | - |
 | vault: production | [`CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY`](https://stellar.expert/explorer/testnet/contract/CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY) | - |
 <!-- END:evidence-contracts -->
@@ -188,6 +189,44 @@ Seconds until the phone answered the $85 payment, round by round: 16.1, 13.8, 14
 <!-- END:evidence-forced -->
 
 Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
+
+## The latch on programs from mainnet
+
+The smart accounts we found on mainnet with one key run a handful of programs. The script fetches five of them by hash, puts the same bytes on testnet, makes a wallet from each, attaches the latch and then plays thief, owner and helpers.
+
+<!-- BEGIN:evidence-latch-steps -->
+Wallet: [`CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ`](https://stellar.expert/explorer/testnet/contract/CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ), running program `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`. Everything else waits 12 ledgers here, about a minute.
+
+| Step | Should | Transaction |
+|---|---|---|
+| A wallet that runs this program, with one key | succeed | [8a2a27bb](https://stellar.expert/explorer/testnet/tx/8a2a27bb5a0131fba627572a18f6c875346c24948730ad45c32cf371522bbdae) |
+| The wallet check says: everything, at once | succeed | simulation, no ledger entry |
+| Without the latch the key sends $30 at once | succeed | [63d77d98](https://stellar.expert/explorer/testnet/tx/63d77d988f898d2d4a7eb77af08ef8ef7d53a961bc2d1a4ae70e3eeafbb59d73) |
+| The owner attaches the latch, with one signature | succeed | [3398bfeb](https://stellar.expert/explorer/testnet/tx/3398bfebccf583136b54994c2be614827f5e950dccadc82c2064cfb13398933f) |
+| The wallet check says: $15 at once | succeed | simulation, no ledger entry |
+| The same key asks for the other $70 | be refused (#7705) | [6c27da85](https://stellar.expert/explorer/testnet/tx/6c27da85b75cc35297d5056ff9c2d9b757b85c59d67bd5cc12deda0b3007582d) |
+| The thief takes the latch off | be refused (#7705) | [c491beea](https://stellar.expert/explorer/testnet/tx/c491beea30e4c41c120707467441e7ea2e30e14669a657dd7fe7501169d916a0) |
+| The thief adds a key | be refused (#7705) | [0e496c55](https://stellar.expert/explorer/testnet/tx/0e496c55a1f3de5f56ee5ccf450f3dd8517ce861f72300bf059f671ad80f1ec9) |
+| The thief replaces the wallet's code | be refused (#7705) | [35fc2cc6](https://stellar.expert/explorer/testnet/tx/35fc2cc6d1bd5b75a0cd82a2b51050f9a06389ce3346106d3c454a581c0c4c55) |
+| The thief lets somebody else spend it | be refused (#7705) | [bab4f8a1](https://stellar.expert/explorer/testnet/tx/bab4f8a1bfbe706cf05c1b193c52573e34a81b7f40c91e4235951c3ba97df646) |
+| $10 for lunch goes at once | succeed | [0a0b17f8](https://stellar.expert/explorer/testnet/tx/0a0b17f8f0ebe40a7e860a7b56f81a965225c7d7794e6d85ef441790209a18cf) |
+| $6 more is over the day's $15 | be refused (#7705) | [3e0e11ec](https://stellar.expert/explorer/testnet/tx/3e0e11ecaf05107a3652ea40785474882aa9fe2e760558d26388b892b6b4414f) |
+| The thief announces $60 | succeed | [47a9bf1f](https://stellar.expert/explorer/testnet/tx/47a9bf1f72acb9d278fbfeb125c6f5a91fe9edf65f1c634ed6aed8b3554d6b28) |
+| Somebody types the paper code on another phone | succeed | [46a62d52](https://stellar.expert/explorer/testnet/tx/46a62d52f830025462692ba96c6afc8134557fe3a4a5f91ef013168222c12712) |
+| What was waiting is gone | succeed | simulation, no ledger entry |
+| Not even $1 leaves | be refused (#7704) | simulation, no ledger entry |
+| One helper votes for a new key | succeed | [0f1d33e1](https://stellar.expert/explorer/testnet/tx/0f1d33e134a50df760d51d3ea3a63abdae7052e16eea51c6dbaed9c51b695444) |
+| The second helper votes for the same | succeed | [bd350ada](https://stellar.expert/explorer/testnet/tx/bd350ada16f77e45d803f101fa3fd884197d4da0bfe52b269e3173eebd02de27) |
+| After the wait anyone adds the new key | succeed | [eb47ac0a](https://stellar.expert/explorer/testnet/tx/eb47ac0a2bdcde5016bf5472563aef06b6803d34f0d37e80baa42ddfea0302d8) |
+| and removes the stolen one | succeed | [b657f0aa](https://stellar.expert/explorer/testnet/tx/b657f0aa68f16e8fe2638a98c7c0c8977e13056a4ab9f58fa6aabee269a7c473) |
+| The new key pays $5 | succeed | [30ce67db](https://stellar.expert/explorer/testnet/tx/30ce67dbf21157eb8d5fe721ee534dc1f19154075b6deb528ebbb21702aca6bb) |
+| The stolen key is worth nothing | be refused | simulation, no ledger entry |
+| What is left | succeed | simulation, no ledger entry |
+
+The same 23 steps on the other 4 programs are in `testnet-deployment.json`.
+<!-- END:evidence-latch-steps -->
+
+Repeat it with `npx tsx scripts/latch.ts` (about 4 minutes, new wallets).
 
 ## Demo and production delays
 

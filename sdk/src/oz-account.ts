@@ -18,7 +18,7 @@ export interface SmartWallet {
   verifiers: Verifiers;
 }
 
-/** The programs smart wallets on mainnet run, by the hash of their code. `scripts/programs.ts` fetches them. */
+/** The programs smart wallets on mainnet run, by the hash of their code. `scripts/programs.mjs` fetches them. */
 export const WALLET_PROGRAMS: Readonly<Record<string, AccountLibrary>> = {
   c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1: 8,
   "1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a": 7,

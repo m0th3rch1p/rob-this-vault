@@ -2,8 +2,9 @@
 # One command for everything a reviewer needs. No secrets, no accounts.
 #   ./demo.sh              start the web app at http://localhost:8788
 #   ./demo.sh testnet      run the whole story headless against Stellar testnet
-#   ./demo.sh verify       check the published evidence against the ledger (no keys, about 15 seconds)
+#   ./demo.sh verify       check the published evidence against the ledger (no keys, about 20 seconds)
 #   ./demo.sh contracts    format, lint, test and size checks for the contracts (Docker)
+#   ./demo.sh prove        prove the latch's rules for every input (Docker, about 3 GB the first time)
 #   ./demo.sh --smoke      build, start, expect HTTP 200, stop
 set -euo pipefail
 
@@ -57,6 +58,9 @@ case "${1:-}" in
     need_node; check_port; install_if_needed; build
     serve
     ;;
+  prove)
+    exec scripts/prove.sh
+    ;;
   --smoke)
     need_node; check_port; install_if_needed; build
     trap stop_server EXIT
@@ -94,9 +98,9 @@ case "${1:-}" in
     scripts/verify.sh
     ;;
   -h|--help)
-    sed -n '2,7s/^# \{0,1\}//p' demo.sh
+    sed -n '2,8s/^# \{0,1\}//p' demo.sh
     ;;
   *)
-    die "unknown argument '$1'. Use: ./demo.sh [verify|testnet|contracts|--smoke]"
+    die "unknown argument '$1'. Use: ./demo.sh [verify|testnet|contracts|prove|--smoke]"
     ;;
 esac

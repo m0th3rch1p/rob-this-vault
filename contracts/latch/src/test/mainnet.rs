@@ -1,5 +1,5 @@
 //! The latch on the exact programs that smart wallets run on mainnet. The bytes are
-//! fetched by their hash (`npx tsx scripts/programs.ts`) and are not part of this
+//! fetched by their hash (`node scripts/programs.mjs`) and are not part of this
 //! repository, so these tests are ignored until they are there.
 extern crate std;
 
@@ -13,7 +13,7 @@ fn story(hash: &str, library: u32) {
         &hash[..8]
     );
     let wasm = std::fs::read(&path)
-        .unwrap_or_else(|_| panic!("run `npx tsx scripts/programs.ts` first: {path}"));
+        .unwrap_or_else(|_| panic!("run `node scripts/programs.mjs` first: {path}"));
     let s = Scene::running(Some(&wasm), library);
     let e = &s.e;
     let digest = e.crypto().sha256(&Bytes::from_slice(e, &wasm)).to_array();
@@ -118,7 +118,7 @@ fn story(hash: &str, library: u32) {
 }
 
 #[test]
-#[ignore = "needs the programs: npx tsx scripts/programs.ts"]
+#[ignore = "needs the programs: node scripts/programs.mjs"]
 fn program_c514d35e() {
     story(
         "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
@@ -127,7 +127,7 @@ fn program_c514d35e() {
 }
 
 #[test]
-#[ignore = "needs the programs: npx tsx scripts/programs.ts"]
+#[ignore = "needs the programs: node scripts/programs.mjs"]
 fn program_1b5f4534() {
     story(
         "1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a",
@@ -136,7 +136,7 @@ fn program_1b5f4534() {
 }
 
 #[test]
-#[ignore = "needs the programs: npx tsx scripts/programs.ts"]
+#[ignore = "needs the programs: node scripts/programs.mjs"]
 fn program_3e51f5b2() {
     story(
         "3e51f5b222dec74650f0b33367acb42a41ce497f72639230463070e666abba2c",
@@ -145,7 +145,7 @@ fn program_3e51f5b2() {
 }
 
 #[test]
-#[ignore = "needs the programs: npx tsx scripts/programs.ts"]
+#[ignore = "needs the programs: node scripts/programs.mjs"]
 fn program_91a2cd56() {
     story(
         "91a2cd56ba1a75d78eeb8ddc5d1841c5d439b7726a140bc84c850f73396298a9",
@@ -155,7 +155,7 @@ fn program_91a2cd56() {
 
 /// The oldest of them, built with OpenZeppelin 0.5.
 #[test]
-#[ignore = "needs the programs: npx tsx scripts/programs.ts"]
+#[ignore = "needs the programs: node scripts/programs.mjs"]
 fn program_f340242d() {
     story(
         "f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783",

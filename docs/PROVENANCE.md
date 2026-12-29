@@ -14,7 +14,8 @@ Stellar Hacks: Full Orbit ran from 14 to 29 December 2026. The dates below come 
 | 21 December | First client code for the vault (signature preimage) |
 | 22 December | First commit of the version 1 vault contracts, and the client that drives them |
 | 27 December | Version 2: the specification, daily cap, delay queue, new veto rules, SDK and web app |
-| 28 December | Post-quantum backup keys, closed-page alerts |
+| 28 December | Post-quantum backup keys, closed-page alerts, the alarm PIN |
+| 29 December | The latch, its proofs, and its runs on programs from mainnet |
 
 Version 2 starts from a copy of the version 1 vault contract and its client, both written in the week above. The daily cap, the delay queue, the narrowed owner permissions and the new veto rules are version 2.
 
@@ -30,6 +31,8 @@ The code and documents were written with AI coding assistants (Claude), directed
 | `soroban-sdk` 28.0.0 and 30.1.0, `stellar-cli` 30.1.0 | Contracts and builds | Apache-2.0 |
 | `@noble/curves`, `@noble/hashes`, `@noble/ed25519`, `@noble/post-quantum` | Keys and signatures in the client | MIT |
 | RustCrypto `p256` | Signing in contract tests | Apache-2.0 or MIT |
+| [Kani](https://github.com/model-checking/kani) | Proofs of the latch's rules | MIT or Apache-2.0 |
+| Five wallet programs from mainnet, by other authors | Fetched by hash to test the latch on; not part of this repository | Not stated on the ledger |
 | Preact | Web interface | MIT |
 | Archivo, Courier Prime (via Fontsource) | Self-hosted fonts | SIL OFL 1.1 |
 | esbuild, TypeScript, tsx, Playwright | Build and test only | MIT or Apache-2.0 |

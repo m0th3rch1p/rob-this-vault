@@ -1,5 +1,5 @@
 /** Alerts that arrive with the page closed: the browser's push subscription and our service. */
-export type Push = { url: string; key: string };
+export type Push = { url: string; key: string; /** The Telegram bot that rings. */ bot?: string };
 
 /**
  * Why alerts are only page-deep. `browser`: it has the feature but nobody to deliver, such as Brave on a phone without

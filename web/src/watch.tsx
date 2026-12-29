@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
-import { notice } from "./notices";
+import { notice } from "../../sdk/src/notices";
 import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
 
 export interface WatchPort {
@@ -143,6 +143,17 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
         <p><strong>On an iPhone, alerts need this page on your Home Screen.</strong> Tap Share, then Add to Home Screen, and open it from there.</p>
       )}
       {stuck && <p class="small" role="alert">Could not stop the alerts. Check your connection and try again.</p>}
+    </section>
+  );
+}
+
+/** A web notification can wait until a sleeping phone wakes up. An app's message need not. */
+function Ring({ bot, address }: { bot: string; address: string }) {
+  return (
+    <section class="notify">
+      <h2>Will you hear it at night?</h2>
+      <p class="small">A sleeping phone can hold back an alert from a website. Our Telegram bot sends one every 20 seconds for 10 minutes, until you tap “I’ve seen it”. It is free.</p>
+      <a class="btn secondary" href={`https://t.me/${bot}?start=${address}`} target="_blank" rel="noreferrer">Ring me on Telegram</a>
     </section>
   );
 }
@@ -419,6 +430,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
               <div><dt>Can leave without waiting</dt><dd>{frozenNow ? "Nothing" : `Up to ${money(view.capCents)} a day`}</dd></div>
             </dl>
             <Notifications state={alerts} test={test} sendTest={() => void sendTest()} pushes={!!push && canPush()} stuck={stuck} ask={() => void ask()} stop={() => void stop()} />
+            {push?.bot && <Ring bot={push.bot} address={address} />}
             <p class="small">
               Checked at {new Date(view.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.{" "}
               <a href={view.explorerUrl} target="_blank" rel="noreferrer">This vault on the network explorer</a>

@@ -5,7 +5,7 @@ import { chromium, type Page } from "playwright-core";
 import { launchOptions } from "./browser";
 
 export const site = process.argv[2] ?? "https://maweng-orbit.binasta.workers.dev";
-const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
+export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
 
 export async function people(prefix: string) {
   await mkdir(shots, { recursive: true });

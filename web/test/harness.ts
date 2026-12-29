@@ -1,5 +1,7 @@
 // Shared by the browser tests and the screenshot script. Every browser started here must be closed by its caller.
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright-core";
 import type { AddressInfo } from "node:net";
 import { launchOptions } from "./browser";
@@ -8,9 +10,12 @@ import { buildWeb } from "../build.mjs";
 // @ts-expect-error plain JS modules
 import { serve } from "../serve.mjs";
 
-export async function start(options: { evidenceRoot?: string; push?: { url: string; key: string } } = {}) {
-  const custom = options.evidenceRoot ? join(options.evidenceRoot, "dist") : undefined;
-  const { outdir } = await buildWeb({ scripted: true, outdir: custom, evidenceRoot: options.evidenceRoot, push: options.push });
+let starts = 0;
+
+export async function start(options: { evidenceRoot?: string; push?: { url: string; key: string; bot?: string } } = {}) {
+  // A folder for each start, so that test files can run side by side.
+  const own = fileURLToPath(new URL(`../dist-scripted/${process.pid}-${starts++}`, import.meta.url));
+  const { outdir } = await buildWeb({ scripted: true, outdir: options.evidenceRoot ? join(options.evidenceRoot, "dist") : own, evidenceRoot: options.evidenceRoot, push: options.push });
   const server = await serve({ dir: outdir, port: 0 });
   const url = `http://localhost:${(server.address() as AddressInfo).port}`;
   let browser: Browser;
@@ -28,6 +33,7 @@ export async function start(options: { evidenceRoot?: string; push?: { url: stri
       await browser.close();
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
+      await rm(own, { recursive: true, force: true });
     },
   };
 }

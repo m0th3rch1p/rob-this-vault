@@ -9,6 +9,7 @@ import {
   toHex, TestnetChain, type VaultConfig,
 } from "../sdk/src/index";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
+import { readLatch } from "../sdk/src/smart-account";
 import type { Robbery } from "./robberies";
 
 interface Step { step: string; expected?: "success" | "refused"; tx?: string }
@@ -20,6 +21,7 @@ interface Recorded {
   separate?: { vault: string; steps: Step[] };
   allowance?: { vault: string; steps: Step[] };
   forced?: { vaults: Record<"pin" | "alarm", string>; steps: Step[] };
+  latch?: { wallets: Array<{ program: string; wallet: string; steps: Step[] }> };
   history?: Step[];
 }
 
@@ -118,6 +120,19 @@ async function robberies(): Promise<void> {
   ]));
 }
 
+/** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
+async function latch(wallets: Array<{ program: string; wallet: string; steps: Step[] }>): Promise<void> {
+  await transactions(`The latch on ${wallets.length} programs from mainnet`, wallets.flatMap((w) => withTx(w.steps)));
+  const { latch: address, latchWasmHash } = TESTNET.contracts;
+  check("The latch runs the published code", await rpc.contractCode(address) === latchWasmHash, `${address.slice(0, 6)}… ${latchWasmHash.slice(0, 8)}…`);
+  const [codes, carried] = await Promise.all([
+    Promise.all(wallets.map((w) => rpc.contractCode(w.wallet))),
+    Promise.all(wallets.map((w) => readLatch(rpc, address, w.wallet))),
+  ]);
+  check("Its wallets run the programs with the hashes they have on mainnet", codes.every((code, i) => code === wallets[i]!.program), codes.map((c) => c?.slice(0, 8)).join(", "));
+  check("Each of them still carries it", carried.every((state) => state?.settings.daily === 150_000_000n), "$15 a day");
+}
+
 async function main(): Promise<void> {
   console.log("Reading Stellar testnet. No keys are used and nothing is sent.\n");
   await transactions("The recorded story", withTx(recorded.steps));
@@ -125,6 +140,7 @@ async function main(): Promise<void> {
   if (recorded.separate) await transactions("The recovery between separate people", withTx(recorded.separate.steps));
   if (recorded.allowance) await transactions("The allowance key and the freeze from the phone alone", withTx(recorded.allowance.steps));
   if (recorded.forced) await transactions("The payment under threat, with and without the alarm PIN", withTx(recorded.forced.steps));
+  if (recorded.latch) await latch(recorded.latch.wallets);
   if (recorded.history) await transactions("The dated early uploads", withTx(recorded.history));
 
   await vault("Demo vault", recorded.vaults.demo, (config) => [

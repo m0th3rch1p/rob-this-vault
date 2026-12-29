@@ -134,6 +134,31 @@ Use at least two independent factors.
 - **The panic code must be a working key.** The contract cannot tell whether a freeze key it is given can sign. This client derives the key from the code itself; another client should test a signature before relying on it.
 - **Phone lock.** Whether the key asks for a fingerprint or PIN is a property of the device and the client, not of the contract. We assume the thief passes it.
 
+## The latch
+
+[The latch](../contracts/latch) is a separate contract for OpenZeppelin smart accounts that exist already. It assumes the same thief, who holds the wallet's key. Nobody owns it and it cannot be changed after deployment.
+
+With only the wallet's key, the thief gets the daily amount until the paper code is used. Everything else waits in public: larger payments, other tokens, any other contract, and changes to the wallet itself, including taking the latch off.
+
+| Who has what | What they can do |
+|---|---|
+| The wallet's key | The daily amount at once. Anything else after the wait, if nobody freezes the wallet. Until then they can also stop a rescue |
+| The paper code | Freeze the wallet and throw away what waits. It cannot pay or open the wallet |
+| One helper | Nothing alone |
+| The wallet's key and one helper, or a helper who was fooled | Open a frozen wallet or change the latch's settings |
+| Two helpers | Freeze the wallet and, after twice the wait, give it a new key, unless the owner stops them |
+
+What it does not do:
+
+- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) says so.
+- **Allowances given before it was attached still count.** The token does not ask the wallet again.
+- **It knows one token.** Every payment in another token and every call to an app has to be announced first, each one separately.
+- **Payments signed in advance** within the daily amount stay valid until they expire.
+- **A rescue needs a rule on which the latch is the only policy.**
+- **The wallet can no longer create contracts in its own name.** The latch always refuses that.
+
+Its money rules are proven for every input: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, on the exact programs that wallets run on mainnet too.
+
 ## Not audited
 
 No third party has reviewed the contracts, the SDK or the web app. Tests show the cases we thought of. See [SECURITY.md](../SECURITY.md) to report one we did not.

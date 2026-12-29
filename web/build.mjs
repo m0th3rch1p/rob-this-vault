@@ -62,7 +62,10 @@ export async function readPush(env = process.env) {
   if (!/^B[A-Za-z0-9_-]{86}$/.test(key)) throw new Error("ORBIT_PUSH_KEY is not the public key that push/scripts/vapid.mjs prints");
   const headers = await readFile(join(here, "public/_headers"), "utf8");
   if (!headers.match(/connect-src ([^;]+)/)[1].split(" ").includes(url)) throw new Error("ORBIT_PUSH_URL is not allowed by connect-src in web/public/_headers");
-  return { url, key };
+  // The bot that rings. Optional: without it the page does not mention Telegram.
+  const bot = env.ORBIT_TELEGRAM_BOT;
+  if (bot && !/^[A-Za-z]\w{3,30}bot$/i.test(bot)) throw new Error("ORBIT_TELEGRAM_BOT is not the username of a bot");
+  return { url, key, ...(bot ? { bot } : {}) };
 }
 
 export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist"), evidenceRoot = undefined, push = undefined } = {}) {

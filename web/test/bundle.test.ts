@@ -54,14 +54,17 @@ test("evidence links come from the published deployment file, and only from it",
   const root = await mkdtemp(join(web, ".meta-build-"));
   try {
     await writeFile(join(root, "package.json"), "{}");
-    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], survey: null });
+    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], latch: null, survey: null });
     const id = (c: string) => `C${c.repeat(55)}`;
     await writeFile(join(root, "testnet-deployment.json"), JSON.stringify({
-      contracts: { "passkey verifier": { id: id("A") } },
+      contracts: { "passkey verifier": { id: id("A") }, "the latch": { id: id("E") } },
       vaults: { demo: id("B"), production: id("D") },
       steps: [{ step: "Thief takes $85", ok: true, tx: "a".repeat(64) }, { step: "Recovery finishes", ok: false, tx: "b".repeat(64) }, { step: "Victim enters the panic code", ok: true }],
     }));
-    const { production, links, highlights } = await readEvidence(root);
+    assert.equal((await readEvidence(root)).latch, null, "without the count there is nothing to say about it");
+    await writeFile(join(root, "smart-accounts-survey.json"), JSON.stringify({ date: "2026-12-28", readable: 9, oneKey: 8, latch: { date: "2026-12-29", readable: 7, oneKey: 6, onTestedPrograms: 5 } }));
+    const { production, links, highlights, latch } = await readEvidence(root);
+    assert.deepEqual([latch.url.endsWith(id("E")), latch.date, latch.readable, latch.oneKey, latch.onTestedPrograms], [true, "2026-12-29", 7, 6, 5]);
     assert.ok(production.endsWith(id("D")));
     assert.deepEqual(links.map((l: { label: string }) => l.label), ["A vault like yours, with demo delays", "A vault with real delays: 24 and 48 hours", "Passkey verifier contract"]);
     assert.deepEqual(highlights.map((h: { stamp: string }) => h.stamp), ["Refused"], "only steps that passed and have a transaction");
@@ -75,6 +78,8 @@ test("closed-page alerts are built in only when both settings are there and allo
   const key = `B${"A".repeat(86)}`;
   assert.equal(await readPush({}), null);
   assert.deepEqual(await readPush({ ORBIT_PUSH_URL: `${url}/`, ORBIT_PUSH_KEY: key }), { url, key });
+  assert.deepEqual(await readPush({ ORBIT_PUSH_URL: url, ORBIT_PUSH_KEY: key, ORBIT_TELEGRAM_BOT: "SomeVaultBot" }), { url, key, bot: "SomeVaultBot" });
+  await assert.rejects(readPush({ ORBIT_PUSH_URL: url, ORBIT_PUSH_KEY: key, ORBIT_TELEGRAM_BOT: "someone" }), /username of a bot/);
   await assert.rejects(readPush({ ORBIT_PUSH_URL: url }), /go together/);
   await assert.rejects(readPush({ ORBIT_PUSH_KEY: key }), /go together/);
   await assert.rejects(readPush({ ORBIT_PUSH_URL: url, ORBIT_PUSH_KEY: "nope" }), /public key/);

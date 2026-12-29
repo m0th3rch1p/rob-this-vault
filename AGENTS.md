@@ -9,9 +9,10 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
 | `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 1 minute after the install |
-| `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 15 s |
+| `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 20 s |
 | `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
 | `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | 10 minutes or more on the first run (builds the toolchain image) |
+| `./demo.sh prove` | Docker | `7 successfully verified harnesses, 0 failures` | under a minute, after a first setup of about 8 minutes and 3 GB |
 | `node scripts/check-repo.mjs` | Node | `Repository checks passed.` | seconds |
 
 The web tests drive a real browser. They look for Chrome, Chromium, Edge or Brave on Linux and macOS, then for one installed with `npx playwright-core install chromium`. Without a browser those tests are skipped with a notice, and fail in CI. If `TMPDIR` is a very long path, Chrome fails to start; use a short one.
@@ -23,13 +24,14 @@ Times are from a developer machine and depend on the network. If the port is bus
 | Path | What is in it |
 |---|---|
 | `contracts/smart-vault` | The vault: `__check_auth`, delay queue, freeze, recovery |
+| `contracts/latch` | The latch: a daily limit, a wait and a freeze for an OpenZeppelin smart account that exists already; `src/rules.rs` holds its money rules, `proofs/` the proofs |
 | `contracts/hybrid-verifier` | Checks the phone's P-256 key and the ML-DSA-65 backup keys; soroban-sdk 30, its own workspace |
 | `contracts/webauthn-verifier` | Checks passkey signatures |
 | `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
+| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |
 | `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
@@ -53,8 +55,10 @@ Times are from a developer machine and depend on the network. If the port is bus
 | Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
 | The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts` and their tests; try any address at `/#check` |
 | Most new smart accounts on mainnet let one key send everything | `npx tsx scripts/survey.ts` counts them again from public data (about 3 minutes); the published totals are in `smart-accounts-survey.json` |
+| The latch works on the programs that wallets run on mainnet | `node scripts/programs.mjs` fetches them by hash; `./demo.sh contracts` runs the latch's tests on those bytes; `npx tsx scripts/latch.ts` does it on testnet (about 4 minutes); `./demo.sh verify` checks that the recorded wallets run them |
+| No 24 hours ever add up to more than the latch's limit, and nothing leaves a frozen wallet | `./demo.sh prove`: `contracts/latch/proofs/src/lib.rs` states them for every input; [what the proofs leave out](docs/THREAT-MODEL.md#the-latch) |
 | Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
-| The deployed vault is this source | `./demo.sh contracts` rebuilds it and compares the hash with the published one; so does the contracts job in CI |
+| The deployed vault and latch are this source | `./demo.sh contracts` rebuilds them and compares the hashes with the published ones; so does the contracts job in CI |
 | No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |
 | The evidence is real | open the transaction links in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); compare with `testnet-deployment.json` |
 

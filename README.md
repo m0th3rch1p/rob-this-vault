@@ -1,16 +1,24 @@
 # Rob This Vault
 
-**A thief has your unlocked phone and can sign. Your savings still don't move.**
+**You can't be forced. You can't be emptied. You can take it back.**
 
-**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check)
+Somebody has your unlocked phone, or stands next to you and tells you to pay. In most self-custody wallets, whoever can sign owns the money. Here a signature is not enough to take the savings.
 
-| You are the thief | The panic code | The end |
+**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check) · [Protect a wallet you already have](https://maweng-orbit.binasta.workers.dev/#latch)
+
+| You type your PIN | You type your alarm PIN | Your sister's phone, after the alarm PIN |
 |---|---|---|
-| ![The thief tries to take $85 and the vault refuses](docs/images/refused.png) | ![The vault is frozen and the queued theft is wiped](docs/images/frozen.png) | ![The thief got $10, the owner kept $90](docs/images/ending.png) |
+| ![The phone says $85, waiting](docs/images/robber-pin.png) | ![The phone says $85, waiting](docs/images/robber-alarm.png) | ![Her page says: the alarm PIN was used, do not call or message their phone](docs/images/sister-alarm.png) |
 
-A Soroban smart account on Stellar **testnet** with a web game around it. You create a vault with $100 in test dollars, play the thief who holds the phone, then play the victim. Every step is a real transaction with a link; the screens above are from a real run. **Unaudited. Do not put real money in it.**
+The first two pictures were taken on Stellar testnet, one after each PIN. They are the same file, byte for byte: `sha256sum docs/images/robber-*.png`.
 
-**In one minute:** open the [live page](https://maweng-orbit.binasta.workers.dev) in any browser, press "Create the vault" (about 25 seconds, no account and no wallet needed), hand the phone to the thief, and try to take the $85.
+| Promise | What makes it true |
+|---|---|
+| **You can't be forced** | Two PINs, and both work. The alarm PIN shows the robber the same screen, freezes the vault and tells the people you chose |
+| **You can't be emptied** | The phone alone can send $15 a day. Everything bigger waits about a day, where others can see it |
+| **You can take it back** | A code on paper freezes the vault and throws the theft away. A recovery key, or 2 of 3 guardians, move the vault to a new phone, and the thief cannot cancel that |
+
+It is a Soroban smart account on Stellar **testnet** with a web game around it: you make a vault with $100 in test dollars, rob it, then take it back. Every step is a real transaction with a link. **Unaudited. Do not put real money in it.** Where the promises end is under [Honest limits](#honest-limits).
 
 ## Run it
 
@@ -18,21 +26,19 @@ A Soroban smart account on Stellar **testnet** with a web game around it. You cr
 ./demo.sh
 ```
 
-Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connection. No accounts, no secrets, no XLM of your own. Works on Linux and macOS. Other modes: `./demo.sh verify` (checks our evidence against the public ledger in about 15 seconds), `./demo.sh testnet` (the same story in a terminal), `./demo.sh contracts` (contract checks, needs Docker), `./demo.sh --smoke`.
+Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connection. No accounts, no secrets, no XLM of your own. Works on Linux and macOS. Other modes: `./demo.sh verify` (checks our evidence against the public ledger in about 20 seconds), `./demo.sh testnet` (the same story in a terminal), `./demo.sh contracts` and `./demo.sh prove` (contract checks and proofs, need Docker), `./demo.sh --smoke`.
 
 ## For the judges
 
 | Criterion | See it here | Time |
 |---|---|---|
-| Working product | Rob a vault on the [live page](https://maweng-orbit.binasta.workers.dev). Every step is a real testnet transaction with a link | 5 minutes |
-| | `./demo.sh verify` looks up our recorded transactions and vaults, 100 robbed ones included, on the ledger without keys | 15 seconds |
+| Working product | Rob a vault on the [live page](https://maweng-orbit.binasta.workers.dev): press "Create the vault" (about 25 seconds, no account and no wallet needed) and try to take the $85 | 5 minutes |
 | | [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced): type your alarm PIN, and only your sister's screen changes | 2 minutes |
-| | [Check your own wallet](https://maweng-orbit.binasta.workers.dev/#check): how much could a thief with your unlocked phone take from it? | 30 seconds |
-| Innovation | [A panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [an alarm PIN that hides inside the delay](#what-if-they-force-you); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 2 minutes |
+| | [Put the latch on a wallet](https://maweng-orbit.binasta.workers.dev/#latch) that runs a program from mainnet, and see the same key refused | 2 minutes |
+| | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on the ledger, without keys | 20 seconds |
+| Innovation | [An alarm PIN that hides inside the delay](#what-if-they-force-you); [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
 | Market fit | [Who it is for, with a count of real smart accounts on mainnet](#who-it-is-for), and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
 | Code quality | [How to check each claim](AGENTS.md#verify-each-claim), [threat model](docs/THREAT-MODEL.md), `npm test`, `./demo.sh contracts` | 2 to 15 minutes |
-
-What does not work yet is under [Honest limits](#honest-limits) and [Not finished](#not-finished).
 
 ## Three mechanisms
 
@@ -55,17 +61,15 @@ What does not work yet is under [Honest limits](#honest-limits) and [Not finishe
 
 "Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 47 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults. The story was also played [on a physical Android phone with a real passkey](docs/DEPLOYMENT.md#the-same-story-on-a-physical-phone).
 
-**One hundred robberies.** A script made 100 new vaults on testnet and robbed each one, with the thief's attempts in a different order every time and the panic code used at the end. All 100 finished; each thief got $10 and each vault kept $90. The transactions are in [testnet-robberies.json](testnet-robberies.json), and `./demo.sh verify` reads all 100 vaults from the ledger. It is a script, not 100 people, and it does not cover the case where nobody reacts. Random robberies against the contract itself, including those nobody stops, are in [tests_random.rs](contracts/smart-vault/src/tests_random.rs).
+**One hundred robberies.** A script robbed 100 new vaults on testnet, with the attempts in a different order every time and the panic code at the end. Each thief got $10 and each vault kept $90 ([testnet-robberies.json](testnet-robberies.json)); `./demo.sh verify` reads all 100 from the ledger. It is a script, not 100 people, and it does not cover the case where nobody reacts. [tests_random.rs](contracts/smart-vault/src/tests_random.rs) does.
 
-**Recovery from a phone that has never seen the vault.** In the main game one browser holds every key and you act each person in turn. You can also do it with real people: open "Do it with real people and a second phone", give two friends a guardian code each, and open the new-phone link on another device. The new phone makes its own key and gets a link for the guardians. Both screens show the same 12-digit number, and the guardian must hear it from you on a call before approving, because a thief can send such a link too. [Recorded on testnet](docs/DEPLOYMENT.md#recovery-between-separate-people) with every person's keys kept apart.
+**Recovery from a phone that has never seen the vault.** In the main game one browser holds every key. You can also do it with real people: open "Do it with real people and a second phone", give two friends a guardian code each, and open the new-phone link on another device. Both screens show the same 12-digit number, and the guardian must hear it from you on a call before approving, because a thief can send such a link too. [Recorded on testnet](docs/DEPLOYMENT.md#recovery-between-separate-people).
 
 Demo delays are short (queued transfer about 10 minutes, recovery about 1 minute) and the app labels them. A production vault uses about 24 and 48 hours.
 
 ### What if they force you?
 
-You cannot give what the vault will not do. Under threat, the phone can send at most the daily cap at once, and nothing on it can hurry the rest. But you may need help, and you cannot ask for it with a robber watching.
-
-So the phone can have two PINs, and both work. [Try it](https://maweng-orbit.binasta.workers.dev/#forced):
+Under threat, the phone can send at most the daily cap at once, and nothing on it can hurry the rest. But you may need help, and you cannot ask for it with a robber watching. So the phone can have two PINs, and both work. [Try it](https://maweng-orbit.binasta.workers.dev/#forced):
 
 | They say | Your PIN | Your alarm PIN | The phone shows |
 |---|---|---|---|
@@ -82,11 +86,29 @@ The tests compare the two phones pixel by pixel, and play 80 random sets of dema
 
 What it cannot do: the cover lasts as long as the delay, because then the money does not come. The freeze is public, so a robber who looks up the vault on the ledger can see it. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
 
-**How much could a thief take from your wallet?** The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. It reads the rules, limits and thresholds of [OpenZeppelin smart accounts](sdk/src/smart-account.ts) too, on both networks. It cannot see where keys are kept, and where a contract decides in its own way it says that it cannot tell.
+**Someone else can watch.** The owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. With the panic code, that person can freeze the vault from there. They can also turn on alerts: a small service ([push/](push)) checks the vault about every 20 seconds and sends a notification even when the page is closed, without an app, an account or a phone number. In our six tests in Chrome on a computer the alert arrived 2 to 15 seconds after the theft was queued or the alarm PIN was used. On an Android phone it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again.
 
-**Watch link.** A delay only helps if someone notices. The vault owner can give a sister or friend a read-only link that shows what is waiting to leave and how long is left. If that person also has the panic code, they can freeze the vault from there. The link itself holds no key.
+## For the wallet you already have
 
-**Alerts with the page closed.** That person can also turn on alerts. A small service ([push/](push)) checks the vault about every 20 seconds and sends a notification through the browser's own push service, even when the page is closed. No app, no account, no phone number. In our six tests in Chrome on a computer the alert arrived 2 to 15 seconds after the theft was queued or the alarm PIN was used. We also tested on an Android phone with Chrome closed and battery saver on, where it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again; `npm run test:push -w web` repeats it.
+The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. It reads the rules of [OpenZeppelin smart accounts](sdk/src/smart-account.ts) too. Where a contract decides in its own way, it says that it cannot tell.
+
+If the answer is "everything" and the wallet is an OpenZeppelin smart account, [the latch](https://maweng-orbit.binasta.workers.dev/#latch) puts the vault's rules on it. **One signature attaches it.** The money stays in the wallet and the address stays the same. From then on the key can send a daily amount at once. The rest has to be announced and waits, and so does taking the latch off, adding a key or replacing the wallet's code. A paper code freezes the wallet, and two helpers can give it a new key.
+
+We fetched the programs of real wallets on mainnet by their hash, put the same bytes on testnet, and robbed them there:
+
+<!-- BEGIN:evidence-latch -->
+| Program, by the hash it has on mainnet | Before: $30 leaves at once | One signature | The same key: the other $70 | Taking the latch off |
+|---|---|---|---|---|
+| `c514d35e…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ) | paid [63d77d98](https://stellar.expert/explorer/testnet/tx/63d77d988f898d2d4a7eb77af08ef8ef7d53a961bc2d1a4ae70e3eeafbb59d73) | [3398bfeb](https://stellar.expert/explorer/testnet/tx/3398bfebccf583136b54994c2be614827f5e950dccadc82c2064cfb13398933f) | failed [6c27da85](https://stellar.expert/explorer/testnet/tx/6c27da85b75cc35297d5056ff9c2d9b757b85c59d67bd5cc12deda0b3007582d) | failed [c491beea](https://stellar.expert/explorer/testnet/tx/c491beea30e4c41c120707467441e7ea2e30e14669a657dd7fe7501169d916a0) |
+| `1b5f4534…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCQMRCNN3VWJMSJ422SVJDOC7PPCHBBXDGBNBA3DUZUFUTH6Q32S2C5V) | paid [0f54c49b](https://stellar.expert/explorer/testnet/tx/0f54c49ba5f02c12df7f4ba35fbeaec32ca0fe36c158b34b264f238c05662c6e) | [27b2f833](https://stellar.expert/explorer/testnet/tx/27b2f8332f090a9abde790d6b8adc35e728f73c9c9997cfacb5eaa2d465dec2f) | failed [51fcb624](https://stellar.expert/explorer/testnet/tx/51fcb6246299bedca764bc5cbdca68be28d4e9d5fcde69702a273c9a8c3f7b04) | failed [0edf3f7b](https://stellar.expert/explorer/testnet/tx/0edf3f7b3a6c5e3768f596559f497addf76ea60b71a275afb811bb933700af76) |
+| `f340242d…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CA4K3BQPNJT52TPIEOSJHMQSMY3KSSBMGE5OE73A3UP3VL2DCYAKSFKJ) | paid [f18d62ee](https://stellar.expert/explorer/testnet/tx/f18d62eef36bf8e9ec9fb40a44c084f12d722b2a977260376b4a253cc8c2304f) | [0d1f4ecd](https://stellar.expert/explorer/testnet/tx/0d1f4ecd49f8ae078cdcaf9a55e048991b1c72b098cc522ad4e481ac8a60adf7) | failed [dd6df75c](https://stellar.expert/explorer/testnet/tx/dd6df75ce4811c1f3172aa8c921fdb439c06f0d4265269ddb94a512ee4531f49) | refused in simulation |
+| `3e51f5b2…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CBEDA32VUT6TSP3HGWGZYEUMPPKO6ABCSRVFHMNPMIUXN32DU32G64UK) | paid [617ad215](https://stellar.expert/explorer/testnet/tx/617ad21582d5e633798d0694216e5ad6bf6a628505986aa2e9ce2f6e8fa65a6e) | [cb101d77](https://stellar.expert/explorer/testnet/tx/cb101d770c905f16f89d50912a32c66e425d6953e4cecf4cbd70d4ca88988ad1) | failed [cf1e8833](https://stellar.expert/explorer/testnet/tx/cf1e8833f1b384a2754d39b8f2251a2c762faec1367bec2df074b8df4c5df340) | failed [6571c21f](https://stellar.expert/explorer/testnet/tx/6571c21fee040309d673d16d7b85ed7d3211d5731d02ff27a3f26555562372a4) |
+| `91a2cd56…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCXTE2RKSH7KU4RRYLAWFJJF65762AKE3QQTA6DIT75TZFUM4FTDA4CQ) | paid [c71cb044](https://stellar.expert/explorer/testnet/tx/c71cb04426394fcd9f08d790228e4d233dd5cb5c27754f5289ab7e69859d101e) | [bf570c35](https://stellar.expert/explorer/testnet/tx/bf570c355a992f30d6cd5bae0c10b4195891d319f4cf26cce2a7a941b2694ca5) | failed [2ab95de8](https://stellar.expert/explorer/testnet/tx/2ab95de8d904c661b71dadc42b70f8402e766ad7bf8e8a34c8fa0ce0e0a9540f) | failed [2cf02324](https://stellar.expert/explorer/testnet/tx/2cf0232471e4c8f10609e87b5539b1cb1a393e54412c02c6f309737323801166) |
+<!-- END:evidence-latch -->
+
+**Proven, not only tested.** `./demo.sh prove` lets [Kani](https://github.com/model-checking/kani) check seven statements about the latch's money rules for every possible input, among them that no 24 hours ever add up to more than the limit and that nothing leaves a frozen wallet. The proofs cover [rules.rs](contracts/latch/src/rules.rs), not the code around it, which is tested.
+
+The latch knows one token, every rule of the wallet needs it, and allowances given earlier still count. [All its limits](docs/THREAT-MODEL.md#the-latch).
 
 ## Contracts and evidence
 
@@ -99,6 +121,7 @@ Filled from `testnet-deployment.json` by `scripts/render-evidence.mjs`; nothing 
 | passkey verifier | [`CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW`](https://stellar.expert/explorer/testnet/contract/CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW) | - |
 | software key verifier (P-256 and ML-DSA-65) | [`CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4`](https://stellar.expert/explorer/testnet/contract/CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4) | [2512b62b](https://stellar.expert/explorer/testnet/tx/2512b62b9b14170a47212c2127a310f9ded81f529b0e1e2d81c97d9f3ee7b862) |
 | test dollar (USDC) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | - |
+| the latch | [`CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH`](https://stellar.expert/explorer/testnet/contract/CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH)<br>`9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af` | [07b305a3](https://stellar.expert/explorer/testnet/tx/07b305a3840c24d1dd01f5223560bc9d8059919783b0c6ec9de729eb109871c0) |
 | vault: demo | [`CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5`](https://stellar.expert/explorer/testnet/contract/CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5) | - |
 | vault: production | [`CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY`](https://stellar.expert/explorer/testnet/contract/CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY) | - |
 <!-- END:evidence-contracts -->
@@ -135,9 +158,9 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 - **Smart wallets do not solve it by default.** They can have limits and extra keys, but somebody has to set them up. We counted:
 
   <!-- BEGIN:evidence-survey -->
-  Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
+  Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. Counted again on 2026-12-29, when fewer were left in the servers' week of history: 97 of 102, and 96 of those 97 run a program [the latch](#for-the-wallet-you-already-have) is tested on. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
   <!-- END:evidence-survey -->
-- **The idea is already accepted elsewhere.** Apple's [Stolen Device Protection](https://support.apple.com/120340) makes some security changes on an iPhone wait an hour. This vault applies a delay to the money itself, and the contract enforces it whatever the phone does.
+- **The idea is already accepted elsewhere.** Apple's [Stolen Device Protection](https://support.apple.com/120340) makes some security changes on an iPhone wait an hour. Here the money itself waits, and the contract enforces it whatever the phone does.
 
 ## Put it in your own wallet
 
@@ -145,13 +168,21 @@ The game is one client of the vault. A wallet that already has a passkey can use
 
 ## Compared with other work
 
-- [PullCord](https://github.com/orjinameh/Pullcord), also a Full Orbit entry, is the closest to this one: it also delays large transfers and freezes a stolen key. Both projects send alerts (theirs through Telegram) and both use Protocol 30's post-quantum signatures. The main difference is what the backup key can do. As its README says, whoever gets the rescue key file can empty the vault with it alone, and without that file there is no recovery. Here the panic code can only freeze, never move money, and a recovery key or 2 of 3 guardians can bring the vault back.
-- [Vaultline](https://github.com/vickman787/vaultline), also a Full Orbit entry, has a daily limit, a freeze, guardians and a post-quantum recovery key too. There, the recovery key can withdraw any amount at once, guardians can cancel but not recover the wallet, and its README lists guardian notifications as not built. Here no single key can empty the vault at once, 2 of 3 guardians can move it to a new phone, and alerts are built. Both projects have a second PIN for a robbery. Theirs opens a separate decoy wallet and locks the vault with an authorization signed in advance that works once and expires after about a month; its guardians see it only when they open their link. Ours keeps the same screen, does not expire, and the alarm reaches the people you chose.
-- [DecoyKey](https://github.com/techAlhaji/DecoyKey), also a Full Orbit entry, is about being forced too. It has a second passkey for that moment, which locks the wallet by a transaction that looks successful. Its README says that when the robber compels the normal passkey, the chain cannot tell. Here that case is the one the delay and the cap are for.
-- [Dialtone](https://github.com/edycutjong/dialtone), also a Full Orbit entry, makes payments to new people wait, so that a family member can cancel them. It is aimed at phone scams. Its README says that a thief can still pay people already on the list, up to the cap, that a lost guardian passkey cannot be recovered, and that there are no push alerts.
-- [Mora](https://github.com/Jfash-cmd/mora), also a Full Orbit entry, holds a payment for a short window in which the sender can undo it. As we read it, it is aimed at mistakes and lookalike addresses; the undo belongs to the sender, so it is not a defence against someone who is using the sender's phone.
-- [Tripwire](https://github.com/adidshaft/tripwire) protects a smart account against broken elliptic-curve signatures and has its own daily limit and lock. Its README lists stolen phones and leaked keys among the things it does not address.
-- [OpenZeppelin smart accounts](https://github.com/OpenZeppelin/stellar-contracts) provide signers, rules and policies. This project builds on them and adds the delay queue, the panic wipe and the veto rule.
+Many projects here ask what happens once somebody else can sign. This is what we read in their READMEs on 29 December 2026.
+
+| Project | What it does about a thief who can sign | What is different here |
+|---|---|---|
+| [PullCord](https://github.com/orjinameh/Pullcord) | Delays large transfers, alerts through Telegram, and a rescue key freezes the stolen key and moves everything to a safe address | Its rescue key can empty the vault alone, and without that file nobody can pull the cord. Here the paper code can only freeze |
+| [Vaultline](https://github.com/vickman787/vaultline) | A daily limit, a hold that guardians can cancel, and a second PIN that opens a decoy wallet | Its off-phone key can withdraw everything alone. Here no single key can, guardians can also recover the vault, and the alarm needs no decoy: the screen stays the same |
+| [DecoyKey](https://github.com/techAlhaji/DecoyKey) | A second passkey that locks the wallet while the payment looks successful | Its normal passkey still pays. Here the wait and the limit hold for the real PIN too |
+| [Countersign](https://github.com/DiegoPoveda01/countersign) | Two keys, approved destinations, a daily limit and a 24-hour wait with a veto, for exchanges and custodians. It has run on mainnet | This is for one person with one phone, who may be forced |
+| [Stolen Key](https://github.com/VladimirRadev/stolen-key) | A daily limit on the everyday key, which it publishes for anyone to rob | Its owner key can do everything at once. Here no single key can |
+| [Dialtone](https://github.com/edycutjong/dialtone) | Payments to new people wait, against phone scams | Its phone can still pay people on the list up to the cap, and alerts need an open page |
+| [Mora](https://github.com/Jfash-cmd/mora) | The sender can undo a payment for a short time, against mistakes | An undo that belongs to the sender does not stop somebody who holds the sender's phone |
+| [Veto402](https://github.com/MuhamadHamzah/Veto402) | Rules for what an AI agent may buy; it can also be added to an OpenZeppelin wallet | The latch is for people: a wait, a freeze and a rescue |
+| [Tripwire](https://github.com/adidshaft/tripwire) | A daily limit, and a lock against broken signatures | It leaves stolen phones and leaked keys out |
+
+[OpenZeppelin smart accounts](https://github.com/OpenZeppelin/stellar-contracts) provide the signers, rules and policies that the vault and the latch build on.
 
 ## What it uses from the 2026 Stellar stack
 
@@ -165,7 +196,7 @@ The game is one client of the vault. A wallet that already has a passkey can use
 
 **Why not `soroban-sdk` 30 everywhere?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.
 
-What is new here is the set of rules: a code that can only freeze, a recovery the stolen phone cannot veto after a panic, and treating a quantum computer as one more thief. The timelock, the guardians and the daily cap they build on are old ideas.
+What is new here is the set of rules: an alarm that hides inside an ordinary wait, a code that can only freeze, and a recovery the stolen phone cannot veto after a panic. The timelock, the guardians, the daily cap and duress PINs are old ideas.
 
 ## Honest limits
 
@@ -178,15 +209,10 @@ What is new here is the set of rules: a code that can only freeze, a recovery th
 - A guardian who approves without calling you can be tricked by a thief. The app asks for the call; it cannot check that it happened.
 - The demo creates all the cards in one browser and shows them there. A real setup would create each guardian's key on the guardian's own device.
 - Someone has to notice. Alerts depend on one small service and on the browser's push service, and either can be late or down. They last 7 days unless the watch page is opened again.
+- Alerts on an iPhone need the page on the Home Screen, which we have not tested.
+- There is no mobile app and no mainnet fee sponsor. The demo is a web page that keeps testnet keys in the browser.
 
 All single-key and two-key cases are in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
-
-## Not finished
-
-- No security audit and no mainnet deployment.
-- Alerts have been tested in Chrome on a computer. On an iPhone they need the page on the Home Screen, which we have not tested.
-- No native mobile app in this repository; the demo is a web page that keeps testnet keys in the browser.
-- No mainnet fee sponsor.
 
 ## More
 

@@ -31,6 +31,7 @@
  *     "separate": { "vault", "steps": [{ "step", "expected", "tx" }] }   // scripts/rescue.ts --publish
  *     "allowance": { "vault", "steps": [{ "step", "expected", "code"?, "tx"? }] }   // scripts/allowance.ts --publish
  *     "forced": { "vaults": { "pin", "alarm" }, "seconds": { "pin": [], "alarmPin": [] }, "steps" }   // scripts/forced.ts --publish
+ *     "latch": { "delayLedgers", "wallets": [{ "program", "wallet", "steps": [{ "step", "expected", "code"?, "tx"? }] }] }   // scripts/latch.ts --publish
  *   }
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,7 +40,7 @@ import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "survey"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch", "survey"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -79,7 +80,16 @@ const renderers = {
   survey: ({ survey: s }) => (s ? [`Between ledgers ${s.ledgers.first} and ${s.ledgers.last}, about a week up to ${cell(s.date)}, ${s.accounts} smart accounts on Stellar mainnet announced their rules. `
     + `We could read ${s.readable} of them. **In ${s.oneKey}, one key can send everything at once, with no limit and no wait.** `
     + `They run ${s.programs} different programs, and in ${s.programsWithOneKey} of those at least one account is set up like that. One program alone has ${s.largestProgram} of the accounts, and only ${s.holdingNow} of all of them hold USDC or XLM now, so many may be tests. `
+    + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](#for-the-wallet-you-already-have) is tested on. ` : "")
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
+  latch: ({ latch }) => (latch ? ["| Program, by the hash it has on mainnet | Before: $30 leaves at once | One signature | The same key: the other $70 | Taking the latch off |", "|---|---|---|---|---|",
+    ...latch.wallets.map((w) => {
+      const proof = (text) => { const s = w.steps.find((x) => x.step.endsWith(text)); return s?.tx ? txLink(s.tx) : "refused in simulation"; };
+      return `| \`${w.program.slice(0, 8)}…\` in [this wallet](${EXPLORER}/contract/${w.wallet}) | paid ${proof("sends $30 at once")} | ${proof("with one signature")} | ${refusal(proof("the other $70"))} | ${refusal(proof("takes the latch off"))} |`;
+    })].join("\n") : missing("latch")),
+  "latch-steps": ({ latch }) => (latch ? [`Wallet: ${link(latch.wallets[0].wallet)}, running program ${link(latch.wallets[0].program)}. Everything else waits ${latch.delayLedgers} ledgers here, about a minute.`, "",
+    ...table(latch.wallets[0].steps.map((s) => ({ ...s, step: s.step.replace(/^[0-9a-f]{8}: /, "") }))), "",
+    `The same ${latch.wallets[0].steps.length} steps on the other ${latch.wallets.length - 1} programs are in \`testnet-deployment.json\`.`].join("\n") : missing("latch-steps")),
   forced: ({ forced }) => (forced ? [`Vault of the owner with the PIN: ${link(forced.vaults.pin)}. Vault of the owner with the alarm PIN: ${link(forced.vaults.alarm)}.`, "",
     ...table(forced.steps), "",
     `Seconds until the phone answered the $85 payment, round by round: ${forced.seconds.pin.join(", ")} with the PIN; ${forced.seconds.alarmPin.join(", ")} with the alarm PIN.`].join("\n") : missing("forced")),
@@ -88,6 +98,8 @@ const renderers = {
 const table = (steps) => ["| Step | Should | Transaction |", "|---|---|---|",
   ...steps.map((s) => `| ${cell(s.step)} | ${s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed"} | ${s.tx ? txLink(s.tx) : "simulation, no ledger entry"} |`)];
 const scenario = (name, run) => (run ? [`Vault: ${link(run.vault)}.`, "", ...table(run.steps)].join("\n") : missing(name));
+
+const refusal = (proof) => (proof.startsWith("[") ? `failed ${proof}` : proof);
 
 const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run is recorded in this copy yet.`;
 

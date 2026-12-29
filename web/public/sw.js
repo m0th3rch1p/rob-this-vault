@@ -8,7 +8,7 @@ function wait(ms) {
   return minutes < 90 ? `${minutes} minute${minutes === 1 ? "" : "s"}` : `${Math.round(minutes / 60)} hours`;
 }
 
-// Chrome on Android hides alerts that sound like a scam. Say what happened, how much and when, and ask for nothing: see src/notices.ts.
+// Chrome on Android hides alerts that sound like a scam. Say what happened, how much and when, and ask for nothing: see sdk/src/notices.ts.
 const NOTICES = {
   watching: ["Alerts are on", () => "This phone gets a message when money is leaving the vault or someone changes its rules."],
   "transfer-queued": ["Money is leaving the vault", (sum, left) => `${sum ?? "A payment"} is waiting.${left ? ` It leaves in ${left} unless someone freezes the vault.` : ""}`],

@@ -1,6 +1,6 @@
 /**
- * The words of an alert, for one that the open page shows itself. public/sw.js, which the browser runs on its own, has the
- * same ones; web/test/sw.test.ts compares them.
+ * The words of an alert, for one that the open page shows itself and for Telegram. web/public/sw.js, which the browser runs
+ * on its own, has the same ones; web/test/sw.test.ts compares them.
  *
  * Chrome on Android scores the title and body of every web notification and hides those that look like a scam, and after
  * nine of them it takes the permission away. "Open to stop it" was enough to hide "Money is leaving the vault". So an
