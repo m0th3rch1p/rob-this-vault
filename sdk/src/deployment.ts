@@ -1,6 +1,8 @@
-/** Contracts on testnet. Rewritten by `scripts/testnet.ts --publish`. */
+/** Contracts on testnet. Rewritten by `scripts/testnet.ts --publish` and `scripts/latch.ts --deploy`. */
 export const DEPLOYMENT = {
   p256Verifier: "CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4",
   webauthnVerifier: "CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW",
   vaultWasmHash: "dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b",
+  latch: "CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH",
+  latchWasmHash: "9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af",
 };

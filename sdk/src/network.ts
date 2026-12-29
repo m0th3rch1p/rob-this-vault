@@ -14,6 +14,9 @@ export interface VaultNetwork {
     webauthnVerifier: string;
     /** SHA-256 of the uploaded smart_vault.wasm, hex. Empty until it is deployed. */
     vaultWasmHash: string;
+    /** The add-on for wallets that exist already: one contract for all of them, with no way to change its code. */
+    latch: string;
+    latchWasmHash: string;
   };
   /** SEP-40 price feed the vault's session keys are checked against. */
   oracle: { contract: string; asset: { other: string }; decimals: number };

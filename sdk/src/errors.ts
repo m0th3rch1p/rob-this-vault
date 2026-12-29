@@ -22,6 +22,10 @@ export const ERROR_NAMES: Readonly<Record<number, string>> = {
   3114: "ChallengeInvalid", 3115: "AuthDataFormatInvalid", 3116: "PresentBitNotSet", 3117: "VerifiedBitNotSet",
   3118: "BackupEligibilityAndStateNotSet", 3119: "KeyDataInvalid",
   3900: "SignaturePayloadInvalid", 3901: "KeyDataInvalid",
+  // The latch.
+  7700: "NotInstalled", 7701: "AlreadyInstalled", 7702: "InvalidSettings", 7703: "NotSigned", 7704: "Frozen", 7705: "MustWait",
+  7706: "TooManyWaiting", 7707: "CallTooLarge", 7708: "OldStamp", 7709: "NotFound", 7710: "NotAHelper", 7711: "InvalidRescue",
+  7712: "NotYours", 7713: "UnknownCode",
 };
 
 export function contractErrorCode(message: string): number | null {

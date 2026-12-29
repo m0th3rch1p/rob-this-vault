@@ -1,0 +1,123 @@
+/**
+ * The latch on testnet, on wallets that run the exact programs of smart wallets on mainnet (same hashes). For each program:
+ * a wallet with one key loses money, its owner signs once, and the same key is tried again. Then the paper code, and two
+ * helpers who give the wallet a new key. The wait is a minute here, so that the whole story fits; people would choose a day.
+ *
+ *   npx tsx scripts/latch.ts                       against the published latch (three to four minutes)
+ *   npx tsx scripts/latch.ts --publish             also write the steps to testnet-deployment.json
+ *   npx tsx scripts/latch.ts --deploy <wasm dir>   put your own build on testnet first
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import {
+  TESTNET, TestnetChain, WALLET_PROGRAMS, checkWallet, createWallet, encodePanicCode, feeKeyFromSeed, fromHex, latchCodeSigner, latchOn,
+  p256RandomScalar, randomBytes, softwareSigner, tokenCalls, type LatchSettings, type Outcome,
+} from "../sdk/src/index";
+import { deploy, recorder, storedSeed, writeDeployment, type Step } from "./testnet";
+
+const args = process.argv.slice(2);
+const publishing = args.includes("--publish");
+const file = new URL("../testnet-deployment.json", import.meta.url);
+const recorded = () => JSON.parse(readFileSync(file, "utf8")) as { contracts: Record<string, unknown>; latch?: object };
+const dollars = (n: number) => BigInt(n) * 10_000_000n;
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+let net = TESTNET;
+if (args.includes("--deploy")) {
+  const made = await deploy(TESTNET, args[args.indexOf("--deploy") + 1]!, await feeKeyFromSeed(storedSeed("deployer")), ["latch"]);
+  net = made.net;
+  writeDeployment(net.contracts);
+  const now = recorded();
+  now.contracts["the latch"] = { id: net.contracts.latch, wasmHash: net.contracts.latchWasmHash, ...(made.tx["deploy latch"] ? { tx: made.tx["deploy latch"] } : {}) };
+  writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`);
+  console.log(`latch ${net.explorer}/contract/${net.contracts.latch}`);
+}
+const { latch } = net.contracts;
+const token = net.dollar.contract;
+const verifiers = { p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier };
+const WAIT = 12;
+
+async function story(program: string): Promise<{ program: string; wallet: string; steps: Step[] }> {
+  const log = recorder(net);
+  const name = program.slice(0, 8);
+  const step = (what: string, out: Outcome, expect: "success" | number[]) => log.outcome(`${name}: ${what}`, out, expect);
+  const [payer, thief, helper1, helper2] = await Promise.all([1, 2, 3, 4].map(() => feeKeyFromSeed(randomBytes(32))));
+  // Wallets built with OpenZeppelin 0.5 ask the latch first and then refuse in their own words: no rule fits.
+  const own = WALLET_PROGRAMS[program] === 5 ? [3002] : [];
+  const MUST_WAIT = [7705, ...own];
+  const FROZEN = [7704, ...own];
+  let channelsKey: string | null = null;
+  const chain = new TestnetChain({
+    net, fetch: (url, init) => fetch(url, init), feeKey: async () => payer!, channelsKeys: { get: async () => channelsKey, set: async (key) => { channelsKey = key; } },
+  });
+  await chain.ensureAccount(payer!);
+  await chain.outfit(payer!, [{ key: payer!, dollars: dollars(100) }, { key: thief!, dollars: 0n }, { key: helper1!, dollars: 0n }, { key: helper2!, dollars: 0n }]);
+  const owner = softwareSigner(p256RandomScalar(randomBytes));
+  const paper = randomBytes(16);
+  const { wallet, hash } = await createWallet(chain, payer!, randomBytes(32), program, { library: WALLET_PROGRAMS[program]!, verifiers }, owner);
+  log.record({ step: `${name}: A wallet that runs this program, with one key`, ok: await chain.codeHash(wallet.address) === program, expected: "success", detail: wallet.address, tx: hash });
+  await chain.sendDollars(payer!, wallet.address, dollars(100));
+
+  const on = latchOn(chain, latch, wallet);
+  const verdict = async () => {
+    const found = await checkWallet(wallet.address);
+    return "verdict" in found ? found.verdict : null;
+  };
+  const says = async (what: string, kind: string) => {
+    const now = await verdict();
+    log.record({ step: `${name}: ${what}`, ok: now?.kind === kind, expected: "success", detail: JSON.stringify(now) });
+  };
+  const pay = (n: number, key = owner, twins = [tokenCalls(token).transfer(wallet.address, thief!.address, dollars(1))]) => on.pay(key, token, thief!.address, dollars(n), twins);
+
+  await says("The wallet check says: everything, at once", "one-key");
+  step("Without the latch the key sends $30 at once", await pay(30), "success");
+  const settings: LatchSettings = {
+    token, daily: dollars(15), delayLedgers: WAIT, codes: [latchCodeSigner(paper).publicKey, latchCodeSigner(randomBytes(16)).publicKey], helpers: [helper1!.address, helper2!.address],
+  };
+  step("The owner attaches the latch, with one signature", await on.attach(owner, settings), "success");
+  await says("The wallet check says: $15 at once", "latched");
+
+  const small = [tokenCalls(token).transfer(wallet.address, thief!.address, dollars(1))];
+  step("The same key asks for the other $70", await pay(70), MUST_WAIT);
+  step("The thief takes the latch off", await on.sign(owner, on.calls.removePolicy(0, latch), small), MUST_WAIT);
+  step("The thief adds a key", await on.sign(owner, on.calls.addSigner(0, softwareSigner(p256RandomScalar(randomBytes))), small), MUST_WAIT);
+  step("The thief replaces the wallet's code", await on.sign(owner, on.calls.upgrade(fromHex(program), wallet.address), small), MUST_WAIT);
+  step("The thief lets somebody else spend it", await on.sign(owner, tokenCalls(token).approve(wallet.address, thief!.address, dollars(70), await chain.latestLedger() + 10_000), small), MUST_WAIT);
+  step("$10 for lunch goes at once", await pay(10), "success");
+  step("$6 more is over the day's $15", await pay(6), MUST_WAIT);
+  step("The thief announces $60", await on.announce(owner, tokenCalls(token).transfer(wallet.address, thief!.address, dollars(60))), "success");
+
+  step("Somebody types the paper code on another phone", await on.freeze(encodePanicCode(paper)), "success");
+  const frozen = await on.state();
+  log.record({ step: `${name}: What was waiting is gone`, ok: frozen?.frozenBy === 0 && !frozen.waiting.length, expected: "success", detail: "frozen by the paper code" });
+  step("Not even $1 leaves", await pay(1, owner, []), FROZEN);
+
+  const fresh = softwareSigner(p256RandomScalar(randomBytes));
+  const plan = [on.calls.addSigner(0, fresh), on.calls.removeSigner(0, owner)];
+  step("One helper votes for a new key", await on.vote(helper1!, { rescue: plan }), "success");
+  step("The second helper votes for the same", await on.vote(helper2!, { rescue: plan }), "success");
+  const ready = (await on.state())!.rescue!.readyAtLedger;
+  while (await chain.latestLedger() <= ready) await sleep(3_000);
+  step("After the wait anyone adds the new key", await on.finish(plan[0]!), "success");
+  step("and removes the stolen one", await on.finish(plan[1]!), "success");
+  step("The new key pays $5", await pay(5, fresh), "success");
+  const old = await pay(1, owner, []);
+  log.record({ step: `${name}: The stolen key is worth nothing`, ok: old.status !== "accepted", expected: "refused", detail: old.status });
+  const left = await chain.dollars(wallet.address);
+  log.record({ step: `${name}: What is left`, ok: left === dollars(55), expected: "success", detail: `$${left / 10_000_000n} of $70 since the latch: $10 for the thief, $5 for the owner` });
+  return { program, wallet: wallet.address, steps: log.steps };
+}
+
+const only = args.find((a) => /^[0-9a-f]{8}$/.test(a));
+const programs = Object.keys(WALLET_PROGRAMS).filter((p) => !only || p.startsWith(only));
+const done = await Promise.allSettled(programs.map(story));
+const stories = done.flatMap((d) => (d.status === "fulfilled" ? [d.value] : []));
+for (const d of done) if (d.status === "rejected") console.log(`FAIL ${(d.reason as Error).message}`);
+const steps = stories.flatMap((s) => s.steps);
+const failed = steps.filter((s) => !s.ok).length + (done.length - stories.length);
+console.log(`${steps.length - steps.filter((s) => !s.ok).length}/${steps.length} passed on ${stories.length} of ${programs.length} programs`);
+if (publishing && !failed && !only) {
+  const slim = ({ step, expected, tx, code }: Step) => ({ step, expected, ...(code ? { code } : {}), ...(tx ? { tx } : {}) });
+  writeFileSync(file, `${JSON.stringify({ ...recorded(), latch: { delayLedgers: WAIT, wallets: stories.map((s) => ({ program: s.program, wallet: s.wallet, steps: s.steps.map(slim) })) } }, null, 2)}\n`);
+  console.log("wrote testnet-deployment.json");
+}
+process.exit(failed ? 1 : 0);

@@ -321,7 +321,7 @@ export async function attacks(options: StoryOptions, log: ReturnType<typeof reco
 
 const keyDir = join(homedir(), ".config", "orbit-vault");
 
-function storedSeed(name: string): Uint8Array {
+export function storedSeed(name: string): Uint8Array {
   mkdirSync(keyDir, { recursive: true, mode: 0o700 });
   const file = join(keyDir, name);
   if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
@@ -329,7 +329,10 @@ function storedSeed(name: string): Uint8Array {
   return fromHex(readFileSync(file, "utf8").trim());
 }
 
-export async function deploy(base: VaultNetwork, wasmDir: string, deployer: FeeKey): Promise<{ net: VaultNetwork; tx: Record<string, string> }> {
+type Built = "hybrid_verifier" | "webauthn_verifier" | "smart_vault" | "latch";
+const PLACES = { hybrid_verifier: "p256Verifier", webauthn_verifier: "webauthnVerifier", latch: "latch", smart_vault: null } as const;
+
+export async function deploy(base: VaultNetwork, wasmDir: string, deployer: FeeKey, names: readonly Built[] = ["hybrid_verifier", "webauthn_verifier", "smart_vault"]): Promise<{ net: VaultNetwork; tx: Record<string, string> }> {
   const rpc = new Rpc(base.rpcUrl, (url, init) => fetch(url, init));
   // Uploading is priced by size and can pass what one transaction's fee field holds.
   const net: VaultNetwork = { ...base, maxFeeStroops: 0xffffffff, feeBumpMaxStroops: 1_000_000_000_000 };
@@ -363,10 +366,11 @@ export async function deploy(base: VaultNetwork, wasmDir: string, deployer: FeeK
 
   await fund(deployer);
   const contracts = { ...net.contracts };
-  for (const name of ["hybrid_verifier", "webauthn_verifier", "smart_vault"] as const) {
+  for (const name of names) {
     const wasm = new Uint8Array(readFileSync(join(wasmDir, `${name}.wasm`)));
     const hash = sha256(wasm);
-    const field = name === "hybrid_verifier" ? "p256Verifier" : name === "webauthn_verifier" ? "webauthnVerifier" : null;
+    const field = PLACES[name];
+    if (name === "latch") contracts.latchWasmHash = toHex(hash);
     if (field) {
       const published = net.contracts[field];
       if (published && await rpc.contractCode(published) === toHex(hash)) {
@@ -435,6 +439,18 @@ async function productionVault(net: VaultNetwork, log: ReturnType<typeof recorde
   return vault;
 }
 
+export function writeDeployment(contracts: VaultNetwork["contracts"]): void {
+  writeFileSync(new URL("../sdk/src/deployment.ts", import.meta.url), `/** Contracts on testnet. Rewritten by \`scripts/testnet.ts --publish\` and \`scripts/latch.ts --deploy\`. */
+export const DEPLOYMENT = {
+  p256Verifier: "${contracts.p256Verifier}",
+  webauthnVerifier: "${contracts.webauthnVerifier}",
+  vaultWasmHash: "${contracts.vaultWasmHash}",
+  latch: "${contracts.latch}",
+  latchWasmHash: "${contracts.latchWasmHash}",
+};
+`);
+}
+
 function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { demo: string; production: string }, steps: Step[]): void {
   const root = new URL("../", import.meta.url);
   const contracts = {
@@ -445,16 +461,11 @@ function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { 
   };
   const file = new URL("testnet-deployment.json", root);
   // The other recorded runs (phone, separate people, allowance, history) are kept.
-  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as object) : {};
+  const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { contracts?: Record<string, object> }) : {};
+  const latch = before.contracts?.["the latch"];
   writeFileSync(file,
-    `${JSON.stringify({ ...before, network: "testnet", date: new Date().toISOString().slice(0, 10), contracts, vaults, steps }, null, 2)}\n`);
-  writeFileSync(new URL("sdk/src/deployment.ts", root), `/** Contracts on testnet. Rewritten by \`scripts/testnet.ts --publish\`. */
-export const DEPLOYMENT = {
-  p256Verifier: "${net.contracts.p256Verifier}",
-  webauthnVerifier: "${net.contracts.webauthnVerifier}",
-  vaultWasmHash: "${net.contracts.vaultWasmHash}",
-};
-`);
+    `${JSON.stringify({ ...before, network: "testnet", date: new Date().toISOString().slice(0, 10), contracts: { ...contracts, ...(latch ? { "the latch": latch } : {}) }, vaults, steps }, null, 2)}\n`);
+  writeDeployment(net.contracts);
   console.log("wrote testnet-deployment.json and sdk/src/deployment.ts");
 }
 

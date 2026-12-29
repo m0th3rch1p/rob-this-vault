@@ -3,6 +3,7 @@ import { browserDeps, defaultStorage } from "./browser-deps";
 import { createEngine } from "./engine";
 import { FORCED_VAULT_KEY, createForcedPhone, type ForcedPhone } from "./forced";
 import type { RobberyEngine } from "./engine-types";
+import { createLatchDemo, type LatchDemo } from "./latch-demo";
 import { createRobberTest, type RobberTest } from "./robber-test";
 import { randomBytes } from "./chain";
 import { browserPasskeys } from "./webauthn";
@@ -17,12 +18,15 @@ export * from "./contract";
 export * from "./engine";
 export * from "./errors";
 export * from "./footprint";
+export * from "./latch";
 export * from "./rules";
 export { freezeWithCode, watchVault } from "./watch";
 export type { ForcedPhone, PayAnswer, PhoneView, Receipt } from "./forced";
+export type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView } from "./latch-demo";
 export { tally, type RobberTest, type TestAnswer, type TestPerson, type TestResults, type TestView, type Turn } from "./robber-test";
 export { checkWallet, judge, looksSecret, type HorizonAccount, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 export * from "./network";
+export * from "./oz-account";
 export * from "./p256";
 export * from "./panic";
 export * from "./rescue";
@@ -52,6 +56,10 @@ export function createForced(options: EngineOptions = {}): ForcedPhone {
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   });
 }
+
+/** A wallet of another make, before and after the latch. */
+export const createLatched = (options: EngineOptions = {}): LatchDemo =>
+  createLatchDemo({ storage: options.storage ?? defaultStorage(), ...(options.fetch ? { fetch: options.fetch } : {}) });
 
 /** The same phone, handed to one person after another who play the robber. */
 export function createRobbers(options: EngineOptions = {}): RobberTest {

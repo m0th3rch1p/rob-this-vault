@@ -5,13 +5,15 @@
  *
  *   npx tsx scripts/survey.ts            print the totals (one to three minutes)
  *   npx tsx scripts/survey.ts --publish  also write them to smart-accounts-survey.json
+ *   npx tsx scripts/survey.ts --latch    write only how many run a program the latch is tested on
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fromBase64, toBase64 } from "../sdk/src/bytes";
 import { judge, type HorizonAccount } from "../sdk/src/exposure";
 import { balanceLedgerKey, decodeBalanceEntry } from "../sdk/src/instance";
 import { MAINNET_READ } from "../sdk/src/network";
 import { Rpc, getJson, type FetchLike } from "../sdk/src/rpc";
+import { WALLET_PROGRAMS } from "../sdk/src/oz-account";
 import { accountPower, readAccountRules } from "../sdk/src/smart-account";
 import { encodeScVal, sc } from "../sdk/src/xdr";
 
@@ -45,10 +47,13 @@ for (let k = 1; k <= 20; k++) {
 console.log(`${accounts.size} accounts announced a rule between ledgers ${first} and ${last}, since ${since.slice(0, 10)}`);
 
 type Answer = "one key sends everything" | "one ordinary account signs, and one key is enough there" | "one key sends some tokens" | "several must sign" | "a rule of its own decides" | "could not be read";
+const ONE_KEY: Answer[] = ["one key sends everything", "one ordinary account signs, and one key is enough there"];
 const answers = new Map<Answer, number>();
 const programs = new Map<string, Set<Answer>>();
 const perProgram = new Map<string, number>();
 let holding = 0;
+/** Accounts that one key can empty and whose exact program the latch (contracts/latch) is tested on. */
+let latchable = 0;
 const queue = [...accounts];
 
 async function answer(server: Rpc, address: string): Promise<Answer> {
@@ -57,7 +62,7 @@ async function answer(server: Rpc, address: string): Promise<Answer> {
   const power = accountPower(rules, address, [MAINNET_READ.dollar.contract, MAINNET_READ.nativeContract]);
   if (power.kind === "tokens") return "one key sends some tokens";
   if (power.kind === "several") return "several must sign";
-  if (power.kind === "unknown") return "a rule of its own decides";
+  if (power.kind === "unknown" || power.kind === "latched") return "a rule of its own decides";
   if (power.address === null) return "one key sends everything";
   if (!power.address.startsWith("G")) return "a rule of its own decides";
   const { status, body } = await getJson(fetchFn, `${MAINNET_READ.horizonUrl}/accounts/${power.address}`);
@@ -75,6 +80,7 @@ await Promise.all(servers.flatMap((server) => [0, 1, 2, 3].map(async () => {
         server.call<{ entries?: Array<{ xdr: string }> }>("getLedgerEntries", { keys: [MAINNET_READ.dollar.contract, MAINNET_READ.nativeContract].map((t) => toBase64(balanceLedgerKey(t, address!))) }),
       ]);
       found = await answer(server, address);
+      if (code && code in WALLET_PROGRAMS && ONE_KEY.includes(found)) latchable += 1;
       programs.set(code ?? "none", (programs.get(code ?? "none") ?? new Set()).add(found));
       perProgram.set(code ?? "none", (perProgram.get(code ?? "none") ?? 0) + 1);
       if (held.entries?.some((e) => decodeBalanceEntry(fromBase64(e.xdr)) > 0n)) holding += 1;
@@ -86,15 +92,24 @@ await Promise.all(servers.flatMap((server) => [0, 1, 2, 3].map(async () => {
 })));
 
 const count = (a: Answer) => answers.get(a) ?? 0;
-const alone = count("one key sends everything") + count("one ordinary account signs, and one key is enough there");
+const alone = ONE_KEY.reduce((sum, a) => sum + count(a), 0);
 const readable = accounts.size - count("could not be read");
 for (const [name, n] of [...answers].sort((a, b) => b[1] - a[1])) console.log(String(n).padStart(5), name);
-const open = [...programs.values()].filter((s) => s.has("one key sends everything") || s.has("one ordinary account signs, and one key is enough there")).length;
+const open = [...programs.values()].filter((s) => ONE_KEY.some((a) => s.has(a))).length;
 const largest = Math.max(...perProgram.values());
+// The latch (contracts/latch) is tested on the exact bytes of these.
+const common = [...perProgram].sort((a, b) => b[1] - a[1]).map(([hash, n]) => ({ code: hash, accounts: n, latch: hash in WALLET_PROGRAMS }));
+for (const { code, accounts: n, latch } of common) console.log(`${String(n).padStart(5)} ${code.slice(0, 8)} ${latch ? "tested with the latch" : ""}`);
+console.log(`Of the ${alone} accounts that one key can empty, ${latchable} run a program the latch is tested on.`);
 console.log(`\nIn ${alone} of the ${readable} that could be read, one key sends everything at once.`);
 console.log(`They run ${programs.size} different programs; in ${open} of those at least one account is set up like that. The most common one has ${largest} accounts. ${holding} hold any USDC or XLM now.`);
-if (process.argv.includes("--publish")) {
-  writeFileSync(new URL("../smart-accounts-survey.json", import.meta.url), `${JSON.stringify({
-    network: "mainnet", date: new Date().toISOString().slice(0, 10), ledgers: { first, last }, accounts: accounts.size, readable, oneKey: alone, answers: Object.fromEntries(answers), programs: programs.size, programsWithOneKey: open, largestProgram: largest, holdingNow: holding,
+const file = new URL("../smart-accounts-survey.json", import.meta.url);
+const today = new Date().toISOString().slice(0, 10);
+if (process.argv.includes("--latch")) {
+  const before = JSON.parse(readFileSync(file, "utf8")) as object;
+  writeFileSync(file, `${JSON.stringify({ ...before, latch: { date: today, accounts: accounts.size, readable, oneKey: alone, onTestedPrograms: latchable } }, null, 2)}\n`);
+} else if (process.argv.includes("--publish")) {
+  writeFileSync(file, `${JSON.stringify({
+    network: "mainnet", date: today, ledgers: { first, last }, accounts: accounts.size, readable, oneKey: alone, answers: Object.fromEntries(answers), programs: programs.size, programsWithOneKey: open, largestProgram: largest, holdingNow: holding, latch: { date: today, accounts: accounts.size, readable, oneKey: alone, onTestedPrograms: latchable },
   }, null, 2)}\n`);
 }

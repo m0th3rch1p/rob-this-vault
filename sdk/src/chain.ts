@@ -1,5 +1,5 @@
 /** The network as the engine sees it. Tests replace this whole interface. */
-import { fromBase64 } from "./bytes";
+import { fromBase64, fromHex } from "./bytes";
 import {
   decodeAmount, decodeBool, decodeBytes, decodeConfig, decodePending, decodeQueue, decodeRules, tokenCalls,
   type PendingRecovery, type Queue, type Rule, type VaultConfig,
@@ -9,10 +9,10 @@ import { contractErrorCode } from "./errors";
 import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
-import { problem, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
-import { hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation, type PlainOperation } from "./tx";
+import { problem, problemFrom, settle, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
+import { contractIdFor, hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation, type PlainOperation } from "./tx";
 import { frozenBy } from "./who-froze";
-import { decodeScVal, sc, toNative, type ScVal } from "./xdr";
+import { decodeScVal, sc, toNative, type InvokeContract, type ScVal } from "./xdr";
 
 /** A step that could not be done, already worded for the person. */
 export class ChainProblem extends Error {
@@ -97,7 +97,8 @@ export class TestnetChain implements ChainPort {
     return this.deps.rpc;
   }
 
-  private async view(contract: string, fn: string, args: ScVal[] = []): Promise<ScVal> {
+  /** Asks a contract without sending anything. */
+  async view(contract: string, fn: string, args: ScVal[] = []): Promise<ScVal> {
     const source = (await this.options.feeKey()).address;
     const sim = await this.rpc.simulate(unsignedEnvelope({
       source, sequence: 0n, fee: 100, validUntil: 0,
@@ -166,11 +167,26 @@ export class TestnetChain implements ChainPort {
     return this.rpc.contractCode(contract);
   }
 
-  deploy(key: FeeKey, salt: Uint8Array, args: ScVal[]): Promise<string> {
+  async deploy(key: FeeKey, salt: Uint8Array, args: ScVal[]): Promise<string> {
     const hash = this.options.net.contracts.vaultWasmHash;
     if (!hash) throw new ChainProblem(problem("not-ready", "The vault code is not published on testnet yet.", false));
-    const wasmHash = Uint8Array.from(hash.match(/../g)!.map((h) => parseInt(h, 16)));
-    return this.send(key, { type: "invoke", host: hostCreateContract({ deployer: key.address, salt, wasmHash, args }), auth: [] }, "Creating the vault");
+    return (await this.create(key, salt, hash, args, "Creating the vault")).hash;
+  }
+
+  /** A new contract that runs code the network has already, by its hash. */
+  async create(key: FeeKey, salt: Uint8Array, code: string, args: ScVal[], what: string): Promise<{ address: string; hash: string }> {
+    const host = hostCreateContract({ deployer: key.address, salt, wasmHash: fromHex(code), args });
+    return { address: contractIdFor(this.options.net.passphrase, key.address, salt), hash: await this.send(key, { type: "invoke", host, auth: [] }, what) };
+  }
+
+  /** A call an ordinary account makes, and pays for, in its own name. */
+  async callAs(key: FeeKey, call: InvokeContract): Promise<Outcome> {
+    try {
+      const out = await sendWithFeeKey(this.rpc, this.options.net, key, { type: "invoke", host: hostInvoke(call), auth: [] }, this.deps.now);
+      return await settle(this.deps, out, "The account itself");
+    } catch (e) {
+      return problemFrom(e);
+    }
   }
 
   async readConfig(vault: string): Promise<VaultConfig> {

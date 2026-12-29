@@ -13,7 +13,7 @@ const ME = contract(1);
 const DOLLAR = TESTNET.dollar.contract;
 const SHOP = contract(9);
 const key = (id: string) => ({ id, address: null });
-const rule = (more: Partial<AccountRule>): AccountRule => ({ scope: "anything", signers: [key("a")], needed: 1, limit: null, ...more });
+const rule = (more: Partial<AccountRule>): AccountRule => ({ scope: "anything", signers: [key("a")], needed: 1, limit: null, latched: false, ...more });
 const power = (...rules: AccountRule[]) => accountPower(rules, ME, [DOLLAR]);
 
 test("one signer with full control is found, whatever else is there", () => {

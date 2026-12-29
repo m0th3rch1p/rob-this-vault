@@ -48,6 +48,8 @@ export interface SignedCall {
    * so that the refusal is on the public ledger. Only used with software keys, which never prompt.
    */
   twins?: InvokeContract[];
+  /** Signs in another way than a vault of this app does. See oz-account.ts. */
+  authorize?(call: InvokeContract, nonce: bigint, expirationLedger: number): Promise<AuthEntry[]>;
   /** Set when the signatures were made earlier, elsewhere, for exactly this nonce and expiry. */
   authorization?: { nonce: bigint; expirationLedger: number };
 }
@@ -103,6 +105,7 @@ export function randomNonce(random: (n: number) => Uint8Array): bigint {
 export async function signCall(
   deps: LedgerDeps, input: SignedCall, call: InvokeContract, nonce: bigint, expirationLedger: number,
 ): Promise<AuthEntry[]> {
+  if (input.authorize) return input.authorize(call, nonce, expirationLedger);
   if (input.signers.length === 0) return [];
   const entry: AuthEntry = {
     credentials: { version: 1, address: input.vault, nonce, signatureExpirationLedger: expirationLedger, signature: sc.void() },
@@ -172,6 +175,18 @@ async function landRefusal(
   return null;
 }
 
+/** What became of a transaction sent from an ordinary account. */
+export async function settle(deps: LedgerDeps, sent: SubmitResult, payer: string): Promise<Outcome> {
+  if (sent.status === "rejected" && sent.code !== null && sent.code in ERROR_NAMES) return refused(sent.code, { kind: "simulation", ledger: await deps.rpc.latestLedger() });
+  if (sent.status === "rejected" || sent.status === "unavailable") return problem("rpc", sent.reason);
+  if (!sent.hash) return problem("timeout", "The network has not confirmed it yet. Refresh in a moment before trying again.");
+  const result = await waitFor(deps, sent.hash);
+  if (result.status === "SUCCESS") return { status: "accepted", proof: ledgerProof(deps.net, sent.hash, true), sponsoredBy: payer };
+  if (result.status === "NOT_FOUND") return problem("timeout", "The network has not confirmed it yet. Refresh in a moment before trying again.");
+  if (result.code !== null && result.code in ERROR_NAMES) return refused(result.code, ledgerProof(deps.net, sent.hash, false));
+  return problem("unknown", "The transaction failed for a reason that was not a refusal. Try again.");
+}
+
 async function nonceSpent(deps: LedgerDeps, vault: string, nonce: bigint): Promise<boolean> {
   for (let i = 0; i < deps.poll.attempts; i++) {
     if ((await deps.rpc.nonceUsed(vault, nonce)).used) return true;
@@ -227,11 +242,7 @@ async function run(deps: LedgerDeps, input: SignedCall): Promise<Outcome> {
       }
       continue;
     }
-    const result = await waitFor(deps, last.hash);
-    if (result.status === "SUCCESS") return { status: "accepted", proof: ledgerProof(deps.net, last.hash, true), sponsoredBy: sponsor.name };
-    if (result.status === "NOT_FOUND") return problem("timeout", "The network has not confirmed it yet. Refresh in a moment before trying again.");
-    if (result.code !== null && result.code in ERROR_NAMES) return refused(result.code, ledgerProof(deps.net, last.hash, false));
-    return problem("unknown", "The transaction failed for a reason that was not a refusal. Try again.");
+    return settle(deps, last, sponsor.name);
   }
   if (last.status === "rejected") return problem("rpc", last.reason);
   return problem("rpc", "No one could pay the network fee just now. Try again.");

@@ -28,6 +28,7 @@ export async function readEvidence(root = resolve(here, "..")) {
   if (!code && repo) code = repo.replace(/^git\+/, "").replace(/\.git$/, "");
   const file = join(root, "testnet-deployment.json");
   let production = null;
+  let latchId = null;
   if (existsSync(file)) {
     const { contracts = {}, vaults = {}, steps = [] } = JSON.parse(await readFile(file, "utf8"));
     const contract = (label, id) => /^C[A-Z2-7]{55}$/.test(id ?? "") && links.push({ label, url: `${EXPLORER}/contract/${id}` });
@@ -35,6 +36,7 @@ export async function readEvidence(root = resolve(here, "..")) {
     if (/^C[A-Z2-7]{55}$/.test(vaults.production ?? "")) production = `${EXPLORER}/contract/${vaults.production}`;
     contract("A vault with real delays: 24 and 48 hours", vaults.production);
     contract("Passkey verifier contract", contracts["passkey verifier"]?.id);
+    if (/^C[A-Z2-7]{55}$/.test(contracts["the latch"]?.id ?? "")) latchId = contracts["the latch"].id;
     for (const [name, stamp, tone, label] of HIGHLIGHTS) {
       const step = steps.find((s) => s.step === name && s.ok !== false && /^[0-9a-f]{64}$/.test(s.tx ?? ""));
       if (step) highlights.push({ stamp, tone, label, url: `${EXPLORER}/tx/${step.tx}` });
@@ -43,7 +45,8 @@ export async function readEvidence(root = resolve(here, "..")) {
   const counted = join(root, "smart-accounts-survey.json");
   // Written by scripts/survey.ts.
   const survey = existsSync(counted) ? JSON.parse(await readFile(counted, "utf8")) : null;
-  return { code, production, links, highlights, survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey } };
+  const latch = latchId && survey?.latch ? { url: `${EXPLORER}/contract/${latchId}`, ...survey.latch } : null;
+  return { code, production, links, highlights, latch, survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey } };
 }
 
 /**

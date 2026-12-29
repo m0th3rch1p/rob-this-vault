@@ -11,7 +11,7 @@ import { MAINNET_READ, TESTNET, TESTNET_NATIVE_CONTRACT } from "./network";
 import { centsOf } from "./queue-items";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { problem } from "./submit";
-import { accountPower, readAccountRules } from "./smart-account";
+import { accountPower, readAccountRules, readLatch } from "./smart-account";
 import { feeKeyFromSeed } from "./tx";
 
 /** The part of Horizon's account answer that is used. */
@@ -36,6 +36,8 @@ export type WalletVerdict =
   | { kind: "locked" }
   /** A vault of this app, whose rules are known. */
   | { kind: "vault"; atOnceCents: number; delaySeconds: number; frozen: boolean }
+  /** A smart account of another make with the latch on it. */
+  | { kind: "latched"; atOnceCents: number; delaySeconds: number; frozen: boolean }
   /** A smart account with a rule that cannot be read from outside. */
   | { kind: "own-rules" }
   /** Some other contract. */
@@ -133,7 +135,8 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
         const frozen = freezeKind !== "none";
         verdict = { kind: "vault", frozen, delaySeconds: policy.transferDelayLedgers * TESTNET.ledgerSeconds, atOnceCents: frozen ? 0 : Math.min(centsOf(policy.instantDailyCap), centsOf(held[0]!)) };
       } else {
-        const rules = await readAccountRules(rpc, address);
+        const latch = net.name === "testnet" ? TESTNET.contracts.latch : null;
+        const rules = await readAccountRules(rpc, address, latch);
         smart = rules !== null;
         const power = rules && accountPower(rules, address, assets.filter((_, i) => held[i]! > 0n).map((a) => a.contract));
         const keyCount = new Set(rules?.flatMap((r) => r.signers.map((s) => s.id))).size;
@@ -143,7 +146,14 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
           const signer = await account(net, power.address, fetchFn);
           verdict = signer ? signer.verdict : { kind: "own-rules" };
         } else if (power?.kind === "several") verdict = { kind: "several-keys", needed: power.needed, keys: power.keys };
-        else if (power?.kind === "tokens") {
+        else if (power?.kind === "latched") {
+          const state = await readLatch(rpc, latch!, address);
+          // The answer is in dollars, so a limit on another token is not put into words.
+          verdict = state?.settings.token !== net.dollar.contract ? { kind: "own-rules" } : {
+            kind: "latched", frozen: state.frozenBy !== null, delaySeconds: state.settings.delayLedgers * TESTNET.ledgerSeconds,
+            atOnceCents: Math.min(centsOf(state.left), centsOf(held[0]!)),
+          };
+        } else if (power?.kind === "tokens") {
           verdict = { kind: "one-key", keys: keyCount };
           const open = assets.filter((a) => power.tokens.includes(a.contract));
           holdings = holdings.filter((h) => open.some((a) => a.code === h.code && a.issuer === h.issuer));

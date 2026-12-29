@@ -18,5 +18,12 @@
   "programs": 10,
   "programsWithOneKey": 7,
   "largestProgram": 120,
-  "holdingNow": 15
+  "holdingNow": 15,
+  "latch": {
+    "date": "2026-12-29",
+    "accounts": 102,
+    "readable": 102,
+    "oneKey": 97,
+    "onTestedPrograms": 96
+  }
 }

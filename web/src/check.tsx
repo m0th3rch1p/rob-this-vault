@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Holding, Outcome, WalletCheck } from "@maweng/orbit-sdk";
 import { money, problemText } from "./copy";
 import { H1 } from "./parts";
-import { CHECK } from "./watch-link";
+import { CHECK, LATCH } from "./watch-link";
 
 export interface CheckPort {
   checkWallet: (address: string) => Promise<WalletCheck | Extract<Outcome, { status: "problem" }>>;
@@ -25,6 +25,11 @@ function words({ verdict: v, holdings, smart }: WalletCheck): { title: string; t
     return v.frozen
       ? { title: "Nothing. It is frozen.", text: "This is a vault from this app, and its panic code was used.", bad: false }
       : { title: `At most ${money(v.atOnceCents)} at once.`, text: `This is a vault from this app. Anything bigger waits ${wait(v.delaySeconds)}, and a panic code stops it.`, bad: false };
+  }
+  if (v.kind === "latched") {
+    return v.frozen
+      ? { title: "Nothing. It is frozen.", text: "This wallet has a latch, and someone used it to stop everything.", bad: false }
+      : { title: `At most ${money(v.atOnceCents)} at once.`, text: `This wallet has a latch. Anything else waits ${wait(v.delaySeconds)}, and a paper code stops it.`, bad: false };
   }
   if (v.kind === "own-rules") return { title: "Part of it cannot be seen.", text: "This is a smart account with a rule that only its makers can explain. The ledger shows that the rule is there, not what it lets a thief do. Ask them the three questions below.", bad: false };
   if (v.kind === "contract") return { title: "We cannot tell.", text: "This is a contract with its own rules. Ask who made it the three questions below.", bad: false };
@@ -104,7 +109,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
             </section>
           )}
         </div>
-        {found && found.verdict.kind !== "vault" && (
+        {found && found.verdict.kind !== "vault" && found.verdict.kind !== "latched" && (
           <section class="three">
             {say?.bad && survey && (
               <p class="lede">You are not alone. We read {survey.readable} smart accounts set up on Stellar mainnet in the week before {new Date(survey.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. In {survey.oneKey} of them, one key can send everything at once.</p>
@@ -115,6 +120,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
               <li>Does a big payment wait, and can someone see it waiting?</li>
               <li>Can you stop it without the phone, and get the money back?</li>
             </ol>
+            {say?.bad && found.smart && <p class="lede"><a href={LATCH}>There is a fix for a wallet like this one, with one signature. Try it on testnet.</a></p>}
             <p><a href="/">See a vault that answers yes to all three. Try to rob it.</a></p>
           </section>
         )}

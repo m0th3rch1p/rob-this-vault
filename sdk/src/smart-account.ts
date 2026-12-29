@@ -3,6 +3,7 @@
  * the standard policies. Reads only. A policy this file does not know is reported as unknown, never as a protection.
  */
 import { fromBase64 } from "./bytes";
+import { decodeLatch, type LatchState } from "./latch";
 import { MAINNET_READ } from "./network";
 import type { Rpc } from "./rpc";
 import { hostInvoke, unsignedEnvelope } from "./tx";
@@ -17,6 +18,8 @@ export interface AccountRule {
   needed: number | null;
   /** The most that may be sent within `ledgers`, in units of the contract it is for. */
   limit: { units: bigint; ledgers: number } | null;
+  /** It carries the latch (contracts/latch): whatever it does not send within the limit has to wait. */
+  latched: boolean;
 }
 
 export type AccountPower =
@@ -25,6 +28,8 @@ export type AccountPower =
   | { kind: "several"; needed: number; keys: number }
   /** One key can send all of these tokens, and nothing else. */
   | { kind: "tokens"; tokens: string[] }
+  /** Every rule that could send carries the latch. */
+  | { kind: "latched" }
   | { kind: "unknown" };
 
 /** Any address will do for a call that is only simulated. */
@@ -43,7 +48,9 @@ async function read(rpc: Rpc, contract: string, fn: string, args: ScVal[]): Prom
 }
 
 /** What the standard policies ask for. */
-async function policies(rpc: Rpc, account: string, id: number, addresses: string[], signers: number): Promise<Pick<AccountRule, "needed" | "limit">> {
+async function policies(rpc: Rpc, account: string, id: number, asked: string[], signers: number, latch: string | null): Promise<Pick<AccountRule, "needed" | "limit" | "latched">> {
+  const latched = latch !== null && asked.includes(latch);
+  const addresses = asked.filter((a) => a !== latch);
   // With a policy, any one of the signers is enough unless the policy asks for more.
   let needed: number | null = Math.min(1, signers);
   let limit: AccountRule["limit"] = null;
@@ -56,11 +63,13 @@ async function policies(rpc: Rpc, account: string, id: number, addresses: string
       if (needed !== null) needed = Math.max(needed, threshold.value);
     } else needed = null;
   }
-  return { needed: signers === 0 ? null : needed, limit };
+  // With nothing beside it, the latch asks for every signer, as the account did before it came.
+  if (latched && !addresses.length) needed = signers;
+  return { needed: signers === 0 ? null : needed, limit, latched };
 }
 
-/** null where the contract is not such an account. Rules that have ended are left out. */
-export async function readAccountRules(rpc: Rpc, account: string): Promise<AccountRule[] | null> {
+/** null where the contract is not such an account. Rules that have ended are left out. `latch`: its address on this network. */
+export async function readAccountRules(rpc: Rpc, account: string, latch: string | null = null): Promise<AccountRule[] | null> {
   const total = (await read(rpc, account, "get_context_rules_count", []))?.value;
   if (typeof total !== "number") return null;
   const found: Array<{ id: number; rule: Fields; ledger: number }> = [];
@@ -80,22 +89,32 @@ export async function readAccountRules(rpc: Rpc, account: string): Promise<Accou
     const asked = rule.policies as string[];
     return {
       scope: type === "Default" ? "anything" : type === "CallContract" ? { contract: String(target) } : "other", signers,
-      ...(asked.length ? await policies(rpc, account, id, asked, signers.length) : { needed: signers.length, limit: null }),
+      ...(asked.length ? await policies(rpc, account, id, asked, signers.length, latch) : { needed: signers.length, limit: null, latched: false }),
     };
   }));
+}
+
+/** `left`: what its key can still send at once today. */
+export async function readLatch(rpc: Rpc, latch: string, account: string): Promise<LatchState & { left: bigint } | null> {
+  const [state, left] = await Promise.all(["get", "left"].map((fn) => read(rpc, latch, fn, [sc.address(account)])));
+  const found = state ? decodeLatch(state.value) : null;
+  return found && left ? { ...found, left: BigInt(left.value as bigint) } : null;
 }
 
 /** The least it takes to empty the account. A rule over the account itself counts as full control: it can change the rules. */
 export function accountPower(rules: AccountRule[], account: string, tokens: string[]): AccountPower {
   const covers = (rule: AccountRule, contract: string) => typeof rule.scope === "object" && rule.scope.contract === contract;
-  const full = rules.filter((r) => r.limit === null && (r.scope === "anything" || covers(r, account)));
+  const every = rules.filter((r) => r.limit === null && (r.scope === "anything" || covers(r, account)));
+  const full = every.filter((r) => !r.latched);
   const alone = full.filter((r) => r.needed === 1);
   // A key of its own is worse than an address, which may need several signatures in turn.
   const key = alone.find((r) => r.signers.some((s) => s.address === null));
   if (key) return { kind: "one", address: null };
   if (alone[0]) return { kind: "one", address: alone[0].signers[0]!.address };
-  const open = tokens.filter((token) => rules.some((r) => covers(r, token) && r.needed === 1 && r.limit === null));
+  const open = tokens.filter((token) => rules.some((r) => covers(r, token) && r.needed === 1 && r.limit === null && !r.latched));
   if (open.length) return { kind: "tokens", tokens: open };
+  // One rule without the latch is a way around it, so it counts only where it is on all of them.
+  if (every.length && rules.every((r) => r.latched || r.scope === "other")) return { kind: "latched" };
   if (!full.length || full.some((r) => r.needed === null) || rules.some((r) => r.needed === null && tokens.some((t) => covers(r, t)))) return { kind: "unknown" };
   const least = full.reduce((a, b) => (b.needed! < a.needed! ? b : a));
   return { kind: "several", needed: least.needed!, keys: least.signers.length };
