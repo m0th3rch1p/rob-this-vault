@@ -35,6 +35,7 @@ signed freeze an hour before the money can leave, or with a quarter of the time 
 
 - It checks that the sight and the freeze come from the vault's own alarm key, and tries the freeze out on the network, before it says yes.
 - The freeze works for that vault only, and is void once the vault has been frozen and opened again.
+- A phone that cannot reach this service goes by its last yes for a day. So it says yes only while its guard has at least a day left, and "unavailable" when it cannot read the network.
 - A guard ends after 7 days in which no phone has asked about it, two days before the signed freeze runs out (it is good for 90 days), or when the vault gets a new alarm key.
 - Signing happens on the phone. One post-quantum signature took us up to 26 ms of computing, and the free plan promises 10 ms for a request.
 

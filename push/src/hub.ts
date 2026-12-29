@@ -89,6 +89,8 @@ export interface HubDeps {
 
 const PREFIX = "vault:";
 const FREEZE = "freeze:";
+/** A phone that cannot reach this service goes by its last yes for this long (`askWatcher` in sdk/src/forced.ts). */
+const YES_MS = 24 * 3600_000;
 const LOOK_MS = 6_000;
 const FREEZE_MS = 50_000;
 /**
@@ -337,6 +339,7 @@ export class Hub {
       const record = await stands();
       if (!record || record.state.epoch !== now.epoch || record.state.alarmKey !== now.alarmKey) return false;
       const until = guardedUntil(record.guard.lasts, now.ledger, this.deps.now(), LIMITS.lifetimeMs, this.deps.net.ledgerSeconds);
+      if (until - this.deps.now() < YES_MS) return false;
       if (until - record.guard.until > 3600_000) await this.save(PREFIX + vault, { ...record, guard: { ...record.guard, until } });
       await this.wake(this.deps.now() + LIMITS.pollMs);
       return true;

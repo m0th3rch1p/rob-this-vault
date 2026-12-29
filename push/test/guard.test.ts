@@ -161,6 +161,21 @@ test("yes means that the guard can act now: it sees the network, and the vault w
   assert.equal(w.store.alarmAt, null);
 });
 
+test("a yes holds for a day, because a phone that is kept from asking goes by the last one", async () => {
+  const w = await guarded();
+  const later = async (days: number) => { w.clock.now += days * 24 * 3600_000; w.rpc.ledger += days * 17_280; await w.tick(); };
+  for (let days = 0; days < 85; days += 5) {
+    await w.guarded(VAULT);
+    await later(5);
+  }
+  // The guard ends on day 88, two days before its signed freeze does.
+  await later(1.9);
+  assert.equal(await w.guarded(VAULT), YES);
+  await later(0.2);
+  assert.equal(await w.guarded(VAULT), NO);
+  assert.ok(w.store.data.size > 0, "it still watches for what a phone may have hidden since the last yes");
+});
+
 test("asking does not keep a guard longer than its freeze lasts, but an alarm does", async () => {
   const w = await guarded();
   const day = 24 * 3600_000;
