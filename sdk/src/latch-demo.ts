@@ -1,6 +1,6 @@
 /**
- * A wallet of another make, before and after the latch, for the web page. It runs the program most smart wallets on
- * mainnet run, by its hash, with one key and $100 of test money. Everything is real on testnet; the keys are throwaway.
+ * A wallet of another make, before and after the latch, for the web page. It runs the exact program of real wallets on
+ * mainnet, by its hash, with one key and $100 of test money. Everything is real on testnet; the keys are throwaway.
  */
 import { softwareSigner } from "./auth";
 import { fromHex, toHex } from "./bytes";

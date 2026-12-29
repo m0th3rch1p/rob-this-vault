@@ -31,9 +31,11 @@ export function Opening({ ctx }: { ctx: Ctx }) {
             <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
           )}
           <p class="small">About five minutes. Test money only.</p>
-          <p class="small"><a href="#forced">What if they force you to pay? Try the alarm PIN</a></p>
-          <p class="small"><a href="#check">How much could a thief take from your own wallet?</a></p>
         </div>
+        <nav class="doors" aria-label="Two other ways in">
+          <a class="choice" href="#forced"><span class="choice-label">What if they force you?</span><span class="choice-hint">Type an alarm PIN. The robber sees the same screen.</span></a>
+          <a class="choice" href="#check"><span class="choice-label">Check your own wallet</span><span class="choice-hint">What could a thief take from it? See how to stop it.</span></a>
+        </nav>
         <NoticeBox ctx={ctx}>
           <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
         </NoticeBox>

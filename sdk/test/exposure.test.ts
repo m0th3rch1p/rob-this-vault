@@ -1,7 +1,7 @@
 // The wallet check: what one stolen key can move, from public data. It must never call a wallet safer than it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkWallet, encodeStrKey, judge, looksSecret, type HorizonAccount } from "../src/index";
+import { amount, checkWallet, encodeStrKey, explain, judge, looksSecret, type HorizonAccount, type WalletVerdict } from "../src/index";
 import { MAINNET_READ } from "../src/network";
 
 const dollar = MAINNET_READ.dollar;
@@ -80,4 +80,18 @@ test("mainnet first, then testnet; no answer is never read as safe", async () =>
   assert.ok(!("verdict" in none) && /never been used/.test(none.detail));
   const down = await look(503, 200);
   assert.ok(!("verdict" in down) && /did not answer/.test(down.detail), "a broken mainnet answer must not fall through to testnet");
+});
+
+test("the answer in words, for the page and for the command", () => {
+  const say = (verdict: WalletVerdict, units = 1n) => explain({ address: "", network: "testnet", explorerUrl: "", verdict, holdings: units ? [{ code: "USDC", issuer: null, units }] : [], smart: false, poolShares: false });
+  const latched = (atOnceCents: number, delaySeconds: number, frozen = false): WalletVerdict => ({ kind: "latched", atOnceCents, delaySeconds, frozen });
+  assert.deepEqual([say(latched(1500, 86_400)).title, say(latched(1500, 86_400)).text], ["At most $15 at once.", "This wallet has a latch. Anything else waits 24 hours, and a paper code stops it."]);
+  assert.match(say(latched(1500, 60)).text, /waits about a minute,/);
+  assert.equal(say(latched(0, 600)).title, "Nothing more today.");
+  assert.equal(say(latched(0, 600), 0n).title, "Nothing. It is empty.");
+  assert.equal(say(latched(0, 600, true)).title, "Nothing. It is frozen.");
+  assert.deepEqual([say({ kind: "one-key", keys: 1 }).title, say({ kind: "one-key", keys: 1 }).bad], ["Everything. At once.", true]);
+  assert.equal(say({ kind: "one-key", keys: 1 }, 0n).title, "Everything you put in.");
+  assert.equal(say({ kind: "contract" }).bad, false);
+  assert.deepEqual([amount({ code: "XLM", issuer: null, units: 12_345_678_999n }), amount({ code: "XLM", issuer: null, units: 5n })], ["1,234.56 XLM", "less than 0.01 XLM"]);
 });

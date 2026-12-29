@@ -9,6 +9,8 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
 | `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 1 minute after the install |
+| `npx rob-this-vault` | Node 22.12+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
+| `npx rob-this-vault check <address>` | Node 22.12+, internet | what one key could send at once, read from the public ledger | seconds |
 | `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 20 s |
 | `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
 | `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | 10 minutes or more on the first run (builds the toolchain image) |
@@ -28,7 +30,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `contracts/hybrid-verifier` | Checks the phone's P-256 key and the ML-DSA-65 backup keys; soroban-sdk 30, its own workspace |
 | `contracts/webauthn-verifier` | Checks passkey signatures |
 | `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
-| `sdk/` | XDR, RPC, signing, passkeys, vault client, the story engine |
+| `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts: a Cloudflare Worker that reads vaults and sends Web Push |
 | `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet (`survey.ts`), ledger check (`check-ledger.ts`), evidence and repository checks |

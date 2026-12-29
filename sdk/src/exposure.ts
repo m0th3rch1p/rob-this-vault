@@ -191,3 +191,37 @@ export async function checkWallet(input: string, deps: { fetch?: FetchLike; limi
   }
   return problem("not-ready", "This address has never been used, on mainnet or on testnet.", false);
 }
+
+const money = (cents: number): string => `$${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
+/** Rounded down, so that it never shows more than is there. */
+export const amount = ({ units, code }: Holding) => {
+  const whole = (units / 10_000_000n).toLocaleString("en-US");
+  const cents = String((units % 10_000_000n) / 100_000n).padStart(2, "0");
+  return units < 100_000n ? `less than 0.01 ${code}` : `${whole}${cents === "00" ? "" : `.${cents}`} ${code}`;
+};
+const wait = (seconds: number) => {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return seconds >= 7200 ? `${Math.round(seconds / 3600)} hours` : minutes === 1 ? "about a minute" : `${minutes} minutes`;
+};
+const atOnce = (cents: number, held: number) => (cents > 0 ? `At most ${money(cents)} at once.` : held ? "Nothing more today." : "Nothing. It is empty.");
+
+/** What the answer means, in words: for the page and for the command. `bad`: one key can send everything. */
+export function explain({ verdict: v, holdings, smart }: WalletCheck): { title: string; text: string; bad: boolean } {
+  if (v.kind === "vault") {
+    return v.frozen
+      ? { title: "Nothing. It is frozen.", text: "This is a vault from this app, and its panic code was used.", bad: false }
+      : { title: atOnce(v.atOnceCents, holdings.length), text: `This is a vault from this app. Anything bigger waits ${wait(v.delaySeconds)}, and a panic code stops it.`, bad: false };
+  }
+  if (v.kind === "latched") {
+    return v.frozen
+      ? { title: "Nothing. It is frozen.", text: "This wallet has a latch, and someone used it to stop everything.", bad: false }
+      : { title: atOnce(v.atOnceCents, holdings.length), text: `This wallet has a latch. Anything else waits ${wait(v.delaySeconds)}, and a paper code stops it.`, bad: false };
+  }
+  if (v.kind === "own-rules") return { title: "Part of it cannot be seen.", text: "This is a smart account with a rule that only its makers can explain. The ledger shows that the rule is there, not what it lets a thief do. Ask them.", bad: false };
+  if (v.kind === "contract") return { title: "We cannot tell.", text: "This is a contract with its own rules. Ask who made it what one key may do.", bad: false };
+  if (v.kind === "locked") return { title: "Nothing.", text: "The keys on this account are not enough to send money, even together.", bad: false };
+  if (v.kind === "several-keys") return { title: "Nothing, with one key.", text: `Sending takes ${v.needed} of its ${v.keys} keys. That helps only if they are not all on the same phone, which nobody can see from here.`, bad: false };
+  return holdings.length
+    ? { title: "Everything. At once.", text: `${smart ? "This is a smart account, but its rules do not change that. " : ""}${v.keys > 1 ? `It has ${v.keys} keys, and one of them can send all this alone, with no limit and no wait.` : "One key can send all this, with no limit and no wait."}`, bad: true }
+    : { title: "Everything you put in.", text: `It is empty now. ${smart ? "It is a smart account, but its rules let one" : "One"} key ${smart ? "" : "can "}send whatever arrives, with no limit and no wait.`, bad: true };
+}

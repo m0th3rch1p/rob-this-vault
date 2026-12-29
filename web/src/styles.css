@@ -63,6 +63,9 @@ main:focus { outline: none; }
 .start { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin-top: 1.5rem; }
 .start .btn.primary { width: 100%; max-width: 24rem; }
 .exhibit { display: flex; justify-content: center; }
+.doors { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin-top: 1rem; }
+.doors .choice { text-decoration: none; min-height: 0; }
+.doors .choice-label { font-size: 1rem; text-decoration: underline; }
 .handset { width: min(100%, 19rem); border: .7rem solid #000; outline: 2px solid var(--line); border-radius: 2.4rem; background: var(--surface); padding: 1.5rem 1.25rem 3rem; transform: rotate(4deg); text-align: center; }
 .handset-state { font-size: .875rem; font-weight: 700; color: var(--red); border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
 .handset-label { margin-top: 2.5rem; color: var(--quiet); }

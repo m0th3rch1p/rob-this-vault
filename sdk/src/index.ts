@@ -24,7 +24,7 @@ export { freezeWithCode, watchVault } from "./watch";
 export type { ForcedPhone, PayAnswer, PhoneView, Receipt } from "./forced";
 export type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView } from "./latch-demo";
 export { tally, type RobberTest, type TestAnswer, type TestPerson, type TestResults, type TestView, type Turn } from "./robber-test";
-export { checkWallet, judge, looksSecret, type HorizonAccount, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
+export { amount, checkWallet, explain, judge, looksSecret, type HorizonAccount, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 export * from "./network";
 export * from "./oz-account";
 export * from "./p256";

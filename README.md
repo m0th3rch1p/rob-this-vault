@@ -22,6 +22,8 @@ It is a Soroban smart account on Stellar **testnet** with a web game around it: 
 
 ## Run it
 
+Without a clone, in a terminal: `npx rob-this-vault` robs a wallet on testnet, puts the latch on it and tries again. Everything else:
+
 ```sh
 ./demo.sh
 ```
@@ -35,6 +37,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 | Working product | Rob a vault on the [live page](https://maweng-orbit.binasta.workers.dev): press "Create the vault" (about 25 seconds, no account and no wallet needed) and try to take the $85 | 5 minutes |
 | | [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced): type your alarm PIN, and only your sister's screen changes | 2 minutes |
 | | [Put the latch on a wallet](https://maweng-orbit.binasta.workers.dev/#latch) that runs a program from mainnet, and see the same key refused | 2 minutes |
+| | `npx rob-this-vault` does the same in a terminal, with a link for every step | 90 seconds |
 | | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on the ledger, without keys | 20 seconds |
 | Innovation | [An alarm PIN that hides inside the delay](#what-if-they-force-you); [a panic code that can stop a theft but not commit one, and a recovery the thief cannot veto](#three-mechanisms); [a daily limit for a wallet you already have, proven for every input](#for-the-wallet-you-already-have); [backup keys that a quantum computer cannot compute](#a-quantum-computer-is-just-another-thief) | 3 minutes |
 | Market fit | [Who it is for, with a count of real smart accounts on mainnet](#who-it-is-for), and [how it differs from similar work](#compared-with-other-work) | 2 minutes |
@@ -164,7 +167,13 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 
 ## Put it in your own wallet
 
-The game is one client of the vault. A wallet that already has a passkey can use the vault without it: [scripts/your-wallet.ts](scripts/your-wallet.ts) makes a vault, pays, queues, watches it from another device and freezes it with the paper code, in about 60 lines. It runs on testnet in about a minute with `npx tsx scripts/your-wallet.ts`. The SDK is in [sdk/](sdk) under Apache-2.0; it is not on npm yet.
+```sh
+npx rob-this-vault check <address>   # how much could a thief take from this wallet? Mainnet or testnet, public data only
+npx rob-this-vault                   # rob a wallet on testnet, put the latch on it, try again (about 90 seconds)
+npm install rob-this-vault           # the same in your app: the check, the latch and the vault
+```
+
+The game is one client of the vault. A wallet that already has a passkey can use the vault without it: [scripts/your-wallet.ts](scripts/your-wallet.ts) makes a vault, pays, queues, watches it from another device and freezes it with the paper code, in about 60 lines. The package comes from [sdk/](sdk); [its README](sdk/README.md) shows the check and the latch in code.
 
 ## Compared with other work
 
