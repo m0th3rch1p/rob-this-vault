@@ -120,7 +120,7 @@ function checkExplorerLinks(file, text, recorded, problems) {
   const links = /stellar\.expert\/explorer\/\w+\/(tx|contract)\/([0-9a-fA-F]{64}|C[A-Z2-7]{55})/g;
   for (const [, kind, id] of text.matchAll(links)) {
     if (!recorded.includes(id)) {
-      problems.push(`${file}: explorer ${kind} ${id.slice(0, 12)}... is not in testnet-deployment.json`);
+      problems.push(`${file}: explorer ${kind} ${id.slice(0, 12)}... is not in our evidence files`);
     }
   }
 }
@@ -149,8 +149,9 @@ function checkLicences(root, files, problems) {
 export function check(root, { release = false } = {}) {
   const problems = [];
   const files = listFiles(root);
-  const evidence = join(root, "testnet-deployment.json");
-  const recorded = existsSync(evidence) ? readFileSync(evidence, "utf8") : "";
+  const [recorded, demands] = ["testnet-deployment.json", "testnet-demands.json"]
+    .map((name) => join(root, name))
+    .map((path) => (existsSync(path) ? readFileSync(path, "utf8") : ""));
 
   for (const file of files) {
     const buffer = readFileSync(join(root, file));
@@ -160,7 +161,7 @@ export function check(root, { release = false } = {}) {
     checkImports(root, file, text, problems);
     if (!file.endsWith(".md")) continue;
     checkLinks(root, file, text, problems);
-    checkExplorerLinks(file, text, recorded, problems);
+    checkExplorerLinks(file, text, recorded + demands, problems);
     if (release) {
       // Markers written as inline code are documentation about markers.
       for (const [, name] of withoutCode(text).matchAll(/<!-- FILL:([\w-]+) -->/g)) {
@@ -193,7 +194,7 @@ function selfTest() {
     ["copyleft licence text", "a.md", "GNU AFF" + "ERO"],
     ["path leaves the repository", "a.ts", `import x from "${"../".repeat(3)}outside.js";`],
     ["broken relative link", "a.md", "[x](./nope" + ".md)"],
-    ["is not in testnet-deployment.json", "a.md", "https://stellar.expert/explorer/testnet/tx/" + "a".repeat(64)],
+    ["is not in our evidence files", "a.md", "https://stellar.expert/explorer/testnet/tx/" + "a".repeat(64)],
     ["unfilled fact", "a.md", "<!-- FI" + "LL:live-url -->"],
     ["license is", "package.json", '{ "license": "MIT" }'],
   ];

@@ -4,7 +4,7 @@ What was built when, by whom, and on top of what.
 
 ## During the hackathon
 
-Stellar Hacks: Full Orbit ran from 14 to 29 December 2026. The dates below come from the git history of the author's own development repository, where this work started before being given its own folder. That earlier history is private and is not part of this repository, so you cannot check these dates from here. Two of them left a trace on the public testnet:
+Stellar Hacks: Full Orbit ran from 14 December 2026. Its deadline was moved from 29 December to 1 January 2027. The dates below come from the git history of the author's own development repository, where this work started before being given its own folder. That earlier history is private and is not part of this repository, so you cannot check these dates from here. Two of them left a trace on the public testnet:
 
 - 22 December, 03:07 UTC: [the first version 1 contract code is uploaded](https://stellar.expert/explorer/testnet/tx/ea0485795562aab5466f3302c644fbab7de651506c9a257a722d024e1f6c48e2).
 - 23 December, 03:32 UTC: [the passkey verifier that the vault still uses is uploaded](https://stellar.expert/explorer/testnet/tx/62f1f65e5c98890d10211b1e3bf4a5385016d7e0c1149cf2d748b6813248200a), by the same account.
@@ -15,7 +15,7 @@ Stellar Hacks: Full Orbit ran from 14 to 29 December 2026. The dates below come 
 | 22 December | First commit of the version 1 vault contracts, and the client that drives them |
 | 27 December | Version 2: the specification, daily cap, delay queue, new veto rules, SDK and web app |
 | 28 December | Post-quantum backup keys, closed-page alerts, the alarm PIN |
-| 29 December | The latch, its proofs, and its runs on programs from mainnet |
+| 29 December | The latch, its proofs, and its runs on programs from mainnet. The alarm that hides inside a payment, and the guard that freezes the vault in time |
 
 Version 2 starts from a copy of the version 1 vault contract and its client, both written in the week above. The daily cap, the delay queue, the narrowed owner permissions and the new veto rules are version 2.
 

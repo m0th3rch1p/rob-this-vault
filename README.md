@@ -4,15 +4,15 @@
 
 Somebody has your unlocked phone, or stands next to you and tells you to pay. In most self-custody wallets, whoever can sign owns the money. Here a signature is not enough to take the savings.
 
-**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check) · [Protect a wallet you already have](https://maweng-orbit.binasta.workers.dev/#latch)
+**[Rob it now](https://maweng-orbit.binasta.workers.dev)** · [Watch the video](https://youtu.be/LsxuBqu0ob4) (2:20) · [Pay with a robber watching](https://maweng-orbit.binasta.workers.dev/#forced) · [How much could a thief take from your own wallet?](https://maweng-orbit.binasta.workers.dev/#check) · [Protect a wallet you already have](https://maweng-orbit.binasta.workers.dev/#latch)
 
-| You type your PIN | You type your alarm PIN | Your sister's phone, after the alarm PIN |
-|---|---|---|
-| ![The phone says $85, waiting](docs/images/robber-pin.png) | ![The phone says $85, waiting](docs/images/robber-alarm.png) | ![Her page says: the alarm PIN was used, do not call or message their phone](docs/images/sister-alarm.png) |
+| You type your PIN | You type your alarm PIN | Your sister's phone | Anybody else who looks up your wallet |
+|---|---|---|---|
+| ![The phone says $85, waiting](docs/images/robber-pin.png) | ![The phone says $85, waiting](docs/images/robber-alarm.png) | ![Her page says: the alarm PIN was used, do not call or message their phone, the vault freezes by itself in about 7 minutes](docs/images/sister-alarm.png) | ![A stranger's page says: money is leaving, $85 and $85, with no word about an alarm](docs/images/anybody.png) |
 
-The first two pictures were taken on Stellar testnet, one after each PIN. They are the same file, byte for byte: `sha256sum docs/images/robber-*.png`.
+All four are from one run on Stellar testnet. The first two pictures are the same file, byte for byte: `sha256sum docs/images/robber-*.png`.
 
-**The public ledger does not give it away either.** After the alarm PIN the phone makes the same payment as always. The alarm is hidden inside it, in a number that every such payment has. Without a key it looks random; with the key, your sister's phone sees it at once. We demanded $85 from twelve vaults, 60 times, and let a program look for a difference: in the seconds before the answer and in every part of every transaction. It found none. With the vaults' keys, 60 of 60 were told apart ([the test](#what-if-they-force-you), [how it works](docs/HIDDEN-ALARM.md)).
+**The call for help is hidden inside the payment.** After the alarm PIN the phone makes the same payment as always, and a number that every such payment has carries the alarm. Without a key it looks random; with the key, your sister's phone sees it at once. We demanded $85 from twelve vaults, 60 times, and let a program look for a difference in the seconds before the answer and in every part of every transaction. It found none. With the vaults' keys, 60 of 60 were told apart ([the test](#what-if-they-force-you), [how it works](docs/HIDDEN-ALARM.md)).
 
 | Promise | What makes it true |
 |---|---|
@@ -66,6 +66,8 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 
 "Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 47 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults. The story was also played [on a physical Android phone with a real passkey](docs/DEPLOYMENT.md#the-same-story-on-a-physical-phone).
 
+**Robbed every day.** [![robbed today](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml/badge.svg)](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml) GitHub robs a new vault on testnet each morning, forces the owner of another one to pay, and looks up our recorded evidence again.
+
 **One hundred robberies.** A script robbed 100 new vaults on testnet, with the attempts in a different order every time and the panic code at the end. Each thief got $10 and each vault kept $90 ([testnet-robberies.json](testnet-robberies.json)); `./demo.sh verify` reads all 100 from the ledger. It is a script, not 100 people, and it does not cover the case where nobody reacts. [tests_random.rs](contracts/smart-vault/src/tests_random.rs) does.
 
 **Recovery from a phone that has never seen the vault.** In the main game one browser holds every key. You can also do it with real people: open "Do it with real people and a second phone", give two friends a guardian code each, and open the new-phone link on another device. Both screens show the same 12-digit number, and the guardian must hear it from you on a call before approving, because a thief can send such a link too. [Recorded on testnet](docs/DEPLOYMENT.md#recovery-between-separate-people).
@@ -97,11 +99,11 @@ How we looked for a difference:
 | 60 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from eleven vaults and guesses on the twelfth | right 21 times. With the answers swapped at random it gets 18 to 44, so it found nothing ([testnet-demands.json](testnet-demands.json)) |
 | The same 60, by somebody who has the vaults' keys | right 60 times |
 
-`./demo.sh verify` does the last two again from the public ledger.
+`./demo.sh verify` does the last two again from the public ledger. Or look yourself: [this $85 payment](https://stellar.expert/explorer/testnet/tx/0a1750d45b8bc30db9e68070b595548d5061e4636eda81b48dd833d4c3bfca66) and [this one](https://stellar.expert/explorer/testnet/tx/90b645346697c23e7bb3c043a86e0cc10084d7ea30d0efe8168444b5fd56b5b6) come from the same vault, and one of them called for help. The answer is in [testnet-demands.json](testnet-demands.json).
 
 What it cannot do: once the vault is frozen, everyone can see that, and the money does not come. Somebody who copies the phone's storage can try all 10,000 PINs and then find the alarms. If the service promises to watch and then fails for the rest of the delay, and no helper reacts, the money leaves. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
 
-**Someone else can watch.** The owner can give a sister or friend a link that shows what is waiting to leave and how long is left. A helper's link also shows hidden alarms and freezes the vault with one tap; with the plain link, that takes the panic code. They can also turn on alerts: a small service ([push/](push)) checks the vault about every 20 seconds and sends a notification even when the page is closed, without an app, an account or a phone number. In our six tests in Chrome on a computer the alert arrived 2 to 15 seconds after the theft was queued or the alarm PIN was used. On an Android phone it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again.
+**Someone else can watch.** The owner can give a sister or friend a link that shows what is waiting to leave and how long is left. A helper's link also shows hidden alarms and freezes the vault with one tap; with the plain link, that takes the panic code. They can also turn on alerts: a small service ([push/](push)) checks the vault about every 20 seconds and sends a notification even when the page is closed, without an app, an account or a phone number. In our nine tests in Chrome on a computer the alert arrived 2 to 17 seconds after the theft was queued or the alarm PIN was used. On an Android phone it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again.
 
 ## For the wallet you already have
 

@@ -1,0 +1,45 @@
+# Robs a new vault on Stellar testnet every day, so that nobody has to believe a recording.
+name: robbed today
+
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  robbery:
+    name: ${{ matrix.claim }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - claim: the thief does not get the $85
+            run: npx tsx scripts/testnet.ts
+          - claim: after a hidden alarm the vault freezes before the money can leave
+            run: npx tsx push/test/live-guard.ts
+          - claim: the recorded evidence is still on the ledger
+            run: npx tsx scripts/check-ledger.ts
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.12.0"
+          cache: npm
+      - run: npm ci
+      # The test network and its faucet have bad minutes. Three failures in a row are a real one.
+      - env:
+          RUN: ${{ matrix.run }}
+        run: |
+          for try in 1 2 3; do
+            if $RUN; then exit 0; fi
+            echo "Try $try failed."
+            sleep 60
+          done
+          exit 1
