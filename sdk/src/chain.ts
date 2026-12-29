@@ -10,6 +10,7 @@ import { signedSince, type Signed } from "./hidden-alarm";
 import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, forgetfulKeyStore, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
+import { withSpare } from "./spare";
 import { problem, problemFrom, settle, submitCall, waitFor, type LedgerDeps, type Problem, type SignedCall } from "./submit";
 import { contractIdFor, hostCreateContract, hostInvoke, unsignedEnvelope, type FeeKey, type Operation, type PlainOperation } from "./tx";
 import { frozenBy } from "./who-froze";
@@ -78,12 +79,33 @@ const FAUCET_PAUSES_MS = [2_000, 5_000, 10_000, 0];
 /** Enough for an account's reserves and years of fees. Friendbot gives a thousand times more. */
 const POCKET_XLM = 10n * 10_000_000n;
 
+/**
+ * What `amount` costs in XLM stroops right now, or null where the testnet exchange cannot sell it. When the price server
+ * does not answer, up to ten XLM a dollar: this is test money, and the exchange takes only what it really costs.
+ */
+export async function priceOf(amount: bigint, net: VaultNetwork, fetch: FetchLike): Promise<bigint | null> {
+  const units = `${amount / 10n ** BigInt(DOLLAR_DECIMALS)}.${String(amount % 10n ** BigInt(DOLLAR_DECIMALS)).padStart(DOLLAR_DECIMALS, "0")}`;
+  const url = `${net.horizonUrl}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4`
+    + `&destination_asset_code=${net.dollar.code}&destination_asset_issuer=${net.dollar.issuer}&destination_amount=${units}`;
+  const { status, body } = await getJson(fetch, url).catch((e: unknown) => {
+    if (e instanceof Unreachable) return { status: 0, body: null };
+    throw e;
+  });
+  if (status !== 200) return amount * 10n;
+  const records = (body as { _embedded?: { records?: Array<{ source_amount: string; path: unknown[] }> } } | null)?._embedded?.records;
+  // Only the direct market is used, so that the purchase needs no intermediate assets.
+  const direct = records?.find((r) => r.path.length === 0);
+  if (!direct) return null;
+  const [whole = "0", part = ""] = direct.source_amount.split(".");
+  return BigInt(whole) * 10_000_000n + BigInt(part.padEnd(7, "0").slice(0, 7));
+}
+
 export class TestnetChain implements ChainPort {
   readonly deps: LedgerDeps;
   private readonly opening = new Map<string, Promise<void>>();
 
   constructor(private readonly options: TestnetChainOptions) {
-    const rpc = new Rpc(options.net.rpcUrl, options.fetch);
+    const rpc = new Rpc(options.net.rpcUrl, withSpare(options.fetch));
     const now = options.now ?? Date.now;
     const sponsors: FeeSponsor[] = [];
     if (options.net.channels) sponsors.push(new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys ?? forgetfulKeyStore(), 45_000));
@@ -232,28 +254,13 @@ export class TestnetChain implements ChainPort {
     return decodeAmount(await this.view(this.options.net.dollar.contract, "balance", [sc.address(address)]));
   }
 
-  /** What `amount` costs in XLM stroops right now, or null where the testnet exchange cannot sell it. */
-  private async quote(amount: bigint): Promise<bigint | null> {
-    const { net, fetch } = this.options;
-    const units = `${amount / 10n ** BigInt(DOLLAR_DECIMALS)}.${String(amount % 10n ** BigInt(DOLLAR_DECIMALS)).padStart(DOLLAR_DECIMALS, "0")}`;
-    const url = `${net.horizonUrl}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4`
-      + `&destination_asset_code=${net.dollar.code}&destination_asset_issuer=${net.dollar.issuer}&destination_amount=${units}`;
-    const { body } = await getJson(fetch, url);
-    const records = (body as { _embedded?: { records?: Array<{ source_amount: string; path: unknown[] }> } } | null)?._embedded?.records;
-    // Only the direct market is used, so that the purchase needs no intermediate assets.
-    const direct = records?.find((r) => r.path.length === 0);
-    if (!direct) return null;
-    const [whole = "0", part = ""] = direct.source_amount.split(".");
-    return BigInt(whole) * 10_000_000n + BigInt(part.padEnd(7, "0").slice(0, 7));
-  }
-
   async outfit(bank: FeeKey, wanted: Outfit[]): Promise<void> {
     const asset = this.options.net.dollar;
     const missing = await Promise.all(wanted.map(async ({ key, dollars }) => {
       const [account, line] = await Promise.all([key.address === bank.address || this.rpc.account(key.address), this.rpc.trustline(key.address, asset)]);
       return { key, account: !!account, line: !!line, short: dollars - (line?.balance ?? 0n) };
     }));
-    const prices = await Promise.all(missing.map(({ short }) => (short > 0n ? this.quote(short) : 0n)));
+    const prices = await Promise.all(missing.map(({ short }) => (short > 0n ? priceOf(short, this.options.net, this.options.fetch) : 0n)));
     if (prices.includes(null)) {
       throw new ChainProblem(problem("faucet", "The test network exchange is not selling test dollars right now. Try again later."));
     }

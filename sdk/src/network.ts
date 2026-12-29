@@ -5,6 +5,8 @@ export interface VaultNetwork {
   name: "testnet";
   passphrase: string;
   rpcUrl: string;
+  /** Asked while the first does not answer. See spare.ts. */
+  spareRpcUrl: string;
   horizonUrl: string;
   friendbotUrl: string;
   /** OpenZeppelin Relayer Channels (fee sponsorship). null = not used. */
@@ -36,6 +38,7 @@ export const TESTNET: VaultNetwork = {
   name: "testnet",
   passphrase: "Test SDF Network ; September 2015",
   rpcUrl: "https://soroban-testnet.stellar.org",
+  spareRpcUrl: "https://soroban-rpc.testnet.stellar.gateway.fm",
   horizonUrl: "https://horizon-testnet.stellar.org",
   friendbotUrl: "https://friendbot.stellar.org",
   channels: { url: "https://channels.openzeppelin.com/testnet", keyUrl: "https://channels.openzeppelin.com/testnet/gen" },

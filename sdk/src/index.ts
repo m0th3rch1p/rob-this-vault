@@ -33,6 +33,7 @@ export * from "./panic";
 export * from "./rescue";
 export * from "./rescue-request";
 export * from "./rpc";
+export { withSpare } from "./spare";
 export * from "./sponsor";
 export * from "./store";
 export * from "./submit";

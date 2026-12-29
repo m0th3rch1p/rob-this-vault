@@ -103,7 +103,7 @@ export function judge(account: HorizonAccount, dollar: { code: string; issuer: s
 
 const NETWORKS = [
   { name: "mainnet", horizonUrl: MAINNET_READ.horizonUrl, rpcUrls: MAINNET_READ.rpcUrls, explorer: MAINNET_READ.explorer, dollar: MAINNET_READ.dollar, native: MAINNET_READ.nativeContract, others: MAINNET_READ.others },
-  { name: "testnet", horizonUrl: TESTNET.horizonUrl, rpcUrls: [TESTNET.rpcUrl], explorer: TESTNET.explorer, dollar: TESTNET.dollar, native: TESTNET_NATIVE_CONTRACT, others: [] },
+  { name: "testnet", horizonUrl: TESTNET.horizonUrl, rpcUrls: [TESTNET.rpcUrl, TESTNET.spareRpcUrl], explorer: TESTNET.explorer, dollar: TESTNET.dollar, native: TESTNET_NATIVE_CONTRACT, others: [] },
 ] as const;
 type Network = (typeof NETWORKS)[number];
 

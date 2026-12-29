@@ -102,7 +102,7 @@ export interface TrustLine {
 }
 
 /** Answers that only mean the server was busy. */
-const BUSY = /queue full|retry later|processing limit|too many requests|rate limit|latency .* too high|internal error|answered (429|5\d\d)/i;
+export const BUSY = /queue full|retry later|processing limit|too many requests|rate limit|latency .* too high|internal error|answered (429|5\d\d)/i;
 const RETRY_PAUSES_MS = [1_000, 3_000, 6_000, 10_000];
 
 export class Rpc {

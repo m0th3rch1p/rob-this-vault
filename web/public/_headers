@@ -1,4 +1,4 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org https://channels.openzeppelin.com https://horizon.stellar.org https://mainnet.sorobanrpc.com https://rpc.lightsail.network https://rob-this-vault-push.binasta.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://soroban-testnet.stellar.org https://soroban-rpc.testnet.stellar.gateway.fm https://horizon-testnet.stellar.org https://friendbot.stellar.org https://channels.openzeppelin.com https://horizon.stellar.org https://mainnet.sorobanrpc.com https://rpc.lightsail.network https://rob-this-vault-push.binasta.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer

@@ -1,6 +1,7 @@
 /** The Cloudflare shell around `Hub`: one Durable Object, its storage and its alarm. */
 import { freezeWorks, sendFreeze } from "../../sdk/src/freeze";
 import { TESTNET } from "../../sdk/src/network";
+import { withSpare } from "../../sdk/src/spare";
 import { keylessChain } from "../../sdk/src/watch";
 import { Hub, type Store } from "./hub";
 
@@ -18,7 +19,7 @@ export class PushHub {
     this.hub = new Hub({
       store: state.storage,
       net: TESTNET,
-      rpcFetch: (url, init) => fetch(url, init),
+      rpcFetch: withSpare((url, init) => fetch(url, init)),
       pushFetch: (url, init) => fetch(url, init),
       freeze: {
         works: (vault, signed, fetchFn) => freezeWorks(keylessChain(fetchFn), vault, signed),

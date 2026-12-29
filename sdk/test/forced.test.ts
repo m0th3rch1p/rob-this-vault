@@ -305,7 +305,6 @@ test("watched: whatever is demanded, the phone and the public ledger are the sam
     assert.equal(plain.alarms().filter(Boolean).length, 0);
     const raised = forced.alarms();
     // One per alarm PIN that was followed by a payment. The sixth large one is turned away before anything is sent.
-    assert.ok(raised.filter(Boolean).length <= steps.filter((s) => s.pin === ALARM).length);
     for (const [i, carries] of raised.entries()) assert.equal(carries, steps[i]!.pin === ALARM);
     hidden += raised.filter(Boolean).length;
   }
@@ -314,9 +313,9 @@ test("watched: whatever is demanded, the phone and the public ledger are the sam
 
 test("watched: the same payment again within one ledger still goes through", async () => {
   const { own, chain, alarms } = await phone({ watched });
-  for (let i = 0; i < 3; i++) receipt(await own.pay(200, ALARM));
-  assert.deepEqual(alarms(), [true, true, true]);
-  assert.equal(new Set(chain.signed.map((p) => p.entry.credentials!.nonce)).size, 3);
+  for (let i = 0; i < 6; i++) receipt(await own.pay(200, ALARM));
+  assert.deepEqual(alarms(), [true, true, true, true, true, true]);
+  assert.equal(new Set(chain.signed.map((p) => p.entry.credentials!.nonce)).size, 6);
 });
 
 test("nobody watching, or no answer: the alarm PIN freezes at once, and the phone says the same", async () => {

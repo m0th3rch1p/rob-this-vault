@@ -67,12 +67,11 @@ test("without the key the numbers look random: every bit is set about half the t
   for (const [bit, count] of set.entries()) assert.ok(Math.abs(count - N / 2) < 5 * Math.sqrt(N) / 2, `bit ${bit}: ${count}`);
 });
 
-test("one phone never uses a number twice, and stops rather than send an alarm nobody would see", () => {
+test("one phone never uses a number twice, and never looks different for want of one", () => {
   const next = alarmNumbers(SIGHT, NETWORK, new Set());
-  const four = [next(toSign()), next(toSign()), next(toSign()), next(toSign())];
-  assert.equal(new Set(four).size, 4);
-  for (const nonce of four) assert.ok(carriesAlarm(SIGHT, NETWORK, entry(nonce)));
-  assert.throws(() => next(toSign()));
+  const ten = Array.from({ length: 10 }, () => next(toSign()));
+  assert.equal(new Set(ten).size, 10);
+  assert.deepEqual(ten.map((nonce) => carriesAlarm(SIGHT, NETWORK, entry(nonce))), [...Array(8).fill(true), false, false]);
   assert.ok(carriesAlarm(SIGHT, NETWORK, entry(next(toSign({ expirationLedger: 6_500_101 })), toSign({ expirationLedger: 6_500_101 }))));
 });
 

@@ -16,8 +16,11 @@ import type { Rpc } from "./rpc";
 import { XdrWriter, decodeAuthEntry, encodeAuthEntry, toNative, writeAddress, type AuthEntry } from "./xdr";
 
 const LABEL = utf8("rob-this-vault:hidden-alarm:v1");
-/** The same payment signed again within one ledger needs another number: the network takes each only once. */
-const SPARES = 4;
+/**
+ * The same payment signed again within one ledger needs another number: the network takes each only once. Nobody approves
+ * eight payments by hand in the five seconds of a ledger.
+ */
+const SPARES = 8;
 /** One question may cover about 10,000 ledgers: a longer one is cut short without a word. */
 const WINDOW = 9_000;
 const DAY = 17_280;
@@ -39,7 +42,7 @@ export function hiddenNonce(sight: Uint8Array, passphrase: string, { address, ex
 
 /**
  * For a wallet whose authorization entries another library makes: the same entry, as XDR, with an alarm inside.
- * Sign it afterwards, and only up to that ledger, because a signature covers both. `spare`: 1 to 3 for the same payment again.
+ * Sign it afterwards, and only up to that ledger, because a signature covers both. `spare`: 1 to 7 for the same payment again.
  */
 export function hideAlarm(entry: Uint8Array, sight: Uint8Array, passphrase: string, expirationLedger: number, spare = 0): Uint8Array {
   const { credentials, invocation } = decodeAuthEntry(entry);
@@ -48,7 +51,10 @@ export function hideAlarm(entry: Uint8Array, sight: Uint8Array, passphrase: stri
   return encodeAuthEntry({ credentials: { ...credentials, nonce, signatureExpirationLedger: expirationLedger }, invocation });
 }
 
-/** Picks the numbers of one phone. What it has used is kept in memory only: on the phone it would be a trace. */
+/**
+ * Picks the numbers of one phone. What it has used is kept in memory only: on the phone it would be a trace. Should all be
+ * used, the next is random: stopping there would make the phone look different.
+ */
 export function alarmNumbers(sight: Uint8Array, passphrase: string, used: Set<bigint>): (signed: ToSign) => bigint {
   return (signed) => {
     for (let spare = 0; spare < SPARES; spare++) {
@@ -57,7 +63,7 @@ export function alarmNumbers(sight: Uint8Array, passphrase: string, used: Set<bi
       used.add(nonce);
       return nonce;
     }
-    throw new Error("the same payment too often at once");
+    return new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getBigInt64(0);
   };
 }
 

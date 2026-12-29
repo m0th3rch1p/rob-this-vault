@@ -245,6 +245,7 @@ What is new here: an alarm that travels inside an ordinary payment (we looked fo
 - A guardian who approves without calling you can be tricked by a thief. The app asks for the call; it cannot check that it happened.
 - The demo creates all the cards in one browser and shows them there. A real setup would create each guardian's key on the guardian's own device.
 - Someone has to notice. Alerts depend on one small service, and so does the freeze after a hidden alarm, unless a helper has the page open or runs `npx rob-this-vault watch`. The service can be late or down, and so can the browser's push service. Alerts last 7 days unless the watch page is opened again.
+- The app believes the server it reads the ledger from. When Stellar's own test server does not answer, a second one takes over, run by somebody else; we played the whole story with both of Stellar's data servers switched off. New vaults still need Stellar's test faucet.
 - Alerts on an iPhone need the page on the Home Screen, which we have not tested.
 - There is no mobile app and no mainnet fee sponsor. The demo is a web page that keeps testnet keys in the browser.
 

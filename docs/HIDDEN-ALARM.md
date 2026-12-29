@@ -27,13 +27,13 @@ number = the first 8 bytes, read as a signed integer, of
 | Part | Bytes | What it is |
 |---|---|---|
 | alarm key | 32 | A random secret, made with the wallet. Here it is also the seed of a key that can freeze the vault and do nothing else |
-| spare | 4 | 0. If this phone has used the number already, 1, then 2, then 3 |
+| spare | 4 | 0. If this phone has used the number already, 1, then 2, and so on up to 7. After that, any random number, so that the phone does not look different |
 | network | 32 | SHA-256 of the network passphrase |
 | address | 36 for a contract | The wallet, as an XDR `SCAddress` |
 | expiry | 4 | `signature_expiration_ledger` of the same authorization |
 | payment | any | The XDR `SorobanAuthorizedInvocation` that is being signed |
 
-To look for an alarm, read the authorization entries of the wallet's transactions and work out the number for `spare` 0 to 3. A random number matches by chance about once in 5 × 10¹⁸ payments.
+To look for an alarm, read the authorization entries of the wallet's transactions and work out the number for `spare` 0 to 7. A random number matches by chance about once in 2 × 10¹⁸ payments.
 
 Two secrets come out of this, on purpose. The *alarm key* can freeze the vault. The *sight* is made from it and cannot be turned back, so it can be given to somebody who should only see the alarms.
 

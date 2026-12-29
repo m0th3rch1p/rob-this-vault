@@ -27,8 +27,10 @@ function skipBrowserTests(): string | false {
 export function launchOptions(): LaunchOptions {
   const executablePath = browserPath();
   if (!executablePath) throw new Error(NO_BROWSER);
+  // WITHOUT=soroban-testnet.stellar.org plays a live test as if that server were gone. Several with commas.
+  const gone = process.env.WITHOUT ? [`--host-resolver-rules=${process.env.WITHOUT.split(",").map((host) => `MAP ${host} ~NOTFOUND`).join(",")}`] : [];
   // Drawing in software: starting a graphics process can hold up the first page for many seconds.
-  return { executablePath, args: ["--disable-gpu"] };
+  return { executablePath, args: ["--disable-gpu", ...gone] };
 }
 
 /** `test`, except that every test is reported as skipped, with the reason, where there is no browser. */
