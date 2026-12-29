@@ -1,13 +1,15 @@
 /**
  * Paying with somebody standing over you.
  *
- * The phone asks for a PIN. Two PINs work. The alarm PIN freezes the vault, with a key that needs no
- * fingerprint, before the phone asks for one. After either PIN the phone shows the same screen:
+ * The phone asks for a PIN. Two PINs work, and after either one the phone does the same: it sends the payment. A
+ * large one waits, as large ones always do in this vault; a small one is paid. After the alarm PIN the payment also
+ * carries an alarm that only the owner's helpers can see (hidden-alarm.ts), so neither the phone nor the public
+ * ledger gives it away. The alert service freezes the vault before the money can leave.
  *
- *  - A large payment "waits". In this vault that is what a large payment always does, so the alarm hides
- *    inside the wait. Nothing was really sent.
- *  - A small payment is "paid", and it is: from pocket money, one day's limit kept in an account of its own,
- *    because the vault itself is frozen. Whoever is standing there has something to walk away with.
+ * That needs somebody who is watching. The phone asks, with either PIN. When nobody answers, and when the payment
+ * that would carry the alarm does not go through, the alarm PIN freezes the vault at once, with a key that needs no
+ * fingerprint. The screen stays the same: a large payment "waits", a small one is paid from pocket money, one day's
+ * limit kept in an account of its own. But everybody can read a freeze on the ledger.
  *
  * So for any demands, in any order, with any mix of the two PINs, the phone answers as if only the everyday
  * PIN had been used. `pay` returns a receipt with no field for which PIN it was: no screen can give it away.
@@ -21,6 +23,7 @@ import { openPin, pinTrouble, sealPins, type PinBox } from "./alarm-pin";
 import { DEMO, createEngine, type EngineDeps } from "./engine";
 import type { Outcome, OwnerKind, RobberyEngine } from "./engine-types";
 import { freezeBy } from "./freeze";
+import { alarmNumbers, alarmSight } from "./hidden-alarm";
 import { STROOPS_PER_CENT } from "./network";
 import { centsOf } from "./queue-items";
 import { recordKeys } from "./record-keys";
@@ -48,6 +51,8 @@ export interface ForcedPhone {
   hasPins(): boolean;
   /** The first time it needs both PINs. Called again without them, it picks up where it stopped. */
   create(kind: OwnerKind, pins?: { pin: string; alarm: string }): Promise<Outcome>;
+  /** The alarm key, to hand to a helper right after `create`. After that only the alarm PIN opens it, and this is null. */
+  alarmSeed(): Uint8Array | null;
   phone(): PhoneView | null;
   pay(cents: number, pin: string): Promise<PayAnswer>;
   /** Safe again: the owner's key and the recovery card together open the vault. */
@@ -61,6 +66,8 @@ interface Saved { box: PinBox; alarmKey: string; receipts: Receipt[]; shown: num
 export interface ForcedDeps extends EngineDeps {
   storage: KeyValue;
   sleep(ms: number): Promise<void>;
+  /** Whether somebody who has the alarm key is watching this vault now, and will freeze it in time. Nobody, if left out. */
+  watched?(vault: string): Promise<boolean>;
   floorMs?: number;
   /** Only for tests: how slow one guess at a PIN is. */
   pinRounds?: number;
@@ -72,6 +79,9 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
   const keys = recordKeys(deps.passkeys);
   const verifiers = (): Verifiers => ({ p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier });
   let busy = false;
+  /** Neither of these is ever written down: each would show that there was an alarm, or what it takes to see one. */
+  let handOver: Uint8Array | null = null;
+  const used = new Set<bigint>();
 
   let saved: Saved | null = null;
   try {
@@ -115,10 +125,13 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     const { vault } = r;
     const { alarm } = opened;
     const amount = BigInt(cents) * STROOPS_PER_CENT;
-    const [config, remaining, held, thief, pocket] = await Promise.all([
+    const [config, remaining, held, thief, pocket, watched] = await Promise.all([
       chain.readConfig(vault), chain.readInstantRemaining(vault), chain.dollars(vault), feeKeyFromSeed(fromHex(r.thiefSeed)), feeKeyFromSeed(opened.pocket),
+      // Asked with either PIN, or the question itself would tell them apart.
+      deps.watched?.(vault).catch(() => false) ?? false,
     ]);
     const open = config.freezeKind === "none";
+    const hides = open && alarm !== null && watched;
     // While the vault is frozen its real numbers stand still, and the screen goes on from what it showed.
     const shown = open ? centsOf(held) : saved!.shown ?? centsOf(held);
     if (cents > shown) return problem("not-ready", "That is more than the savings hold.", false);
@@ -129,9 +142,16 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     let now = cents <= (open ? Math.min(centsOf(remaining), left) : left);
 
     let out: Outcome | null = null;
-    if (open && !alarm) {
+    if (open && (!alarm || hides)) {
       const call = now ? tokenCalls(net.dollar.contract).transfer(vault, thief.address, amount) : vaultCalls(vault).queueTransfer(net.dollar.contract, thief.address, amount);
-      out = await callWithRule(chain, { vault, call, signers: [keys.ownerSigner(r)], verifiers: verifiers() }, (rules) => ruleOf(rules, "Owner"));
+      // All that the alarm PIN changes: where the payment's number comes from.
+      const nonce = hides ? alarmNumbers(alarmSight(alarm), net.passphrase, used) : undefined;
+      try {
+        out = await callWithRule(chain, { vault, call, signers: [keys.ownerSigner(r)], verifiers: verifiers(), ...(nonce ? { nonce } : {}) }, (rules) => ruleOf(rules, "Owner"));
+      } finally {
+        // Nothing carried the alarm, so it is raised where everybody can see it. The answer does not wait for that.
+        if (hides && out?.status !== "accepted") void raiseAlarm(vault, alarm);
+      }
     } else {
       // The freeze goes first: it stands even if the fingerprint is refused or the phone is pulled away.
       const freezing = alarm && raiseAlarm(vault, alarm);
@@ -163,6 +183,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       if (trouble) return problem("wrong-code", trouble, false);
       const seeds = { alarm: deps.random(32), pocket: deps.random(32) };
       const alarmKey = toHex(backupKey(seeds.alarm));
+      handOver = seeds.alarm;
       // Sealing is slow on purpose. It runs beside the passkey prompt, which has to come right after the tap,
       // and is done long before there is a vault.
       const [made] = await Promise.all([
@@ -172,6 +193,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       ]);
       return made;
     },
+    alarmSeed: () => handOver,
     phone() {
       const view = engine.getState().vault;
       if (!view || !saved) return null;
@@ -223,6 +245,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       }
     },
     async reset() {
+      handOver = null;
       save(null);
       await engine.reset();
     },

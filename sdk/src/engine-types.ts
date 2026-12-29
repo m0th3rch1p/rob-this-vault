@@ -76,8 +76,12 @@ export interface RobberyEngine {
 export interface WatchView {
   address: string; explorerUrl: string; balanceCents: number; capCents: number;
   freeze: "none" | "recovery" | "panic"; queue: QueueItem[]; recovery: { executableAtLedger: number } | null;
-  /** Frozen with the alarm PIN: the owner may be with someone who is forcing them. */
+  /** The alarm PIN was used: the owner may be with someone who is forcing them. */
   forced: boolean;
+  /** That alarm is still hidden: only this page, which has the alarm key, can see it. The vault is frozen at `freezesAtLedger`. */
+  hidden: { usdCents: number | null; freezesAtLedger: number } | null;
+  /** This page has the vault's alarm key: it sees hidden alarms and can freeze. */
+  helper: boolean;
   latestLedger: number; secondsPerLedger: number; checkedAt: number;
 }
 export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "forced" | "recovery-started"; id: string; label: string; usdCents: number | null; executableAtLedger: number | null };

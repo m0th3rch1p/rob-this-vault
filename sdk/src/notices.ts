@@ -6,7 +6,7 @@
  * nine of them it takes the permission away. "Open to stop it" was enough to hide "Money is leaving the vault". So an
  * alert says what happened, how much and when, and asks for nothing.
  */
-export type NoticeKind = "watching" | "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "forced" | "collected" | "unfrozen" | "recovered";
+export type NoticeKind = "watching" | "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "forced" | "hidden-alarm" | "collected" | "unfrozen" | "recovered";
 
 /** "10 minutes", "24 hours"; null when it is due, or not known. */
 export function wait(ms: number | null): string | null {
@@ -24,6 +24,8 @@ export function notice(kind: NoticeKind, sum: string | null, ms: number | null):
     case "recovery-started": return ["The vault is moving to a new phone", `${left ? `It moves in ${left}. ` : ""}If the owner did not start this, freeze the vault.`];
     case "frozen": return ["The vault is frozen", "The owner or someone with the code froze it."];
     case "forced": return ["The alarm PIN was used", "Someone may be forcing the owner to pay. Do not call their phone. The vault is frozen."];
+    // Only for those who have the alarm key: whoever is with the owner must not find out.
+    case "hidden-alarm": return ["They used the alarm PIN", `Someone may be forcing the owner to pay${sum ? ` ${sum}` : ""}. Do not call or message their phone. ${left ? `The vault locks by itself in ${left}, before money can leave.` : "The vault is about to lock."}`];
     case "collected": return ["Money has left the vault", `${sum ?? "A payment"} left at the end of its delay.`];
     case "unfrozen": return ["The vault is open again", "The freeze has ended."];
     case "recovered": return ["The vault has moved to a new phone", "The old phone can no longer use it."];

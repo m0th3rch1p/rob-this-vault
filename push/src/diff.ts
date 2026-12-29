@@ -2,7 +2,7 @@
 import type { VaultInstance } from "../../sdk/src/instance";
 import { STROOPS_PER_CENT } from "../../sdk/src/network";
 
-export type AlertKind = "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "forced" | "collected" | "unfrozen" | "recovered";
+export type AlertKind = "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "forced" | "hidden-alarm" | "collected" | "unfrozen" | "recovered";
 
 /** What a push message says, besides the vault's address. */
 export interface Alert { kind: AlertKind; amount: number | null; /** Ledgers until it can happen. */ left?: number; /** Which waiting payment. */ item?: number }
@@ -10,6 +10,8 @@ export interface Alert { kind: AlertKind; amount: number | null; /** Ledgers unt
 export interface VaultState {
   /** The ledger this was read at: an older answer never overwrites a newer one. */
   ledger: number;
+  /** The ledger at which the vault last changed. Whatever its owner signs changes it. */
+  touched?: number;
   owner: string;
   freeze: VaultInstance["freeze"];
   /** Hex public key of the alarm PIN, or null. */
@@ -43,7 +45,7 @@ export function stateOf(vault: VaultInstance, ledger: number, balance: bigint | 
 }
 
 /** Whether two states differ in anything but when they were read. */
-export const changed = (a: VaultState, b: VaultState): boolean => JSON.stringify({ ...a, ledger: 0 }) !== JSON.stringify({ ...b, ledger: 0 });
+export const changed = (a: VaultState, b: VaultState): boolean => JSON.stringify({ ...a, ledger: 0, touched: 0 }) !== JSON.stringify({ ...b, ledger: 0, touched: 0 });
 
 export const queuedTransfers = (state: VaultState): Alert[] =>
   state.transfers.map((t) => ({ kind: "transfer-queued", amount: t.cents, left: t.executableAt - state.ledger, item: t.id }));

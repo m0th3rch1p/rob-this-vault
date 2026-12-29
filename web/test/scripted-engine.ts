@@ -243,7 +243,7 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
           status: "ok", alerts,
           view: {
             address, explorerUrl: vault.explorerUrl, balanceCents: vault.balanceCents, capCents: vault.capCents, freeze: vault.freeze,
-            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
+            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", hidden: null, helper: false, latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
           },
         });
       };

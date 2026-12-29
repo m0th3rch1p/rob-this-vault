@@ -10,6 +10,7 @@ import type { Verifiers } from "./contract";
 import type { Outcome, Proof } from "./engine-types";
 import { ERROR_NAMES, contractErrorCode } from "./errors";
 import { addReadOnly, instanceLedgerKey } from "./footprint";
+import type { ToSign } from "./hidden-alarm";
 import type { VaultNetwork } from "./network";
 import { PasskeyCancelled } from "./webauthn";
 import { Rpc, RpcFault, Unreachable, type Simulation } from "./rpc";
@@ -52,6 +53,8 @@ export interface SignedCall {
   authorize?(call: InvokeContract, nonce: bigint, expirationLedger: number): Promise<AuthEntry[]>;
   /** Set when the signatures were made earlier, elsewhere, for exactly this nonce and expiry. */
   authorization?: { nonce: bigint; expirationLedger: number };
+  /** Picks the authorization's nonce, where it says more than "once". Random otherwise. See hidden-alarm.ts. */
+  nonce?(signed: ToSign): bigint;
 }
 
 export type Problem = Extract<Outcome, { status: "problem" }>;
@@ -205,8 +208,9 @@ export async function submitCall(deps: LedgerDeps, input: SignedCall): Promise<O
 
 async function run(deps: LedgerDeps, input: SignedCall): Promise<Outcome> {
   const latest = await deps.rpc.latestLedger();
-  const nonce = input.authorization?.nonce ?? randomNonce(deps.random);
   const expiry = input.authorization?.expirationLedger ?? latest + AUTH_LIFETIME_LEDGERS;
+  const nonce = input.authorization?.nonce
+    ?? input.nonce?.({ address: input.vault, expirationLedger: expiry, invocation: encodeInvocation(input.call) }) ?? randomNonce(deps.random);
   const auth = await signCall(deps, input, input.call, nonce, expiry);
 
   const sim = await simulateCall(deps, input.call, auth);

@@ -6,6 +6,7 @@ import {
 } from "./contract";
 import type { Outcome } from "./engine-types";
 import { contractErrorCode } from "./errors";
+import { signedSince, type Signed } from "./hidden-alarm";
 import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";
@@ -47,6 +48,8 @@ export interface ChainPort {
   readInstantRemaining(vault: string): Promise<bigint>;
   /** Whether this key made the freeze the vault is in. null: the network no longer says. */
   frozenBy(vault: string, publicKey: Uint8Array): Promise<boolean | null>;
+  /** What the vault's owner signed in these ledgers, as the public ledger shows it. */
+  signedSince(vault: string, from: number, to: number): Promise<Signed>;
   /** Dollars held, in stroops. 0 where there is no line yet. */
   dollars(address: string): Promise<bigint>;
   /** Returns the transaction hash. */
@@ -217,6 +220,10 @@ export class TestnetChain implements ChainPort {
 
   frozenBy(vault: string, publicKey: Uint8Array): Promise<boolean | null> {
     return frozenBy(this.rpc, vault, publicKey);
+  }
+
+  signedSince(vault: string, from: number, to: number): Promise<Signed> {
+    return signedSince(this.rpc, vault, from, to);
   }
 
   async dollars(address: string): Promise<bigint> {

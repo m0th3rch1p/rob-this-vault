@@ -1,22 +1,28 @@
 /**
- * The watch link: what a trusted person can see of a vault without any key, and the one thing
- * they can do with the panic code.
+ * The watch link: what a trusted person can see of a vault without any key, and the one thing they can do with the
+ * panic code. A link made for a helper also carries the alarm key. It shows alarms that nobody else can see, and it
+ * can freeze; it can never move money.
  */
-import { decodeStrKey } from "./bytes";
+import { backupKey, backupSigner } from "./backup";
+import { decodeStrKey, toHex } from "./bytes";
 import { ChainProblem, TestnetChain, randomBytes, type ChainPort } from "./chain";
 import type { VaultConfig } from "./contract";
 import type { Outcome, WatchAlert, WatchUpdate, WatchView } from "./engine-types";
-import { panicFreeze } from "./freeze";
+import { freezeBy, panicFreeze } from "./freeze";
+import { alarmSight, carriesAlarm, freezeAt, type SignedPayment } from "./hidden-alarm";
 import { TESTNET, type VaultNetwork } from "./network";
 import { centsOf, queueItems } from "./queue-items";
 import type { FetchLike } from "./rpc";
 import { problem, problemFrom } from "./submit";
 import { feeKeyFromSeed, type FeeKey } from "./tx";
 import { alarmKeyOf } from "./who-froze";
+import { decodeInvocation, toNative } from "./xdr";
 
 const DEFAULT_INTERVAL_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
 const NOT_A_VAULT = "There is no vault of this app at that address.";
+/** How far back a hidden alarm is looked for at first: about a day. After that the vault is frozen, or the money has left. */
+const LOOK_BACK = 17_000;
 
 async function isVault(chain: ChainPort, net: VaultNetwork, address: string): Promise<boolean> {
   try {
@@ -33,10 +39,11 @@ function alertsFor(view: WatchView): WatchAlert[] {
     kind: q.kind === "transfer" ? "transfer-queued" : "change-queued",
     id: `${q.kind}:${q.id}`, label: q.label, usdCents: q.kind === "transfer" ? q.usdCents : null, executableAtLedger: q.executableAtLedger,
   }));
-  if (view.freeze !== "none") {
+  if (view.forced) alerts.push({ kind: "forced", id: "forced", usdCents: null, executableAtLedger: null, label: "The alarm PIN was used: the owner may be with a robber" });
+  else if (view.freeze !== "none") {
     alerts.push({
-      kind: view.forced ? "forced" : "frozen", id: view.forced ? "forced" : `frozen:${view.freeze}`, usdCents: null, executableAtLedger: null,
-      label: view.forced ? "The alarm PIN was used: the owner may be with a robber" : view.freeze === "panic" ? "The vault is frozen: the panic code was used" : "The vault is frozen while a recovery waits",
+      kind: "frozen", id: `frozen:${view.freeze}`, usdCents: null, executableAtLedger: null,
+      label: view.freeze === "panic" ? "The vault is frozen: the panic code was used" : "The vault is frozen while a recovery waits",
     });
   }
   if (view.recovery) {
@@ -55,7 +62,9 @@ export interface WatchDeps {
   schedule(run: () => void, ms: number): () => void;
 }
 
-export function watchWith(deps: WatchDeps, address: string, onUpdate: (u: WatchUpdate) => void, intervalMs = DEFAULT_INTERVAL_MS): () => void {
+export function watchWith(
+  deps: WatchDeps, address: string, onUpdate: (u: WatchUpdate) => void, intervalMs = DEFAULT_INTERVAL_MS, alarmSeed: Uint8Array | null = null,
+): () => void {
   const { net, chain } = deps;
   let stopped = false;
   let cancel: (() => void) | null = null;
@@ -74,14 +83,39 @@ export function watchWith(deps: WatchDeps, address: string, onUpdate: (u: WatchU
     return forced;
   }
 
+  const helperKey = alarmSeed && toHex(backupKey(alarmSeed));
+  const sight = alarmSeed && alarmSight(alarmSeed);
+  /** Hidden alarms since the vault was last opened, and how far the ledger has been read for them. */
+  let alarms: SignedPayment[] = [];
+  let lookedTo: number | null = null;
+  async function lookForHidden(latest: number): Promise<void> {
+    const from = lookedTo === null ? Math.max(1, latest - LOOK_BACK) : lookedTo + 1;
+    if (from > latest) return;
+    // Asked again next time when the network has no answer: the vault itself is shown either way.
+    const found = await chain.signedSince(address, from, latest).catch(() => null);
+    if (!found) return;
+    lookedTo = found.lookedTo;
+    alarms = [...(found.opened ? [] : alarms), ...found.payments.filter((p) => carriesAlarm(sight!, net.passphrase, p.entry))];
+  }
+  /** What the forced payment asks for: `queue_transfer(token, to, amount)` or `transfer(from, to, amount)`. */
+  const centsIn = ({ entry }: SignedPayment): number | null => {
+    const amount = decodeInvocation(entry.invocation)?.call.args.map(toNative)[2];
+    return typeof amount === "bigint" ? centsOf(amount) : null;
+  };
+
   async function read(): Promise<WatchView> {
     const [config, queue, pending, balance, latest] = await Promise.all([
       chain.readConfig(address), chain.readQueue(address), chain.readPending(address), chain.dollars(address), chain.latestLedger(),
     ]);
+    const alarm = alarmKeyOf(config);
+    const helper = helperKey !== null && alarm !== null && toHex(alarm) === helperKey;
+    if (helper) await lookForHidden(latest);
+    const hidden = helper && config.freezeKind === "none" && alarms.length
+      ? { usdCents: centsIn(alarms.at(-1)!), freezesAtLedger: freezeAt(alarms[0]!.ledger, queue.transfers.map((t) => t.executableAtLedger)) } : null;
     return {
       address, explorerUrl: `${net.explorer}/contract/${address}`, balanceCents: centsOf(balance),
       capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }),
-      recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null, forced: await wasForced(config),
+      recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null, forced: hidden !== null || await wasForced(config), hidden, helper,
       latestLedger: latest, secondsPerLedger: net.ledgerSeconds, checkedAt: deps.now(),
     };
   }
@@ -138,7 +172,7 @@ export function keylessChain(fetchFn: FetchLike): TestnetChain {
 const browserFetch = (fetch?: typeof globalThis.fetch): FetchLike => fetch ?? ((input, init) => globalThis.fetch(input, init));
 
 export function watchVault(
-  address: string, onUpdate: (u: WatchUpdate) => void, options: { fetch?: typeof fetch; intervalMs?: number } = {},
+  address: string, onUpdate: (u: WatchUpdate) => void, options: { fetch?: typeof fetch; intervalMs?: number; /** From a helper's link. */ alarmSeed?: Uint8Array | null } = {},
 ): () => void {
   return watchWith({
     net: TESTNET,
@@ -148,14 +182,17 @@ export function watchVault(
       const timer = setTimeout(run, ms);
       return () => clearTimeout(timer);
     },
-  }, address, onUpdate, options.intervalMs);
+  }, address, onUpdate, options.intervalMs, options.alarmSeed);
 }
 
-export async function freezeWith(deps: Pick<WatchDeps, "net" | "chain">, address: string, code: string): Promise<Outcome> {
+/** `code`: the one on the card, or the alarm key from a helper's link. */
+export async function freezeWith(deps: Pick<WatchDeps, "net" | "chain">, address: string, code: string | Uint8Array): Promise<Outcome> {
   const { net, chain } = deps;
+  const verifiers = { p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier };
   try {
     if (!await isVault(chain, net, address)) return problem("not-ready", NOT_A_VAULT, false);
-    return await panicFreeze(chain, address, code, { p256: net.contracts.p256Verifier, webauthn: net.contracts.webauthnVerifier });
+    if (typeof code === "string") return await panicFreeze(chain, address, code, verifiers);
+    return await freezeBy(chain, address, backupSigner(code), verifiers) ?? problem("wrong-code", "This link does not belong to the vault any more. Ask the owner for a new one.", false);
   } catch (e) {
     return e instanceof ChainProblem ? e.problem : problemFrom(e);
   }
@@ -164,4 +201,9 @@ export async function freezeWith(deps: Pick<WatchDeps, "net" | "chain">, address
 /** Freeze a vault with the code from the card, from any device. */
 export function freezeWithCode(address: string, code: string, options: { fetch?: typeof fetch } = {}): Promise<Outcome> {
   return freezeWith({ net: TESTNET, chain: keylessChain(browserFetch(options.fetch)) }, address, code);
+}
+
+/** The same with the alarm key from a helper's link. */
+export function freezeAsHelper(address: string, alarmSeed: Uint8Array, options: { fetch?: typeof fetch } = {}): Promise<Outcome> {
+  return freezeWith({ net: TESTNET, chain: keylessChain(browserFetch(options.fetch)) }, address, alarmSeed);
 }

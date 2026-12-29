@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WatchUpdate } from "../src/engine-types";
+import { backupKey } from "../src/backup";
+import { vaultCalls } from "../src/contract";
+import { alarmNumbers, alarmSight } from "../src/hidden-alarm";
 import { freezeWith, watchWith } from "../src/watch";
 import { FakeChain, NET, harness } from "./fake-chain";
 
@@ -13,14 +16,14 @@ async function ready() {
   await engine.create("browser-key");
   const updates: WatchUpdate[] = [];
   const timers: Array<{ run: () => void; ms: number; cancelled: boolean }> = [];
-  const start = (address = VAULT) => watchWith({
+  const start = (address = VAULT, alarmSeed: Uint8Array | null = null) => watchWith({
     net: NET, chain, now: () => 5,
     schedule: (run, ms) => {
       const timer = { run, ms, cancelled: false };
       timers.push(timer);
       return () => { timer.cancelled = true; };
     },
-  }, address, (u) => updates.push(u));
+  }, address, (u) => updates.push(u), undefined, alarmSeed);
   const next = async () => {
     timers.at(-1)!.run();
     await tick();
@@ -110,4 +113,74 @@ test("an alarm PIN's freeze is announced as one, and the network's silence never
   chain.config = { ...chain.config!, freezeKind: "panic" };
   assert.deepEqual(kinds(await next()), [false, "frozen"]);
   assert.ok(updates.every((u) => u.status === "ok"));
+});
+
+test("a helper sees an alarm that nobody else can, until the vault is frozen and opened again", async () => {
+  const { chain, updates, start, next } = await ready();
+  const seed = new Uint8Array(32).fill(8);
+  chain.config = { ...chain.config!, freezeKeys: [...chain.config!.freezeKeys, { kind: "p256", publicKey: backupKey(seed) }] };
+  const view = (u: WatchUpdate) => { assert.equal(u.status, "ok"); return (u as Extract<WatchUpdate, { status: "ok" }>).view; };
+  const pay = (alarm: boolean) => chain.call({
+    vault: VAULT, call: vaultCalls(VAULT).queueTransfer(NET.dollar.contract, VAULT, 850_000_000n), signers: [], ruleId: 0, epoch: new Uint8Array(32), verifiers: chain.config!.verifiers,
+    ...(alarm ? { nonce: alarmNumbers(alarmSight(seed), NET.passphrase, new Set()) } : {}),
+  });
+  start(VAULT, seed);
+  await tick();
+  assert.deepEqual([view(updates[0]!).helper, view(updates[0]!).forced, view(updates[0]!).hidden], [true, false, null]);
+  await pay(false);
+  chain.latestLedger = async () => 1001;
+  assert.equal(view(await next()).hidden, null, "an ordinary payment");
+  chain.latestLedger = async () => 1002;
+  await pay(true);
+  chain.latestLedger = async () => 1003;
+  chain.queuedForThief = true;
+  const alarmed = await next();
+  // The payment waits until ledger 1120: 118 after it, and the last quarter of that is kept.
+  assert.deepEqual(view(alarmed).hidden, { usdCents: 8500, freezesAtLedger: 1090 });
+  assert.equal(view(alarmed).forced, true);
+  assert.ok(alertIds(alarmed).includes("forced"));
+
+  // The same ledger, read without the key, or with the key of another vault.
+  for (const other of [null, new Uint8Array(32).fill(9)]) {
+    start(VAULT, other);
+    await tick();
+    const seen = view(updates.at(-1)!);
+    assert.deepEqual([seen.helper, seen.forced, seen.hidden, seen.queue.length], [false, false, null, 1]);
+  }
+
+  start(VAULT, seed);
+  await tick();
+  assert.equal(view(updates.at(-1)!).hidden?.usdCents, 8500, "a helper who comes later sees it too");
+  assert.equal((await freezeWith({ net: NET, chain }, VAULT, seed)).status, "accepted");
+  assert.deepEqual([chain.calls.at(-1)!.call.fn, chain.calls.at(-1)!.ruleId], ["set_frozen", 8]);
+  chain.queuedForThief = false;
+  chain.config = { ...chain.config!, freezeKind: "panic" };
+  const frozen = view(await next());
+  assert.deepEqual([frozen.hidden, frozen.forced, frozen.freeze], [null, true, "panic"]);
+  chain.config = { ...chain.config!, freezeKind: "none" };
+  chain.signed = [];
+  chain.opened = 1004;
+  chain.latestLedger = async () => 1005;
+  assert.deepEqual([view(await next()).forced, view(updates.at(-1)!).hidden], [false, null], "opened again: the alarm is over");
+  const wrong = await freezeWith({ net: NET, chain }, VAULT, new Uint8Array(32).fill(9));
+  assert.match(wrong.status === "problem" ? wrong.detail : "", /does not belong/);
+});
+
+test("a helper's page still shows the vault when the ledger cannot be searched, and looks again", async () => {
+  const { chain, updates, start, next } = await ready();
+  const seed = new Uint8Array(32).fill(8);
+  chain.config = { ...chain.config!, freezeKeys: [...chain.config!.freezeKeys, { kind: "p256", publicKey: backupKey(seed) }] };
+  await chain.call({
+    vault: VAULT, call: vaultCalls(VAULT).queueTransfer(NET.dollar.contract, VAULT, 850_000_000n), signers: [], ruleId: 0, epoch: new Uint8Array(32), verifiers: chain.config!.verifiers,
+    nonce: alarmNumbers(alarmSight(seed), NET.passphrase, new Set()),
+  });
+  const look = chain.signedSince.bind(chain);
+  chain.signedSince = async () => { throw new Error("down"); };
+  start(VAULT, seed);
+  await tick();
+  const first = updates.at(-1)!;
+  assert.equal(first.status === "ok" && first.view.forced, false);
+  chain.signedSince = look;
+  const second = await next();
+  assert.equal(second.status === "ok" && second.view.forced, true);
 });

@@ -109,9 +109,8 @@ test("looking for alarms takes turns and leaves room for the messages", async ()
   }
   for (const vault of vaults) Object.assign(w.rpc.vaults.get(vault)!, { freeze: 2, frozenBy: ["alarm"] });
   const heard: string[] = [];
-  for (let i = 0; i < 3; i++) heard.push(...(await w.tick()).filter((m) => m.kind === "forced").map((m) => m.vault));
+  for (let i = 0; i < 4; i++) heard.push(...(await w.tick()).filter((m) => m.kind === "forced").map((m) => m.vault));
   assert.deepEqual([...heard].sort(), [...vaults].sort());
-  assert.ok(LIMITS.looksPerAlarm * 6 < LIMITS.sendsPerAlarm);
 });
 
 test("failed, malformed, missing, archived and older answers neither lose nor repeat an alert", async () => {
@@ -288,8 +287,10 @@ test("one alarm sends no more than its budget, and the rest follow", async () =>
     w.rpc.vaults.set(vaultAddress(v), calm({ transfers: [theft] }));
     for (let n = 0; n < 5; n++) await w.subscribe(vaultAddress(v), `${v}-${n}`);
   }
-  assert.equal((await w.tick()).length, LIMITS.sendsPerAlarm);
-  assert.equal((await w.tick()).length, 60 - LIMITS.sendsPerAlarm);
+  // One of them is the look at the vaults itself.
+  const budget = LIMITS.requestsPerRound - 1;
+  assert.equal((await w.tick()).length, budget);
+  assert.equal((await w.tick()).length, 60 - budget);
   assert.equal((await w.tick()).length, 0);
 });
 

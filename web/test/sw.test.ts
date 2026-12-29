@@ -37,12 +37,12 @@ function worker(pages: Array<{ url: string }> = []) {
   return { shown, done, push, tap };
 }
 
-const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "collected", "unfrozen", "recovered"] as const;
+const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "hidden-alarm", "collected", "unfrozen", "recovered"] as const;
 
 test("every kind of push has its own words, the same as on an open page", async () => {
   const w = worker();
   for (const kind of KINDS) for (const minutes of [null, 10, 1440]) {
-    const sum = kind === "transfer-queued" || kind === "collected";
+    const sum = kind === "transfer-queued" || kind === "collected" || kind === "hidden-alarm";
     await w.push(JSON.stringify({ kind, amount: sum ? 8550 : null, ...(minutes ? { at: Date.now() + minutes * 60_000 } : {}), vault: VAULT }));
     const { title, options } = w.shown.at(-1)!;
     assert.deepEqual([title, options.body], notice(kind, sum ? "$85.50" : null, minutes && minutes * 60_000));

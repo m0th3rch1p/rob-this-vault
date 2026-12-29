@@ -16,7 +16,7 @@ export interface Wanted {
 /** `null`: there is no live vault of this app there. Absent from the map: nothing was learned. */
 export type Snapshots = Map<string, VaultState | null>;
 
-interface Entry { key: string; xdr: string; liveUntilLedgerSeq?: number }
+interface Entry { key: string; xdr: string; liveUntilLedgerSeq?: number; lastModifiedLedgerSeq?: number }
 
 export async function readVaults(net: VaultNetwork, fetchFn: FetchLike, wanted: Wanted[]): Promise<Snapshots> {
   const rpc = new Rpc(net.rpcUrl, fetchFn);
@@ -36,6 +36,7 @@ export async function readVaults(net: VaultNetwork, fetchFn: FetchLike, wanted: 
   }
   for (const call of calls) {
     let found: Map<string, Uint8Array>;
+    let touched: Map<string, number>;
     let ledger: number;
     try {
       const answer = await rpc.call<{ entries?: Entry[] | null; latestLedger: number }>(
@@ -46,6 +47,7 @@ export async function readVaults(net: VaultNetwork, fetchFn: FetchLike, wanted: 
         // An archived entry is still returned; it says nothing about what the vault does now.
         .filter((e) => e.liveUntilLedgerSeq === undefined || e.liveUntilLedgerSeq >= ledger)
         .map((e) => [e.key, fromBase64(e.xdr)]));
+      touched = new Map((answer.entries ?? []).map((e) => [e.key, e.lastModifiedLedgerSeq ?? ledger]));
     } catch {
       continue;
     }
@@ -62,7 +64,8 @@ export async function readVaults(net: VaultNetwork, fetchFn: FetchLike, wanted: 
           continue;
         }
         const held = balance === null ? null : found.has(balance) ? decodeBalanceEntry(found.get(balance)!) : 0n;
-        out.set(item.vault, stateOf(vault, ledger, held, net.dollar.contract));
+        // Whatever the owner signs changes this entry: the limit's log or the queue.
+        out.set(item.vault, { ...stateOf(vault, ledger, held, net.dollar.contract), touched: touched.get(instance)! });
       } catch {
         // One unreadable entry costs that vault one look, not the others.
       }

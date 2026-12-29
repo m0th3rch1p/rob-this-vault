@@ -1,7 +1,8 @@
 /**
- * The service itself: subscriptions, the last state of each watched vault, and the messages still to
- * be delivered. A vault's state and its outboxes are one record, so an alert is queued in the same
- * write that remembers the state it came from: none is lost, none is queued twice.
+ * The service itself: subscriptions, the last state of each watched vault, the messages still to be
+ * delivered, and the guard of a vault (guard.ts). A vault's state and its outboxes are one record, so
+ * an alert is queued in the same write that remembers the state it came from: none is lost, none is
+ * queued twice.
  */
 import type { VaultNetwork } from "../../sdk/src/network";
 import { Rpc, type FetchLike } from "../../sdk/src/rpc";
@@ -9,8 +10,9 @@ import { fromHex } from "../../sdk/src/bytes";
 import { frozenBy } from "../../sdk/src/who-froze";
 import { readVaults } from "./chain";
 import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
+import { Codes, guardWith, look, mustLook, opensAlarms, parseSeed, type Guard } from "./guard";
 import { MAILBOX, Mailbox, isBox } from "./mailbox";
-import { allowedEndpoint, allowedOrigin, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
+import { allowedEndpoint, allowedOrigin, fromBase64Url, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
 import { acknowledge, chatOf, endpointOfChat, say, send, understand, webhookSecret, WORDS } from "./telegram";
 import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from "./webpush";
 
@@ -22,10 +24,16 @@ export const LIMITS = {
   lifetimeMs: 7 * 24 * 3600_000,
   pollMs: 20_000,
   requestsPerMinute: 30,
-  /** Keeps one alarm inside the subrequest limit of the smallest plan; the rest go next time. */
-  sendsPerAlarm: 40,
-  /** Vaults per alarm that are asked who froze them: each costs a few requests of the same limit. */
-  looksPerAlarm: 3,
+  guards: 200,
+  /** Keeps one round inside the 50 requests of the smallest plan. What does not fit goes next time. */
+  requestsPerRound: 45,
+  /** Messages always get this many of them. */
+  sendsPerRound: 10,
+  /** Vaults per round that are asked who froze them, and that are searched for hidden alarms: a few requests each. */
+  originsPerRound: 2,
+  looksPerRound: 3,
+  /** What one freeze may use, with a second way to pay its fee. A round that locks a vault does no searching. */
+  requestsPerLock: 26,
   /** An undelivered alert older than this is no longer news. */
   messageMs: 24 * 3600_000,
   outbox: 30,
@@ -55,20 +63,25 @@ interface Message extends Omit<Alert, "left"> {
 }
 /** A browser, or a Telegram chat, which has no keys. */
 type Address = Subscription | { endpoint: string };
-export type Subscriber = Address & { expiresAt: number; outbox: Message[] };
-export interface VaultRecord { state: VaultState; subscribers: Subscriber[] }
+export type Subscriber = Address & { expiresAt: number; outbox: Message[]; /** Has shown the alarm key, so hidden alarms are for them too. */ helper?: true };
+export interface VaultRecord { state: VaultState; subscribers: Subscriber[]; guard?: Guard }
+
+interface Due { vault: string; seed: string; at: number }
 
 export interface HubDeps {
   store: Store;
   net: VaultNetwork;
   rpcFetch: FetchLike;
   pushFetch: PushFetch;
+  /** Freezes a vault with its alarm key. */
+  freeze(vault: string, seed: Uint8Array, fetch: FetchLike): Promise<unknown>;
   now(): number;
   secrets: { privateKey?: string; subject?: string; telegram?: string };
 }
 
 const PREFIX = "vault:";
 const LOOK_MS = 6_000;
+const LOCK_MS = 50_000;
 /**
  * An alert, and when to say it again. Chrome on Android holds an alert back while the phone sleeps, keeps only the
  * latest one it held, and on some phones shows that only when something else wakes it. So what still matters is
@@ -77,16 +90,16 @@ const LOOK_MS = 6_000;
  */
 function messages({ left, ...alert }: Alert, now: number, ledgerSeconds: number, chat: boolean): Message[] {
   const wait = left === undefined ? null : left * ledgerSeconds * 1000;
-  const rings = chat && (alert.kind === "forced" || alert.kind === "transfer-queued");
-  const again = alert.kind === "forced" ? [2, 10, 30].map((m) => m * 60_000)
+  const rings = chat && (alert.kind === "forced" || alert.kind === "hidden-alarm" || alert.kind === "transfer-queued");
+  const again = alert.kind === "forced" || alert.kind === "hidden-alarm" ? [2, 10, 30].map((m) => m * 60_000)
     : alert.kind === "transfer-queued" && wait !== null ? [1 / 24, 1 / 4, 1 / 2, 5 / 6].map((part) => wait * part).filter((ms) => ms >= 4 * 60_000) : [];
   return [0, ...again.filter((ms) => !rings || ms > LIMITS.rings * LIMITS.pollMs)].map((later) => ({
     ...alert, ...(wait === null ? {} : { at: now + wait }), ...(later ? { again: true } : rings ? { rings: LIMITS.rings } : {}),
     id: crypto.randomUUID(), createdAt: now + later, attempts: 0, notBefore: now + later,
   }));
 }
-const stillTrue = (m: Message, state: VaultState): boolean =>
-  !m.again || (m.kind === "forced" ? state.forced : state.transfers.some((t) => t.id === m.item));
+const stillTrue = (m: Message, { state, guard }: Pick<VaultRecord, "state" | "guard">): boolean =>
+  !m.again || (m.kind === "forced" ? state.forced : m.kind === "hidden-alarm" ? !!guard?.alarm : state.transfers.some((t) => t.id === m.item));
 
 export class Hub {
   private turn: Promise<unknown> = Promise.resolve();
@@ -99,9 +112,11 @@ export class Hub {
   private readonly asked = new Map<string, number>();
 
   private readonly mailbox: Mailbox;
+  private readonly codes: Codes;
 
   constructor(private readonly deps: HubDeps) {
     this.mailbox = new Mailbox(deps.store, deps.now);
+    this.codes = new Codes(deps.store, deps.now);
   }
 
   /** Reading a record and writing it back happens one at a time. No network call is made inside. */
@@ -121,7 +136,7 @@ export class Hub {
   }
 
   private async save(key: string, record: VaultRecord): Promise<void> {
-    if (record.subscribers.length) await this.deps.store.put(key, record);
+    if (record.subscribers.length || record.guard) await this.deps.store.put(key, record);
     else await this.deps.store.delete(key);
   }
 
@@ -129,19 +144,26 @@ export class Hub {
     return record.subscribers.filter((s) => s.expiresAt > this.deps.now());
   }
 
+  private queue(to: Subscriber, alerts: Alert[], record: VaultRecord): void {
+    const now = this.deps.now();
+    const chat = chatOf(to.endpoint) !== null;
+    to.outbox = [...to.outbox.filter((m) => stillTrue(m, record)), ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chat))].slice(-LIMITS.outbox);
+  }
+
   /** Moves a record to a newer state and queues what that means for everyone already on it. */
   private advance(record: VaultRecord, next: VaultState): boolean {
     const before = record.state;
     // Who froze it is only looked up now and then; what is known holds until the vault is open again.
     if (next.freeze === "panic" && before.freeze === "panic" && before.forced) next = { ...next, forced: true };
-    if (next.ledger < before.ledger || !changed(before, next)) return false;
-    const alerts = alertsBetween(before, next);
-    const now = this.deps.now();
-    for (const subscriber of record.subscribers) {
-      const waiting = subscriber.outbox.filter((m) => stillTrue(m, next));
-      subscriber.outbox = [...waiting, ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chatOf(subscriber.endpoint) !== null))].slice(-LIMITS.outbox);
-    }
+    if (next.ledger < before.ledger) return false;
     record.state = next;
+    if (!changed(before, next)) return false;
+    // Locked: what was hidden is not any more, and the freeze is news of its own.
+    if (next.freeze !== "none" && record.guard) delete record.guard.alarm;
+    // The owner has a new alarm PIN. This key would miss its alarms.
+    if (next.alarmKey !== before.alarmKey) delete record.guard;
+    const alerts = alertsBetween(before, next);
+    for (const subscriber of record.subscribers) this.queue(subscriber, alerts, record);
     return true;
   }
 
@@ -193,14 +215,18 @@ export class Hub {
     if (path === "/telegram") return this.chat(request, reply);
     const box = path.startsWith("/mailbox/") ? path.slice("/mailbox/".length) : null;
     if (box !== null) return this.post(request, box, origin, ip, reply);
-    if (path !== "/subscribe" && path !== "/unsubscribe") return fail(404, "not-found");
-    if (request.method !== "POST") return fail(405, "method");
+    if (!["/subscribe", "/unsubscribe", "/guard", "/chat-code"].includes(path)) return fail(404, "not-found");
+    if (request.method !== "POST" && !(path === "/guard" && request.method === "GET")) return fail(405, "method");
     // The page is the only caller, and a browser always names it.
     if (!allowedOrigin(origin)) return fail(403, "origin");
     if (await this.limited(ip)) return fail(429, "rate");
+    if (request.method === "GET") {
+      const vault = new URL(request.url).searchParams.get("vault");
+      return isVaultAddress(vault) ? reply(200, { ok: true, guarded: await this.guarded(vault) }) : fail(400, "bad-vault");
+    }
     const text = await readLimited(request, LIMITS.bodyBytes);
     if (text === null) return fail(413, "too-large");
-    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown };
+    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown; seed?: unknown };
     try {
       body = JSON.parse(text) ?? {};
     } catch {
@@ -214,14 +240,25 @@ export class Hub {
       await this.remove(vault, endpoint);
       return reply(200, { ok: true });
     }
-    const subscription = await parseSubscription(body.subscription);
-    if (!subscription) return fail(400, "bad-subscription");
+    const seed = parseSeed(body.seed);
+    if (!seed && (body.seed !== undefined || path !== "/subscribe")) return fail(400, "bad-seed");
+    const subscription = path === "/subscribe" ? await parseSubscription(body.subscription) : null;
+    if (path === "/subscribe" && !subscription) return fail(400, "bad-subscription");
     const vapid = await this.keys();
-    if (!vapid) return fail(503, "not-configured");
+    if (subscription && !vapid) return fail(503, "not-configured");
 
-    const state = (await readVaults(this.deps.net, this.deps.rpcFetch, [{ vault, balance: true }])).get(vault);
+    const state = await this.read(vault);
     if (state === undefined) return fail(503, "unavailable");
     if (state === null) return fail(404, "not-a-vault");
+    if (seed && !opensAlarms(seed, state)) return fail(403, "wrong-seed");
+    // Whoever shows the alarm key also renews the guard, or puts it back where it was lost.
+    if (seed && !await this.guard(vault, seed, state) && path === "/guard") return fail(409, "full");
+    if (path === "/guard") return reply(200, { ok: true });
+    if (path === "/chat-code") {
+      const code = await this.locked(() => this.codes.make(vault));
+      return code ? reply(200, { ok: true, code }) : fail(409, "full");
+    }
+    if (!subscription || !vapid) return fail(400, "bad-subscription");
     // A place is only for a browser that can really be reached, or made-up ones would fill them all.
     // It also shows the watcher, at once, that alerts arrive.
     const record = await this.deps.store.get<VaultRecord>(PREFIX + vault);
@@ -231,8 +268,45 @@ export class Hub {
       const hello = await deliver(this.deps.pushFetch, vapid, subscription, { kind: "watching", amount: null, vault }, this.deps.now());
       if (hello !== "sent") return fail(502, "undeliverable");
     }
-    const added = await this.add(vault, subscription, state);
+    const added = await this.add(vault, subscription, state, seed !== null);
     return typeof added === "string" ? fail(409, added) : reply(200, { ok: true, expiresAt: added });
+  }
+
+  /** Where the vault stands now. null: no vault of this app. undefined: no answer. */
+  private async read(vault: string): Promise<VaultState | null | undefined> {
+    return (await readVaults(this.deps.net, this.deps.rpcFetch, [{ vault, balance: true }])).get(vault);
+  }
+
+  private guard(vault: string, seed: string, state: VaultState): Promise<boolean> {
+    return this.locked(async () => {
+      const key = PREFIX + vault;
+      const record = await this.deps.store.get<VaultRecord>(key) ?? { state, subscribers: [] };
+      if (!record.guard && [...(await this.records()).values()].filter((r) => r.guard).length >= LIMITS.guards) return false;
+      record.guard = guardWith(record.guard, seed, state, this.deps.now() + LIMITS.lifetimeMs);
+      await this.save(key, record);
+      await this.wake(this.deps.now() + LIMITS.pollMs);
+      return true;
+    });
+  }
+
+  /**
+   * The phone asks before every payment, with either PIN, and hides its alarm only after a yes. So yes means that this
+   * service has the key and sees the network now. It must never mean anything about an alarm: anybody can ask.
+   */
+  private async guarded(vault: string): Promise<boolean> {
+    const standing = await this.locked(async () => {
+      const key = PREFIX + vault;
+      const record = await this.deps.store.get<VaultRecord>(key);
+      const now = this.deps.now();
+      if (!record?.guard || record.guard.until <= now) return false;
+      const until = now + LIMITS.lifetimeMs;
+      if (until - record.guard.until > 3600_000) await this.save(key, { ...record, guard: { ...record.guard, until } });
+      await this.wake(now + LIMITS.pollMs);
+      return true;
+    });
+    if (!standing) return false;
+    const fresh = this.lastCheck !== null && this.deps.now() - this.lastCheck <= 2 * LIMITS.pollMs;
+    return fresh || !!await this.read(vault);
   }
 
   /** Approvals for a recovery: see mailbox.ts. The new phone looks every few seconds while it waits. */
@@ -280,13 +354,27 @@ export class Hub {
       });
       return reply(200, acknowledge(said.query, WORDS.seen));
     }
-    const state = (await readVaults(this.deps.net, this.deps.rpcFetch, [{ vault: said.vault, balance: true }])).get(said.vault);
+    if (said.does === "lock") {
+      const locking = await this.locked(async () => {
+        const record = await this.deps.store.get<VaultRecord>(PREFIX + said.vault);
+        if (!record?.guard?.alarm || !this.live(record).some((s) => s.endpoint === endpoint && s.helper)) return false;
+        record.guard.alarm.lockAt = 0;
+        await this.save(PREFIX + said.vault, record);
+        await this.wake(this.deps.now());
+        return true;
+      });
+      return reply(200, acknowledge(said.query, locking ? WORDS.locking : WORDS.calm));
+    }
+    const helper = said.does === "join";
+    const vault = said.does === "join" ? await this.locked(() => this.codes.take(said.code)) : said.vault;
+    if (!vault) return reply(200, say(said.chat, WORDS.used));
+    const state = await this.read(vault);
     if (!state) return reply(200, say(said.chat, state === null ? WORDS.unknown : WORDS.later));
-    const added = await this.add(said.vault, { endpoint }, state);
-    return reply(200, say(said.chat, typeof added === "string" ? WORDS.full : WORDS.watching));
+    const added = await this.add(vault, { endpoint }, state, helper);
+    return reply(200, say(said.chat, typeof added === "string" ? WORDS.full : helper ? WORDS.helping : WORDS.watching));
   }
 
-  private add(vault: string, subscription: Address, state: VaultState): Promise<number | "vault-full" | "full"> {
+  private add(vault: string, subscription: Address, state: VaultState, helper: boolean): Promise<number | "vault-full" | "full"> {
     return this.locked(async () => {
       const now = this.deps.now();
       const key = PREFIX + vault;
@@ -297,14 +385,16 @@ export class Hub {
       const expiresAt = now + LIMITS.lifetimeMs;
       const known = record.subscribers.find((s) => s.endpoint === subscription.endpoint);
       if (known) {
-        Object.assign(known, subscription, { expiresAt });
+        Object.assign(known, subscription, { expiresAt }, helper ? { helper } : {});
       } else {
         if (record.subscribers.length >= LIMITS.perVault) return "vault-full";
         let total = 0;
         for (const other of (await this.records()).values()) total += this.live(other).length;
         if (total >= LIMITS.total) return "full";
-        // The one thing from before that is still worth an alert: money already waiting to leave.
-        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chatOf(subscription.endpoint) !== null)) });
+        const added: Subscriber = { ...subscription, expiresAt, outbox: [], ...(helper ? { helper } : {}) };
+        // From before, only this is still worth an alert: money already waiting to leave, and somebody who called for help.
+        this.queue(added, [...queuedTransfers(record.state), ...(helper ? hiddenAlarm(record.guard, record.state.ledger) : [])], record);
+        record.subscribers.push(added);
       }
       await this.save(key, record);
       await this.wake(record.subscribers.some((s) => s.outbox.length) ? now : now + LIMITS.pollMs);
@@ -323,39 +413,64 @@ export class Hub {
     });
   }
 
-  /** One round: forget the expired, look at every watched vault, send what is waiting. */
+  /** Requests this round has already used. */
+  private spent = 0;
+  private readonly roundFetch: FetchLike = (url, init) => {
+    this.spent += 1;
+    return this.deps.rpcFetch(url, init);
+  };
+
+  /** One round: forget the expired, look at every watched vault, lock what has to be locked, send what is waiting. */
   async alarm(): Promise<void> {
     // First, so that nothing that goes wrong below can end the chain.
     await this.deps.store.setAlarm(this.deps.now() + LIMITS.pollMs);
-    try {
-      await this.poll();
-    } catch {
-      /* the next round looks again, from the same remembered state */
-    }
-    try {
-      await this.flush();
-    } catch {
-      /* what was not marked as sent stays in the outbox */
-    }
+    this.spent = 0;
+    // When this fails, the next round looks again, from the same remembered state.
+    const due = await this.poll().catch(() => null);
+    if (due) this.spent += LIMITS.requestsPerLock;
+    // Neither waits for the other. A freeze that does not work is tried again every round, and what was not marked as sent stays in the outbox.
+    await Promise.allSettled([due && this.lock(due), this.flush()]);
     await this.locked(async () => {
       if (!(await this.records()).size) await this.deps.store.deleteAlarm();
     });
   }
 
-  private async poll(): Promise<void> {
+  /** The vault whose hidden alarm has waited longest past its time, if any. */
+  private async nextToLock(found: Map<string, VaultState | null>): Promise<Due | null> {
+    const due = [...await this.records()].flatMap(([key, { guard }]) => {
+      const vault = key.slice(PREFIX.length);
+      const now = found.get(vault);
+      return guard?.alarm && now?.freeze === "none" && guard.alarm.lockAt <= now.ledger ? [{ vault, seed: guard.seed, at: guard.alarm.lockAt }] : [];
+    });
+    return due.sort((a, b) => a.at - b.at)[0] ?? null;
+  }
+
+  private async lock({ vault, seed }: Due): Promise<void> {
+    let left: number = LIMITS.requestsPerLock;
+    await within(LOCK_MS, this.deps.freeze(vault, fromBase64Url(seed), (url, init) => {
+      if (left-- <= 0) throw new Error("the next round goes on");
+      return this.deps.rpcFetch(url, init);
+    }));
+  }
+
+  /** Returns the vault to lock in this round, if any. Such a round searches for nothing: it needs the requests. */
+  private async poll(): Promise<Due | null> {
     const wanted = await this.locked(async () => {
       const list: Array<{ vault: string; balance: boolean }> = [];
       for (const [key, record] of await this.records()) {
         const live = this.live(record);
-        if (live.length !== record.subscribers.length) await this.save(key, { ...record, subscribers: live });
-        if (live.length) list.push({ vault: key.slice(PREFIX.length), balance: record.state.transfers.length > 0 });
+        const over = record.guard && record.guard.until <= this.deps.now();
+        if (over) delete record.guard;
+        if (over || live.length !== record.subscribers.length) await this.save(key, { ...record, subscribers: live });
+        if (live.length || record.guard) list.push({ vault: key.slice(PREFIX.length), balance: record.state.transfers.length > 0 });
       }
       return list;
     });
-    if (!wanted.length) return;
-    const found = await readVaults(this.deps.net, this.deps.rpcFetch, wanted);
+    if (!wanted.length) return null;
+    const found = await readVaults(this.deps.net, this.roundFetch, wanted);
     if (found.size) this.lastCheck = this.deps.now();
-    await this.lookForAlarms(found);
+    const due = await this.nextToLock(found);
+    if (!due) await this.whoFroze(found);
     for (const [vault, state] of found) {
       // Missing or archived: keep what is known and look again.
       if (!state) continue;
@@ -366,17 +481,46 @@ export class Hub {
         if (this.advance(record, state)) await this.save(key, record);
       });
     }
+    if (!due) await this.lookForHidden(found);
+    return due;
   }
 
-  /** Requests this round has already used for looking. */
-  private spent = 0;
+  /**
+   * Alarms hidden in what the owners of guarded vaults have signed since the last look. Only a vault that has changed is
+   * searched. This comes after the public news, so that both reach a helper in the order they happened.
+   */
+  private async lookForHidden(found: Map<string, VaultState | null>): Promise<void> {
+    const rpc = new Rpc(this.deps.net.rpcUrl, this.roundFetch);
+    const guarded = [...await this.records()].flatMap(([key, { guard }]) => {
+      const vault = key.slice(PREFIX.length);
+      const state = found.get(vault);
+      return guard && state && mustLook(guard, state) ? [{ key, vault, guard, state }] : [];
+    });
+    guarded.sort((a, b) => a.guard.looked - b.guard.looked);
+    await Promise.all(guarded.slice(0, LIMITS.looksPerRound).map(async ({ key, vault, guard, state }) => {
+      const seen = await within(LOOK_MS, look(rpc, this.deps.net.passphrase, vault, guard, state));
+      if (!seen) return;
+      await this.locked(async () => {
+        const record = await this.deps.store.get<VaultRecord>(key);
+        // Changed hands meanwhile: the next round looks again.
+        if (record?.guard?.seed !== guard.seed) return;
+        // A helper may have asked for the lock while this look was on its way.
+        if (seen.alarm && record.guard.alarm?.lockAt === 0) seen.alarm.lockAt = 0;
+        const alerts = guard.alarm ? [] : hiddenAlarm(seen, state.ledger);
+        record.guard = { ...seen, until: record.guard.until };
+        if (state.freeze !== "none") delete record.guard.alarm;
+        else for (const s of record.subscribers) if (s.helper) this.queue(s, alerts, record);
+        await this.save(key, record);
+      });
+    }));
+  }
 
   /**
    * A freeze by the alarm PIN means that somebody may be forcing the owner. The vault does not say which
    * key froze it, but the transaction does. It is asked every round, because the alarm PIN may also be
    * used on a vault that is already frozen.
    */
-  private async lookForAlarms(found: Map<string, VaultState | null>): Promise<void> {
+  private async whoFroze(found: Map<string, VaultState | null>): Promise<void> {
     const frozen: Array<{ vault: string; state: VaultState; alarmKey: string }> = [];
     for (const [vault, state] of found) {
       if (state?.freeze !== "panic" || !state.alarmKey) {
@@ -385,13 +529,9 @@ export class Hub {
       }
       if (!(await this.deps.store.get<VaultRecord>(PREFIX + vault))?.state.forced) frozen.push({ vault, state, alarmKey: state.alarmKey });
     }
-    this.spent = 0;
     frozen.sort((a, b) => (this.asked.get(a.vault) ?? 0) - (this.asked.get(b.vault) ?? 0));
-    const rpc = new Rpc(this.deps.net.rpcUrl, (url, init) => {
-      this.spent += 1;
-      return this.deps.rpcFetch(url, init);
-    });
-    await Promise.all(frozen.slice(0, LIMITS.looksPerAlarm).map(async ({ vault, state, alarmKey }) => {
+    const rpc = new Rpc(this.deps.net.rpcUrl, this.roundFetch);
+    await Promise.all(frozen.slice(0, LIMITS.originsPerRound).map(async ({ vault, state, alarmKey }) => {
       this.asked.set(vault, this.deps.now());
       // No answer: the plain news goes out now, and the next round asks again.
       if (await within(LOOK_MS, frozenBy(rpc, vault, fromHex(alarmKey), state.ledger))) state.forced = true;
@@ -411,7 +551,7 @@ export class Hub {
     const since = (s: Subscriber) => Math.min(...s.outbox.map((m) => m.notBefore));
     // Longest waiting first, so a failing service cannot keep the others out.
     due.sort((a, b) => since(a.subscriber) - since(b.subscriber));
-    let budget: number = Math.max(LIMITS.sendsPerAlarm - this.spent, 10);
+    let budget: number = Math.max(LIMITS.requestsPerRound - this.spent, LIMITS.sendsPerRound);
     while (due.length && budget > 0) {
       // Six at a time is what a worker may hold open.
       const batch = due.splice(0, Math.min(6, budget));
@@ -472,6 +612,10 @@ export class Hub {
     });
   }
 }
+
+/** For helpers only. */
+const hiddenAlarm = (guard: Guard | undefined, ledger: number): Alert[] =>
+  guard?.alarm ? [{ kind: "hidden-alarm", amount: guard.alarm.cents, left: Math.max(0, guard.alarm.lockAt - ledger) }] : [];
 
 /** The answer, or null when it fails or takes longer: other alerts are waiting behind it. */
 async function within<T>(ms: number, work: Promise<T>): Promise<T | null> {

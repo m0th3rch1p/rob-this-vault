@@ -3,11 +3,12 @@ import { ChainProblem, type ChainPort, type Outfit } from "../src/chain";
 import type { PendingRecovery, Queue, Rule, VaultConfig, VaultKey } from "../src/contract";
 import { createEngine, DEMO, type EngineDeps } from "../src/engine";
 import type { Outcome } from "../src/engine-types";
+import type { Signed, SignedPayment } from "../src/hidden-alarm";
 import { TESTNET, type VaultNetwork } from "../src/network";
 import { p256PublicKey } from "../src/p256";
 import { RecordStore, memoryStorage } from "../src/store";
 import { problem, type SignedCall } from "../src/submit";
-import { toNative, type Native, type ScVal } from "../src/xdr";
+import { encodeInvocation, sc, toNative, type Native, type ScVal } from "../src/xdr";
 import { PasskeyCancelled, type PasskeyProvider } from "../src/webauthn";
 
 export const NET: VaultNetwork = { ...TESTNET, contracts: { ...TESTNET.contracts, vaultWasmHash: "ab".repeat(32) } };
@@ -20,6 +21,7 @@ const key = (v: Native): VaultKey => {
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 export class FakeChain implements ChainPort {
+  readonly net = NET;
   log: string[] = [];
   /** Operation name to the number of times it should fail. */
   failures = new Map<string, number>();
@@ -96,6 +98,24 @@ export class FakeChain implements ChainPort {
     if (this.origin !== "calls") return this.origin;
     return this.calls.some((c) => c.call.fn === "set_frozen" && toNative(c.call.args[0]!) === true && c.signers.some((s) => same(s.publicKey, key)));
   }
+  /** What the owner signed since the vault was last opened, with the number that each payment carries. */
+  signed: SignedPayment[] = [];
+  opened = 0;
+  async signedSince(_vault: string, from: number, to: number): Promise<Signed> {
+    this.log.push("signedSince");
+    return { payments: this.signed.filter((p) => p.ledger >= from && p.ledger <= to), opened: this.opened >= from && this.opened <= to, lookedTo: to };
+  }
+  protected publish(input: SignedCall, ledger: number): void {
+    if (input.call.fn === "set_frozen" && toNative(input.call.args[0]!) === false) {
+      this.signed = [];
+      this.opened = ledger;
+    }
+    if (input.call.fn !== "transfer" && input.call.fn !== "queue_transfer") return;
+    const invocation = encodeInvocation(input.call);
+    const expirationLedger = ledger + 100;
+    const nonce = input.nonce?.({ address: input.vault, expirationLedger, invocation }) ?? crypto.getRandomValues(new BigInt64Array(1))[0]!;
+    this.signed.push({ txHash: `tx-${this.signed.length}`, ledger, entry: { credentials: { version: 1, address: input.vault, nonce, signatureExpirationLedger: expirationLedger, signature: sc.void() }, invocation } });
+  }
   async dollars(address: string) { return this.balances.get(address) ?? 0n; }
   async sendDollars(_key: unknown, to: string, amount: bigint) {
     this.step("send");
@@ -104,7 +124,9 @@ export class FakeChain implements ChainPort {
   }
   async call(input: SignedCall) {
     this.calls.push(input);
-    return this.answer(input);
+    const out = this.answer(input);
+    if (out.status === "accepted") this.publish(input, await this.latestLedger());
+    return out;
   }
 }
 

@@ -25,6 +25,7 @@ export function message(chat: number, { kind, amount, at, vault, rings }: Telegr
     chat_id: chat,
     text: `${title}\n\n${body}`,
     reply_markup: { inline_keyboard: [
+      ...(kind === "hidden-alarm" ? [[{ text: "Lock the vault now", callback_data: `lock:${vault}` }]] : []),
       ...(rings ? [[{ text: "I’ve seen it", callback_data: `seen:${vault}` }]] : []),
       [{ text: "Open the vault’s page", url: `${PAGE}${vault}` }],
     ] },
@@ -50,7 +51,7 @@ export async function webhookSecret(token: string): Promise<string> {
   return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(`webhook:${token}`) as BufferSource)));
 }
 
-export type Said = { chat: number } & ({ does: "watch"; vault: string } | { does: "seen"; vault: string; query: string } | { does: "stop" } | { does: "help" });
+export type Said = { chat: number } & ({ does: "watch"; vault: string } | { does: "join"; code: string } | { does: "seen" | "lock"; vault: string; query: string } | { does: "stop" } | { does: "help" });
 
 /** What a person did, or null for anything else. Only private chats: a group would tell everyone in it. */
 export function understand(update: unknown): Said | null {
@@ -62,13 +63,14 @@ export function understand(update: unknown): Said | null {
   if (chat?.type !== "private" || !Number.isSafeInteger(chat.id)) return null;
   const from = { chat: chat.id as number };
   if (q) {
-    const vault = typeof q.data === "string" && q.data.startsWith("seen:") ? q.data.slice(5) : null;
-    return isVaultAddress(vault) && typeof q.id === "string" ? { ...from, does: "seen", vault, query: q.id } : null;
+    const [does, vault] = typeof q.data === "string" ? q.data.split(":") : [];
+    return (does === "seen" || does === "lock") && isVaultAddress(vault) && typeof q.id === "string" ? { ...from, does, vault, query: q.id } : null;
   }
   if (typeof m?.text !== "string") return null;
-  const [command, vault] = m.text.trim().split(/\s+/);
+  const [command, what] = m.text.trim().split(/\s+/);
   if (command === "/stop") return { ...from, does: "stop" };
-  return command === "/start" && isVaultAddress(vault) ? { ...from, does: "watch", vault } : { ...from, does: "help" };
+  if (command === "/start" && isVaultAddress(what)) return { ...from, does: "watch", vault: what };
+  return command === "/start" && /^[0-9a-f]{32}$/.test(what ?? "") ? { ...from, does: "join", code: what! } : { ...from, does: "help" };
 }
 
 /** Telegram carries out what the answer to its call asks for, which saves a request. */
@@ -78,6 +80,11 @@ export const acknowledge = (query: string, text: string): object => ({ method: "
 export const WORDS = {
   watching: "Alerts are on for this vault.\n\nIf money is waiting to leave, or the alarm PIN is used, this chat rings every 20 seconds for 10 minutes, until you tap “I’ve seen it”. "
     + "For a louder ring, choose a long sound for this chat in Telegram.\n\nAlerts last 7 days. Open the same link again to keep them. Send /stop to end them.",
+  helping: "You are a helper of this vault.\n\nIf its owner uses the alarm PIN, this chat rings every 20 seconds for 10 minutes, until you tap “I’ve seen it”. The person who is forcing them cannot see that. "
+    + "Do not call or message the owner then. The vault locks by itself before money can leave, or at once when you tap “Lock the vault now”.\n\nThis lasts 7 days. Send /stop to end it.",
+  locking: "Locking the vault. This chat tells you when it is locked.",
+  calm: "There is no alarm on this vault now.",
+  used: "That link was used already, or is older than an hour. Get a new one on the vault’s page.",
   help: "Open a vault’s watch page and tap “Ring me on Telegram”. Then this chat rings when money is leaving that vault. Send /stop to end all alerts.",
   stopped: "Alerts are off. This service has forgotten this chat.",
   seen: "It stops ringing. The next change rings again.",
