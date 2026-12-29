@@ -396,3 +396,7 @@ main.forced .how p + h2 { margin-top: 1rem; }
 .leaving .advice li { display: list-item; border: 0; padding: 0 0 0 .2rem; }
 .leaving .advice li + li { margin-top: .6rem; }
 .leaving .advice li::marker { font-weight: 700; }
+
+/* In index.html, for a browser too old to run the page. Anything that does run replaces it long before it shows. */
+.stuck { margin: 0; padding: 24px 16px; max-width: 34rem; opacity: 0; animation: stuck 0s 5s forwards; }
+@keyframes stuck { to { opacity: 1; } }

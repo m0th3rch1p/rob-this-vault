@@ -191,6 +191,30 @@ test("a question left unanswered is explained, and a phone that blocks everythin
   await sister.getByText("Alerts are on, even when this page is closed.").waitFor();
 });
 
+test("alerts that the browser has taken back are not called on, and one tap brings them back", async () => {
+  const userAgent = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36";
+  const { sister } = await watching({ userAgent, script: `
+    window.answer = localStorage.getItem("taken-back") ? "default" : "granted";
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => window.answer });
+  ` });
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText(CLOSED).waitFor();
+  await sister.getByText("If it says “Possible spam”").waitFor();
+  await clean(sister, "push on, Android");
+  await snap(sister, "push-on-android");
+  // Chrome does this by itself, and tells no page.
+  await sister.evaluate(`window.answer = "default"; localStorage.setItem("taken-back", "1"); window.dispatchEvent(new Event("focus"))`);
+  await sister.getByText("This browser has turned your alerts off.").waitFor();
+  assert.equal(await sister.getByText(CLOSED).count(), 0);
+  await clean(sister, "alerts taken back");
+  await snap(sister, "alerts-lost");
+  await sister.reload();
+  await sister.getByText("This browser has turned your alerts off.").waitFor();
+  await sister.evaluate(`window.answer = "granted"`);
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText(CLOSED).waitFor();
+});
+
 test("a test alert can be asked for, and is not called sent when it was not", async () => {
   const { sister } = await watching();
   await sister.getByRole("button", { name: BUTTON }).click();
@@ -238,7 +262,7 @@ test("the real service worker shows a push with no page involved", async () => {
   await devtools.send("ServiceWorker.enable");
   const deliver = async () => {
     for (const [registrationId, live] of known) {
-      if (live) await devtools.send("ServiceWorker.deliverPushMessage", { origin: app.url, registrationId, data: JSON.stringify({ kind: "transfer-queued", amount: 8500, vault: address }) });
+      if (live) await devtools.send("ServiceWorker.deliverPushMessage", { origin: app.url, registrationId, data: JSON.stringify({ kind: "transfer-queued", amount: 8500, at: Date.now() + 595_000, vault: address }) });
     }
   };
   const shown = `navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((all) => all.map((n) => n.title + " | " + n.body))`;
@@ -252,7 +276,7 @@ test("the real service worker shows a push with no page involved", async () => {
     titles = (await sister.evaluate(shown)) as string[];
   }
   assert.deepEqual(failed, [], "the worker itself reported no error");
-  assert.deepEqual(titles, [`Money is leaving the vault | $85 is waiting to leave. Open to stop it. Vault ${address.slice(0, 4)}…${address.slice(-4)}.`]);
+  assert.deepEqual(titles, ["Money is leaving the vault | $85 is waiting. It leaves in 10 minutes unless someone freezes the vault."]);
 });
 
 test("the manifest loads under the policy, and nothing else went wrong", async () => {

@@ -81,7 +81,7 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
     await sister.getByText(/in about (9|10) min/).waitFor();
     await sister.getByText("Is this you? If it is not, enter the panic code.").waitFor();
     await sister.waitForFunction("window.shown.length === 1");
-    assert.match((await sister.evaluate("window.shown[0]")) as string, /Money is leaving the vault \| Send \$85/);
+    assert.match((await sister.evaluate("window.shown[0]")) as string, /^Money is leaving the vault \| \$85 is waiting\. It leaves in (9|10) minutes unless someone freezes the vault\.$/);
     await clean(sister, "alarm");
     const button = (await sister.getByRole("button", { name: "Freeze the vault" }).boundingBox())!;
     assert.ok(button.y + button.height <= height, `what to do now is on the first screen: ${button.y + button.height}`);

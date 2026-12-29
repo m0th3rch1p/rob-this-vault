@@ -31,18 +31,18 @@ async function isVault(chain: ChainPort, net: VaultNetwork, address: string): Pr
 function alertsFor(view: WatchView): WatchAlert[] {
   const alerts: WatchAlert[] = view.queue.map((q) => ({
     kind: q.kind === "transfer" ? "transfer-queued" : "change-queued",
-    id: `${q.kind}:${q.id}`, label: q.label, executableAtLedger: q.executableAtLedger,
+    id: `${q.kind}:${q.id}`, label: q.label, usdCents: q.kind === "transfer" ? q.usdCents : null, executableAtLedger: q.executableAtLedger,
   }));
   if (view.freeze !== "none") {
     alerts.push({
-      kind: view.forced ? "forced" : "frozen", id: view.forced ? "forced" : `frozen:${view.freeze}`, executableAtLedger: null,
+      kind: view.forced ? "forced" : "frozen", id: view.forced ? "forced" : `frozen:${view.freeze}`, usdCents: null, executableAtLedger: null,
       label: view.forced ? "The alarm PIN was used: the owner may be with a robber" : view.freeze === "panic" ? "The vault is frozen: the panic code was used" : "The vault is frozen while a recovery waits",
     });
   }
   if (view.recovery) {
     alerts.push({
       kind: "recovery-started", id: `recovery:${view.recovery.executableAtLedger}`,
-      label: "A recovery to a new key has started", executableAtLedger: view.recovery.executableAtLedger,
+      label: "A recovery to a new key has started", usdCents: null, executableAtLedger: view.recovery.executableAtLedger,
     });
   }
   return alerts;

@@ -40,7 +40,7 @@ export interface Store {
   deleteAlarm(): Promise<void>;
 }
 
-interface Message extends Alert { id: string; createdAt: number; attempts: number; notBefore: number }
+interface Message extends Omit<Alert, "left"> { /** When it can happen. */ at?: number; id: string; createdAt: number; attempts: number; notBefore: number }
 export interface Subscriber extends Subscription { expiresAt: number; outbox: Message[] }
 export interface VaultRecord { state: VaultState; subscribers: Subscriber[] }
 
@@ -55,8 +55,8 @@ export interface HubDeps {
 
 const PREFIX = "vault:";
 const LOOK_MS = 6_000;
-const message = (alert: Alert, now: number): Message =>
-  ({ ...alert, id: crypto.randomUUID(), createdAt: now, attempts: 0, notBefore: now });
+const message = ({ left, ...alert }: Alert, now: number, ledgerSeconds: number): Message =>
+  ({ ...alert, ...(left === undefined ? {} : { at: now + left * ledgerSeconds * 1000 }), id: crypto.randomUUID(), createdAt: now, attempts: 0, notBefore: now });
 
 export class Hub {
   private turn: Promise<unknown> = Promise.resolve();
@@ -108,7 +108,7 @@ export class Hub {
     const alerts = alertsBetween(before, next);
     const now = this.deps.now();
     for (const subscriber of record.subscribers) {
-      subscriber.outbox = [...subscriber.outbox, ...alerts.map((a) => message(a, now))].slice(-LIMITS.outbox);
+      subscriber.outbox = [...subscriber.outbox, ...alerts.map((a) => message(a, now, this.deps.net.ledgerSeconds))].slice(-LIMITS.outbox);
     }
     record.state = next;
     return true;
@@ -239,7 +239,7 @@ export class Hub {
         for (const other of (await this.records()).values()) total += this.live(other).length;
         if (total >= LIMITS.total) return "full";
         // The one thing from before that is still worth an alert: money already waiting to leave.
-        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).map((a) => message(a, now)) });
+        record.subscribers.push({ ...subscription, expiresAt, outbox: queuedTransfers(record.state).map((a) => message(a, now, this.deps.net.ledgerSeconds)) });
       }
       await this.save(key, record);
       await this.wake(record.subscribers.some((s) => s.outbox.length) ? now : now + LIMITS.pollMs);
@@ -364,7 +364,7 @@ export class Hub {
         if (!stale) used += 1;
         const result = stale
           ? "drop"
-          : await deliver(this.deps.pushFetch, vapid, subscriber, { kind: item.kind, amount: item.amount, vault }, now);
+          : await deliver(this.deps.pushFetch, vapid, subscriber, { kind: item.kind, amount: item.amount, at: item.at, vault }, now);
         await this.settle(vault, subscriber.endpoint, item.id, result);
         if (result === "gone" || result === "retry") return;
       }

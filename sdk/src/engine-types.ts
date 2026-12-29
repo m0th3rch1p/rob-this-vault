@@ -80,7 +80,7 @@ export interface WatchView {
   forced: boolean;
   latestLedger: number; secondsPerLedger: number; checkedAt: number;
 }
-export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "forced" | "recovery-started"; id: string; label: string; executableAtLedger: number | null };
+export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "forced" | "recovery-started"; id: string; label: string; usdCents: number | null; executableAtLedger: number | null };
 export type WatchUpdate =
   | { status: "ok"; view: WatchView; /** New since the previous update; on the first one, everything already waiting. */ alerts: WatchAlert[] }
   | { status: "problem"; reason: "not-a-vault" | "offline" | "rpc"; detail: string };

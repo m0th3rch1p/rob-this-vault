@@ -67,6 +67,18 @@ notification to come through Google's push servers. On 28 December 2026 it arriv
 queued from a local page, and 13 seconds from the live page; after the last change 15 seconds, and 4 after an alarm PIN
 (`ALARM=1`). A check runs every 20 seconds, so expect up to about 25.
 
+## What Chrome on Android does with an alert
+
+Chrome on Android [scores the title and body](https://blog.google/chromium/fighting-unwanted-notifications-wi/) of every web notification on the phone, from 0 to 100. Above 90 it
+shows "Possible spam" instead, and after nine of those in a week it takes the site's permission away. We found out on a real
+phone: "$85 is waiting to leave. Open to stop it." scored 94, and the first alert, "You will hear about this vault even with
+the page closed", 99. So an alert now says what happened, how much and when, and asks for nothing. On that phone (Chrome 159)
+the main one, "$85 is waiting. It leaves in 10 minutes unless someone freezes the vault.", scores 7, and none scores above 74.
+Another version of Chrome may judge differently, so the watch page also says what to tap if it happens, and it notices when
+the browser has turned the alerts off.
+
+Some phones let a browser in the background run for a few seconds only. The alert therefore needs no download: no icon.
+
 ## Limits
 
 - 20 subscriptions per vault, 500 in all, 30 requests a minute per address, 4 KB per request.

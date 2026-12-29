@@ -1,15 +1,23 @@
 // Shows the watch page's alerts, pushed or from an open page, and opens that page when one is tapped. It caches nothing.
 const dollars = (cents) => (Number.isFinite(cents) ? `$${(cents / 100).toFixed(2).replace(/\.00$/, "")}` : null);
 
+/** "10 minutes", "24 hours"; null when it is due, or not known. */
+function wait(ms) {
+  if (ms === null || !(ms >= 30_000)) return null;
+  const minutes = Math.round(ms / 60_000);
+  return minutes < 90 ? `${minutes} minute${minutes === 1 ? "" : "s"}` : `${Math.round(minutes / 60)} hours`;
+}
+
+// Chrome on Android hides alerts that sound like a scam. Say what happened, how much and when, and ask for nothing: see src/notices.ts.
 const NOTICES = {
-  watching: ["Alerts are on", () => "You will hear about this vault even with the page closed."],
-  "transfer-queued": ["Money is leaving the vault", (sum) => `${sum ?? "A payment"} is waiting to leave. Open to stop it.`],
-  "change-queued": ["Someone is changing the vault’s rules", () => "A change is waiting. Open to see it."],
-  "recovery-started": ["The vault is moving to a new phone", () => "If the owner did not start this, open and freeze it."],
-  frozen: ["The vault is frozen", () => "Nothing can leave."],
-  forced: ["The alarm PIN was used", () => "Someone may be forcing the owner to pay. Do not call or message their phone. Nothing can leave the vault."],
-  collected: ["Money has left the vault", (sum) => `${sum ?? "A payment"} left when its delay ran out.`],
-  unfrozen: ["The vault is open again", () => "It is no longer frozen."],
+  watching: ["Alerts are on", () => "This phone gets a message when money is leaving the vault or someone changes its rules."],
+  "transfer-queued": ["Money is leaving the vault", (sum, left) => `${sum ?? "A payment"} is waiting.${left ? ` It leaves in ${left} unless someone freezes the vault.` : ""}`],
+  "change-queued": ["Someone is changing the vault’s rules", () => "A change is waiting."],
+  "recovery-started": ["The vault is moving to a new phone", (_, left) => `${left ? `It moves in ${left}. ` : ""}If the owner did not start this, freeze the vault.`],
+  frozen: ["The vault is frozen", () => "The owner or someone with the code froze it."],
+  forced: ["The alarm PIN was used", () => "Someone may be forcing the owner to pay. Do not call their phone. The vault is frozen."],
+  collected: ["Money has left the vault", (sum) => `${sum ?? "A payment"} left at the end of its delay.`],
+  unfrozen: ["The vault is open again", () => "The freeze has ended."],
   recovered: ["The vault has moved to a new phone", () => "The old phone can no longer use it."],
 };
 
@@ -26,11 +34,12 @@ self.addEventListener("push", (event) => {
   } catch {
     /* still shown below */
   }
-  const [title, body] = Object.hasOwn(NOTICES, news?.kind) ? NOTICES[news.kind] : ["Something changed in a watched vault", () => "Open the watch page to see it."];
+  const [title, body] = Object.hasOwn(NOTICES, news?.kind) ? NOTICES[news.kind] : ["Something changed in the vault", () => "The watch page shows what changed."];
   const vault = vaultOf(news?.vault);
+  // No icon: the browser would download it before it shows anything, and some phones let it run for 5 seconds only.
   event.waitUntil(self.registration.showNotification(title, {
-    body: body(dollars(news?.amount)) + (vault ? ` Vault ${vault.slice(0, 4)}…${vault.slice(-4)}.` : ""),
-    icon: "/favicon.svg",
+    // `at`: when it can leave, by the service's clock. Worked out here, because a push can arrive late.
+    body: body(dollars(news?.amount), wait(Number.isFinite(news?.at) ? news.at - Date.now() : null)),
     requireInteraction: true,
     data: { vault },
   }));

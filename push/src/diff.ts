@@ -4,8 +4,8 @@ import { STROOPS_PER_CENT } from "../../sdk/src/network";
 
 export type AlertKind = "transfer-queued" | "change-queued" | "recovery-started" | "frozen" | "forced" | "collected" | "unfrozen" | "recovered";
 
-/** All a push message says, besides the vault's address. */
-export interface Alert { kind: AlertKind; amount: number | null }
+/** What a push message says, besides the vault's address. */
+export interface Alert { kind: AlertKind; amount: number | null; /** Ledgers until it can happen. */ left?: number }
 
 export interface VaultState {
   /** The ledger this was read at: an older answer never overwrites a newer one. */
@@ -46,7 +46,7 @@ export function stateOf(vault: VaultInstance, ledger: number, balance: bigint | 
 export const changed = (a: VaultState, b: VaultState): boolean => JSON.stringify({ ...a, ledger: 0 }) !== JSON.stringify({ ...b, ledger: 0 });
 
 export const queuedTransfers = (state: VaultState): Alert[] =>
-  state.transfers.map((t) => ({ kind: "transfer-queued", amount: t.cents }));
+  state.transfers.map((t) => ({ kind: "transfer-queued", amount: t.cents, left: t.executableAt - state.ledger }));
 
 /**
  * A queued payment counts as collected when it left the queue after its delay, nothing wiped it, and
@@ -78,7 +78,7 @@ export function alertsBetween(before: VaultState, after: VaultState): Alert[] {
   for (const id of after.changes) if (!before.changes.includes(id)) alerts.push({ kind: "change-queued", amount: null });
 
   const recoveryStarted = after.recovery !== null && after.recovery !== before.recovery;
-  if (recoveryStarted) alerts.push({ kind: "recovery-started", amount: null });
+  if (recoveryStarted) alerts.push({ kind: "recovery-started", amount: null, left: after.recovery! - after.ledger });
   if (after.forced && !before.forced) {
     // Said instead of the plain news, or after it when the network was slow to tell who froze it.
     alerts.push({ kind: "forced", amount: null });

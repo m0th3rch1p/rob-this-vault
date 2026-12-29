@@ -73,7 +73,7 @@ try {
   const from = Date.now();
   say(forced ? "the owner was made to send $85, and typed the alarm PIN" : "thief queued the $85");
   const alert = await until(context, forced ? "The alarm PIN was used" : "Money is leaving the vault", 90);
-  assert.match(alert.body, forced ? /^Someone may be forcing the owner to pay\. Do not call/ : /^\$85 is waiting to leave\. Open to stop it\./);
+  assert.match(alert.body, forced ? /^Someone may be forcing the owner to pay\. Do not call/ : /^\$85 is waiting\. It leaves in (9|10) minutes unless someone freezes the vault\.$/);
   say(`alert after ${((Date.now() - from) / 1000).toFixed(0)} s with the page closed: ${alert.title}. ${alert.body}`);
 } finally {
   await context.close();

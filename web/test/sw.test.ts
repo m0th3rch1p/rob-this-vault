@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { notice } from "../src/notices";
 
 const source = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const VAULT = `C${"A".repeat(55)}`;
@@ -33,17 +34,28 @@ function worker(pages: Array<{ url: string }> = []) {
   return { shown, done, push, tap };
 }
 
-test("every kind of push has its own words, with the amount where there is one", async () => {
+const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "collected", "unfrozen", "recovered"] as const;
+
+test("every kind of push has its own words, the same as on an open page", async () => {
   const w = worker();
-  for (const kind of ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "collected", "unfrozen", "recovered"]) {
-    await w.push(JSON.stringify({ kind, amount: kind === "collected" ? 8550 : null, vault: VAULT }));
+  for (const kind of KINDS) for (const minutes of [null, 10, 1440]) {
+    const sum = kind === "transfer-queued" || kind === "collected";
+    await w.push(JSON.stringify({ kind, amount: sum ? 8550 : null, ...(minutes ? { at: Date.now() + minutes * 60_000 } : {}), vault: VAULT }));
+    const { title, options } = w.shown.at(-1)!;
+    assert.deepEqual([title, options.body], notice(kind, sum ? "$85.50" : null, minutes && minutes * 60_000));
+    assert.equal(options.data.vault, VAULT);
+    assert.equal(options.icon, undefined, "nothing to download before it shows");
   }
-  assert.equal(new Set(w.shown.map((n) => n.title)).size, 9);
-  assert.equal(w.shown[1]!.options.body, "A payment is waiting to leave. Open to stop it. Vault CAAA…AAAA.");
-  assert.match(w.shown[5]!.options.body, /^Someone may be forcing the owner to pay\. Do not call/);
-  assert.equal(w.shown[6]!.options.body, "$85.50 left when its delay ran out. Vault CAAA…AAAA.");
-  assert.equal(w.shown[0]!.options.data.vault, VAULT);
-  assert.doesNotMatch(JSON.stringify(w.shown), /!/);
+  assert.equal(new Set(w.shown.map((n) => n.title)).size, KINDS.length);
+});
+
+test("an alert says when, and never asks to be opened", async () => {
+  assert.equal(notice("transfer-queued", "$85", 598_000)[1], "$85 is waiting. It leaves in 10 minutes unless someone freezes the vault.");
+  assert.equal(notice("transfer-queued", "$85", 86_000_000)[1], "$85 is waiting. It leaves in 24 hours unless someone freezes the vault.");
+  assert.equal(notice("transfer-queued", "$85", -5)[1], "$85 is waiting.");
+  assert.equal(notice("recovery-started", null, 58_000)[1], "It moves in 1 minute. If the owner did not start this, freeze the vault.");
+  // These words got alerts hidden as "Possible spam" on a real phone.
+  for (const kind of KINDS) for (const ms of [null, 600_000]) assert.doesNotMatch(notice(kind, null, ms).join(" "), /\bopen (it|to|the)\b|\btap\b|\bstop it\b|!|https?:|C[A-Z2-7]{3}…/i);
 });
 
 test("a push that cannot be read still shows something", async () => {

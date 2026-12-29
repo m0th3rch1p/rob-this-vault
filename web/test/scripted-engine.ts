@@ -234,9 +234,9 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
         const vault = stored?.state.vault;
         if (!vault || vault.address !== address) return onUpdate({ status: "problem", reason: "not-a-vault", detail: "No vault there." });
         const latestLedger = 6_400_000 + Math.floor(Date.now() / ledgerMs) + stored.offset;
-        const waiting: WatchAlert[] = vault.queue.map((q) => ({ kind: q.kind === "transfer" ? "transfer-queued" : "change-queued", id: `q${q.id}`, label: q.label, executableAtLedger: q.executableAtLedger }));
-        if (vault.freeze !== "none") waiting.push({ kind: control.forced ? "forced" : "frozen", id: control.forced ? "forced" : "frozen", label: "The vault is frozen", executableAtLedger: null });
-        if (vault.recovery) waiting.push({ kind: "recovery-started", id: "recovery", label: "Recovery started", executableAtLedger: vault.recovery.executableAtLedger });
+        const waiting: WatchAlert[] = vault.queue.map((q) => ({ kind: q.kind === "transfer" ? "transfer-queued" : "change-queued", id: `q${q.id}`, label: q.label, usdCents: q.kind === "transfer" ? q.usdCents : null, executableAtLedger: q.executableAtLedger }));
+        if (vault.freeze !== "none") waiting.push({ kind: control.forced ? "forced" : "frozen", id: control.forced ? "forced" : "frozen", label: "The vault is frozen", usdCents: null, executableAtLedger: null });
+        if (vault.recovery) waiting.push({ kind: "recovery-started", id: "recovery", label: "Recovery started", usdCents: null, executableAtLedger: vault.recovery.executableAtLedger });
         const alerts = waiting.filter((a) => !known.has(a.id));
         known = new Set(waiting.map((a) => a.id));
         onUpdate({

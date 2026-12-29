@@ -22,7 +22,7 @@ test("state that was already there is not news, but money already waiting is, on
   assert.deepEqual(await w.kinds(), []);
 
   const t = await watched({ transfers: [theft] });
-  assert.deepEqual(await t.tick(), [{ to: endpointOf(1), kind: "transfer-queued", amount: 8500, vault: VAULT }]);
+  assert.deepEqual(await t.tick(), [{ to: endpointOf(1), kind: "transfer-queued", amount: 8500, at: 1_800_000_500_000, vault: VAULT }]);
   assert.deepEqual(await t.kinds(), []);
   await t.subscribe(VAULT);
   assert.deepEqual(await t.kinds(), [], "renewing does not repeat it");

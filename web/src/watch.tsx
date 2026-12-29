@@ -1,8 +1,9 @@
 // What a trusted person sees through a watch link. One question, answered at a glance: is money leaving?
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Outcome, QueueItem, WatchAlert, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
+import type { Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
+import { notice } from "./notices";
 import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
 
 export interface WatchPort {
@@ -55,16 +56,11 @@ export const HEADLINE: Record<Mode, string> = {
   recovering: "Moving to a new phone.",
 };
 
-const NOTICE: Record<WatchAlert["kind"], string> = {
-  "transfer-queued": "Money is leaving the vault",
-  "change-queued": "Someone is changing the vault’s rules",
-  frozen: "The vault is frozen",
-  forced: "The alarm PIN was used. Do not call their phone.",
-  "recovery-started": "The vault is moving to a new phone",
-};
-
-/** `push` arrives with the page closed; `page` only while it is open. */
-type Alerts = { is: "off" | "working" | "push" | "unanswered" | "blocked" | "unsupported" | "home-screen" } | { is: "page"; why: Shortfall };
+/**
+ * `push` arrives with the page closed; `page` only while it is open. `lost`: they were on, and the browser has taken
+ * the permission back, as Chrome does with sites that seem abusive or are not visited for months.
+ */
+type Alerts = { is: "off" | "lost" | "working" | "push" | "unanswered" | "blocked" | "unsupported" | "home-screen" } | { is: "page"; why: Shortfall };
 
 const OPEN_ONLY = "Keep this page open. It can only warn you while it is open. It is not a push service.";
 
@@ -88,8 +84,9 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
   const stopButton = <button type="button" class="btn quiet" onClick={stop}>Stop alerts</button>;
   return (
     <section class="notify">
-      {(state.is === "off" || state.is === "working" || state.is === "unanswered") && (
+      {(state.is === "off" || state.is === "lost" || state.is === "working" || state.is === "unanswered") && (
         <>
+          {state.is === "lost" && <p role="alert"><strong>This browser has turned your alerts off.</strong> Turn them on again.</p>}
           <button type="button" class="btn secondary" aria-disabled={state.is === "working" || undefined} onClick={ask}>
             {state.is === "working" ? "Turning alerts on…" : "Notify me when something changes"}
           </button>
@@ -106,6 +103,9 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
         <>
           <p><strong>Alerts are on, even when this page is closed.</strong></p>
           <p class="small">A first alert was just sent to this device. They last 7 days. Opening this page again renews them.</p>
+          {/Android/.test(navigator.userAgent) && (
+            <p class="small">If it says “Possible spam”, open it, tap <strong>Show notifications</strong>, then <strong>Always allow</strong>. Otherwise the next one may be hidden.</p>
+          )}
           <button type="button" class="btn secondary" aria-disabled={test === "sending" || undefined} onClick={sendTest}>
             {test === "sending" ? "Sending…" : "Send a test alert"}
           </button>
@@ -146,11 +146,12 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
   );
 }
 
-function initialAlerts(pushes: boolean): Alerts {
+function initialAlerts(pushes: boolean, asked: boolean): Alerts {
   const can = "Notification" in window && !!navigator.serviceWorker;
   if (needsHomeScreen() && (!can || (pushes && !canPush()))) return { is: "home-screen" };
   if (!can) return { is: "unsupported" };
-  return { is: Notification.permission === "denied" ? "blocked" : "off" };
+  if (Notification.permission === "denied") return { is: "blocked" };
+  return { is: asked && Notification.permission !== "granted" ? "lost" : "off" };
 }
 
 function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchPort; onFrozen: () => void }) {
@@ -217,7 +218,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   const [now, setNow] = useState(Date.now());
   const [round, setRound] = useState(0);
   const [froze, setFroze] = useState(false);
-  const [alerts, setAlerts] = useState<Alerts>(() => initialAlerts(!!push));
+  const [alerts, setAlerts] = useState<Alerts>(() => initialAlerts(!!push, wantsPush(address)));
   const [stuck, setStuck] = useState(false);
   const [test, setTest] = useState<Test>("ready");
   const worker = useRef<ServiceWorkerRegistration | null>(null);
@@ -244,7 +245,9 @@ export function Watch({ address, port, push = null }: { address: string; port: W
       });
       // A service worker is how phones show notifications; it exists only after the reader opted in.
       for (const alert of shows.current ? update.alerts : []) {
-        void worker.current!.showNotification(NOTICE[alert.kind], { body: itemLabel(alert.label), tag: alert.id, requireInteraction: true, data: { vault: address } });
+        const left = alert.executableAtLedger === null ? null : (alert.executableAtLedger - update.view.latestLedger) * update.view.secondsPerLedger * 1000;
+        const [title, body] = notice(alert.kind, alert.usdCents === null ? null : money(alert.usdCents), left);
+        void worker.current!.showNotification(title, { body, tag: alert.id, requireInteraction: true, data: { vault: address } });
       }
     });
   }, [address, port, round, valid]);
@@ -290,7 +293,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   }, [wanted]);
 
   const ask = async () => {
-    if (alerts.is !== "off" && alerts.is !== "unanswered") return;
+    if (alerts.is !== "off" && alerts.is !== "lost" && alerts.is !== "unanswered") return;
     setStuck(false);
     try {
       // The first thing after the tap: a browser only asks while it still counts as one.
@@ -303,11 +306,17 @@ export function Watch({ address, port, push = null }: { address: string; port: W
     await turnOn();
   };
 
-  // Back from the phone's settings: the answer may have changed there.
+  // Back on the page: the answer may have changed in the phone's settings, or the browser may have taken it back.
   useEffect(() => {
-    if (alerts.is !== "blocked") return;
+    const on = alerts.is === "push" || alerts.is === "page";
+    if (!on && alerts.is !== "blocked") return;
     const look = () => {
-      if (document.visibilityState === "visible" && Notification.permission !== "denied") setAlerts({ is: "off" });
+      if (document.visibilityState !== "visible") return;
+      if (!on && Notification.permission !== "denied") setAlerts({ is: "off" });
+      if (on && Notification.permission !== "granted") {
+        shows.current = false;
+        setAlerts({ is: Notification.permission === "denied" ? "blocked" : "lost" });
+      }
     };
     document.addEventListener("visibilitychange", look);
     window.addEventListener("focus", look);
