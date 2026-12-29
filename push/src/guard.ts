@@ -1,7 +1,7 @@
 /**
  * Guarding a vault. After the alarm PIN the payment itself carries an alarm that nobody can see without the vault's
  * alarm key (sdk/src/hidden-alarm.ts). Whoever has that key can also freeze the vault, and can never move its money.
- * This service is given it so that somebody is always watching: it tells the helpers at once, and locks the vault as
+ * This service is given it so that somebody is always watching: it tells the helpers at once, and freezes the vault as
  * late as is safe, because everybody can see a freeze and nobody can see the alarm.
  *
  * Nothing here may tell a stranger that there is an alarm. Only those who have shown the alarm key hear of it.
@@ -22,7 +22,7 @@ export interface Guard {
   until: number;
   /** What the owner signed up to this ledger has been looked at. */
   looked: number;
-  alarm?: { ledger: number; cents: number | null; /** The ledger at which the vault is locked. */ lockAt: number };
+  alarm?: { ledger: number; cents: number | null; /** The ledger at which the vault is frozen. */ freezeAt: number };
 }
 
 /** A new guard looks this far back, in case an earlier one was lost. About a day: after that the money has left. */
@@ -54,7 +54,7 @@ export async function look(rpc: Rpc, passphrase: string, vault: string, guard: G
   // `queue_transfer(token, to, amount)` or `transfer(from, to, amount)`.
   const amount = asked && decodeInvocation(asked.entry.invocation)?.call.args.map(toNative)[2];
   const cents = typeof amount === "bigint" ? centsOf(amount) : before?.cents ?? null;
-  return { ...guard, looked: lookedTo, alarm: { ledger: first, cents, lockAt: freezeAt(first, state.transfers.map((t) => t.executableAt)) } };
+  return { ...guard, looked: lookedTo, alarm: { ledger: first, cents, freezeAt: freezeAt(first, state.transfers.map((t) => t.executableAt)) } };
 }
 
 /** One-time links for a helper's chat: Telegram carries 64 characters, too few for the vault and its alarm key. */

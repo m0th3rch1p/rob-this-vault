@@ -82,9 +82,11 @@ export interface WatchView {
   hidden: { usdCents: number | null; freezesAtLedger: number } | null;
   /** This page has the vault's alarm key: it sees hidden alarms and can freeze. */
   helper: boolean;
+  /** The last things the owner signed, oldest first. Anybody can read these on the ledger, except for `alarm`. Empty for anybody but a helper. */
+  signed: Array<{ txHash: string; explorerUrl: string; number: string; usdCents: number | null; alarm: boolean }>;
   latestLedger: number; secondsPerLedger: number; checkedAt: number;
 }
-export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "forced" | "recovery-started"; id: string; label: string; usdCents: number | null; executableAtLedger: number | null };
+export type WatchAlert = { kind: "transfer-queued" | "change-queued" | "frozen" | "forced" | "hidden-alarm" | "recovery-started"; id: string; label: string; usdCents: number | null; executableAtLedger: number | null };
 export type WatchUpdate =
   | { status: "ok"; view: WatchView; /** New since the previous update; on the first one, everything already waiting. */ alerts: WatchAlert[] }
   | { status: "problem"; reason: "not-a-vault" | "offline" | "rpc"; detail: string };

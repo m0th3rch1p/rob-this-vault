@@ -124,12 +124,58 @@ test("the alarm PIN was used: what to do comes first, and nothing suggests calli
     const first = (await sister.getByText("Do not call or message their phone.").boundingBox())!;
     assert.ok(first.y + first.height <= height, `the first advice is on the first screen: ${first.y + first.height}`);
     await sister.waitForFunction("window.shown.length === 1");
-    assert.match((await sister.evaluate("window.shown[0]")) as string, /The alarm PIN was used/);
+    assert.match((await sister.evaluate("window.shown[0]")) as string, /The alarm PIN froze the vault/);
     assert.equal(await sister.getByText(/call the owner now/i).count(), 0);
     assert.equal(await sister.getByLabel("Panic code").count(), 0, "it is frozen already");
     await clean(sister, "forced");
     await snap(sister, "forced");
   }
+});
+
+test("a helper's link: an alarm that nobody else sees, what to do about it, and one tap that freezes the vault", async () => {
+  const KEY = "A".repeat(43);
+  for (const [width, height] of [[360, 740], [1440, 900]] as const) {
+    const { sister: stranger, address } = await watching(width, height);
+    const helper = await context.newPage();
+    helper.on("pageerror", (e) => errors.push(e.message));
+    await helper.goto(`${app.url}${FAST}#watch/${address}/${KEY}`);
+    await heading(helper, "Nothing is leaving.");
+    assert.equal(new URL(helper.url()).hash, `#watch/${address}`, "the key does not stay in the address bar");
+    await helper.getByText("You are the helper of someone’s vault.").waitFor();
+    await helper.getByRole("button", { name: "Notify me when something changes" }).click();
+    await helper.getByText("Notifications are on.").waitFor();
+    await clean(helper, "helper, calm");
+    for (const page of [stranger, helper]) await page.evaluate("scriptedWatch.hidden = 87");
+    await heading(helper, "The alarm PIN was used.");
+    await helper.getByText("Someone may be forcing the owner to pay $85.").waitFor();
+    await helper.getByText("about 7 min").waitFor();
+    const first = (await helper.getByText("Do not call or message their phone.").boundingBox())!;
+    assert.ok(first.y + first.height <= height, `the first advice is on the first screen: ${first.y + first.height}`);
+    await helper.waitForFunction("window.shown.length === 1");
+    assert.match((await helper.evaluate("window.shown[0]")) as string, /^The alarm PIN was used \| Someone may be forcing the owner to pay \$85\. .*Only you can see this\. The vault freezes by itself in 7 minutes, before money can leave\.$/);
+    await clean(helper, "helper, hidden alarm");
+    await snap(helper, "hidden");
+    await heading(stranger, "Nothing is leaving.");
+    assert.doesNotMatch(await stranger.locator("body").innerText(), /alarm|helper|forcing/i);
+
+    // Opened again without the key in the link: this device remembers it.
+    await helper.reload();
+    await heading(helper, "Nothing is leaving.");
+    await helper.evaluate("scriptedWatch.hidden = 0");
+    await helper.getByText("The vault freezes by itself any moment now").waitFor();
+    assert.equal(await helper.getByLabel("Panic code").count(), 0, "nothing to type");
+    await helper.getByRole("button", { name: "Freeze the vault" }).click();
+    await heading(helper, "Frozen. Nothing can leave.");
+    await heading(stranger, "Frozen. Nothing can leave.");
+  }
+  // A key that the vault does not know: it is still a watch page, and it says what is missing.
+  const { sister, address } = await watching();
+  await sister.evaluate(`localStorage["orbit-helper:${address}"] = "${KEY}"`);
+  await sister.addInitScript("addEventListener('DOMContentLoaded', () => { if (window.scriptedWatch) scriptedWatch.misfit = true; })");
+  await sister.reload();
+  await sister.getByText("The key in your link does not fit this vault any more.").waitFor();
+  await heading(sister, "Nothing is leaving.");
+  await clean(sister, "misfit");
 });
 
 test("the delay runs out: still freezable, then honestly reported as taken", async () => {

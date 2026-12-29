@@ -138,7 +138,7 @@ test("a helper sees an alarm that nobody else can, until the vault is frozen and
   // The payment waits until ledger 1120: 118 after it, and the last quarter of that is kept.
   assert.deepEqual(view(alarmed).hidden, { usdCents: 8500, freezesAtLedger: 1090 });
   assert.equal(view(alarmed).forced, true);
-  assert.ok(alertIds(alarmed).includes("forced"));
+  assert.ok(alertIds(alarmed).includes("hidden-alarm"));
 
   // The same ledger, read without the key, or with the key of another vault.
   for (const other of [null, new Uint8Array(32).fill(9)]) {
@@ -181,6 +181,7 @@ test("a helper's page still shows the vault when the ledger cannot be searched, 
   const first = updates.at(-1)!;
   assert.equal(first.status === "ok" && first.view.forced, false);
   chain.signedSince = look;
+  chain.latestLedger = async () => 1001;
   const second = await next();
   assert.equal(second.status === "ok" && second.view.forced, true);
 });

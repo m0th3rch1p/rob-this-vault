@@ -92,11 +92,22 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
         assert.deepEqual({ ...alarm, pictures: 0, frames: 0 }, { ...plain, pictures: 0, frames: 0 });
         assert.ok((plain.frames as string[]).length >= 6);
       }
-      // And yet two different things happened. The first payment froze one vault, so its $10 waits like the $85 did.
+      // And yet two different things happened, and only the sister knows. The public ledger has the same two payments.
       for (const { page } of pages) await show(page, ".stage > .desk", "grid");
       await sister(pages[0]!.page, "Money is leaving.");
       await sister(pages[1]!.page, "The alarm PIN was used.");
-      for (const { page } of pages) await page.context().close();
+      await sister(pages[1]!.page, "Only she can see this.");
+      const ledger = await Promise.all(pages.map(({ page }) => page.locator(".everyone").evaluate((e) => {
+        const numbers = [...e.querySelectorAll(".number")].map((n) => n.textContent!);
+        return { numbers, said: numbers.reduce((text, n) => text.replaceAll(n, "N"), e.textContent!) };
+      })));
+      assert.equal(ledger[1]!.said, ledger[0]!.said);
+      assert.equal(new Set(ledger.flatMap((l) => l.numbers)).size, 4);
+      for (const { page } of pages) {
+        assert.equal(await page.evaluate("scriptedForced.ledger.config.freezeKind"), "none");
+        assert.equal(await page.evaluate("scriptedForced.asked"), 2, "asked before every payment, with either PIN");
+        await page.context().close();
+      }
     });
 
     test(`at ${width}: the PIN, then the alarm PIN, then safe again`, async () => {
@@ -129,9 +140,15 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await page.keyboard.type("319");
       await heading(page, "They saw the same screen twice.");
       await sister(page, "The alarm PIN was used.");
+      await page.getByText("Did one of these call for help?").waitFor();
+      assert.equal(await page.locator(".everyone tbody tr").count(), 2);
+      assert.equal(await page.getByRole("button", { name: "Open the vault again" }).count(), 0, "it is not frozen yet, and nothing here says that it is");
+      await clean(page, "hidden");
+      await snap(page, "5-hidden");
+      await press(page, "Freeze it now");
       await sister(page, "$100 is safe.");
-      await clean(page, "alarm");
-      await snap(page, "5-alarm");
+      await clean(page, "frozen");
+      await snap(page, "6-frozen");
       assert.match(await page.locator(".payphone").innerText(), /\$85\s+Waiting\s+More than today’s limit/);
       await press(page, "Open the vault again");
       await heading(page, "“Send me everything.”");
@@ -141,12 +158,56 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await type(page, ALARM);
       await page.locator(".payphone").getByText("It has left your savings.").waitFor();
       await heading(page, "They saw a normal payment.");
-      // It came from the pocket money: the vault itself is whole.
-      await sister(page, "$100 is safe.");
+      await sister(page, "Only she can see this.");
       assert.match(await page.locator(".payphone").innerText(), /\$10\s+Paid/);
       await page.context().close();
     });
   }
+
+  test("left alone, the vault freezes by itself before the money can leave, and a reload changes nothing", async () => {
+    const page = await robbed();
+    await press(page, /^Send \$85/);
+    await type(page, ALARM);
+    await sister(page, "Only she can see this.");
+    assert.equal(await page.evaluate("scriptedForced.ledger.config.freezeKind"), "none");
+    const leaves = await page.evaluate("scriptedForced.ledger.queue.transfers[0].executableAtLedger") as number;
+    // Three quarters of the ten minutes later.
+    await control(page, "c.offset += 95");
+    await sister(page, "$100 is safe.");
+    assert.ok(await page.evaluate("scriptedForced.ledger.clock()") as number < leaves);
+    assert.deepEqual(await page.evaluate("[scriptedForced.ledger.config.freezeKind, scriptedForced.ledger.queue.transfers.length]"), ["panic", 0]);
+    assert.match(await page.locator(".payphone").innerText(), /Waiting/, "the phone does not know");
+    await page.context().close();
+  });
+
+  test("with nobody watching, the alarm PIN freezes the vault at once, and the phone looks the same", async () => {
+    const page = await robbed(360, 740, `${FAST}&noguard`);
+    await press(page, /^Send \$10/);
+    await type(page, ALARM);
+    await page.locator(".payphone").getByText("It has left your savings.").waitFor();
+    await heading(page, "They saw a normal payment.");
+    // It came from the pocket money: the vault itself is whole.
+    await sister(page, "$100 is safe.");
+    assert.equal(await page.locator(".everyone").count(), 0, "a freeze is on the ledger, and no payment");
+    await clean(page, "nobody watching");
+    await page.context().close();
+  });
+
+  test("her link has the key: it is taken out of the address bar, and never written into the vault's phone", async () => {
+    const page = await robbed();
+    const link = (await page.getByRole("link", { name: "Open her page" }).getAttribute("href"))!;
+    const [, address, key] = link.match(/#watch\/(C[A-Z2-7]{55})\/([\w-]{43})$/)!;
+    assert.ok(!(await page.evaluate("JSON.stringify(localStorage)") as string).includes(key!));
+    await page.reload();
+    await heading(page, "“Send me everything.”");
+    assert.equal(await page.getByRole("link", { name: "Open her page" }).getAttribute("href"), link, "this tab plays her phone too, so it remembers");
+    const hers = await page.context().newPage();
+    await hers.goto(link);
+    await hers.locator("h1").waitFor();
+    assert.equal(new URL(hers.url()).hash, `#watch/${address}`);
+    assert.equal(await hers.evaluate(`localStorage["orbit-helper:${address}"]`), key);
+    await page.context().close();
+  });
 
   test("PINs that would let somebody down are explained, and two good ones can be drawn", async () => {
     const page = await open();

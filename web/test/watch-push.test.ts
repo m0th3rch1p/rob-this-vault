@@ -296,6 +296,35 @@ test("the manifest loads under the policy, and nothing else went wrong", async (
   assert.deepEqual(errors, []);
 });
 
+test("a helper's page shows its key to the alert service for the guard, the alerts and the chat", async () => {
+  const { sister, address } = await watching();
+  const KEY = `${"A".repeat(42)}E`;
+  const posts = (path: string) => sent.filter((s) => s.path === path).map((s) => s.body);
+  await context.route(`${SERVICE}/chat-code`, async (route) => {
+    sent.push({ path: "/chat-code", body: route.request().postDataJSON() });
+    await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ ok: true, code: "ab".repeat(16) }) });
+  });
+  assert.deepEqual([posts("/guard"), posts("/chat-code")], [[], []], "a watcher has no key to show");
+  await sister.goto("about:blank");
+  await sister.goto(`${app.url}${FAST}#watch/${address}/${KEY}`);
+  await sister.getByText("You are the helper of someone’s vault.").waitFor();
+  const ring = sister.getByRole("link", { name: "Ring me on Telegram" });
+  await sister.waitForFunction(`document.querySelector('a[href^="https://t.me/"]')?.href.endsWith("start=${"ab".repeat(16)}")`);
+  assert.deepEqual([posts("/guard").at(0), posts("/chat-code").at(0)], [{ vault: address, seed: KEY }, { vault: address, seed: KEY }]);
+  assert.ok(!(await ring.getAttribute("href"))!.includes(KEY));
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText(CLOSED).waitFor();
+  assert.equal(posts("/subscribe").at(-1).seed, KEY);
+  await audit(sister, true).then((found) => assert.deepEqual(found, []));
+
+  // The service is silent: better no link than one that would ring for less than it promises.
+  service = "down";
+  await context.unroute(`${SERVICE}/chat-code`);
+  await sister.reload();
+  await sister.getByText("Open this page again to connect Telegram.").waitFor();
+  assert.equal(await ring.count(), 0);
+});
+
 test("the ringing bot opens on this vault", async () => {
   const { sister, address } = await watching();
   const link = sister.getByRole("link", { name: "Ring me on Telegram" });

@@ -1,32 +1,76 @@
 // "They make you pay": the owner at the phone, a robber looking over their shoulder, and a sister somewhere else.
 // Two rules keep this page honest. The phone's screen is given receipts, which cannot say which PIN was typed.
-// The sister's screen is given what the public network says about the vault, and nothing from this page.
+// The sister's screen is given what the public network says about the vault, read with the alarm key she was given when
+// the vault was made, and nothing else from this page.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type OwnerKind, type WatchUpdate, type WatchView } from "@maweng/orbit-sdk";
+import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type WatchUpdate, type WatchView } from "@maweng/orbit-sdk";
 import { about, money, problemText } from "./copy";
+import { helperLink, keyFrom, keyText, type Guard } from "./helper";
 import { Button, H1 } from "./parts";
 import { PayPhone } from "./payphone";
 import { SetupSteps } from "./scenes";
-import { HEADLINE, modeOf } from "./watch";
+import { FreezeButton, HEADLINE, modeOf } from "./watch";
 import { watchLink } from "./watch-link";
 
-export type WatchPort = (address: string, onUpdate: (u: WatchUpdate) => void, options?: { intervalMs?: number }) => () => void;
+export interface ForcedPort {
+  phone: ForcedPhone;
+  watchVault: (address: string, onUpdate: (u: WatchUpdate) => void, options?: { intervalMs?: number; alarmSeed?: Uint8Array | null }) => () => void;
+  freezeAsHelper: (address: string, seed: Uint8Array) => Promise<Outcome>;
+  /** Our alert service, where this build has one. Without it nobody freezes the vault in time, so the alarm PIN does it at once. */
+  guard: Guard | null;
+}
 const LOOK_MS = 4_000;
+const GIVE_AGAIN_MS = 20_000;
 
 // ---- somewhere else ----------------------------------------------------------------
 
 /** The same words as on the real watch page, from the same reading of the network. */
-function Sister({ address, view }: { address: string; view: WatchView | null }) {
+function Sister({ address, view, link, freeze }: { address: string; view: WatchView | null; link: string; freeze: (() => Promise<Outcome>) | null }) {
   const mode = view && modeOf(view, null);
+  const hidden = view?.hidden;
+  const left = hidden ? hidden.freezesAtLedger - view.latestLedger : 0;
   return (
-    <section class={`slip sisterphone ${mode === "forced" ? "is-forced" : ""}`} aria-labelledby="sister">
+    <section class={`slip sisterphone ${mode === "forced" || hidden ? "is-forced" : ""}`} aria-labelledby="sister">
       <p class="small">Your sister’s phone, somewhere else</p>
       <h2 id="sister" role="status">{mode ? HEADLINE[mode] : "Checking the vault…"}</h2>
       {mode === "calm" && <p>{money(view!.balanceCents)} in the vault.</p>}
-      {mode === "leaving" && <p>{money(view!.queue.reduce((sum, item) => sum + (item.usdCents ?? 0), 0))} is waiting to leave. She can stop it with the panic code.</p>}
+      {mode === "leaving" && <p>{money(view!.queue.reduce((sum, item) => sum + (item.usdCents ?? 0), 0))} is waiting to leave. She can stop it{freeze ? "." : " with the panic code."}</p>}
+      {hidden && (
+        <>
+          <p>Someone may be forcing you to pay. She is told to get help, and not to call your phone.</p>
+          <p>Only she can see this. The vault freezes by itself {left > 0 ? <>in <strong>{about(left, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.</p>
+          {freeze && <FreezeButton send={freeze} onFrozen={() => {}} label="Freeze it now" kind="secondary" />}
+        </>
+      )}
       {mode === "forced" && <p>Someone may be forcing you to pay. She is told to get help, and not to call your phone. {money(view!.balanceCents)} is safe.</p>}
       {mode === "frozen" && <p>{money(view!.balanceCents)} is safe.</p>}
-      <p class="small"><a href={watchLink(address)} target="_blank" rel="noreferrer">Open her page</a>. It reads the public network. This phone sent her nothing.</p>
+      <p class="small">
+        <a href={link} target="_blank" rel="noreferrer">Open her page</a>. It reads the public network. This phone sent her nothing.
+        {link !== watchLink(address) && " Her link has a key that shows her the alarm and can freeze the vault. It cannot move money."}
+      </p>
+    </section>
+  );
+}
+
+/** The last two payments as anybody can look them up. Their numbers are all that is different. */
+function Everyone({ signed }: { signed: WatchView["signed"] }) {
+  const two = signed.slice(-2);
+  return (
+    <section class="slip everyone" aria-labelledby="everyone">
+      <p class="small">The public ledger, which everyone can read</p>
+      <h2 id="everyone">{two.length > 1 ? "Did one of these call for help?" : "Did this call for help?"}</h2>
+      <table>
+        <thead><tr><th scope="col">Payment</th><th scope="col">Its number</th></tr></thead>
+        <tbody>
+          {two.map((p) => (
+            <tr key={p.txHash}>
+              <td><a href={p.explorerUrl} target="_blank" rel="noreferrer" aria-label={`${p.usdCents === null ? "Payment" : money(p.usdCents)} with number ${p.number} on the ledger`}>{p.usdCents === null ? "Payment" : money(p.usdCents)}</a></td>
+              <td class="number">{p.number}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>The ledger does not say. Every payment on Stellar has such a number, and phones pick it at random. Your alarm PIN makes it a signal that looks just as random. Only the key on your sister’s phone can tell.</p>
     </section>
   );
 }
@@ -62,7 +106,7 @@ function Pins({ ready, browserOnly, busy, notice, onStart }: {
       <form noValidate onSubmit={(e) => { e.preventDefault(); start(browserOnly ? "browser-key" : "passkey"); }}>
         <div class="pinfields">
           {field("pin", "Your PIN", "For every normal day.", pin, setPin)}
-          {field("alarm-pin", "Your alarm PIN", "Looks the same on screen. Freezes the vault and calls for help.", alarm, setAlarm)}
+          {field("alarm-pin", "Your alarm PIN", "Looks the same to them. Calls for help in secret.", alarm, setAlarm)}
         </div>
         <div role="alert">{trouble && <p class="field-error">{trouble}</p>}</div>
         <Button kind="quiet" onClick={() => { const two = randomPins(randomBytes); setPin(two.pin); setAlarm(two.alarm); setTrouble(null); }}>Pick two for me</Button>
@@ -79,16 +123,47 @@ function Limits() {
   return (
     <section class="how">
       <h2>What if they want something now?</h2>
-      <p>A small payment really arrives with either PIN, so they have something to walk away with. After the alarm PIN it comes from $15 of pocket money kept apart, because the vault is already frozen.</p>
+      <p>A small payment really arrives with either PIN, so they have something to walk away with: $15 a day at most.</p>
       <h2>What if they know about alarm PINs?</h2>
-      <p>Then they can ask for both, and still cannot tell which is which. And the real one gets them $15 today, not your savings. The alarm PIN is there to bring help, not to save the money.</p>
+      <p>Then they can ask for both, and still cannot tell which is which: not on the screen, and not on the public ledger. And the real one gets them $15 today, not your savings. The alarm PIN is there to bring help, not to save the money.</p>
+      <h2>Who freezes the vault?</h2>
+      <p>Our alert service, or your sister. Both have a key that can freeze it and cannot move money. Everyone can see a freeze, so the service waits until just before the money could leave. If nobody is watching, the alarm PIN freezes the vault at once.</p>
       <h2>What it cannot promise</h2>
       <p>Nobody has shown that alarm PINs make robberies safer. Do first what keeps you unhurt. If they stay until the wait is over, they will see that the money did not come.</p>
     </section>
   );
 }
 
-export function ForcedPage({ phone, watchVault }: { phone: ForcedPhone; watchVault: WatchPort }) {
+/**
+ * This page plays both phones, so it keeps the sister's key for as long as the tab is open. In real life it is on her
+ * phone only: the owner's phone hands it over once, right after the vault is made.
+ */
+const SISTER = "orbit-sister:";
+const hersFor = {
+  read(address: string): Uint8Array | null {
+    try {
+      return keyFrom(sessionStorage.getItem(SISTER + address));
+    } catch {
+      return null;
+    }
+  },
+  keep(address: string, seed: Uint8Array): void {
+    try {
+      sessionStorage.setItem(SISTER + address, keyText(seed));
+    } catch {
+      /* private mode: until the page is loaded again */
+    }
+  },
+  forget(address: string): void {
+    try {
+      sessionStorage.removeItem(SISTER + address);
+    } catch {
+      /* nothing was kept */
+    }
+  },
+};
+
+export function ForcedPage({ phone, watchVault, freezeAsHelper, guard }: ForcedPort) {
   const [state, setState] = useState<EngineState>(() => phone.engine.getState());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -98,6 +173,8 @@ export function ForcedPage({ phone, watchVault }: { phone: ForcedPhone; watchVau
   const [view, setView] = useState<WatchView | null>(null);
   const [tried, setTried] = useState({ plain: false, alarm: false });
   const [opening, setOpening] = useState(false);
+  /** The key on the sister's phone. null: she only has the public link. */
+  const [hers, setHers] = useState<Uint8Array | null>(null);
   const kind = useRef<OwnerKind>("passkey");
 
   useEffect(() => phone.engine.subscribe(setState), [phone]);
@@ -106,12 +183,29 @@ export function ForcedPage({ phone, watchVault }: { phone: ForcedPhone; watchVau
   const address = vault?.address;
   useEffect(() => {
     if (!address) return;
+    const seed = phone.alarmSeed();
+    if (seed) hersFor.keep(address, seed);
+    setHers(seed ?? hersFor.read(address));
+  }, [address]);
+  // Somebody has to be watching before the alarm can hide. Until the service has said yes, the phone freezes at once.
+  useEffect(() => {
+    if (!address || !hers || !guard) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let left = false;
+    const give = async () => {
+      if (!await guard.give(address, hers) && !left) timer = setTimeout(() => void give(), GIVE_AGAIN_MS);
+    };
+    void give();
+    return () => { left = true; clearTimeout(timer); };
+  }, [address, hers, guard]);
+  useEffect(() => {
+    if (!address) return;
     return watchVault(address, (u) => {
       if (u.status !== "ok") return;
       setView(u.view);
       setTried((old) => ({ plain: old.plain || u.view.queue.length > 0, alarm: old.alarm || u.view.forced }));
-    }, { intervalMs: LOOK_MS });
-  }, [address, watchVault]);
+    }, { intervalMs: LOOK_MS, alarmSeed: hers });
+  }, [address, watchVault, hers]);
 
   const stage = vault && phone.hasPins() ? "robbery" : state.phase === "creating" && (busy || phone.hasPins()) ? "creating" : "pins";
   useEffect(() => {
@@ -144,15 +238,22 @@ export function ForcedPage({ phone, watchVault }: { phone: ForcedPhone; watchVau
     else setNotice(out.status === "problem" ? problemText(out) : "The vault did not open. Try again.");
   };
   const startOver = async () => {
+    if (address) hersFor.forget(address);
     await phone.reset();
+    setHers(null);
     setView(null);
     setTried({ plain: false, alarm: false });
     setPins(null);
     setNotice(null);
   };
 
+  const helps = !!hers && view?.helper !== false;
   const forced = !!view?.forced;
-  const [title, text] = forced
+  const hidden = !!view?.hidden;
+  const [title, text] = hidden
+    ? [tried.plain ? "They saw the same screen twice." : "They saw a normal payment.",
+      "Your sister saw an alarm. It was hidden inside the payment itself, so the robber cannot see it, and neither can anyone who reads the public ledger."]
+    : forced
     ? tried.plain
       ? ["They saw the same screen twice.", "Your sister did not. The vault is frozen, and she knows that you may need help."]
       : ["They saw a normal payment.", "Your sister saw an alarm. The vault is frozen, and she knows that you may need help."]
@@ -192,8 +293,9 @@ export function ForcedPage({ phone, watchVault }: { phone: ForcedPhone; watchVau
             </div>
             <PayPhone view={phone.phone()!} pay={phone.pay} />
             <div class="desk">
-              <Sister address={address!} view={view} />
-              {forced && (
+              <Sister address={address!} view={view} link={helps ? helperLink(address!, hers!) : watchLink(address!)} freeze={helps ? () => freezeAsHelper(address!, hers!) : null} />
+              {!!view?.signed.length && <Everyone signed={view.signed} />}
+              {forced && !hidden && (
                 <section class="safe">
                   <h2>Are you safe now?</h2>
                   <p>Your phone and your recovery card together open the vault. The phone alone cannot.</p>

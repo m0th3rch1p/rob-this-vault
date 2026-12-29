@@ -15,9 +15,9 @@ const NOTICES = {
   "change-queued": ["Someone is changing the vault’s rules", () => "A change is waiting."],
   "recovery-started": ["The vault is moving to a new phone", (_, left) => `${left ? `It moves in ${left}. ` : ""}If the owner did not start this, freeze the vault.`],
   frozen: ["The vault is frozen", () => "The owner or someone with the code froze it."],
-  forced: ["The alarm PIN was used", () => "Someone may be forcing the owner to pay. Do not call their phone. The vault is frozen."],
+  forced: ["The alarm PIN froze the vault", () => "Someone may be forcing the owner to pay. Do not call their phone. The money is safe."],
   // Only for those who have the alarm key: whoever is with the owner must not find out.
-  "hidden-alarm": ["They used the alarm PIN", (sum, left) => `Someone may be forcing the owner to pay${sum ? ` ${sum}` : ""}. Do not call or message their phone. ${left ? `The vault locks by itself in ${left}, before money can leave.` : "The vault is about to lock."}`],
+  "hidden-alarm": ["The alarm PIN was used", (sum, left) => `Someone may be forcing the owner to pay${sum ? ` ${sum}` : ""}. Do not call or message their phone. Only you can see this. ${left ? `The vault freezes by itself in ${left}, before money can leave.` : "The vault is about to freeze."}`],
   collected: ["Money has left the vault", (sum) => `${sum ?? "A payment"} left at the end of its delay.`],
   unfrozen: ["The vault is open again", () => "The freeze has ended."],
   recovered: ["The vault has moved to a new phone", () => "The old phone can no longer use it."],

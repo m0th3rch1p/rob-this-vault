@@ -32,8 +32,8 @@ export const LIMITS = {
   /** Vaults per round that are asked who froze them, and that are searched for hidden alarms: a few requests each. */
   originsPerRound: 2,
   looksPerRound: 3,
-  /** What one freeze may use, with a second way to pay its fee. A round that locks a vault does no searching. */
-  requestsPerLock: 26,
+  /** What one freeze may use, with a second way to pay its fee. A round that freezes a vault does no searching. */
+  requestsPerFreeze: 26,
   /** An undelivered alert older than this is no longer news. */
   messageMs: 24 * 3600_000,
   outbox: 30,
@@ -81,7 +81,7 @@ export interface HubDeps {
 
 const PREFIX = "vault:";
 const LOOK_MS = 6_000;
-const LOCK_MS = 50_000;
+const FREEZE_MS = 50_000;
 /**
  * An alert, and when to say it again. Chrome on Android holds an alert back while the phone sleeps, keeps only the
  * latest one it held, and on some phones shows that only when something else wakes it. So what still matters is
@@ -158,7 +158,7 @@ export class Hub {
     if (next.ledger < before.ledger) return false;
     record.state = next;
     if (!changed(before, next)) return false;
-    // Locked: what was hidden is not any more, and the freeze is news of its own.
+    // Frozen: what was hidden is not any more, and that is news of its own.
     if (next.freeze !== "none" && record.guard) delete record.guard.alarm;
     // The owner has a new alarm PIN. This key would miss its alarms.
     if (next.alarmKey !== before.alarmKey) delete record.guard;
@@ -354,16 +354,16 @@ export class Hub {
       });
       return reply(200, acknowledge(said.query, WORDS.seen));
     }
-    if (said.does === "lock") {
-      const locking = await this.locked(async () => {
+    if (said.does === "freeze") {
+      const freezing = await this.locked(async () => {
         const record = await this.deps.store.get<VaultRecord>(PREFIX + said.vault);
         if (!record?.guard?.alarm || !this.live(record).some((s) => s.endpoint === endpoint && s.helper)) return false;
-        record.guard.alarm.lockAt = 0;
+        record.guard.alarm.freezeAt = 0;
         await this.save(PREFIX + said.vault, record);
         await this.wake(this.deps.now());
         return true;
       });
-      return reply(200, acknowledge(said.query, locking ? WORDS.locking : WORDS.calm));
+      return reply(200, acknowledge(said.query, freezing ? WORDS.freezing : WORDS.calm));
     }
     const helper = said.does === "join";
     const vault = said.does === "join" ? await this.locked(() => this.codes.take(said.code)) : said.vault;
@@ -420,40 +420,40 @@ export class Hub {
     return this.deps.rpcFetch(url, init);
   };
 
-  /** One round: forget the expired, look at every watched vault, lock what has to be locked, send what is waiting. */
+  /** One round: forget the expired, look at every watched vault, freeze what has to be frozen, send what is waiting. */
   async alarm(): Promise<void> {
     // First, so that nothing that goes wrong below can end the chain.
     await this.deps.store.setAlarm(this.deps.now() + LIMITS.pollMs);
     this.spent = 0;
     // When this fails, the next round looks again, from the same remembered state.
     const due = await this.poll().catch(() => null);
-    if (due) this.spent += LIMITS.requestsPerLock;
+    if (due) this.spent += LIMITS.requestsPerFreeze;
     // Neither waits for the other. A freeze that does not work is tried again every round, and what was not marked as sent stays in the outbox.
-    await Promise.allSettled([due && this.lock(due), this.flush()]);
+    await Promise.allSettled([due && this.freeze(due), this.flush()]);
     await this.locked(async () => {
       if (!(await this.records()).size) await this.deps.store.deleteAlarm();
     });
   }
 
   /** The vault whose hidden alarm has waited longest past its time, if any. */
-  private async nextToLock(found: Map<string, VaultState | null>): Promise<Due | null> {
+  private async nextToFreeze(found: Map<string, VaultState | null>): Promise<Due | null> {
     const due = [...await this.records()].flatMap(([key, { guard }]) => {
       const vault = key.slice(PREFIX.length);
       const now = found.get(vault);
-      return guard?.alarm && now?.freeze === "none" && guard.alarm.lockAt <= now.ledger ? [{ vault, seed: guard.seed, at: guard.alarm.lockAt }] : [];
+      return guard?.alarm && now?.freeze === "none" && guard.alarm.freezeAt <= now.ledger ? [{ vault, seed: guard.seed, at: guard.alarm.freezeAt }] : [];
     });
     return due.sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
-  private async lock({ vault, seed }: Due): Promise<void> {
-    let left: number = LIMITS.requestsPerLock;
-    await within(LOCK_MS, this.deps.freeze(vault, fromBase64Url(seed), (url, init) => {
+  private async freeze({ vault, seed }: Due): Promise<void> {
+    let left: number = LIMITS.requestsPerFreeze;
+    await within(FREEZE_MS, this.deps.freeze(vault, fromBase64Url(seed), (url, init) => {
       if (left-- <= 0) throw new Error("the next round goes on");
       return this.deps.rpcFetch(url, init);
     }));
   }
 
-  /** Returns the vault to lock in this round, if any. Such a round searches for nothing: it needs the requests. */
+  /** Returns the vault to freeze in this round, if any. Such a round searches for nothing: it needs the requests. */
   private async poll(): Promise<Due | null> {
     const wanted = await this.locked(async () => {
       const list: Array<{ vault: string; balance: boolean }> = [];
@@ -469,7 +469,7 @@ export class Hub {
     if (!wanted.length) return null;
     const found = await readVaults(this.deps.net, this.roundFetch, wanted);
     if (found.size) this.lastCheck = this.deps.now();
-    const due = await this.nextToLock(found);
+    const due = await this.nextToFreeze(found);
     if (!due) await this.whoFroze(found);
     for (const [vault, state] of found) {
       // Missing or archived: keep what is known and look again.
@@ -504,8 +504,8 @@ export class Hub {
         const record = await this.deps.store.get<VaultRecord>(key);
         // Changed hands meanwhile: the next round looks again.
         if (record?.guard?.seed !== guard.seed) return;
-        // A helper may have asked for the lock while this look was on its way.
-        if (seen.alarm && record.guard.alarm?.lockAt === 0) seen.alarm.lockAt = 0;
+        // A helper may have asked for the freeze while this look was on its way.
+        if (seen.alarm && record.guard.alarm?.freezeAt === 0) seen.alarm.freezeAt = 0;
         const alerts = guard.alarm ? [] : hiddenAlarm(seen, state.ledger);
         record.guard = { ...seen, until: record.guard.until };
         if (state.freeze !== "none") delete record.guard.alarm;
@@ -615,7 +615,7 @@ export class Hub {
 
 /** For helpers only. */
 const hiddenAlarm = (guard: Guard | undefined, ledger: number): Alert[] =>
-  guard?.alarm ? [{ kind: "hidden-alarm", amount: guard.alarm.cents, left: Math.max(0, guard.alarm.lockAt - ledger) }] : [];
+  guard?.alarm ? [{ kind: "hidden-alarm", amount: guard.alarm.cents, left: Math.max(0, guard.alarm.freezeAt - ledger) }] : [];
 
 /** The answer, or null when it fails or takes longer: other alerts are waiting behind it. */
 async function within<T>(ms: number, work: Promise<T>): Promise<T | null> {

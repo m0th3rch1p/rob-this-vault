@@ -1,4 +1,4 @@
-// A guarded vault: the alarm that only its helpers hear, and the lock before the money can leave.
+// A guarded vault: the alarm that only its helpers hear, and the freeze before the money can leave.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CODES } from "../src/guard";
@@ -20,7 +20,7 @@ async function guarded(patch = {}) {
   assert.equal((await w.post("/guard", { vault: VAULT, seed: text })).status, 200);
   assert.equal((await w.subscribe(VAULT, "helper", SEED)).status, 200);
   assert.equal((await w.subscribe(VAULT, "stranger")).status, 200);
-  /** Rounds until something is locked, or as many as said. Returns what each of the two heard. */
+  /** As many rounds as said. Returns what each of the two heard. */
   const rounds = async (n: number) => {
     const heard: Record<string, string[]> = { [HELPER]: [], [STRANGER]: [] };
     for (let i = 0; i < n; i++) for (const m of await w.tick()) heard[m.to]!.push(m.kind);
@@ -29,7 +29,7 @@ async function guarded(patch = {}) {
   return { ...w, vault: w.rpc.vaults.get(VAULT)!, rounds, record: () => w.store.data.get(`vault:${VAULT}`) as VaultRecord };
 }
 
-test("the helper hears at once, nobody else does, and the vault is locked before the money can leave", async () => {
+test("the helper hears at once, nobody else does, and the vault is frozen before the money can leave", async () => {
   const w = await guarded();
   const answer = await w.guarded(VAULT);
   assert.equal(answer, '{"ok":true,"guarded":true}');
@@ -43,17 +43,17 @@ test("the helper hears at once, nobody else does, and the vault is locked before
   assert.equal(alarm!.at, w.clock.now + 86 * 5_000);
 
   let heard = { helper: [] as string[], stranger: [] as string[] };
-  while (!w.locks.length) {
+  while (!w.freezes.length) {
     assert.equal(w.vault.freeze, 0);
     assert.equal(await w.guarded(VAULT), answer, "whoever asks learns nothing");
     const more = await w.rounds(1);
     heard = { helper: [...heard.helper, ...more.helper], stranger: [...heard.stranger, ...more.stranger] };
   }
-  assert.deepEqual(w.locks, [{ vault: VAULT, ledger: sent + 92 }]);
+  assert.deepEqual(w.freezes, [{ vault: VAULT, ledger: sent + 92 }]);
   assert.ok(!heard.stranger.includes("hidden-alarm") && !heard.stranger.includes("forced"), `${heard.stranger}`);
   const after = await w.rounds(2);
   assert.deepEqual([after.helper, after.stranger], [["forced"], ["forced"]], "a freeze is public, so now everybody hears");
-  assert.equal(w.locks.length, 1);
+  assert.equal(w.freezes.length, 1);
   assert.equal(w.record().guard!.alarm, undefined);
   assert.equal(await w.guarded(VAULT), answer);
 });
@@ -64,35 +64,35 @@ test("an ordinary payment is left alone, and nobody hears of an alarm", async ()
   w.rpc.pay(VAULT, { cents: 500 });
   const heard = await w.rounds(45);
   assert.deepEqual(new Set([...heard.helper, ...heard.stranger]), new Set(["transfer-queued"]));
-  assert.deepEqual([w.locks.length, w.vault.freeze], [0, 0]);
+  assert.deepEqual([w.freezes.length, w.vault.freeze], [0, 0]);
   assert.equal(w.record().guard!.looked >= 1000, true);
   const { looks } = w.rpc;
   await w.rounds(3);
   assert.equal(w.rpc.looks, looks, "a vault that has not changed is not searched again");
 });
 
-test("an alarm in a small payment locks the vault too, before the day's limit starts again", async () => {
+test("an alarm in a small payment freezes the vault too, before the day's limit starts again", async () => {
   const w = await guarded();
   const sent = w.rpc.ledger;
   w.rpc.pay(VAULT, { cents: 1000, alarm: true });
   assert.deepEqual((await w.rounds(1)).helper, ["hidden-alarm"]);
   w.rpc.ledger = sent + 1 + 17_280 - 720 - 8;
   await w.rounds(1);
-  assert.equal(w.locks.length, 0);
+  assert.equal(w.freezes.length, 0);
   await w.rounds(1);
-  assert.equal(w.locks.length, 1);
+  assert.equal(w.freezes.length, 1);
 });
 
-test("more payments after the alarm only move the lock forward", async () => {
+test("more payments after the alarm only move the freeze forward", async () => {
   const w = await guarded();
   const sent = w.rpc.ledger;
   w.rpc.pay(VAULT, { cents: 1000, alarm: true });
   await w.rounds(1);
   w.rpc.pay(VAULT, { at: w.rpc.ledger + 120 });
   await w.rounds(1);
-  const { lockAt } = w.record().guard!.alarm!;
-  assert.ok(lockAt > sent + 80 && lockAt < sent + 124, `${lockAt - sent}`);
-  while (!w.locks.length) await w.rounds(1);
+  const { freezeAt } = w.record().guard!.alarm!;
+  assert.ok(freezeAt > sent + 80 && freezeAt < sent + 124, `${freezeAt - sent}`);
+  while (!w.freezes.length) await w.rounds(1);
   assert.ok(w.rpc.ledger < sent + 124);
 });
 
@@ -157,34 +157,34 @@ test("a vault with a new alarm PIN is not guarded by the old one", async () => {
 
 test("a freeze that fails is tried again every round, and holds up no news", async () => {
   const w = await guarded();
-  w.locking.stuck = true;
+  w.freezing.stuck = true;
   const executable = w.rpc.ledger + 120;
   w.rpc.pay(VAULT, { at: executable, alarm: true });
-  while (!w.locks.length) await w.rounds(1);
+  while (!w.freezes.length) await w.rounds(1);
   w.vault.changes = [4];
   const heard = await w.rounds(2);
   assert.ok(heard.stranger.includes("change-queued"));
-  assert.equal(w.locks.length, 3);
-  w.locking.stuck = false;
+  assert.equal(w.freezes.length, 3);
+  w.freezing.stuck = false;
   await w.rounds(1);
   assert.equal(w.vault.freeze, 2);
   assert.ok(w.rpc.ledger < executable, "still in time");
 });
 
-test("somebody else froze it first: there is nothing left to lock, and an alarm from before is over once it is opened", async () => {
+test("somebody else froze it first: there is nothing left to do, and an alarm from before is over once it is opened", async () => {
   const w = await guarded();
   w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
   await w.rounds(1);
   Object.assign(w.vault, { freeze: 2, transfers: [], frozenBy: ["card"] });
   assert.deepEqual((await w.rounds(1)).helper, ["frozen"]);
   await w.rounds(30);
-  assert.equal(w.locks.length, 0);
+  assert.equal(w.freezes.length, 0);
   Object.assign(w.vault, { freeze: 0, frozenBy: ["card", "opened"] });
   await w.rounds(1);
   w.vault.frozenBy = [];
   w.rpc.pay(VAULT, { cents: 100 });
   await w.rounds(30);
-  assert.deepEqual([w.locks.length, w.record().guard!.alarm], [0, undefined]);
+  assert.deepEqual([w.freezes.length, w.record().guard!.alarm], [0, undefined]);
   // And the next one counts again.
   w.rpc.pay(VAULT, { cents: 100, alarm: true });
   assert.deepEqual((await w.rounds(1)).helper, ["hidden-alarm"]);
@@ -212,7 +212,7 @@ test("a guard that was lost is put back by the helper's page, and finds the alar
   assert.deepEqual((await w.rounds(1)).helper, ["transfer-queued", "hidden-alarm"]);
 });
 
-test("a helper on Telegram: a link that works once, a ring that only they get, and a button that locks the vault", async () => {
+test("a helper on Telegram: a link that works once, a ring that only they get, and a button that freezes the vault", async () => {
   const w = await guarded();
   const code = async () => (await w.post("/chat-code", { vault: VAULT, seed: text })).body!.code!;
   const link = await code();
@@ -223,28 +223,28 @@ test("a helper on Telegram: a link that works once, a ring that only they get, a
   w.clock.now += CODES.lifetimeMs;
   assert.equal((await w.type(2, `/start ${old}`)).body.text, WORDS.used);
   assert.equal((await w.type(2, `/start ${VAULT}`)).body.text, WORDS.watching);
-  assert.equal((await w.tap(1, VAULT, "lock")).body.text, WORDS.calm, "nothing to lock");
+  assert.equal((await w.tap(1, VAULT, "freeze")).body.text, WORDS.calm, "nothing to freeze");
 
   w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
   await w.rounds(2);
-  const told = (chat: number) => w.chats.filter((c) => c.chat === chat && c.text.startsWith("They used the alarm PIN"));
+  const told = (chat: number) => w.chats.filter((c) => c.chat === chat && c.text.startsWith("The alarm PIN was used"));
   assert.equal(told(1).length, 2, "it rings every round");
-  assert.deepEqual(told(1)[0]!.buttons, ["Lock the vault now", "I’ve seen it", "Open the vault’s page"]);
-  assert.match(told(1)[0]!.text, /\$85.*Do not call or message their phone.*locks by itself in 7 minutes/s);
+  assert.deepEqual(told(1)[0]!.buttons, ["Freeze the vault now", "I’ve seen it", "Open the vault’s page"]);
+  assert.match(told(1)[0]!.text, /\$85.*Do not call or message their phone.*freezes by itself in 7 minutes/s);
   assert.equal(told(2).length, 0);
-  assert.equal((await w.tap(2, VAULT, "lock")).body.text, WORDS.calm, "a stranger's tap tells them nothing and locks nothing");
+  assert.equal((await w.tap(2, VAULT, "freeze")).body.text, WORDS.calm, "a stranger's tap tells them nothing and freezes nothing");
   await w.rounds(1);
-  assert.equal(w.locks.length, 0);
+  assert.equal(w.freezes.length, 0);
   await w.tap(1, VAULT);
   const before = told(1).length;
   await w.rounds(3);
   assert.equal(told(1).length, before, "seen");
-  assert.equal((await w.tap(1, VAULT, "lock")).body.text, WORDS.locking);
+  assert.equal((await w.tap(1, VAULT, "freeze")).body.text, WORDS.freezing);
   assert.ok(w.store.alarmAt! <= w.clock.now, "at once, not at the next round");
   await w.rounds(1);
-  assert.equal(w.locks.length, 1);
+  assert.equal(w.freezes.length, 1);
   await w.rounds(1);
-  assert.match(w.chats.filter((c) => c.chat === 1).at(-1)!.text, /The vault is frozen/);
+  assert.match(w.chats.filter((c) => c.chat === 1).at(-1)!.text, /The alarm PIN froze the vault/);
 });
 
 test("there is room for a number of guards and links, and what is over makes room", async () => {
@@ -277,14 +277,14 @@ test("whatever happens at once, a round stays inside the 50 requests of the smal
   const hidden = new Set<string>();
   for (let i = 0; i < 36; i++) {
     const before = w.rpc.calls.length + w.rpc.looks + w.pushes.length;
-    const locks = w.locks.length;
+    const freezes = w.freezes.length;
     for (const m of await w.tick()) if (m.kind === "hidden-alarm") hidden.add(m.to);
-    const used = w.rpc.calls.length + w.rpc.looks + w.pushes.length - before + (w.locks.length - locks) * LIMITS.requestsPerLock;
+    const used = w.rpc.calls.length + w.rpc.looks + w.pushes.length - before + (w.freezes.length - freezes) * LIMITS.requestsPerFreeze;
     most = Math.max(most, used);
   }
   assert.ok(most <= 50, `${most}`);
   assert.equal(hidden.size, vaults.length);
   assert.ok(vaults.every((v) => w.rpc.vaults.get(v)!.freeze === 2));
-  // One a round, so the last of nine at once is locked two and a half minutes after the first.
-  assert.ok(w.locks.at(-1)!.ledger < start + 130, `${w.locks.at(-1)!.ledger - start}`);
+  // One a round, so the last of nine at once is frozen two and a half minutes after the first.
+  assert.ok(w.freezes.at(-1)!.ledger < start + 130, `${w.freezes.at(-1)!.ledger - start}`);
 });

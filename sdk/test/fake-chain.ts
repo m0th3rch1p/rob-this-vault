@@ -125,7 +125,8 @@ export class FakeChain implements ChainPort {
   async call(input: SignedCall) {
     this.calls.push(input);
     const out = this.answer(input);
-    if (out.status === "accepted") this.publish(input, await this.latestLedger());
+    // In the next ledger: the latest one is closed, and may have been read already.
+    if (out.status === "accepted") this.publish(input, await this.latestLedger() + 1);
     return out;
   }
 }

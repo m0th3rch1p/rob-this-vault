@@ -393,6 +393,16 @@ main.forced .how p + h2 { margin-top: 1rem; }
 .sisterphone h2 { font: 900 2.25rem/1 Archivo, system-ui, sans-serif; font-stretch: 62%; }
 .sisterphone.is-forced h2 { background: var(--red); color: #fff; padding: .5rem .7rem .6rem; border-radius: .25rem; }
 .safe { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.freezebutton { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.freezebutton .btn.primary { width: 100%; }
+/* The same two payments as everyone sees them */
+.everyone { gap: .6rem; }
+.everyone h2 { font-size: 1.375rem; line-height: 1.2; }
+.everyone table { width: 100%; border-collapse: collapse; }
+.everyone th { text-align: left; font-size: .875rem; font-weight: 400; color: var(--quiet); padding: 0 .75rem .2rem 0; }
+.everyone td { border-top: 1px solid var(--line); padding: .55rem .75rem .55rem 0; vertical-align: baseline; }
+.everyone td a { display: inline-block; padding-block: .3rem; font-weight: 700; }
+.everyone .number { font: 700 1rem/1.4 "Courier Prime", ui-monospace, monospace; overflow-wrap: anywhere; padding-right: 0; }
 /* The robber test */
 .picks { width: 100%; }
 .picks .choice { min-height: 5.5rem; text-align: center; display: block; }

@@ -20,7 +20,7 @@ export * from "./errors";
 export * from "./footprint";
 export * from "./latch";
 export * from "./rules";
-export { freezeWithCode, watchVault } from "./watch";
+export { freezeAsHelper, freezeWithCode, watchVault } from "./watch";
 export type { ForcedPhone, PayAnswer, PhoneView, Receipt } from "./forced";
 export type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView } from "./latch-demo";
 export { tally, type RobberTest, type TestAnswer, type TestPerson, type TestResults, type TestView, type Turn } from "./robber-test";
@@ -48,12 +48,12 @@ export function createRobberyEngine(options: EngineOptions = {}): RobberyEngine 
   return createEngine(browserDeps(options));
 }
 
-/** A vault of its own, apart from the robbery story, on a phone with a PIN and an alarm PIN. */
-export function createForced(options: EngineOptions = {}): ForcedPhone {
+/** A vault of its own, apart from the robbery story, on a phone with a PIN and an alarm PIN. `watched`: see `ForcedDeps`. */
+export function createForced(options: EngineOptions & { watched?: ((vault: string) => Promise<boolean>) | undefined } = {}): ForcedPhone {
   const storage = options.storage ?? defaultStorage();
   return createForcedPhone({
     ...browserDeps({ ...options, storage, storageKey: FORCED_VAULT_KEY }), storage,
-    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)), ...(options.watched ? { watched: options.watched } : {}),
   });
 }
 

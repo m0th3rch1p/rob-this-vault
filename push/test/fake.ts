@@ -235,8 +235,8 @@ export async function world() {
   const answers = new Map<string, number | "down">();
   const devices = new Map<string, Awaited<ReturnType<typeof device>>>();
   /** Freezes the service made, or tried to while `stuck`. */
-  const locks: Array<{ vault: string; ledger: number }> = [];
-  const locking = { stuck: false };
+  const freezes: Array<{ vault: string; ledger: number }> = [];
+  const freezing = { stuck: false };
   const deps = {
     store, net: NET, rpcFetch: rpc.fetch,
     pushFetch: async (url: string, init: RequestInit) => {
@@ -253,9 +253,9 @@ export async function world() {
       return { status };
     },
     freeze: async (address: string, seed: Uint8Array) => {
-      locks.push({ vault: address, ledger: rpc.ledger });
+      freezes.push({ vault: address, ledger: rpc.ledger });
       const vault = rpc.vaults.get(address)!;
-      if (locking.stuck || toHex(seed) !== toHex(vault.alarmSeed!)) throw new Error("not frozen");
+      if (freezing.stuck || toHex(seed) !== toHex(vault.alarmSeed!)) throw new Error("not frozen");
       Object.assign(vault, { freeze: 2, transfers: [], frozenBy: [...(vault.frozenBy ?? []), "alarm"] });
     },
     now: () => clock.now,
@@ -303,5 +303,5 @@ export async function world() {
   };
   const type = (chat: number, text: string) => telegram({ message: { chat: { id: chat, type: "private" }, text } });
   const tap = (chat: number, vault: string, button = "seen") => telegram({ callback_query: { id: "q1", data: `${button}:${vault}`, message: { chat: { id: chat, type: "private" } } } });
-  return { rpc, store, clock, devices, pushes, chats, telegram, type, tap, answers, deps, hub, locks, locking, post, guarded, subscribe, tick, kinds, opened };
+  return { rpc, store, clock, devices, pushes, chats, telegram, type, tap, answers, deps, hub, freezes, freezing, post, guarded, subscribe, tick, kinds, opened };
 }

@@ -223,11 +223,12 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
 /** The watch page's view of the same scripted vault, read from the shared storage. */
 export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { ledgerMs?: number } = {}) {
   const read = () => JSON.parse(storage.getItem(KEY) ?? "null") as { state: EngineState; offset: number } | null;
-  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0, forced: false };
+  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0, forced: false, /** The alarm that only a helper sees, and in how many ledgers the vault freezes. */ hidden: null as number | null, misfit: false };
   return {
     control,
-    watchVault(address: string, onUpdate: (u: WatchUpdate) => void) {
+    watchVault(address: string, onUpdate: (u: WatchUpdate) => void, { alarmSeed = null }: { alarmSeed?: Uint8Array | null } = {}) {
       let known: Set<string> = new Set();
+      const helper = !!alarmSeed && !control.misfit;
       const tick = () => {
         if (control.down) return onUpdate({ status: "problem", reason: control.down, detail: "scripted failure" });
         const stored = read();
@@ -236,6 +237,8 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
         const latestLedger = 6_400_000 + Math.floor(Date.now() / ledgerMs) + stored.offset;
         const waiting: WatchAlert[] = vault.queue.map((q) => ({ kind: q.kind === "transfer" ? "transfer-queued" : "change-queued", id: `q${q.id}`, label: q.label, usdCents: q.kind === "transfer" ? q.usdCents : null, executableAtLedger: q.executableAtLedger }));
         if (vault.freeze !== "none") waiting.push({ kind: control.forced ? "forced" : "frozen", id: control.forced ? "forced" : "frozen", label: "The vault is frozen", usdCents: null, executableAtLedger: null });
+        const hidden = helper && control.hidden !== null && vault.freeze === "none" ? { usdCents: 8500, freezesAtLedger: latestLedger + control.hidden } : null;
+        if (hidden) waiting.push({ kind: "hidden-alarm", id: "hidden-alarm", label: "Only you can see it", usdCents: hidden.usdCents, executableAtLedger: hidden.freezesAtLedger });
         if (vault.recovery) waiting.push({ kind: "recovery-started", id: "recovery", label: "Recovery started", usdCents: null, executableAtLedger: vault.recovery.executableAtLedger });
         const alerts = waiting.filter((a) => !known.has(a.id));
         known = new Set(waiting.map((a) => a.id));
@@ -243,7 +246,7 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
           status: "ok", alerts,
           view: {
             address, explorerUrl: vault.explorerUrl, balanceCents: vault.balanceCents, capCents: vault.capCents, freeze: vault.freeze,
-            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", hidden: null, helper: false, latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
+            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", hidden, helper, signed: [], latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
           },
         });
       };
@@ -253,6 +256,9 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
         clearTimeout(first);
         clearInterval(timer);
       };
+    },
+    freezeAsHelper(address: string, seed: Uint8Array): Promise<Outcome> {
+      return this.freezeWithCode(address, seed.length === 32 ? PANIC_CODE : "");
     },
     async freezeWithCode(address: string, code: string): Promise<Outcome> {
       await new Promise((done) => setTimeout(done, 80));

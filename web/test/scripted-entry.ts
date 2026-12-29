@@ -23,16 +23,16 @@ export function createEngine() {
 
 const watch = createScriptedWatch(localStorage, { ledgerMs: number("ledgerMs") });
 (window as unknown as { scriptedWatch: object }).scriptedWatch = Object.assign(watch.control, { freeze: watch.freezeWithCode });
-export const { watchVault, freezeWithCode } = watch;
+export const { watchVault, freezeWithCode, freezeAsHelper } = watch;
 
 const rescue = createScriptedRescue(localStorage, { ledgerMs: number("ledgerMs") });
 rescue.control.noPasskeys = query.has("nopasskey");
 (window as unknown as { scriptedRescue: typeof rescue.control }).scriptedRescue = rescue.control;
 export const { openRescue, openGuardian } = rescue;
 export function openForced() {
-  const forced = createScriptedForced(localStorage, { floorMs: number("actionMs"), ledgerMs: number("ledgerMs"), noPasskeys: query.has("nopasskey") });
+  const forced = createScriptedForced(localStorage, { floorMs: number("actionMs"), ledgerMs: number("ledgerMs"), noPasskeys: query.has("nopasskey"), noGuard: query.has("noguard") });
   (window as unknown as { scriptedForced: typeof forced.control }).scriptedForced = forced.control;
-  return { phone: forced.phone, watchVault: forced.watchForced };
+  return { phone: forced.phone, watchVault: forced.watchForced, freezeAsHelper: forced.freezeAsHelper, guard: forced.guard };
 }
 export function openRobbers() {
   const { control, test } = createScriptedRobbers(localStorage, { floorMs: number("actionMs"), ledgerMs: number("ledgerMs") });

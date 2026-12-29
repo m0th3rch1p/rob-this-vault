@@ -13,7 +13,7 @@ import { alarmSight, carriesAlarm, freezeAt, type SignedPayment } from "./hidden
 import { TESTNET, type VaultNetwork } from "./network";
 import { centsOf, queueItems } from "./queue-items";
 import type { FetchLike } from "./rpc";
-import { problem, problemFrom } from "./submit";
+import { explorerTx, problem, problemFrom } from "./submit";
 import { feeKeyFromSeed, type FeeKey } from "./tx";
 import { alarmKeyOf } from "./who-froze";
 import { decodeInvocation, toNative } from "./xdr";
@@ -23,6 +23,7 @@ const MAX_BACKOFF_MS = 60_000;
 const NOT_A_VAULT = "There is no vault of this app at that address.";
 /** How far back a hidden alarm is looked for at first: about a day. After that the vault is frozen, or the money has left. */
 const LOOK_BACK = 17_000;
+const SHOWN = 12;
 
 async function isVault(chain: ChainPort, net: VaultNetwork, address: string): Promise<boolean> {
   try {
@@ -39,7 +40,12 @@ function alertsFor(view: WatchView): WatchAlert[] {
     kind: q.kind === "transfer" ? "transfer-queued" : "change-queued",
     id: `${q.kind}:${q.id}`, label: q.label, usdCents: q.kind === "transfer" ? q.usdCents : null, executableAtLedger: q.executableAtLedger,
   }));
-  if (view.forced) alerts.push({ kind: "forced", id: "forced", usdCents: null, executableAtLedger: null, label: "The alarm PIN was used: the owner may be with a robber" });
+  if (view.hidden) {
+    alerts.push({
+      kind: "hidden-alarm", id: "hidden-alarm", usdCents: view.hidden.usdCents, executableAtLedger: view.hidden.freezesAtLedger,
+      label: "The alarm PIN was used, and only you can see it: the owner may be with a robber",
+    });
+  } else if (view.forced) alerts.push({ kind: "forced", id: "forced", usdCents: null, executableAtLedger: null, label: "The alarm PIN was used: the owner may be with a robber" });
   else if (view.freeze !== "none") {
     alerts.push({
       kind: "frozen", id: `frozen:${view.freeze}`, usdCents: null, executableAtLedger: null,
@@ -85,8 +91,8 @@ export function watchWith(
 
   const helperKey = alarmSeed && toHex(backupKey(alarmSeed));
   const sight = alarmSeed && alarmSight(alarmSeed);
-  /** Hidden alarms since the vault was last opened, and how far the ledger has been read for them. */
-  let alarms: SignedPayment[] = [];
+  /** What the owner signed since the vault was last opened, and how far the ledger has been read for it. */
+  let signed: Array<SignedPayment & { alarm: boolean }> = [];
   let lookedTo: number | null = null;
   async function lookForHidden(latest: number): Promise<void> {
     const from = lookedTo === null ? Math.max(1, latest - LOOK_BACK) : lookedTo + 1;
@@ -95,7 +101,7 @@ export function watchWith(
     const found = await chain.signedSince(address, from, latest).catch(() => null);
     if (!found) return;
     lookedTo = found.lookedTo;
-    alarms = [...(found.opened ? [] : alarms), ...found.payments.filter((p) => carriesAlarm(sight!, net.passphrase, p.entry))];
+    signed = [...(found.opened ? [] : signed), ...found.payments.map((p) => ({ ...p, alarm: carriesAlarm(sight!, net.passphrase, p.entry) }))];
   }
   /** What the forced payment asks for: `queue_transfer(token, to, amount)` or `transfer(from, to, amount)`. */
   const centsIn = ({ entry }: SignedPayment): number | null => {
@@ -110,12 +116,14 @@ export function watchWith(
     const alarm = alarmKeyOf(config);
     const helper = helperKey !== null && alarm !== null && toHex(alarm) === helperKey;
     if (helper) await lookForHidden(latest);
+    const alarms = signed.filter((p) => p.alarm);
     const hidden = helper && config.freezeKind === "none" && alarms.length
       ? { usdCents: centsIn(alarms.at(-1)!), freezesAtLedger: freezeAt(alarms[0]!.ledger, queue.transfers.map((t) => t.executableAtLedger)) } : null;
     return {
       address, explorerUrl: `${net.explorer}/contract/${address}`, balanceCents: centsOf(balance),
       capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }),
       recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null, forced: hidden !== null || await wasForced(config), hidden, helper,
+      signed: signed.slice(-SHOWN).map((p) => ({ txHash: p.txHash, explorerUrl: explorerTx(net, p.txHash), number: String(p.entry.credentials!.nonce), usdCents: centsIn(p), alarm: p.alarm })),
       latestLedger: latest, secondsPerLedger: net.ledgerSeconds, checkedAt: deps.now(),
     };
   }

@@ -65,8 +65,8 @@ async function browserSubscription(push: Push, worker: ServiceWorkerRegistration
   return worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted as BufferSource });
 }
 
-/** Asks for, or renews, alerts for one vault. `hello` sends a test alert too. Notification permission must already be granted. */
-export async function startPush(push: Push, worker: ServiceWorkerRegistration, address: string, hello = false): Promise<"on" | Shortfall> {
+/** Asks for, or renews, alerts for one vault. `hello` sends a test alert too; `seed` asks for hidden alarms as well. Notification permission must already be granted. */
+export async function startPush(push: Push, worker: ServiceWorkerRegistration, address: string, hello = false, seed: string | null = null): Promise<"on" | Shortfall> {
   if (!canPush()) return null;
   remember(address, true);
   let subscription: PushSubscription;
@@ -76,7 +76,7 @@ export async function startPush(push: Push, worker: ServiceWorkerRegistration, a
     return navigator.onLine === false ? "unreachable" : "browser";
   }
   try {
-    const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}) });
+    const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}), ...(seed ? { seed } : {}) });
     if (status === 200) return "on";
     return status === 409 ? "full" : "unreachable";
   } catch {

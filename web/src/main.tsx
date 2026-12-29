@@ -1,8 +1,9 @@
 import { render } from "preact";
 import { App } from "./app";
 import { CheckPage } from "./check";
-import { banner, checkWallet, createEngine, freezeWithCode, looksSecret, openForced, openGuardian, openLatch, openRescue, openRobbers, watchVault } from "./engine";
+import { banner, checkWallet, createEngine, freezeAsHelper, freezeWithCode, looksSecret, openForced, openGuardian, openLatch, openRescue, openRobbers, watchVault } from "./engine";
 import { ForcedPage } from "./forced";
+import { openWatchLink } from "./helper";
 import { GuardianPage } from "./guardian";
 import { LatchPage } from "./latch";
 import { RescuePage } from "./rescue";
@@ -37,9 +38,9 @@ if (location.hash === FORCED) {
 } else if (watched === null) {
   render(<App engine={createEngine()} banner={banner} />, root);
 } else {
-  // A watcher holds no key, so no engine and no stored vault are touched.
-  const port = { watchVault, freezeWithCode };
-  render(<>{strip}<Watch address={watched} port={port} push={__PUSH__} /></>, root);
+  // A watcher holds no key of the owner, so no engine and no stored vault are touched.
+  const port = { watchVault, freezeWithCode, freezeAsHelper };
+  render(<>{strip}<Watch {...openWatchLink(watched)} port={port} push={__PUSH__} /></>, root);
 }
 // A link pasted into an open tab only changes the fragment.
 addEventListener("hashchange", () => {

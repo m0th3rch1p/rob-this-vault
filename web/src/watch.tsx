@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
+import { chatCode, guardAt, keyText } from "./helper";
 import { notice } from "../../sdk/src/notices";
 import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
 
 export interface WatchPort {
-  watchVault: (address: string, onUpdate: (u: WatchUpdate) => void) => () => void;
+  watchVault: (address: string, onUpdate: (u: WatchUpdate) => void, options?: { alarmSeed?: Uint8Array | null }) => () => void;
   freezeWithCode: (address: string, code: string) => Promise<Outcome>;
+  freezeAsHelper: (address: string, seed: Uint8Array) => Promise<Outcome>;
 }
 
 /** A sleeping phone stops checking; past this, old news is not shown as the state of things. */
@@ -17,7 +19,7 @@ const STALE_MS = 45_000;
 const RENEW_MS = 5 * 60_000;
 
 type Seen = { sum: number; balance: number; taken: boolean } | null;
-type Mode = "leaving" | "taken" | "changing" | "forced" | "frozen" | "recovering" | "calm";
+type Mode = "leaving" | "taken" | "changing" | "hidden" | "forced" | "frozen" | "recovering" | "calm";
 
 const seenKey = (address: string) => `orbit-watch:${address}`;
 function readSeen(address: string): Seen {
@@ -38,6 +40,7 @@ function follow(seen: Seen, view: WatchView): Seen {
 }
 
 export function modeOf(view: WatchView, seen: Seen): Mode {
+  if (view.hidden) return "hidden";
   if (view.recovery) return "recovering";
   if (view.forced) return "forced";
   if (view.freeze !== "none") return "frozen";
@@ -51,6 +54,7 @@ export const HEADLINE: Record<Mode, string> = {
   leaving: "Money is leaving.",
   taken: "Money has left the vault.",
   changing: "Someone is changing the rules.",
+  hidden: "The alarm PIN was used.",
   forced: "The alarm PIN was used.",
   frozen: "Frozen. Nothing can leave.",
   recovering: "Moving to a new phone.",
@@ -148,12 +152,20 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
 }
 
 /** A web notification can wait until a sleeping phone wakes up. An app's message need not. */
-function Ring({ bot, address }: { bot: string; address: string }) {
+function Ring({ push, address, helper }: { push: Push; address: string; helper: Uint8Array | null }) {
+  /** What the bot is started with. A helper's chat needs a code, or it would only get what everybody can get. */
+  const [start, setStart] = useState<string | null>(helper ? null : address);
+  const [silent, setSilent] = useState(false);
+  useEffect(() => {
+    if (helper) void chatCode(push, address, helper).then((code) => (code ? setStart(code) : setSilent(true)));
+  }, []);
   return (
     <section class="notify">
       <h2>Will you hear it at night?</h2>
       <p class="small">A sleeping phone can hold back an alert from a website. Our Telegram bot sends one every 20 seconds for 10 minutes, until you tap “I’ve seen it”. It is free.</p>
-      <a class="btn secondary" href={`https://t.me/${bot}?start=${address}`} target="_blank" rel="noreferrer">Ring me on Telegram</a>
+      {silent
+        ? <p role="alert"><strong>The alert service did not answer.</strong> Open this page again to connect Telegram.</p>
+        : <a class="btn secondary" aria-disabled={!start || undefined} href={start ? `https://t.me/${push.bot}?start=${start}` : undefined} target="_blank" rel="noreferrer">Ring me on Telegram</a>}
     </section>
   );
 }
@@ -166,35 +178,58 @@ function initialAlerts(pushes: boolean, asked: boolean): Alerts {
   return { is: asked && Notification.permission !== "granted" ? "lost" : "off" };
 }
 
-function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchPort; onFrozen: () => void }) {
-  const [code, setCode] = useState("");
-  const [missing, setMissing] = useState(false);
+/** One freeze at a time, and in words what came of it. */
+function useFreeze(onFrozen: () => void, refused: string) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ title: string; text: string } | null>(null);
   const inflight = useRef(false);
-  const submit = async (event: Event) => {
-    event.preventDefault();
+  const freeze = async (send: () => Promise<Outcome>) => {
     if (inflight.current) return;
-    if (!code.trim()) {
-      setMissing(true);
-      document.getElementById("panic")?.focus();
-      return;
-    }
     inflight.current = true;
     setBusy(true);
     setNotice(null);
     let outcome: Outcome;
     try {
-      outcome = await port.freezeWithCode(address, code.trim());
+      outcome = await send();
     } catch (error) {
       outcome = { status: "problem", reason: "unknown", detail: String(error), retryable: true };
     }
     inflight.current = false;
     setBusy(false);
     if (outcome.status === "accepted") onFrozen();
-    else if (outcome.status === "refused") setNotice({ title: "Not frozen", text: "The vault did not accept the freeze. Check the code against the card." });
+    else if (outcome.status === "refused") setNotice({ title: "Not frozen", text: `The vault did not accept the freeze. ${refused}` });
     else if (outcome.reason === "wrong-code") setNotice({ title: "Not frozen", text: /^[A-Z].{8,200}\.$/.test(outcome.detail) ? outcome.detail : problemText(outcome) });
     else setNotice({ title: "App problem. Not frozen yet.", text: problemText(outcome) });
+  };
+  const said = notice && (
+    <div class="problem" role="alert">
+      <h2>{notice.title}</h2>
+      <p>{notice.text}</p>
+    </div>
+  );
+  return { busy, freeze, said };
+}
+
+/** For a helper: their link holds a key, so there is no code to type. */
+export function FreezeButton({ send, onFrozen, label = "Freeze the vault", kind = "primary" }: { send: () => Promise<Outcome>; onFrozen: () => void; label?: string; kind?: "primary" | "secondary" }) {
+  const { busy, freeze, said } = useFreeze(onFrozen, "Look again in a moment.");
+  return (
+    <div class="freezebutton">
+      <button type="button" class={`btn ${kind}`} aria-disabled={busy || undefined} onClick={() => void freeze(send)}>{busy ? "Freezing the vault…" : label}</button>
+      {said}
+    </div>
+  );
+}
+
+function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchPort; onFrozen: () => void }) {
+  const [code, setCode] = useState("");
+  const [missing, setMissing] = useState(false);
+  const { busy, freeze, said } = useFreeze(onFrozen, "Check the code against the card.");
+  const submit = (event: Event) => {
+    event.preventDefault();
+    if (code.trim()) return void freeze(() => port.freezeWithCode(address, code.trim()));
+    setMissing(true);
+    document.getElementById("panic")?.focus();
   };
   return (
     <form class="slip" onSubmit={submit} noValidate>
@@ -202,12 +237,7 @@ function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchP
       {missing && <p id="panic-error" class="field-error">Type the code from the paper card.</p>}
       <button type="submit" class="btn primary" aria-disabled={busy || undefined}>{busy ? "Freezing the vault…" : "Freeze the vault"}</button>
       <p class="small">Freezing only stops money. It cannot move any.</p>
-      {notice && (
-        <div class="problem" role="alert">
-          <h2>{notice.title}</h2>
-          <p>{notice.text}</p>
-        </div>
-      )}
+      {said}
     </form>
   );
 }
@@ -222,7 +252,8 @@ function Waiting({ item, view }: { item: QueueItem; view: WatchView }) {
   );
 }
 
-export function Watch({ address, port, push = null }: { address: string; port: WatchPort; push?: Push | null }) {
+/** `helper`: the vault's alarm key, from a helper's link. */
+export function Watch({ address, port, push = null, helper = null }: { address: string; port: WatchPort; push?: Push | null; helper?: Uint8Array | null }) {
   const valid = /^C[A-Z2-7]{55}$/.test(address);
   const [view, setView] = useState<WatchView | null>(null);
   const [problem, setProblem] = useState<Extract<WatchUpdate, { status: "problem" }> | null>(null);
@@ -261,8 +292,18 @@ export function Watch({ address, port, push = null }: { address: string; port: W
         const [title, body] = notice(alert.kind, alert.usdCents === null ? null : money(alert.usdCents), left);
         void worker.current!.showNotification(title, { body, tag: alert.id, requireInteraction: true, data: { vault: address } });
       }
-    });
+    }, { alarmSeed: helper });
   }, [address, port, round, valid]);
+
+  // A helper's page also keeps the guard standing, and puts it back should the service have lost it.
+  const helps = !!helper && !!view?.helper;
+  useEffect(() => {
+    if (!helps || !push) return;
+    const give = () => void guardAt(push).give(address, helper);
+    give();
+    const timer = setInterval(give, RENEW_MS);
+    return () => clearInterval(timer);
+  }, [helps]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5000);
@@ -275,7 +316,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
     try {
       await navigator.serviceWorker.register("/sw.js");
       const registration = await navigator.serviceWorker.ready;
-      const result = push ? await startPush(push, registration, address) : null;
+      const result = push ? await startPush(push, registration, address, false, helper && keyText(helper)) : null;
       if (round !== stops.current) {
         // Stopped while the answer was on its way.
         if (push && result === "on") await stopPush(push, registration, address);
@@ -341,7 +382,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   const sendTest = async () => {
     if (test === "sending" || !push || !worker.current) return;
     setTest("sending");
-    setTest(await startPush(push, worker.current, address, true) === "on" ? "sent" : "failed");
+    setTest(await startPush(push, worker.current, address, true, helper && keyText(helper)) === "on" ? "sent" : "failed");
   };
 
   const stop = async () => {
@@ -356,7 +397,7 @@ export function Watch({ address, port, push = null }: { address: string; port: W
   const notVault = !valid || problem?.reason === "not-a-vault";
   const stale = !!view && (!!problem || now - view.checkedAt > STALE_MS);
   const mode = view ? modeOf(view, seen) : null;
-  const alarm = mode === "leaving" || mode === "changing" || mode === "taken" || mode === "forced";
+  const alarm = mode === "leaving" || mode === "changing" || mode === "taken" || mode === "hidden" || mode === "forced";
   const headline = notVault ? "This link is not a vault." : !view ? (problem ? "Cannot check right now." : "Checking the vault…") : stale && !alarm ? "Cannot check right now." : HEADLINE[mode!];
   const tone = notVault || !view || (stale && !alarm) ? "unknown" : alarm ? "alarm" : mode === "calm" ? "calm" : "cold";
 
@@ -368,10 +409,12 @@ export function Watch({ address, port, push = null }: { address: string; port: W
 
   const minutes = view ? Math.max(0, Math.round((now - view.checkedAt) / 60_000)) : 0;
   const frozenNow = mode === "frozen" || mode === "forced" || mode === "recovering";
+  const onFrozen = () => { setFroze(true); setRound((r) => r + 1); };
+  const freezing = helps ? <FreezeButton send={() => port.freezeAsHelper(address, helper)} onFrozen={onFrozen} /> : <FreezeForm address={address} port={port} onFrozen={onFrozen} />;
   return (
     <>
       <main class={`watch is-${tone}`}>
-        <p class="eyebrow">You are watching someone’s vault. This page cannot move money.</p>
+        <p class="eyebrow">{helps ? "You are the helper of someone’s vault. This page cannot move money." : "You are watching someone’s vault. This page cannot move money."}</p>
         <div role="status" aria-live="assertive">
           <h1 tabIndex={-1}>{headline}</h1>
         </div>
@@ -389,14 +432,31 @@ export function Watch({ address, port, push = null }: { address: string; port: W
                 <ul>
                   {moneyFirst(view.queue).map((item) => <Waiting key={item.id} item={item} view={view} />)}
                 </ul>
-                <p class="ask">Is this you? If it is not, enter the panic code.</p>
-                <p class="small">No code? Call the owner now.</p>
+                {helps ? <p class="ask">Is this the owner? If you are not sure, freeze the vault.</p> : (
+                  <>
+                    <p class="ask">Is this you? If it is not, enter the panic code.</p>
+                    <p class="small">No code? Call the owner now.</p>
+                  </>
+                )}
               </section>
             )}
             {mode === "taken" && (
               <section class="leaving">
                 <p class="ask">{money(seen!.sum)} was taken when the delay ran out.</p>
                 <p>If this was not you, freeze what is left.</p>
+              </section>
+            )}
+            {mode === "hidden" && (
+              <section class="leaving">
+                <p class="ask">Someone may be forcing the owner to pay{view.hidden!.usdCents === null ? "" : ` ${money(view.hidden!.usdCents)}`}.</p>
+                <ol class="advice">
+                  <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
+                  <li>Think where the owner could be. Call the police, or someone who is near.</li>
+                  <li>
+                    The vault freezes by itself {view.hidden!.freezesAtLedger > view.latestLedger ? <>in <strong>{about(view.hidden!.freezesAtLedger - view.latestLedger, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.
+                    Everyone can see a freeze. Until then, only you can see this alarm.
+                  </li>
+                </ol>
               </section>
             )}
             {mode === "forced" && (
@@ -417,12 +477,10 @@ export function Watch({ address, port, push = null }: { address: string; port: W
               </p>
             )}
             {view.freeze !== "panic" &&
-              (alarm || mode === "recovering" ? (
-                <FreezeForm address={address} port={port} onFrozen={() => { setFroze(true); setRound((r) => r + 1); }} />
-              ) : (
+              (alarm || mode === "recovering" ? freezing : (
                 <details class="anyway">
                   <summary>Freeze it anyway</summary>
-                  <FreezeForm address={address} port={port} onFrozen={() => { setFroze(true); setRound((r) => r + 1); }} />
+                  {freezing}
                 </details>
               ))}
             <dl class="facts">
@@ -430,7 +488,8 @@ export function Watch({ address, port, push = null }: { address: string; port: W
               <div><dt>Can leave without waiting</dt><dd>{frozenNow ? "Nothing" : `Up to ${money(view.capCents)} a day`}</dd></div>
             </dl>
             <Notifications state={alerts} test={test} sendTest={() => void sendTest()} pushes={!!push && canPush()} stuck={stuck} ask={() => void ask()} stop={() => void stop()} />
-            {push?.bot && <Ring bot={push.bot} address={address} />}
+            {push?.bot && <Ring push={push} address={address} helper={helps ? helper : null} key={String(helps)} />}
+            {helper && !helps && <p class="small" role="alert">The key in your link does not fit this vault any more. Ask the owner for a new link, or you will not see a hidden alarm.</p>}
             <p class="small">
               Checked at {new Date(view.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.{" "}
               <a href={view.explorerUrl} target="_blank" rel="noreferrer">This vault on the network explorer</a>

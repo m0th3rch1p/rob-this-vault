@@ -31,7 +31,7 @@ test("it rings every round until somebody answers, and then not again for the sa
   Object.assign(w.vault, { freeze: 2, frozenBy: ["alarm"] });
   const rung = await w.rounds(5);
   assert.equal(rung.length, 5);
-  assert.match(rung[0]!.text, /^The alarm PIN was used\n\nSomeone may be forcing the owner to pay\. Do not call their phone/);
+  assert.match(rung[0]!.text, /^The alarm PIN froze the vault\n\nSomeone may be forcing the owner to pay\. Do not call their phone/);
   assert.deepEqual(rung[4]!.buttons, ["I’ve seen it", "Open the vault’s page"]);
   assert.deepEqual((await w.tap(SISTER, VAULT)).body, { method: "answerCallbackQuery", callback_query_id: "q1", text: WORDS.seen });
   assert.equal((await w.rounds(200)).length, 0, "answered: no rings and no reminders");
