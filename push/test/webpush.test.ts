@@ -5,9 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { concat, utf8 } from "../../sdk/src/bytes";
+import { concat, fromBase64Url, toBase64Url, utf8 } from "../../sdk/src/bytes";
 import { deliver, encrypt, loadVapid, vapidAuthorization } from "../src/webpush";
-import { fromBase64Url, toBase64Url } from "../src/validate";
 import { decrypt, device, vapidSecret } from "./fake";
 
 // RFC 8291, section 5 and appendix A.

@@ -11,6 +11,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 1 minute after the install |
 | `npx rob-this-vault` | Node 22.12+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
 | `npx rob-this-vault check <address>` | Node 22.12+, internet | what one key could send at once, read from the public ledger | seconds |
+| `npx rob-this-vault watch` | Node 22.12+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
 | `cd examples/smart-account-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about a minute after the install |
 | `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 20 s |
 | `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
@@ -58,7 +59,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |
 | With the alarm PIN the phone looks as it does with the normal PIN | `sdk/test/forced.test.ts` (random demands), `web/test/forced.test.ts` (every change of the screen and its pixels); `npm run test:forced -w web` does it on the live page (about 2 minutes) with a helper and a stranger watching from browsers of their own |
 | The public ledger does not show that the alarm PIN was used, until the vault is frozen | `./demo.sh verify` reads the 60 recorded payments again: with the vaults' keys all are told apart, and the program without them does no better than with swapped answers; `npx tsx scripts/demands.ts` tries it with new vaults (about 2 minutes); `sdk/test/hidden-alarm.test.ts` has the numbers from [docs/HIDDEN-ALARM.md](docs/HIDDEN-ALARM.md) |
-| After a hidden alarm the vault freezes before the money can leave | `npx tsx push/test/live-guard.ts` on testnet (about 9 minutes); `push/test/guard.test.ts` |
+| After a hidden alarm the vault freezes before the money can leave | `npx tsx push/test/live-guard.ts` on testnet (about 9 minutes); `push/test/guard.test.ts`. Without our service: `npx rob-this-vault watch` with a helper's link; `sdk/test/keep-watch.test.ts`, and `web/test/watch.test.ts` for the open page |
 | With nobody watching, the alarm PIN freezes the vault at once | `npx tsx scripts/forced.ts` on testnet (about 3 minutes) |
 | Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
 | The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts` and their tests; try any address at `/#check` |

@@ -66,7 +66,7 @@ Open <http://localhost:8788>. Needs Node 22.12 or newer and an internet connecti
 
 "Failed" links open a transaction that reached the ledger and was rejected by the contract. "Refused in simulation" means the network rejected the call before it reached the ledger, so there is no hash to link. All 47 recorded steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); `./demo.sh testnet` repeats them with new vaults. The story was also played [on a physical Android phone with a real passkey](docs/DEPLOYMENT.md#the-same-story-on-a-physical-phone).
 
-**Robbed every day.** [![robbed today](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml/badge.svg)](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml) GitHub robs a new vault on testnet each morning, forces the owner of another one to pay, and looks up our recorded evidence again.
+**Robbed every day.** [![robbed today](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml/badge.svg)](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml) GitHub robs a new vault on testnet each morning, forces the owner of another one to pay, puts the latch on a wallet made with Stellar's Smart Account Kit, and looks up our recorded evidence again.
 
 **One hundred robberies.** A script robbed 100 new vaults on testnet, with the attempts in a different order every time and the panic code at the end. Each thief got $10 and each vault kept $90 ([testnet-robberies.json](testnet-robberies.json)); `./demo.sh verify` reads all 100 from the ledger. It is a script, not 100 people, and it does not cover the case where nobody reacts. [tests_random.rs](contracts/smart-vault/src/tests_random.rs) does.
 
@@ -87,6 +87,7 @@ Under threat, the phone can send at most the daily cap at once, and nothing on i
 - **It needs no fake wallet.** A large payment from this vault always waits, so "Waiting" is an ordinary screen.
 - **It makes no difference if the robber knows about alarm PINs.** They can demand both and still not see which is which. The real PIN does not give them the savings either.
 - **The vault freezes in time, and not sooner.** A freeze is public. So our [alert service](push) waits, and freezes the vault an hour before the money can leave, or with a quarter of the time left if that is shorter. It has no key for that, only one freeze that was signed in advance. Your sister can do it earlier with one tap.
+- **It does not have to be our service.** `npx rob-this-vault watch` does the same on any computer that stays on: it asks for your sister's link, shows a hidden alarm, and freezes the vault in time. Her page does it too, if it is open and the service is late.
 - **The phone hides the alarm only while somebody is watching.** It asks before every payment, with either PIN. If nobody is, the alarm PIN freezes the vault at once, where everyone can see it, and the phone still shows the same. Blocking the service on the phone's network does not help the robber: its last yes counts for a day, and it finds the alarm on the ledger, not on the phone.
 - **The phone alone cannot undo a freeze.** Opening the vault again takes the phone and the recovery card.
 
@@ -101,7 +102,7 @@ How we looked for a difference:
 
 `./demo.sh verify` does the last two again from the public ledger. Or look yourself: [this $85 payment](https://stellar.expert/explorer/testnet/tx/0a1750d45b8bc30db9e68070b595548d5061e4636eda81b48dd833d4c3bfca66) and [this one](https://stellar.expert/explorer/testnet/tx/90b645346697c23e7bb3c043a86e0cc10084d7ea30d0efe8168444b5fd56b5b6) come from the same vault, and one of them called for help. The answer is in [testnet-demands.json](testnet-demands.json).
 
-What it cannot do: once the vault is frozen, everyone can see that, and the money does not come. Somebody who copies the phone's storage can try all 10,000 PINs and then find the alarms. If the service promises to watch and then fails for the rest of the delay, and no helper reacts, the money leaves. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
+What it cannot do: once the vault is frozen, everyone can see that, and the money does not come. Somebody who copies the phone's storage can try all 10,000 PINs and then find the alarms. If the service promises to watch and then fails for the rest of the delay, and no helper is there, in person or with a page or a computer that watches, the money leaves. And we have no evidence that alarm PINs keep people safer; a [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm PIN never refuses anything and never lets the phone look different.
 
 **Someone else can watch.** The owner can give a sister or friend a link that shows what is waiting to leave and how long is left. A helper's link also shows hidden alarms and freezes the vault with one tap; with the plain link, that takes the panic code. They can also turn on alerts: a small service ([push/](push)) checks the vault about every 20 seconds and sends a notification even when the page is closed, without an app, an account or a phone number. In our nine tests in Chrome on a computer the alert arrived 2 to 17 seconds after the theft was queued or the alarm PIN was used. On an Android phone it [first got hidden as "Possible spam"](push/README.md#what-chrome-on-android-does-with-an-alert); it no longer does. A phone in deep sleep shows an alert only when it wakes up, so one that still matters is sent again.
 
@@ -186,6 +187,7 @@ People who keep savings in dollars on a phone, in places where a phone can be sn
 ```sh
 npx rob-this-vault check <address>   # how much could a thief take from this wallet? Mainnet or testnet, public data only
 npx rob-this-vault                   # rob a wallet on testnet, put the latch on it, try again (about 90 seconds)
+npx rob-this-vault watch             # guard somebody's vault from this computer, without our service
 npm install rob-this-vault           # the same in your app: the check, the latch and the vault
 ```
 
@@ -241,7 +243,7 @@ What is new here: an alarm that travels inside an ordinary payment (we looked fo
 - The passkey verifier does not check the website origin on-chain.
 - A guardian who approves without calling you can be tricked by a thief. The app asks for the call; it cannot check that it happened.
 - The demo creates all the cards in one browser and shows them there. A real setup would create each guardian's key on the guardian's own device.
-- Someone has to notice. Alerts, and the freeze after a hidden alarm, depend on one small service. It can be late or down, and so can the browser's push service. Alerts last 7 days unless the watch page is opened again.
+- Someone has to notice. Alerts depend on one small service, and so does the freeze after a hidden alarm, unless a helper has the page open or runs `npx rob-this-vault watch`. The service can be late or down, and so can the browser's push service. Alerts last 7 days unless the watch page is opened again.
 - Alerts on an iPhone need the page on the Home Screen, which we have not tested.
 - There is no mobile app and no mainnet fee sponsor. The demo is a web page that keeps testnet keys in the browser.
 

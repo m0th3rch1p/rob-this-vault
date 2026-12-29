@@ -1,7 +1,7 @@
 /** The robbery story: one vault, its owner, a thief with the owner's key, and the victim. */
 import { sha256 } from "@noble/hashes/sha2.js";
 import type { VaultSigner } from "./auth";
-import { concat, fromHex, toHex, utf8 } from "./bytes";
+import { concat, fromHex, toBase64Url, toHex, utf8 } from "./bytes";
 import { ChainProblem, type ChainPort, type Outfit } from "./chain";
 import {
   constructorArgs, recoveryChallenge, tokenCalls, vaultCalls,
@@ -18,7 +18,7 @@ import { callWithRule, ruleOf } from "./rules";
 import type { RecordStore, VaultRecord } from "./store";
 import { explorerTx, problem, problemFrom } from "./submit";
 import { contractIdFor, feeKeyFromSeed, type FeeKey } from "./tx";
-import { toBase64Url, type PasskeyProvider } from "./webauthn";
+import type { PasskeyProvider } from "./webauthn";
 import type { InvokeContract } from "./xdr";
 
 const usd = (dollars: number): bigint => BigInt(Math.round(dollars * 100)) * STROOPS_PER_CENT;

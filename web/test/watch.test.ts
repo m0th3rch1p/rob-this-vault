@@ -178,6 +178,24 @@ test("a helper's link: an alarm that nobody else sees, what to do about it, and 
   await clean(sister, "misfit");
 });
 
+test("the service is late with the freeze: a helper's open page does it, and a stranger's does not", async () => {
+  const { sister: stranger, address } = await watching();
+  const helper = await context.newPage();
+  helper.on("pageerror", (e) => errors.push(e.message));
+  await helper.goto(`${app.url}${FAST}#watch/${address}/${"A".repeat(43)}`);
+  await heading(helper, "Nothing is leaving.");
+  for (const page of [stranger, helper]) await page.evaluate("scriptedWatch.hidden = -7");
+  await heading(helper, "The alarm PIN was used.");
+  await helper.waitForTimeout(600);
+  await heading(helper, "The alarm PIN was used.");
+  await stranger.evaluate("scriptedWatch.hidden = -8");
+  await stranger.waitForTimeout(600);
+  await heading(stranger, "Nothing is leaving.");
+  await helper.evaluate("scriptedWatch.hidden = -8");
+  await heading(helper, "Frozen. Nothing can leave.");
+  await heading(stranger, "Frozen. Nothing can leave.");
+});
+
 test("the delay runs out: still freezable, then honestly reported as taken", async () => {
   const { sister } = await watching();
   await owner.locator('[data-action="queue-drain"]').click();

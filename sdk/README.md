@@ -5,6 +5,7 @@ How much could a thief with your unlocked phone take from your Stellar wallet? A
 ```sh
 npx rob-this-vault check <address>   # G… or C…, mainnet or testnet; public data only
 npx rob-this-vault                   # rob a wallet on testnet, put a latch on it, try again (about 90 seconds)
+npx rob-this-vault watch             # guard somebody's vault from this computer; it asks for the link they gave you
 ```
 
 **Unaudited. The vault and the latch run on Stellar testnet only.** The code, the proofs and the evidence are in the

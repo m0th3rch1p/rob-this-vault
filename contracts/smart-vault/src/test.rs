@@ -380,9 +380,23 @@ fn oracle_failures_block_sessions_and_never_the_owner() {
     oracle.set_broken(&true);
     expect(VaultError::OracleUnavailable);
 
-    // An address that is not an oracle at all.
+    // As many decimals as the peg can be worked out with, and no more.
     oracle.set_broken(&false);
     let mut config = f.config().oracle;
+    config.decimals = 18;
+    f.apply_change(Change::SetOracle(config.clone()));
+    let now = f.e.ledger().timestamp();
+    oracle.set_decimals(&18);
+    f.set_price(10_i128.pow(18), now);
+    assert_eq!(spend(), Ok(()));
+    config.decimals = 19;
+    f.apply_change(Change::SetOracle(config.clone()));
+    let now = f.e.ledger().timestamp();
+    oracle.set_decimals(&19);
+    f.set_price(10_i128.pow(19), now);
+    expect(VaultError::OracleDecimalsMismatch);
+
+    // An address that is not an oracle at all.
     config.oracle = Address::generate(&f.e);
     f.apply_change(Change::SetOracle(config));
     expect(VaultError::OracleUnavailable);
@@ -453,6 +467,41 @@ fn state_outlives_long_idle_periods() {
     assert!(f.client().is_frozen());
     f.client().extend_ttl();
     assert_eq!(f.config().owner, f.owner.key(&f.e));
+}
+
+/// Anyone can pay to keep a vault from being archived: 90 days ahead, for everything a
+/// signature needs. Paying again before a month of that is gone does nothing.
+#[test]
+fn keeping_a_vault_alive_covers_its_rules_and_signers_and_is_not_paid_twice() {
+    use soroban_sdk::testutils::storage::Persistent as _;
+    use stellar_accounts::smart_account::{get_context_rule, SmartAccountStorageKey as Stored};
+    const DAY: u32 = 17_280;
+    let (f, _) = with_session();
+    let paid = || {
+        let rules = f.client().get_rules().keys();
+        f.e.as_contract(&f.vault, || {
+            let stored = f.e.storage().persistent();
+            let mut days = std::vec![f.e.storage().instance().get_ttl()];
+            for id in rules.iter() {
+                days.push(stored.get_ttl(&Stored::ContextRuleData(id)));
+                for signer in get_context_rule(&f.e, id).signer_ids.iter() {
+                    days.push(stored.get_ttl(&Stored::SignerData(signer)));
+                }
+            }
+            days.sort_unstable();
+            (days.len(), days[0], days[days.len() - 1])
+        })
+    };
+    f.client().extend_ttl();
+    let (entries, first, last) = paid();
+    assert!(entries > 10, "the instance, {entries} rules and signers");
+    assert_eq!((first, last), (90 * DAY, 90 * DAY));
+    f.advance(29 * DAY);
+    f.client().extend_ttl();
+    assert_eq!(paid(), (entries, 61 * DAY, 61 * DAY));
+    f.advance(2 * DAY);
+    f.client().extend_ttl();
+    assert_eq!(paid(), (entries, 90 * DAY, 90 * DAY));
 }
 
 #[test]

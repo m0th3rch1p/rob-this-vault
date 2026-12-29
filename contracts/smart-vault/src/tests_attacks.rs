@@ -876,17 +876,15 @@ fn every_change_can_be_applied_after_the_delay() {
 // ---- deployment ------------------------------------------------------------
 
 fn deploy_fails(f: &Fixture, policy: Policy, protection: Protection) -> bool {
+    deploy_fails_for(f, f.owner.key(&f.e), policy, protection)
+}
+
+fn deploy_fails_for(f: &Fixture, owner: Key, policy: Policy, protection: Protection) -> bool {
     let config = f.config();
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         f.e.register(
             SmartVault,
-            (
-                f.owner.key(&f.e),
-                config.verifiers,
-                config.oracle,
-                policy,
-                protection,
-            ),
+            (owner, config.verifiers, config.oracle, policy, protection),
         )
     }))
     .is_err()
@@ -928,7 +926,7 @@ fn constructor_rejects_a_bad_policy_and_bad_or_duplicate_keys() {
     let code = [k(20)];
     let cases: [(&[Key], &[Key], &[Key]); 12] = [
         (core::slice::from_ref(&owner), &[], &code),
-        (&[malformed], &[], &code),
+        (core::slice::from_ref(&malformed), &[], &code),
         (&[k(2), k(3)], &[], &code),
         (&[], &[k(3), k(4)], &code),
         (&[], &[k(3), k(3), k(4)], &code),
@@ -946,7 +944,14 @@ fn constructor_rejects_a_bad_policy_and_bad_or_duplicate_keys() {
         guardians: list(&[k(3), k(4), k(5)]),
         freeze_keys: list(&code),
     };
-    assert!(!deploy_fails(&f, good.clone(), good_protection));
+    assert!(!deploy_fails(&f, good.clone(), good_protection.clone()));
+    // Nobody could ever sign for a vault whose own key is malformed.
+    assert!(deploy_fails_for(
+        &f,
+        malformed.clone(),
+        good.clone(),
+        good_protection
+    ));
     for (i, (recovery, guardians, freeze)) in cases.into_iter().enumerate() {
         let protection = Protection {
             recovery_key: list(recovery),

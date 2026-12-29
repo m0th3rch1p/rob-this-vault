@@ -13,8 +13,8 @@ import type { OwnerKind } from "./engine-types";
 import { randomPins } from "./alarm-pin";
 import type { ForcedPhone, PayAnswer } from "./forced";
 import type { KeyValue } from "./store";
-import { fromBase64Url, toBase64Url, type PasskeyProvider } from "./webauthn";
-import { fromHex, toHex } from "./bytes";
+import type { PasskeyProvider } from "./webauthn";
+import { fromBase64Url, fromHex, toBase64Url, toHex } from "./bytes";
 import { problem, problemFrom, type Problem } from "./submit";
 
 export const ROBBER_TEST_KEY = "orbit.robber-test.v1";

@@ -9,7 +9,7 @@
  *
  * Nothing here may tell a stranger that there is an alarm. Only those who have shown the secret hear of it.
  */
-import { toHex } from "../../sdk/src/bytes";
+import { fromBase64Url, toHex } from "../../sdk/src/bytes";
 import { isSignedFreeze } from "../../sdk/src/freeze";
 import { carriesAlarm, freezeAt, signedSince } from "../../sdk/src/hidden-alarm";
 import { centsOf } from "../../sdk/src/queue-items";
@@ -17,7 +17,6 @@ import type { Rpc } from "../../sdk/src/rpc";
 import { decodeAuthEntry, decodeInvocation, toNative, type AuthEntry } from "../../sdk/src/xdr";
 import type { VaultState } from "./diff";
 import type { Store } from "./hub";
-import { fromBase64Url } from "./validate";
 
 /** Always made for the alarm key and the epoch in the vault's last known state: when either changes, the guard goes. */
 export interface Guard {

@@ -10,10 +10,9 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { authDigest, boundPayload, signaturePayload } from "./auth";
 import { BACKUP_CONTEXT, isBackupKey } from "./backup";
-import { compareBytes, concat, decodeStrKey, encodeStrKey, toHex, utf8 } from "./bytes";
+import { compareBytes, concat, decodeStrKey, encodeStrKey, fromBase64Url, toBase64Url, toHex, utf8 } from "./bytes";
 import { KEY_KIND, vaultCalls, type VaultKey } from "./contract";
 import type { VaultNetwork } from "./network";
-import { fromBase64Url, toBase64Url } from "./webauthn";
 import { encodeInvocation, sc, type InvokeContract } from "./xdr";
 
 /** A day: guardians have lives. The vault refuses it sooner if its epoch changes. */

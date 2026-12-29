@@ -1,6 +1,6 @@
 /** Web Push with WebCrypto only: RFC 8291 (aes128gcm) and RFC 8292 (VAPID, ES256). */
-import { concat, utf8 } from "../../sdk/src/bytes";
-import { fromBase64Url, toBase64Url, type Subscription } from "./validate";
+import { concat, fromBase64Url, toBase64Url, utf8 } from "../../sdk/src/bytes";
+import type { Subscription } from "./validate";
 
 const RECORD_SIZE = 4096;
 const P256 = { name: "ECDH", namedCurve: "P-256" } as const;

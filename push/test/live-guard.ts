@@ -12,7 +12,7 @@ import { guardPass, keylessChain, watchWith } from "../../sdk/src/watch";
 import type { WatchView } from "../../sdk/src/engine-types";
 import { Hub, LIMITS } from "../src/hub";
 import { webhookSecret } from "../src/telegram";
-import { toBase64Url } from "../src/validate";
+import { toBase64Url } from "../../sdk/src/bytes";
 import { BOT, FakeStore, ORIGIN } from "./fake";
 
 const ROUND_MS = 10_000;

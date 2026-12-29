@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { CODES } from "../src/guard";
 import { LIMITS, type VaultRecord } from "../src/hub";
 import { WORDS } from "../src/telegram";
-import { toBase64Url } from "../src/validate";
+import { toBase64Url } from "../../sdk/src/bytes";
 import { calm, endpointOf, sightOf, vaultAddress, world, ORIGIN } from "./fake";
 
 const VAULT = vaultAddress(0);

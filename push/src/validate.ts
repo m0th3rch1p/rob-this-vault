@@ -1,5 +1,5 @@
 /** Everything a stranger can send is checked here. */
-import { decodeStrKey, fromBase64, toHex } from "../../sdk/src/bytes";
+import { decodeStrKey, fromBase64Url, toHex } from "../../sdk/src/bytes";
 
 export interface Subscription {
   endpoint: string;
@@ -33,16 +33,6 @@ export function allowedEndpoint(value: unknown): string | null {
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
   const host = url.hostname;
   return HOSTS.includes(host) || SUFFIXES.some((s) => host.endsWith(s) && host.length > s.length) ? url.href : null;
-}
-
-export function fromBase64Url(value: string): Uint8Array {
-  return fromBase64(value.replaceAll("-", "+").replaceAll("_", "/"));
-}
-
-export function toBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
 export async function parseSubscription(value: unknown): Promise<Subscription | null> {

@@ -2,7 +2,7 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { authDigest, boundPayload, signaturePayload } from "../../sdk/src/auth";
 import { BACKUP_CONTEXT, backupKey } from "../../sdk/src/backup";
-import { concat, fromBase64, toBase64, toHex, utf8 } from "../../sdk/src/bytes";
+import { concat, fromBase64, fromBase64Url, toBase64, toBase64Url, toHex, utf8 } from "../../sdk/src/bytes";
 import type { ChainPort } from "../../sdk/src/chain";
 import { vaultCalls } from "../../sdk/src/contract";
 import { signFreeze } from "../../sdk/src/freeze";
@@ -12,7 +12,6 @@ import { TESTNET, type VaultNetwork } from "../../sdk/src/network";
 import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type AuthEntry, type ScVal } from "../../sdk/src/xdr";
 import { encodeStrKey } from "../../sdk/src/bytes";
 import { Hub, type Store } from "../src/hub";
-import { fromBase64Url, toBase64Url } from "../src/validate";
 import { webhookSecret } from "../src/telegram";
 import { loadVapid } from "../src/webpush";
 

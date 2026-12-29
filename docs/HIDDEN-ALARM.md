@@ -66,7 +66,10 @@ An alarm that nobody reads is worse than one that everybody sees. So the phone h
 7. The service looks at a guarded vault about every 20 seconds. When it finds an alarm it tells the people who have shown it the sight, and nobody else.
 8. It freezes the vault as late as is safe: an hour before the first waiting payment can leave, or a quarter of the time that is left, if that is shorter. If nothing waits, it freezes before the daily limit starts again. Freezing throws away everything that waits.
 
-A helper can freeze it earlier with one tap.
+A helper can freeze it earlier with one tap. And two things freeze it in time when our service does not:
+
+- the helper's page, as long as it is open. It waits until the service is 40 seconds late;
+- `npx rob-this-vault watch`, on any computer that stays on. It asks for the helper's link, reads the ledger itself and freezes the vault with the key from the link ([keep-watch.ts](../sdk/src/keep-watch.ts)). It works without our service.
 
 ## What was checked
 
@@ -77,7 +80,7 @@ A helper can freeze it earlier with one tap.
 ## What it cannot do
 
 - **It does not hide the freeze.** From then on everyone can see that the alarm key was used. The cover is there for the time the robber is.
-- **It needs a watcher who works.** If the service says yes and then fails for the rest of the wait, and no helper reacts, the payment leaves. Freezing at once has no such gap, but everyone sees it. We chose the hidden one because the wait of a real vault leaves about 23 hours to notice and repair a service, and none to undo that a robber has noticed an alarm.
+- **It needs a watcher who works.** If the service says yes and then fails for the rest of the wait, and no helper has the page or the command running, the payment leaves. Freezing at once has no such gap, but everyone sees it. We chose the hidden one because the wait of a real vault leaves about 23 hours to notice and repair a service, and none to undo that a robber has noticed an alarm.
 - **It does not hold against somebody who takes the phone apart.** There are only 10,000 PINs. Whoever copies the phone's storage can try them all, gets the alarm key, and can then see on the ledger whether it was used.
 - **Our service is trusted with a little.** It could freeze a vault it guards without a reason, once, or tell somebody about an alarm. It has no key and could never move money, and the owner opens a frozen vault with the phone and the recovery card.
 - **The helper's link is a secret.** Whoever has it sees every alarm of that vault, old ones too. Show it as a code from screen to screen, or delete the message afterwards: a robber may read the chats on the phone.

@@ -1,11 +1,11 @@
 /** The keys in a stored vault record, as the vault knows them and as signers. */
 import { softwareSigner, type VaultSigner } from "./auth";
 import { backupKey, backupSigner } from "./backup";
-import { fromHex } from "./bytes";
+import { fromBase64Url, fromHex } from "./bytes";
 import type { VaultKey } from "./contract";
 import { p256PublicKey } from "./p256";
 import type { VaultRecord } from "./store";
-import { fromBase64Url, type PasskeyProvider } from "./webauthn";
+import type { PasskeyProvider } from "./webauthn";
 
 export function recordKeys(passkeys: PasskeyProvider) {
   const softKey = (scalar: string): VaultKey => ({ kind: "p256", publicKey: p256PublicKey(fromHex(scalar)) });

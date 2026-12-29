@@ -47,6 +47,10 @@ export function fromBase64(s: string): Uint8Array {
   return out.subarray(0, n);
 }
 
+/** As browsers give keys and as links carry them: no +, no / and no = at the end. */
+export const toBase64Url = (u: Uint8Array): string => toBase64(u).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+export const fromBase64Url = (s: string): Uint8Array => fromBase64(s.replaceAll("-", "+").replaceAll("_", "/"));
+
 export function concat(...parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;

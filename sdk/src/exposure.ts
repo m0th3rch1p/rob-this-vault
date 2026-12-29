@@ -192,7 +192,7 @@ export async function checkWallet(input: string, deps: { fetch?: FetchLike; limi
   return problem("not-ready", "This address has never been used, on mainnet or on testnet.", false);
 }
 
-const money = (cents: number): string => `$${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
+export const money = (cents: number): string => `$${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
 /** Rounded down, so that it never shows more than is there. */
 export const amount = ({ units, code }: Holding) => {
   const whole = (units / 10_000_000n).toLocaleString("en-US");

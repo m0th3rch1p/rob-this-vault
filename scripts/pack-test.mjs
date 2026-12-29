@@ -42,7 +42,7 @@ console.log(explain(found).title, Object.keys(WALLET_PROGRAMS).length, number);
   assert.equal(execFileSync(process.execPath, ["--import", at("node_modules/tsx/dist/loader.mjs"), "use.ts"], { cwd: folder, encoding: "utf8" }).trim(), `Everything you put in. 5 ${first}n`);
   const command = (...args) => spawnSync(join(folder, "node_modules/.bin/rob-this-vault"), args, { encoding: "utf8" });
   assert.match(command("--help").stdout, /rob-this-vault check <address>/);
-  assert.deepEqual([command("--help").status, command("check").status, command("check", "hello").status], [0, 2, 2]);
+  assert.deepEqual([command("--help").status, command("check").status, command("check", "hello").status, command("watch", "hello").status], [0, 2, 2, 2]);
   const secret = command("check", ..."one two three four five six seven eight nine ten eleven twelve".split(" "));
   assert.deepEqual([secret.status, /looks like a secret/.test(secret.stdout), /eleven/.test(secret.stdout)], [2, true, false]);
   console.log(`${filename}: installs in an empty folder; its types, module and command work`);

@@ -10,7 +10,10 @@ use soroban_sdk::{
     auth::CustomAccountInterface,
     contract, contractimpl,
     crypto::Hash,
-    testutils::{Address as _, Ledger as _, MockAuth, MockAuthInvoke},
+    testutils::{
+        storage::{Instance as _, Persistent as _},
+        Address as _, Ledger as _, MockAuth, MockAuthInvoke,
+    },
     token::{StellarAssetClient, TokenClient},
     vec,
     xdr::{
@@ -564,6 +567,63 @@ fn the_limit_counts_the_same_through_execute() {
 }
 
 #[test]
+fn only_the_wallets_own_execute_stands_for_the_call_inside_it() {
+    let s = Scene::latched();
+    let e = &s.e;
+    let inside = (
+        s.token.clone(),
+        Symbol::new(e, "transfer"),
+        s.payment(1).args,
+    );
+    let three: Vec<Val> = inside.into_val(e);
+    let mut four = three.clone();
+    four.push_back(1u32.into_val(e));
+    for (contract, name, args) in [
+        (&s.thief, "execute", &three),
+        (&s.wallet, "run", &three),
+        (&s.wallet, "execute", &four),
+    ] {
+        let reason = s.reason(0, &[&s.owner], contract, name, args);
+        assert_eq!(reason, LatchError::MustWait as u32, "{name}");
+    }
+}
+
+#[test]
+fn only_a_plain_transfer_out_of_the_wallet_is_a_payment() {
+    let s = Scene::latched();
+    let e = &s.e;
+    let (w, t) = (s.wallet.clone(), s.thief.clone());
+    let tries: [(&str, Vec<Val>); 4] = [
+        // The same three kinds of value, but another call.
+        ("burn_from", (w.clone(), t.clone(), USD).into_val(e)),
+        ("transfer", (t.clone(), w.clone(), USD).into_val(e)),
+        ("transfer", (w.clone(), t.clone(), USD, 1u32).into_val(e)),
+        ("transfer", (w, t).into_val(e)),
+    ];
+    for (name, args) in &tries {
+        let reason = s.reason(0, &[&s.owner], &s.token, name, args);
+        assert_eq!(reason, LatchError::MustWait as u32, "{name}");
+    }
+}
+
+#[test]
+fn what_is_left_today_is_never_less_than_nothing() {
+    let s = Scene::latched();
+    assert_eq!(s.pay(10), OK);
+    assert_eq!(s.client().left(&s.wallet), 5 * USD);
+    // A lower limit counts what left before it.
+    let lower = Settings {
+        daily: 5 * USD,
+        ..s.settings()
+    };
+    assert_eq!(s.vote(&s.helpers[0], &Vote::Open(lower.clone())), OK);
+    let args = (s.wallet.clone(), lower).into_val(&s.e);
+    assert_eq!(s.own("change", args), OK);
+    assert_eq!(s.client().left(&s.wallet), 0);
+    assert_eq!(s.pay(1), no(LatchError::MustWait));
+}
+
+#[test]
 fn a_thief_with_the_key_finds_no_way_around_it() {
     let s = Scene::latched();
     let e = &s.e;
@@ -838,6 +898,17 @@ fn two_equal_payments_need_two_announcements() {
 }
 
 #[test]
+fn an_expired_announcement_does_not_stand_in_the_way_of_a_newer_one() {
+    let s = Scene::latched();
+    assert_eq!(s.announce(&s.payment(40)), OK);
+    s.pass(100);
+    assert_eq!(s.announce(&s.payment(40)), OK);
+    s.pass(DELAY + EXPIRY - 50);
+    assert_eq!(s.pay(40), OK);
+    assert_eq!(s.pay(40), no(LatchError::MustWait));
+}
+
+#[test]
 fn what_waits_is_limited_in_number_and_size() {
     let s = Scene::latched();
     for usd in 0..5 {
@@ -845,13 +916,37 @@ fn what_waits_is_limited_in_number_and_size() {
     }
     assert_eq!(s.announce(&s.payment(30)), no(LatchError::TooManyWaiting));
     let s = Scene::latched();
-    assert_eq!(
-        s.announce(&Call {
-            args: (Bytes::from_slice(&s.e, &[1; 2_048]),).into_val(&s.e),
-            ..s.payment(1)
-        }),
-        no(LatchError::CallTooLarge)
-    );
+    let sized = |bytes: u32| Call {
+        args: (Bytes::from_slice(&s.e, &std::vec![1; bytes as usize]),).into_val(&s.e),
+        ..s.payment(1)
+    };
+    let most = MAX_CALL_BYTES - sized(0).to_xdr(&s.e).len();
+    assert_eq!(s.announce(&sized(most)), OK);
+    assert_eq!(s.announce(&sized(most + 1)), no(LatchError::CallTooLarge));
+}
+
+/// Storage on Stellar is rented, and whoever makes the call pays. The latch is paid
+/// for four months ahead, and again only once a month of that is gone.
+#[test]
+fn it_is_paid_for_months_ahead_but_not_again_with_every_payment() {
+    let s = Scene::latched();
+    let paid = || {
+        s.e.as_contract(&s.latch, || {
+            let storage = s.e.storage();
+            let wallet = Key::Wallet(s.wallet.clone());
+            [
+                storage.persistent().get_ttl(&wallet),
+                storage.instance().get_ttl(),
+            ]
+        })
+    };
+    assert_eq!(paid(), [KEEP; 2]);
+    s.pass(29 * LEDGERS_PER_DAY);
+    assert_eq!(s.pay(1), OK);
+    assert_eq!(paid(), [KEEP - 29 * LEDGERS_PER_DAY; 2]);
+    s.pass(2 * LEDGERS_PER_DAY);
+    assert_eq!(s.pay(1), OK);
+    assert_eq!(paid(), [KEEP; 2]);
 }
 
 #[test]

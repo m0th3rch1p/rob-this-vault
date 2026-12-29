@@ -2,7 +2,7 @@
  * Passkeys. The relying party is the page's own hostname. User verification is required: the
  * contract refuses an assertion without it.
  */
-import { concat, fromBase64, toBase64 } from "./bytes";
+import { concat } from "./bytes";
 import { derEcdsaToSorobanLowS, spkiToSorobanP256PublicKey } from "./p256";
 import type { VaultSigner } from "./auth";
 import { encodeScVal, sc } from "./xdr";
@@ -17,9 +17,6 @@ export interface PasskeyProvider {
   create(label: string): Promise<Passkey>;
   signer(passkey: Passkey): VaultSigner;
 }
-
-export const toBase64Url = (b: Uint8Array): string => toBase64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-export const fromBase64Url = (s: string): Uint8Array => fromBase64(s.replace(/-/g, "+").replace(/_/g, "/"));
 
 export interface Assertion { authenticatorData: Uint8Array; clientDataJSON: Uint8Array; signature: Uint8Array }
 

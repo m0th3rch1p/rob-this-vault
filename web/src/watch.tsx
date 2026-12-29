@@ -18,6 +18,8 @@ export interface WatchPort {
 const STALE_MS = 45_000;
 /** Renews closed-page alerts while the page is open, and notices when the service stops answering. */
 const RENEW_MS = 5 * 60_000;
+/** Ledgers, 40 seconds in all: by then the service should have frozen a vault with a hidden alarm. */
+const LATE = 8;
 
 type Seen = { sum: number; balance: number; taken: boolean } | null;
 type Mode = "leaving" | "taken" | "changing" | "hidden" | "forced" | "frozen" | "recovering" | "calm";
@@ -308,6 +310,16 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
     const timer = setInterval(give, RENEW_MS);
     return () => clearInterval(timer);
   }, [helps, frozen]);
+
+  // The service freezes the vault in time. If it does not, this page does, as long as it is open.
+  const overdue = helps && !!view?.hidden && view.latestLedger >= view.hidden.freezesAtLedger + LATE;
+  useEffect(() => {
+    if (!overdue) return;
+    const freeze = () => void port.freezeAsHelper(address, helper);
+    freeze();
+    const timer = setInterval(freeze, 30_000);
+    return () => clearInterval(timer);
+  }, [overdue]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5000);

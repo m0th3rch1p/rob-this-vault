@@ -4,6 +4,7 @@
  * get it, only what follows from it: what shows an alarm, and one freeze that is already signed.
  */
 import { alarmSight, type GuardPass } from "@maweng/orbit-sdk";
+import { fromBase64Url, toBase64Url } from "../../sdk/src/bytes";
 import { needsHomeScreen, type Push } from "./push";
 import { WATCH } from "./watch-link";
 
@@ -12,13 +13,9 @@ const PREFIX = "orbit-helper:";
 const ASK_MS = 3_000;
 const GIVE_MS = 10_000;
 
-const base64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-export const keyText = base64url;
-export const sightText = (seed: Uint8Array): string => base64url(alarmSight(seed));
-export function keyFrom(text: string | null | undefined): Uint8Array | null {
-  if (!text || !/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
-  return Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
-}
+export const keyText = toBase64Url;
+export const sightText = (seed: Uint8Array): string => toBase64Url(alarmSight(seed));
+export const keyFrom = (text: string | null | undefined): Uint8Array | null => (text && /^[A-Za-z0-9_-]{43}$/.test(text) ? fromBase64Url(text) : null);
 
 /** The link for the one person who should see hidden alarms. The key is after the #, so it is never sent to a server. */
 export const helperLink = (address: string, seed: Uint8Array): string => `${location.origin}${location.pathname}${WATCH}${address}/${keyText(seed)}`;
@@ -51,7 +48,7 @@ export const guardAt = ({ url }: Push, passFor: (vault: string, seed: Uint8Array
   async give(vault, seed) {
     try {
       const pass = await passFor(vault, seed);
-      return !!pass && (await post(`${url}/guard`, { vault, sight: base64url(pass.sight), freeze: base64url(pass.freeze) })).status === 200;
+      return !!pass && (await post(`${url}/guard`, { vault, sight: toBase64Url(pass.sight), freeze: toBase64Url(pass.freeze) })).status === 200;
     } catch {
       return false;
     }

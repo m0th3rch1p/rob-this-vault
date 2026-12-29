@@ -4,10 +4,10 @@ import { test } from "node:test";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { authDigest, boundPayload, buildAndSignSorobanAuth, signaturePayload, softwareSigner } from "../src/auth";
-import { concat, toHex, utf8, encodeStrKey } from "../src/bytes";
+import { concat, encodeStrKey, toBase64Url, toHex, utf8 } from "../src/bytes";
 import { P256_HALF_N, P256_SPKI_HEADER, p256PublicKey, p256Verify } from "../src/p256";
 import { TESTNET } from "../src/network";
-import { PasskeyCancelled, browserPasskeys, publicKeyFromAttestation, toBase64Url } from "../src/webauthn";
+import { PasskeyCancelled, browserPasskeys, publicKeyFromAttestation } from "../src/webauthn";
 import { decodeScVal, encodeInvocation, sc, toNative } from "../src/xdr";
 
 const scalar = new Uint8Array(32).fill(7);

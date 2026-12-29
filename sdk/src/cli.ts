@@ -2,19 +2,23 @@
 /**
  *   npx rob-this-vault                     rob a wallet on Stellar testnet, twice: before the latch and after
  *   npx rob-this-vault check <address>     how much could a thief take from this wallet? Mainnet or testnet, public data only
+ *   npx rob-this-vault watch               guard a vault from this computer: it asks for the watch link
  */
+import { createInterface } from "node:readline/promises";
 import type { Outcome } from "./engine-types";
-import { amount, checkWallet, explain, looksSecret } from "./exposure";
+import { amount, checkWallet, explain, looksSecret, money } from "./exposure";
+import { keepWatch, readLink } from "./keep-watch";
 import { createLatchDemo, type LatchAction } from "./latch-demo";
+import { freezeAsHelper, watchVault } from "./watch";
 
 const bold = (text: string) => (process.stdout.isTTY ? `\x1b[1m${text}\x1b[0m` : text);
 const say = (text = "") => console.log(text);
-const money = (cents: number) => `$${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
 
 const HELP = `How much could a thief with your unlocked phone take from your Stellar wallet?
 
   npx rob-this-vault check <address>   read a wallet's rules from the public ledger (G… or C…, mainnet or testnet)
   npx rob-this-vault                   rob a wallet on testnet, then put a latch on it and try again (about 90 seconds)
+  npx rob-this-vault watch             guard somebody's vault from this computer; it asks for the link they gave you
 
 It never asks for a secret key. Unaudited; the latch runs on testnet only.
 https://github.com/m0th3rch1p/rob-this-vault`;
@@ -73,9 +77,34 @@ async function rob(): Promise<number> {
   return odd ? 1 : 0;
 }
 
+/** A helper's link holds a key. On the command line it would stay in the shell's history, so it is asked for. */
+async function guard(given?: string): Promise<number> {
+  let text = given;
+  if (text === undefined) {
+    const input = createInterface({ input: process.stdin, output: process.stdout });
+    text = await input.question("The watch link, or the address of a vault: ");
+    input.close();
+  }
+  const link = readLink(text);
+  if (!link) {
+    say("That is not a watch link. One ends with #watch/ and an address that starts with C, and a helper's link has a key after it.");
+    return 2;
+  }
+  const { address, key } = link;
+  if (given && key) say("Your shell may keep that link, with its key, in its history: delete it there. Without a link, this command asks for it.");
+  say(`Watching ${address} on Stellar testnet. ${key ? "A hidden alarm shows here, and this computer freezes the vault in time." : "Only a helper's link shows hidden alarms, and can freeze the vault."} Leave it running. Ctrl+C stops it.\n`);
+  await keepWatch({
+    watch: (onUpdate) => watchVault(address, onUpdate, { alarmSeed: key }),
+    freeze: () => freezeAsHelper(address, key!),
+    say: (line, loud) => say(`${loud && process.stdout.isTTY ? "\x07" : ""}${new Date().toTimeString().slice(0, 5)}  ${loud ? bold(line) : line}`),
+  }, !!key);
+  return 2;
+}
+
 const [command, address, ...rest] = process.argv.slice(2);
 process.exitCode = command === undefined ? await rob()
   : command === "check" && address ? await check([address, ...rest].join(" "))
-    : (say(HELP), command === "help" || command === "--help" || command === "-h" ? 0 : 2);
+    : command === "watch" ? await guard(address)
+      : (say(HELP), command === "help" || command === "--help" || command === "-h" ? 0 : 2);
 // The network client keeps connections open.
 process.exit();

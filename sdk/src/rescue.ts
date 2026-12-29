@@ -5,7 +5,7 @@
  */
 import { softwareSigner, type VaultSigner } from "./auth";
 import { backupSigner } from "./backup";
-import { compareBytes, decodeStrKey, encodeStrKey, fromHex, toHex } from "./bytes";
+import { compareBytes, decodeStrKey, encodeStrKey, fromBase64Url, fromHex, toBase64Url, toHex } from "./bytes";
 import { ChainProblem, randomBytes, type ChainPort } from "./chain";
 import { recoveryChallenge, tokenCalls, vaultCalls, type VaultConfig, type VaultKey, type Verifiers } from "./contract";
 import type { Outcome, OwnerKind } from "./engine-types";
@@ -21,7 +21,7 @@ import { callWithRule, ruleOf } from "./rules";
 import { memoryStorage, type KeyValue } from "./store";
 import { problem, problemFrom, randomNonce, type Problem } from "./submit";
 import { keylessChain } from "./watch";
-import { browserPasskeys, fromBase64Url, toBase64Url, type PasskeyProvider } from "./webauthn";
+import { browserPasskeys, type PasskeyProvider } from "./webauthn";
 
 /** Carries approvals between phones. It is not trusted: what it returns is checked before it counts. */
 export interface Mailbox {
