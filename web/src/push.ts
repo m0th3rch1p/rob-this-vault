@@ -1,8 +1,11 @@
 /** Alerts that arrive with the page closed: the browser's push subscription and our service. */
 export type Push = { url: string; key: string };
 
-/** Why alerts are only page-deep. `null`: this build or browser has no push. */
-export type Shortfall = "unreachable" | "full" | null;
+/**
+ * Why alerts are only page-deep. `browser`: it has the feature but nobody to deliver, such as Brave on a phone without
+ * Google's services. `null`: this build or browser has no push.
+ */
+export type Shortfall = "unreachable" | "full" | "browser" | null;
 
 const PREFIX = "orbit-push:";
 const TIMEOUT_MS = 8_000;
@@ -66,8 +69,13 @@ async function browserSubscription(push: Push, worker: ServiceWorkerRegistration
 export async function startPush(push: Push, worker: ServiceWorkerRegistration, address: string, hello = false): Promise<"on" | Shortfall> {
   if (!canPush()) return null;
   remember(address, true);
+  let subscription: PushSubscription;
   try {
-    const subscription = await browserSubscription(push, worker);
+    subscription = await browserSubscription(push, worker);
+  } catch {
+    return navigator.onLine === false ? "unreachable" : "browser";
+  }
+  try {
     const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}) });
     if (status === 200) return "on";
     return status === 409 ? "full" : "unreachable";

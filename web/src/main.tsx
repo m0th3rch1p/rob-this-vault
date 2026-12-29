@@ -10,6 +10,8 @@ import { CHECK, FORCED, GUARDIAN, RESCUE, WATCH } from "./watch-link";
 import "./styles.css";
 
 const root = document.getElementById("app")!;
+// The note for a browser that cannot run this page: rendering would leave it standing beside the page.
+root.replaceChildren();
 const after = (kind: string) => (location.hash.startsWith(kind) ? location.hash.slice(kind.length) : null);
 const watched = after(WATCH);
 const rescued = after(RESCUE);

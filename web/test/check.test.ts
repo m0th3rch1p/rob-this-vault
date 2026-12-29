@@ -102,3 +102,15 @@ test("a secret key is removed and sent nowhere", async () => {
   assert.deepEqual([asked, everything], [[], []]);
   await clean(page, "secret");
 });
+
+test("a browser that cannot run the page gets a sentence, not a blank screen", async () => {
+  const old = await site.browser.newContext();
+  const page = await old.newPage();
+  await page.route("**/app.js", (route) => route.fulfill({ contentType: "text/javascript", body: "this is newer than the browser understands" }));
+  await page.goto(site.url);
+  const opacity = () => page.getByText("This page needs a browser from 2022 or later.").evaluate((el) => getComputedStyle(el).opacity);
+  assert.equal(await opacity(), "0", "not flashed while the page loads");
+  for (let i = 0; i < 100 && await opacity() === "0"; i++) await page.waitForTimeout(100);
+  assert.equal(await opacity(), "1");
+  await old.close();
+});

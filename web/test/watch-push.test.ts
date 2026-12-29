@@ -139,6 +139,14 @@ test("an unreachable service falls back to the open page, and says so", async ()
   await sister.getByRole("button", { name: BUTTON }).waitFor();
 });
 
+test("a browser that nobody can deliver to is not blamed on the service", async () => {
+  const { sister } = await watching({ script: `PushManager.prototype.subscribe = async () => { throw new DOMException("Registration failed - push service not available", "AbortError"); };` });
+  await sister.getByRole("button", { name: BUTTON }).click();
+  await sister.getByText("This browser cannot get alerts with the page closed. Another browser or phone may. Keep this page open.").waitFor();
+  assert.deepEqual(paths(), []);
+  await clean(sister, "no push in this browser");
+});
+
 test("a full vault is told apart from a silent service", async () => {
   const { sister } = await watching();
   service = 409;

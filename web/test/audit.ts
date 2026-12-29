@@ -13,6 +13,8 @@ export function audit(page: Page, touch: boolean): Promise<string[]> {
     const h1 = [...document.querySelectorAll("h1")];
     if (h1.length !== 1) found.push(`expected one h1, found ${h1.length}`);
     if (!document.documentElement.lang) found.push("no page language");
+    // The test build hides a leftover note: its banner takes over that element. The noscript next to it stays in both.
+    if (document.querySelector("#app > noscript, .stuck")) found.push("index.html left something beside the page");
     const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
     ids.filter((id, i) => ids.indexOf(id) !== i).forEach((id) => found.push(`duplicate id ${id}`));
     if (document.documentElement.scrollWidth > innerWidth) found.push(`horizontal scroll by ${document.documentElement.scrollWidth - innerWidth}px`);

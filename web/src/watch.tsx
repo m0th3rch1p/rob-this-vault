@@ -125,6 +125,7 @@ function Notifications({ state, pushes, stuck, test, ask, stop, sendTest }: {
           <p><strong>Notifications are on.</strong></p>
           <p class="small">
             {state.why === "unreachable" && "The alert service did not answer. "}
+            {state.why === "browser" && "This browser cannot get alerts with the page closed. Another browser or phone may. "}
             {state.why === "full" && "No more closed-page alerts can be added for this vault. "}
             {OPEN_ONLY}
           </p>
