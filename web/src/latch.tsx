@@ -67,7 +67,7 @@ function Words() {
   return (
     <section class="how">
       <h2>Which wallets is it for?</h2>
-      <p>Smart wallets built with OpenZeppelin’s account library, the one most of them on Stellar use. {latch && `We tested it on the exact code of five programs from mainnet. Of the ${latch.oneKey} wallets above, ${latch.onTestedPrograms} run one of the five.`}</p>
+      <p>Smart wallets built with OpenZeppelin’s account library. {latch && `We tested it on the exact code of five programs from mainnet. Of the ${latch.oneKey} wallets there that one key could empty when we looked, ${latch.onTestedPrograms} run one of the five.`}</p>
       <h2>Can the thief just remove it?</h2>
       <p>No. Taking it off, adding a key, changing the wallet’s code: each has to be announced and then waits a day. A paper code stops it in that day, from any phone.</p>
       <h2>Who else gets power over my wallet?</h2>
@@ -127,7 +127,7 @@ export function LatchPage({ demo }: { demo: LatchDemo }) {
           <>
             <p class="eyebrow">For a wallet you already have</p>
             <H1>One signature, and the key can no longer empty it.</H1>
-            <p class="lede">{latch ? `On ${new Date(latch.date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })} we read ${latch.readable} smart wallets on Stellar mainnet. One key could empty ${latch.oneKey} of them, at once.` : "In most smart wallets on Stellar, one key can send everything at once."} The latch gives such a wallet a daily limit, a wait and a paper code. It keeps its address, its key and its app.</p>
+            <p class="lede">{latch ? `On ${new Date(latch.date).toLocaleDateString("en-GB", { day: "numeric", month: "long" })} we read ${latch.readable} smart wallets on Stellar mainnet. One key could empty ${latch.oneKey} of them, at once.` : "In many smart wallets on Stellar, one key can send everything at once."} The latch gives such a wallet a daily limit, a wait and a paper code. It keeps its address, its key and its app.</p>
             <Button onClick={() => void create()} disabled={busy !== null}>Make a wallet to try it on</Button>
             <p class="small">Test money only. It takes about half a minute.</p>
           </>
