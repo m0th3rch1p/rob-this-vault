@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { tally, type OwnerKind, type RobberTest, type TestAnswer, type TestResults, type Turn } from "@maweng/orbit-sdk";
 import { problemText } from "./copy";
 import { CopyButton } from "./copy-link";
-import { PayPhone } from "./forced";
 import { Button, H1 } from "./parts";
+import { PayPhone } from "./payphone";
 
 const ORDINAL = ["first", "second"] as const;
 const contract = (address: string) => `https://stellar.expert/explorer/testnet/contract/${address}`;

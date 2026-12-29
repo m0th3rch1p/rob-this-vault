@@ -1,0 +1,16 @@
+/* Only what the test adds to the app's own styles. */
+.watched { display: contents; }
+.watched .device { grid-area: device; }
+.watched button.pressed { background: var(--fg); color: var(--bg); }
+.watched .choice.pressed .choice-hint { color: inherit; }
+.stage .desk .btn { width: 100%; }
+.ask { border: 0; margin: 0; padding: 0; width: 100%; }
+.ask legend, .q { font-weight: 700; }
+.ask legend { padding: 0; margin-bottom: .4rem; }
+.ask div { display: flex; gap: .5rem; }
+.ask label { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; border: 2px solid var(--line); border-radius: .4rem; font-weight: 700; cursor: pointer; }
+.ask label:has(:checked) { border-color: var(--fg); background: var(--surface); }
+.ask label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ask input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ink); }
+.forced form { margin-top: .5rem; }
+.forced form .btn { width: 100%; }

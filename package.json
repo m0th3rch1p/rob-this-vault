@@ -12,7 +12,8 @@
   "workspaces": [
     "sdk",
     "web",
-    "push"
+    "push",
+    "people"
   ],
   "scripts": {
     "dev": "npm run dev -w web",
