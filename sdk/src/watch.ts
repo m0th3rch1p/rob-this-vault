@@ -25,6 +25,8 @@ const NOT_A_VAULT = "There is no vault of this app at that address.";
 /** How far back a hidden alarm is looked for at first: about a day. After that the vault is frozen, or the money has left. */
 const LOOK_BACK = 17_000;
 const SHOWN = 12;
+/** A payment this new can be missing from the queue: that may have been read a moment earlier, or from a node that is behind. */
+const JUST_IN = 12;
 
 async function isVault(chain: ChainPort, net: VaultNetwork, address: string): Promise<boolean> {
   try {
@@ -124,8 +126,10 @@ export function watchWith(
     if (helper) await lookForHidden(latest);
     await lookForForced(config);
     const alarms = signed.filter((p) => p.alarm);
+    const justIn = alarms.filter((p) => latest - p.ledger < JUST_IN && decodeInvocation(p.entry.invocation)?.call.fn === "queue_transfer");
+    const leaves = [...queue.transfers.map((t) => t.executableAtLedger), ...justIn.map((p) => p.ledger + config.policy.transferDelayLedgers)];
     const hidden = helper && config.freezeKind === "none" && alarms.length
-      ? { usdCents: centsIn(alarms.at(-1)!), freezesAtLedger: freezeAt(alarms[0]!.ledger, queue.transfers.map((t) => t.executableAtLedger)) } : null;
+      ? { usdCents: centsIn(alarms.at(-1)!), freezesAtLedger: freezeAt(alarms[0]!.ledger, leaves) } : null;
     return {
       address, explorerUrl: `${net.explorer}/contract/${address}`, balanceCents: centsOf(balance),
       capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }),

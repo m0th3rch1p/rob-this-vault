@@ -273,6 +273,7 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 .fine { font-size: .8125rem; color: var(--quiet); border-top: 1px solid var(--line); padding-top: .6rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .how p { margin-top: .5rem; max-width: 36rem; }
+.ending .how p + h2 { margin-top: 1.25rem; }
 
 .honesty { border-top: 2px solid var(--line); margin-top: 2rem; font-size: .875rem; color: var(--quiet); }
 .honesty p { margin-bottom: .25rem; }

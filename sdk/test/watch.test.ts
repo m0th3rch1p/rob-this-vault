@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WatchUpdate } from "../src/engine-types";
 import { backupKey } from "../src/backup";
-import { vaultCalls } from "../src/contract";
+import { tokenCalls, vaultCalls } from "../src/contract";
 import { alarmNumbers } from "../src/hidden-alarm";
 import { placeText, type Place } from "../src/place";
+import type { InvokeContract } from "../src/xdr";
 import { freezeWith, watchWith } from "../src/watch";
 import { FakeChain, NET, harness } from "./fake-chain";
 
@@ -168,6 +169,32 @@ test("a helper sees an alarm that nobody else can, until the vault is frozen and
   assert.deepEqual([view(await next()).forced, view(updates.at(-1)!).hidden, view(updates.at(-1)!).places], [false, null, []], "opened again: the alarm is over");
   const wrong = await freezeWith({ net: NET, chain }, VAULT, new Uint8Array(32).fill(9));
   assert.match(wrong.status === "problem" ? wrong.detail : "", /does not belong/);
+});
+
+test("the queue was read a moment before the forced payment came in: the page still names the right time", async () => {
+  const { chain, updates, start, next } = await ready();
+  const seed = new Uint8Array(32).fill(8);
+  chain.config = { ...chain.config!, freezeKeys: [...chain.config!.freezeKeys, { kind: "p256", publicKey: backupKey(seed) }] };
+  const pay = (call: InvokeContract) => chain.call({
+    vault: VAULT, call, signers: [], ruleId: 0, epoch: new Uint8Array(32), verifiers: chain.config!.verifiers, nonce: alarmNumbers(seed, NET.passphrase, new Map()),
+  });
+  const freezes = (u: WatchUpdate) => (u.status === "ok" ? u.view.hidden?.freezesAtLedger : u.reason);
+  let ledger = 1002;
+  chain.latestLedger = async () => ledger;
+  await pay(tokenCalls(NET.dollar.contract).transfer(VAULT, VAULT, 100_000_000n));
+  ledger = 1003;
+  start(VAULT, seed);
+  await tick();
+  const late = 1003 + 17_280 - 720;
+  assert.equal(freezes(updates.at(-1)!), late, "$10 has left at once: nothing waits");
+  await pay(vaultCalls(VAULT).queueTransfer(NET.dollar.contract, VAULT, 850_000_000n));
+  ledger = 1004;
+  assert.deepEqual(chain.queuedForThief, false);
+  // It leaves 120 ledgers after 1004, and the last quarter of the time since the first alarm is kept.
+  assert.equal(freezes(await next()), 1124 - 31);
+  // A minute later it is still not there: somebody has taken it back.
+  ledger = 1016;
+  assert.equal(freezes(await next()), late);
 });
 
 test("a helper's page still shows the vault when the ledger cannot be searched, and looks again", async () => {
