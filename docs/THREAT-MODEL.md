@@ -159,7 +159,7 @@ With only the wallet's key, the thief gets the daily amount until the paper code
 
 What it does not do:
 
-- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://maweng-orbit.binasta.workers.dev/#check) says so, and [our code](../sdk/src/latch.ts) puts the latch on each of them, with one signature per rule.
+- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://rob-this-vault.pages.dev/#check) says so, and [our code](../sdk/src/latch.ts) puts the latch on each of them, with one signature per rule.
 - **Allowances given before it was attached still count.** The token does not ask the wallet again.
 - **It knows one token.** Every payment in another token and every call to an app has to be announced first, each one separately.
 - **Payments signed in advance** within the daily amount stay valid until they expire.

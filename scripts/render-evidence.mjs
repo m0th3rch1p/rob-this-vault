@@ -41,7 +41,7 @@ import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch", "survey", "copies"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -81,11 +81,16 @@ const renderers = {
   survey: ({ survey: s }) => (s ? [`Between ledgers ${s.ledgers.first} and ${s.ledgers.last}, about a week up to ${cell(s.date)}, ${s.accounts} smart accounts on Stellar mainnet announced their rules. `
     + `We could read ${s.readable} of them. **In ${s.oneKey}, one key can send everything at once, with no limit and no wait.** `
     + `They run ${s.programs} different programs, and in ${s.programsWithOneKey} of those at least one account is set up like that. One program alone has ${s.largestProgram} of the accounts, and only ${s.holdingNow} of all of them hold USDC or XLM now, so many may be tests. `
-    + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](#for-the-wallet-you-already-have) is tested on. ` : "")
+    + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](../README.md#for-the-wallet-you-already-have) is tested on. ` : "")
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
+  market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](docs/DEPLOYMENT.md#smart-wallets-on-mainnet). With [our latch](#for-the-wallet-you-already-have) on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
+  "latch-one": ({ latch }) => {
+    if (!latch) return missing("latch-one");
+    const tx = (text) => `${EXPLORER}/tx/${latch.wallets[0].steps.find((s) => s.step.endsWith(text)).tx}`;
+    return `We fetched the programs of real wallets on mainnet by their hash, put the same bytes on testnet, and robbed wallets with them there. On the first of them [$30 leaves at once](${tx("sends $30 at once")}), [the latch goes on with one signature](${tx("with one signature")}), [the same key is refused the other $70](${tx("the other $70")}), and [so is taking the latch off](${tx("takes the latch off")}). [All ${latch.wallets.length + (latch.besideAPolicy ?? []).length} wallets](docs/DEPLOYMENT.md#the-latch-on-programs-from-mainnet), and [copies of the real ones](docs/DEPLOYMENT.md#smart-wallets-on-mainnet).`;
+  },
   copies: ({ copies: c }) => {
     if (!c) return missing("copies");
-    const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     const without = c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch;
     return `**Tried on every such wallet we could find on mainnet.** ${c.wallets} smart accounts announced their rules there between ${day(c.since)} and ${day(c.date)}, and one key can empty ${c.oneKeyCanEmpty} of them. `
       + "We copied those into Soroban's test host: the same address, program, rules and history, next to the real USDC contract. Two things in a copy are ours: $100, and our key in the place of the owner's. "
@@ -111,6 +116,7 @@ const table = (steps) => ["| Step | Should | Transaction |", "|---|---|---|",
   ...steps.map((s) => `| ${cell(s.step)} | ${s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed"} | ${s.tx ? txLink(s.tx) : "simulation, no ledger entry"} |`)];
 const scenario = (name, run) => (run ? [`Vault: ${link(run.vault)}.`, "", ...table(run.steps)].join("\n") : missing(name));
 
+const day = (date) => new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const refusal = (proof) => (proof.startsWith("[") ? `failed ${proof}` : proof);
 
 const missing = (section) => `<!-- FILL:evidence-${section} -->\nNo testnet run is recorded in this copy yet.`;

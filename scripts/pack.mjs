@@ -41,11 +41,11 @@ await cp(at("sdk/README.md"), `${out}/README.md`);
 await writeFile(`${out}/package.json`, `${JSON.stringify({
   name: "rob-this-vault",
   version: sdk.version,
-  description: "How much could a thief with your unlocked phone take from your Stellar wallet? Check it, and put a latch on it. Testnet, unaudited.",
-  keywords: ["stellar", "soroban", "smart-account", "wallet", "passkey", "security", "openzeppelin"],
+  description: "They make you pay. The payment calls for help: a hidden alarm and a place inside an ordinary Stellar payment. And a daily limit for a smart wallet you already have. Testnet, unaudited.",
+  keywords: ["stellar", "soroban", "smart-account", "wallet", "passkey", "security", "duress", "openzeppelin"],
   license: sdk.license,
   repository: { type: "git", url: `git+${root.repository}.git`, directory: "sdk" },
-  homepage: "https://maweng-orbit.binasta.workers.dev",
+  homepage: "https://rob-this-vault.pages.dev",
   type: "module",
   sideEffects: false,
   // What the @noble packages need. Working on this repository takes a newer one.

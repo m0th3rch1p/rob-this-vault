@@ -85,7 +85,7 @@ node scripts/telegram.mjs ~/bot.token https://rob-this-vault-push.binasta.worker
 
 cd ..
 npm run build                                  # after putting the address and public key in web/push.json
-cd web && npx wrangler deploy
+cd web && npx wrangler pages deploy            # and allow the page's address in push/src/validate.ts
 ```
 
 `ORBIT_PUSH_URL` and `ORBIT_PUSH_KEY` in the environment replace the two values in `web/push.json`. With both empty the web app is built without closed-page alerts and the watch page warns only

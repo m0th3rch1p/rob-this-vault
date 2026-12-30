@@ -14,7 +14,7 @@ import {
 const mailbox = process.env.MAILBOX ?? (JSON.parse(readFileSync(new URL("../web/push.json", import.meta.url), "utf8")) as { ORBIT_PUSH_URL: string }).ORBIT_PUSH_URL;
 /** The service only takes notes from the page, which a browser always names. */
 const asPage: typeof fetch = (input, init) => fetch(input, String(input).startsWith(mailbox)
-  ? { ...init, headers: { ...init?.headers, Origin: "https://maweng-orbit.binasta.workers.dev" } } : init);
+  ? { ...init, headers: { ...init?.headers, Origin: "https://rob-this-vault.pages.dev" } } : init);
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const began = Date.now();
 const steps: Array<{ step: string; expected: "success" | "refused"; tx?: string }> = [];

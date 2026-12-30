@@ -1,6 +1,6 @@
-// Static assets only. Build first: npm run build -w web
+// The page, on Cloudflare Pages: only files. Build first: npm run build
 {
-  "name": "maweng-orbit",
-  "compatibility_date": "2026-01-01",
-  "assets": { "directory": "./dist" }
+  "name": "rob-this-vault",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "./dist"
 }

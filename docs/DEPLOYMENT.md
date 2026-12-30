@@ -99,9 +99,9 @@ npm ci
 npm run build          # static files in web/dist
 ```
 
-Any static host works. `web/dist/_headers` holds the Content-Security-Policy and related headers in the format Cloudflare and Netlify read; `web/wrangler.jsonc` configures Cloudflare static assets. Other hosts need the same headers set by hand. Passkeys need HTTPS, or `localhost`.
+Any static host works. `web/dist/_headers` holds the Content-Security-Policy and related headers in the format Cloudflare and Netlify read; `web/wrangler.jsonc` names our project on Cloudflare Pages. Other hosts need the same headers set by hand. Passkeys need HTTPS, or `localhost`.
 
-Live URL: <https://maweng-orbit.binasta.workers.dev>
+Live URL: <https://rob-this-vault.pages.dev>
 
 ## The same story on a physical phone
 
@@ -192,9 +192,37 @@ Seconds until the phone answered the $85 payment, round by round: 16.1, 13.8, 14
 
 Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
 
+## Smart wallets on mainnet
+
+Everything here only reads public data from mainnet.
+
+<!-- BEGIN:evidence-survey -->
+Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. Counted again on 2026-12-29, when fewer were left in the servers' week of history: 130 of 135, and 127 of those 130 run a program [the latch](../README.md#for-the-wallet-you-already-have) is tested on. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
+<!-- END:evidence-survey -->
+
+<!-- BEGIN:evidence-copies -->
+**Tried on every such wallet we could find on mainnet.** 135 smart accounts announced their rules there between 22 December 2026 and 29 December 2026, and one key can empty 130 of them. We copied those into Soroban's test host: the same address, program, rules and history, next to the real USDC contract. Two things in a copy are ours: $100, and our key in the place of the owner's. Without the latch, that key took all $100 from 127 copies. With it, the same key got its $15 and the rest had to wait, the paper code stopped it, and two helpers gave the wallet a new key. The other 3 cannot carry the latch, because their programs lack a function it needs. Our code notices that and leaves them alone. The copies also showed us a mistake: 41 of these wallets carry a policy that asks for a signature every time, and nobody signs a rescue. There, attaching the latch now also adds a rule that is only good for a rescue.
+<!-- END:evidence-copies -->
+
+`npx tsx scripts/copies.ts` copies and robs today's wallets again (about 5 minutes, Docker).
+
 ## The latch on programs from mainnet
 
 The smart accounts we found on mainnet with one key run a handful of programs. The script fetches five of them by hash, puts the same bytes on testnet, makes a wallet from each, attaches the latch and then plays thief, owner and helpers.
+
+<!-- BEGIN:evidence-latch -->
+| Program, by the hash it has on mainnet | Before: $30 leaves at once | The latch goes on | The same key: the other $70 | Taking the latch off |
+|---|---|---|---|---|
+| `c514d35e…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ) | paid [63d77d98](https://stellar.expert/explorer/testnet/tx/63d77d988f898d2d4a7eb77af08ef8ef7d53a961bc2d1a4ae70e3eeafbb59d73) | one signature [3398bfeb](https://stellar.expert/explorer/testnet/tx/3398bfebccf583136b54994c2be614827f5e950dccadc82c2064cfb13398933f) | failed [6c27da85](https://stellar.expert/explorer/testnet/tx/6c27da85b75cc35297d5056ff9c2d9b757b85c59d67bd5cc12deda0b3007582d) | failed [c491beea](https://stellar.expert/explorer/testnet/tx/c491beea30e4c41c120707467441e7ea2e30e14669a657dd7fe7501169d916a0) |
+| `1b5f4534…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCQMRCNN3VWJMSJ422SVJDOC7PPCHBBXDGBNBA3DUZUFUTH6Q32S2C5V) | paid [0f54c49b](https://stellar.expert/explorer/testnet/tx/0f54c49ba5f02c12df7f4ba35fbeaec32ca0fe36c158b34b264f238c05662c6e) | one signature [27b2f833](https://stellar.expert/explorer/testnet/tx/27b2f8332f090a9abde790d6b8adc35e728f73c9c9997cfacb5eaa2d465dec2f) | failed [51fcb624](https://stellar.expert/explorer/testnet/tx/51fcb6246299bedca764bc5cbdca68be28d4e9d5fcde69702a273c9a8c3f7b04) | failed [0edf3f7b](https://stellar.expert/explorer/testnet/tx/0edf3f7b3a6c5e3768f596559f497addf76ea60b71a275afb811bb933700af76) |
+| `f340242d…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CA4K3BQPNJT52TPIEOSJHMQSMY3KSSBMGE5OE73A3UP3VL2DCYAKSFKJ) | paid [f18d62ee](https://stellar.expert/explorer/testnet/tx/f18d62eef36bf8e9ec9fb40a44c084f12d722b2a977260376b4a253cc8c2304f) | one signature [0d1f4ecd](https://stellar.expert/explorer/testnet/tx/0d1f4ecd49f8ae078cdcaf9a55e048991b1c72b098cc522ad4e481ac8a60adf7) | failed [dd6df75c](https://stellar.expert/explorer/testnet/tx/dd6df75ce4811c1f3172aa8c921fdb439c06f0d4265269ddb94a512ee4531f49) | refused in simulation |
+| `3e51f5b2…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CBEDA32VUT6TSP3HGWGZYEUMPPKO6ABCSRVFHMNPMIUXN32DU32G64UK) | paid [617ad215](https://stellar.expert/explorer/testnet/tx/617ad21582d5e633798d0694216e5ad6bf6a628505986aa2e9ce2f6e8fa65a6e) | one signature [cb101d77](https://stellar.expert/explorer/testnet/tx/cb101d770c905f16f89d50912a32c66e425d6953e4cecf4cbd70d4ca88988ad1) | failed [cf1e8833](https://stellar.expert/explorer/testnet/tx/cf1e8833f1b384a2754d39b8f2251a2c762faec1367bec2df074b8df4c5df340) | failed [6571c21f](https://stellar.expert/explorer/testnet/tx/6571c21fee040309d673d16d7b85ed7d3211d5731d02ff27a3f26555562372a4) |
+| `91a2cd56…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCXTE2RKSH7KU4RRYLAWFJJF65762AKE3QQTA6DIT75TZFUM4FTDA4CQ) | paid [c71cb044](https://stellar.expert/explorer/testnet/tx/c71cb04426394fcd9f08d790228e4d233dd5cb5c27754f5289ab7e69859d101e) | one signature [bf570c35](https://stellar.expert/explorer/testnet/tx/bf570c355a992f30d6cd5bae0c10b4195891d319f4cf26cce2a7a941b2694ca5) | failed [2ab95de8](https://stellar.expert/explorer/testnet/tx/2ab95de8d904c661b71dadc42b70f8402e766ad7bf8e8a34c8fa0ce0e0a9540f) | failed [2cf02324](https://stellar.expert/explorer/testnet/tx/2cf0232471e4c8f10609e87b5539b1cb1a393e54412c02c6f309737323801166) |
+| `c514d35e…` beside another policy, in [this wallet](https://stellar.expert/explorer/testnet/contract/CA5UV5HM6KWNEQH5GTBJRMI6V6AFPKZF4Q7MUJ44QCQY6KZ5GJDLHTKI) | paid [d5edd8ea](https://stellar.expert/explorer/testnet/tx/d5edd8ea84180f6f8779c75dc1efb6390816469b7134f1cac03a570ae85266b9) | two signatures [e8606ef3](https://stellar.expert/explorer/testnet/tx/e8606ef37fc79574daed5a53df4477c90dfcf63db1a831490d363f90ae2532a2) | failed [83d0e1cd](https://stellar.expert/explorer/testnet/tx/83d0e1cdda4b38f7a747e61d74093f6bcc5278286ba2e105624ec81149f31d5b) | failed [391eac5c](https://stellar.expert/explorer/testnet/tx/391eac5c381657ff1e05a76f1a43266d12f276457241e6767b161b591ba01bf7) |
+| `f340242d…` beside another policy, in [this wallet](https://stellar.expert/explorer/testnet/contract/CCGKRVZFYWHFGRJM22BJJG6F7IXQHK7SDVVSNPRYAACDTRGM46TJ2LFL) | paid [863b80e9](https://stellar.expert/explorer/testnet/tx/863b80e9e5ac87996637f6469100478ccece3c7420128b7806da369acec405b8) | two signatures [a0269fed](https://stellar.expert/explorer/testnet/tx/a0269fede67283fc2a415e6672ddbe72541b9449d90344cd59dc28790fcec876) | failed [29ee85a7](https://stellar.expert/explorer/testnet/tx/29ee85a7ddd64606b64bb54ea2a1af3d1ce2358c5e48cf525d4ec4f7c11f7ceb) | refused in simulation |
+<!-- END:evidence-latch -->
+
+The first wallet, step by step:
 
 <!-- BEGIN:evidence-latch-steps -->
 Wallet: [`CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ`](https://stellar.expert/explorer/testnet/contract/CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ), running program `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`. Everything else waits 12 ledgers here, about a minute.

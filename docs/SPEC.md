@@ -1,9 +1,12 @@
-# Rob This Vault: frozen build spec (v2 vault, SDK, web app)
+# Rob This Vault: build spec of the vault, the SDK and the game
 
 One sentence: **a thief has your unlocked phone and can sign; your savings still don't move.**
-Three features only: (1) capped instant spending with a timelock queue, (2) a panic code that freezes and wipes
-the queue, (3) recovery a thief cannot veto. Nothing else ships. Stellar testnet, unaudited, Apache-2.0.
-This file is the contract between agents. Do not change an interface here; report a conflict to the orchestrator.
+The vault does three things: (1) capped instant spending with a timelock queue, (2) a panic code that freezes and wipes
+the queue, (3) recovery a thief cannot veto. Stellar testnet, unaudited, Apache-2.0.
+This file is the contract between the people and agents who build it. Do not change an interface here without saying so.
+
+What came later has its own document: the alarm PIN and the call for help inside a payment in [HIDDEN-ALARM.md](HIDDEN-ALARM.md),
+the latch for wallets that exist already in [THREAT-MODEL.md](THREAT-MODEL.md#the-latch). Neither changes the vault's contract.
 
 ## 1. Contract: `contracts/smart-vault` (starts as a copy of the v1 vault)
 
@@ -108,8 +111,10 @@ Node >= 22.12. Standalone npm workspace: nothing may import from outside `orbit/
 ## 4. UX
 Read `sdk/src/engine-types.ts` for the only interface between web and SDK.
 
-Story: the judge owns the vault, then plays the thief, then the victim. One page, one vault, always one obvious next action.
-- **Opening:** headline "Rob this vault." Sub: "You have the victim's unlocked phone. You can sign anything. Try to take the $100." Primary: *Create the vault with a passkey*. Secondary: *No passkey? Use a browser key*. Working evidence links are visible without creating anything.
+- **First page:** headline "They make you pay. The payment calls for help." Beside it two phones: what the robber sees, and what your sister sees. Primary: *Pay with a robber watching* (`/#forced`). Then how a payment can call for help, with a real one and what the key reads in it; the game; the wallet you already have; evidence links that work without creating anything.
+
+The game (`/#rob`), in which the visitor owns the vault, then plays the thief, then the victim. One vault, always one obvious next action:
+- **Opening:** headline "Rob this vault." Sub: "You have the victim's unlocked phone. You can sign anything. Try to take the $100." *Create the vault with a passkey*, or *No passkey? Use a browser key*.
 - **Stage:** a balance that never hides, a clear statement of who you are right now (THIEF on the stolen phone / VICTIM on a borrowed laptop), and the vault's state. Role switch is an unmistakable change of the scene, not a tab.
 - **Thief attempts:** buy a $10 coffee (works, and says why that is acceptable), take $85, approve an allowance, swap the guardians, raise the limit, queue the $85. Each gives: what you tried, what the network answered, what it means in plain words, proof link.
 - **Victim:** enter the panic code: freeze lands, the queued theft visibly disappears. Start recovery to a new phone. Back to thief: veto is refused. Live ledger countdown. Finish: the new key owns the remaining $90, the old key is dead. End screen: money stolen ($10 coffee, at most the cap), money saved, every transaction, and "Rob it again".

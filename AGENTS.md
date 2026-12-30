@@ -35,10 +35,10 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance |
-| `people/` | "Spot the alarm": the robber test as a link, a small Cloudflare Worker of its own |
+| `people/` | The test for people: two real payments, and one of them called for help. Which? A small page with a box for the answers, on an address of its own |
 | `examples/smart-account-kit` | The latch and the hidden alarm in a wallet made with Stellar's Smart Account Kit, through the npm package |
 | `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), 180 demands with a hidden alarm and a program that looks for it (`demands.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet, counted (`survey.ts`) and copied (`copies.ts`), mistakes on purpose (`mutants.sh`), ledger check (`check-ledger.ts`), evidence and repository checks |
-| `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [PROVENANCE](docs/PROVENANCE.md) |
+| `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [COMPARISON](docs/COMPARISON.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
 ## Verify each claim

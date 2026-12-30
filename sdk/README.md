@@ -1,15 +1,46 @@
 # rob-this-vault
 
-How much could a thief with your unlocked phone take from your Stellar wallet? And how to make the answer "a little".
+They make you pay. The payment itself calls for help, and says where you are.
+
+For wallets on Stellar: hide an alarm and a place inside an ordinary payment, put a daily limit and a wait on a smart
+wallet that exists already, and see how much a thief with the unlocked phone could take from any wallet.
 
 ```sh
-npx rob-this-vault check <address>   # G… or C…, mainnet or testnet; public data only
+npx rob-this-vault check <address>   # how much could a thief take? G… or C…, mainnet or testnet; public data only
 npx rob-this-vault                   # rob a wallet on testnet, put a latch on it, try again (about 90 seconds)
 npx rob-this-vault watch             # guard somebody's vault from this computer; it asks for the link they gave you
 ```
 
 **Unaudited. The vault and the latch run on Stellar testnet only.** The code, the proofs and the evidence are in the
-[repository](https://github.com/m0th3rch1p/rob-this-vault); the game is [here](https://maweng-orbit.binasta.workers.dev).
+[repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.pages.dev).
+
+## Hide a call for help in a payment
+
+For any Soroban smart account, whatever its contract: the signer picks a number for every authorization, and after an alarm
+PIN that number can carry a call for help and the place of the phone. Without the key it looks random, to the robber and to
+everybody who reads the ledger.
+
+```ts
+import { alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
+
+// alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within }, or null if the phone does not know.
+// Ask for the place with either PIN, or the question gives the alarm away.
+
+// On the phone, after the alarm PIN, in place of the random nonce:
+const next = alarmNumbers(alarmKey, networkPassphrase, used, place);   // used: a Map for this phone, in memory only
+const nonce = next({ address, expirationLedger, invocation });
+
+// Or, when another library makes the authorization entries (XDR in, XDR out; sign it afterwards):
+const entry = hideAlarm(entryXdr, alarmKey, networkPassphrase, expirationLedger, place);
+
+// On the helper's phone, for a transaction of that wallet:
+for (const entry of signedBy(envelopeXdr, address)) {
+  if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry)) alert(placeIn(alarmKey, networkPassphrase, entry));
+}
+```
+
+A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
+[HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).
 
 ## Check a wallet in your own app
 
@@ -56,34 +87,6 @@ await kit.signAndSubmitAdmin(await kit.policies.add(0, TESTNET.contracts.latch, 
 [The whole example](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/smart-account-kit) makes a wallet with the kit, robs it, adds
 the latch and robs it again. What the latch does not do is in the
 [threat model](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/THREAT-MODEL.md#the-latch).
-
-## Hide a call for help in a payment
-
-For any Soroban smart account, whatever its contract: the signer picks a number for every authorization, and after an alarm
-PIN that number can carry a call for help and the place of the phone. Without the key it looks random, to the robber and to
-everybody who reads the ledger.
-
-```ts
-import { alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
-
-// alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within }, or null if the phone does not know.
-// Ask for the place with either PIN, or the question gives the alarm away.
-
-// On the phone, after the alarm PIN, in place of the random nonce:
-const next = alarmNumbers(alarmKey, networkPassphrase, used, place);   // used: a Map for this phone, in memory only
-const nonce = next({ address, expirationLedger, invocation });
-
-// Or, when another library makes the authorization entries (XDR in, XDR out; sign it afterwards):
-const entry = hideAlarm(entryXdr, alarmKey, networkPassphrase, expirationLedger, place);
-
-// On the helper's phone, for a transaction of that wallet:
-for (const entry of signedBy(envelopeXdr, address)) {
-  if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry)) alert(placeIn(alarmKey, networkPassphrase, entry));
-}
-```
-
-A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
-[HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).
 
 ## Use the vault
 

@@ -52,9 +52,10 @@ export async function parseSubscription(value: unknown): Promise<Subscription | 
   return { endpoint, p256dh, auth };
 }
 
-export const ALLOWED_ORIGIN = "https://maweng-orbit.binasta.workers.dev";
+/** The page, and its first address, where vaults made there still have their phones. */
+const PAGES = ["https://rob-this-vault.pages.dev", "https://maweng-orbit.binasta.workers.dev"];
 export const allowedOrigin = (origin: string | null): boolean =>
-  origin === ALLOWED_ORIGIN || /^http:\/\/localhost(:\d{1,5})?$/.test(origin ?? "");
+  PAGES.includes(origin ?? "") || /^http:\/\/localhost(:\d{1,5})?$/.test(origin ?? "");
 
 /** An IPv6 client usually has a whole /64 to itself, so that is what gets counted. */
 export function rateBucket(ip: string): string {

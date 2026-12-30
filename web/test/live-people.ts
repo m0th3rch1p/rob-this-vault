@@ -5,7 +5,7 @@ import type { BrowserContext, Page } from "playwright-core";
 import push from "../push.json";
 import { isNoise, launchBrowser, passkeys } from "./browser";
 
-export const site = process.argv[2] ?? "https://maweng-orbit.binasta.workers.dev";
+export const site = process.argv[2] ?? "https://rob-this-vault.pages.dev";
 export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
 /** SERVICE=http://localhost:8787: the pages talk to an alert service that runs here (`npx wrangler dev` in push/) instead of the deployed one. */
 export async function useService(context: BrowserContext, instead = process.env.SERVICE): Promise<void> {
