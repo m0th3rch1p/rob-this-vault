@@ -24,6 +24,8 @@ interface Latched { program: string; wallet: string; steps: Step[] }
 interface Recorded {
   contracts: Record<string, string | { id?: string; wasmHash?: string; tx?: string }>;
   vaults: { demo: string; production: string };
+  vaultsMadeIn?: Record<string, string>;
+  pictures?: { vault: string; withPin: string; withAlarm: string; freeze: string; alarmKey: string };
   steps: Step[];
   phone?: { vault: string; steps: Step[] };
   phoneAlarm?: { vault: string; steps: Step[]; alerts: Array<{ vault: string; tx: string; freeze: string }> };
@@ -193,6 +195,23 @@ async function patchedKit({ wallet, tx, alarmKey, place }: NonNullable<Recorded[
   check("The payment made by the Smart Account Kit with our patch calls for help", succeeded === true && !!at && placeText(at) === placeText(place), at ? `from ${placeText(at)}` : "no alarm in it");
 }
 
+/** The run whose screens are the pictures in the README. */
+async function pictures({ vault: address, withPin, withAlarm, freeze, alarmKey }: NonNullable<Recorded["pictures"]>): Promise<void> {
+  const [pair, ...succeeded] = await Promise.all([lookUp({ rounds: [{ tx: withPin }, { tx: withAlarm }] }), ...[withPin, withAlarm, freeze].map((tx) => onLedger(tx, TESTNET.horizonUrl))]);
+  const [pin, alarm] = pair.map((tx) => {
+    const entry = signedBy(fromBase64(tx.envelope_xdr), address)[0]!;
+    return { asks: toHex(entry.invocation), help: carriesAlarm(alarmSight(fromHex(alarmKey)), TESTNET.passphrase, entry), at: placeIn(fromHex(alarmKey), TESTNET.passphrase, entry) };
+  });
+  check("The two payments in the README's pictures ask for the same, only the second calls for help, and then the vault was frozen",
+    succeeded.every((it) => it === true) && pin!.asks === alarm!.asks && !pin!.help && alarm!.help && !!alarm!.at, alarm!.at ? `from ${placeText(alarm!.at)}` : "no alarm in it");
+}
+
+/** The transactions that put our contracts and the two named vaults on testnet. */
+const made = (): Step[] => [
+  ...Object.entries(recorded.contracts).flatMap(([name, c]) => (typeof c !== "string" && c.tx ? [{ step: name, tx: c.tx }] : [])),
+  ...Object.entries(recorded.vaultsMadeIn ?? {}).map(([name, tx]) => ({ step: `the ${name} vault`, tx })),
+];
+
 /** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
 async function latch({ wallets: alone, besideAPolicy: beside = [] }: NonNullable<Recorded["latch"]>): Promise<void> {
   const wallets = [...alone, ...beside];
@@ -264,6 +283,8 @@ async function main(): Promise<void> {
     ...story("The payment under threat, with and without the alarm PIN", recorded.forced?.steps),
     ...(recorded.latch ? [() => latch(recorded.latch!)] : []),
     ...(recorded.patchedKit ? [() => patchedKit(recorded.patchedKit!)] : []),
+    ...(recorded.pictures ? [() => pictures(recorded.pictures!)] : []),
+    ...story("What put our contracts and the two named vaults there", made()),
     ...story("The dated early uploads", recorded.history),
     ...vaults(), robberies, demands, mainnet, paid,
   ]);

@@ -3,16 +3,21 @@
   "date": "2026-12-28",
   "contracts": {
     "smart vault code": {
-      "wasmHash": "dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b"
+      "wasmHash": "dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b",
+      "tx": "6f82c7552c87ab5495422dc32ee3bb239081757237aa6be686144d2887c2844a"
     },
     "passkey verifier": {
-      "id": "CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW"
+      "id": "CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW",
+      "tx": "b1d723f34ef249048b061da724a66011f8f4af927e69aede41a0ef03fe0d138e"
     },
     "software key verifier (P-256 and ML-DSA-65)": {
       "id": "CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4",
       "tx": "2512b62b9b14170a47212c2127a310f9ded81f529b0e1e2d81c97d9f3ee7b862"
     },
-    "test dollar (USDC)": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "test dollar (USDC)": {
+      "id": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "by": "Circle's, for tests"
+    },
     "the latch": {
       "id": "CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH",
       "wasmHash": "9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af",
@@ -22,6 +27,10 @@
   "vaults": {
     "demo": "CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5",
     "production": "CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY"
+  },
+  "vaultsMadeIn": {
+    "demo": "7859a5d9517595b100ca5cc4bc7093dfbcdfa92c56ff33df38dd8fae8bb1a6f6",
+    "production": "e0ecae67589428c079fc2be08c0a7db49521aea6c58aa5851139a67e2928886c"
   },
   "steps": [
     {
@@ -1531,5 +1540,12 @@
       "lon": 36.8169,
       "within": 20
     }
+  },
+  "pictures": {
+    "vault": "CCYOFNERQR3ZJ5NUQI2LJJRUBIXNQ63BJD47ESEBAOSMEAV4JDUAZ35B",
+    "withPin": "04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0",
+    "withAlarm": "67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa",
+    "freeze": "c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473",
+    "alarmKey": "675fca381be6f37da0584f12cd85eaf71c1beb33a4d20cc7a778dd74c3d5e07e"
   }
 }

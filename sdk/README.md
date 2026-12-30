@@ -11,8 +11,8 @@ npx rob-this-vault                   # rob a wallet on testnet, put a latch on i
 npx rob-this-vault watch             # guard somebody's vault from this computer; it asks for the link they gave you
 ```
 
-**Unaudited. The vault and the latch run on Stellar testnet only.** The code, the proofs and the evidence are in the
-[repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.pages.dev).
+**Unaudited. Do not trust it with real money.** This version uses the vault and the latch on Stellar testnet. The code, the proofs
+and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.pages.dev).
 
 ## Hide a call for help in a payment
 
@@ -22,7 +22,7 @@ everybody who reads the ledger. [This payment](https://stellar.expert/explorer/p
 on Stellar's main network has one, from a wallet made with the Smart Account Kit.
 
 ```ts
-import { alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
+import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
 
 // alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within }, or null if the phone does not know.
 // Ask for the place with either PIN, or the question gives the alarm away.
@@ -33,6 +33,9 @@ const nonce = next({ address, expirationLedger, invocation });
 
 // Or, when another library makes the authorization entries (XDR in, XDR out; sign it afterwards):
 const entry = hideAlarm(entryXdr, alarmKey, networkPassphrase, expirationLedger, place);
+
+// Or, when that library asks for the number, as Stellar's Smart Account Kit does with our patch (examples/smart-account-kit):
+await kit.transfer(token, recipient, 10, { nonce: alarmNonce(alarmKey, networkPassphrase, place, used) });
 
 // On the helper's phone, for a transaction of that wallet:
 for (const entry of signedBy(envelopeXdr, address)) {

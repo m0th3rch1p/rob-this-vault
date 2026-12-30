@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { networkId } from "../src/auth";
 import { concat, encodeStrKey, toBase64, toHex } from "../src/bytes";
-import { alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeAt, freezeNumber, hideAlarm, placeIn, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
+import { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeAt, freezeNumber, hideAlarm, placeIn, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
 import { TESTNET } from "../src/network";
 import { packPlace, unpackPlace, type Place } from "../src/place";
 import { Rpc } from "../src/rpc";
@@ -109,6 +109,18 @@ test("an entry that another library made can carry an alarm: only its number and
     assert.ok(carriesAlarm(SIGHT, NETWORK, decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100))), "the place can be left out");
   }
   assert.throws(() => hideAlarm(encodeAuthEntry({ credentials: null, invocation: toSign().invocation }), KEY, NETWORK, 6_500_100), /no number to use/);
+});
+
+test("a library that asks for the number gets the one that is made for this entry, and never the same twice", () => {
+  const asked = encodeAuthEntry(entry(987_654_321n));
+  const nonce = alarmNonce(KEY, NETWORK, PARK);
+  const first = nonce(asked);
+  assert.equal(first, alarmNumber(KEY, NETWORK, toSign(), PARK));
+  assert.equal(nonce({ toXdr: () => asked }), alarmNumber(KEY, NETWORK, toSign(), PARK, 1), "the same payment again, given as an object of Stellar's SDK");
+  assert.ok(carriesAlarm(SIGHT, NETWORK, entry(alarmNonce(KEY, NETWORK)(asked))), "the place can be left out");
+  const later = encodeAuthEntry(entry(1n, toSign({ expirationLedger: 6_500_200 })));
+  assert.deepEqual(placeIn(KEY, NETWORK, entry(nonce(later), toSign({ expirationLedger: 6_500_200 }))), SEEN);
+  assert.throws(() => nonce(encodeAuthEntry({ credentials: null, invocation: toSign().invocation })), /no number/);
 });
 
 test("without the key the numbers look random: every bit is set about half the time, no two bits go together, and none repeats", () => {

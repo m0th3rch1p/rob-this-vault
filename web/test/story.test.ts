@@ -40,7 +40,8 @@ const pick = async (id: string, stamp: string) => {
 const clean = async (where: string) => assert.deepEqual(await audit(page, true), [], where);
 const calls = () => page.evaluate(() => (window as any).scripted.calls as string[]);
 const script = (code: string) => page.evaluate(code);
-const focused = () => page.evaluate(() => document.activeElement?.textContent ?? "");
+/** The focus moves right after a new screen is drawn. A slow machine can look in between, so this waits for it. */
+const focusOn = (text: RegExp) => page.waitForFunction((wanted) => new RegExp(wanted).test(document.activeElement?.textContent ?? ""), text.source, { timeout: 5_000 });
 
 async function freeze() {
   await button("Switch to the victim").click();
@@ -60,7 +61,7 @@ describe("the story", () => {
     await page.getByText("$15 a day spends instantly.").waitFor();
     await clean("creating");
     await heading("Your vault is ready");
-    assert.equal(await focused(), "Your vault is ready", "focus follows the scene");
+    await focusOn(/^Your vault is ready$/);
     await clean("card");
     await button("Hand the phone to the thief").click();
     await heading("Take what you can.");
@@ -69,7 +70,7 @@ describe("the story", () => {
     await pick("drain-now", "Refused");
     await page.getByRole("status").filter({ hasText: "Refused. Over the daily limit" }).waitFor({ state: "attached" });
     await page.locator("#slip").getByText("there is no transaction to open").waitFor();
-    assert.match(await focused(), /^Next:/, "focus moves to the next step");
+    await focusOn(/^Next:/);
     await clean("refused");
     await pick("buy-coffee", "Paid");
     await page.locator("#slip").getByRole("link", { name: "See the transaction" }).waitFor();
@@ -164,7 +165,7 @@ describe("the story", () => {
     await heading("The vault is yours again.");
     await press(/Rob it again/);
     await heading(HOME);
-    assert.equal(await focused(), "Rob this vault.");
+    await focusOn(/^Rob this vault\.$/);
   });
 
   test("a reload lands in the same place", async () => {
@@ -426,7 +427,7 @@ describe("layout", () => {
     await heading("They make you pay.");
     await page.getByRole("link", { name: "Now be the thief: try robbing a vault." }).click();
     await heading(HOME);
-    assert.equal(await focused(), "Rob this vault.");
+    await focusOn(/^Rob this vault\.$/);
   });
 
   test("the alarm that the first page shows is in the record", async () => {

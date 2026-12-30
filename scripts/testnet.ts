@@ -452,19 +452,20 @@ export const DEPLOYMENT = {
 }
 
 function publish(net: VaultNetwork, deployTx: Record<string, string>, vaults: { demo: string; production: string }, steps: Step[]): void {
+  const production = steps.find((s) => s.step === "A vault with production delays")?.tx;
   const root = new URL("../", import.meta.url);
   const contracts = {
     "smart vault code": { wasmHash: net.contracts.vaultWasmHash, ...(deployTx["upload smart_vault"] ? { tx: deployTx["upload smart_vault"] } : {}) },
     "passkey verifier": { id: net.contracts.webauthnVerifier, ...(deployTx["deploy webauthn_verifier"] ? { tx: deployTx["deploy webauthn_verifier"] } : {}) },
     "software key verifier (P-256 and ML-DSA-65)": { id: net.contracts.p256Verifier, ...(deployTx["deploy hybrid_verifier"] ? { tx: deployTx["deploy hybrid_verifier"] } : {}) },
-    "test dollar (USDC)": net.dollar.contract,
+    "test dollar (USDC)": { id: net.dollar.contract, by: "Circle's, for tests" },
   };
   const file = new URL("testnet-deployment.json", root);
   // The other recorded runs (phone, separate people, allowance, history) are kept.
   const before = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { contracts?: Record<string, object> }) : {};
   const latch = before.contracts?.["the latch"];
   writeFileSync(file,
-    `${JSON.stringify({ ...before, network: "testnet", date: new Date().toISOString().slice(0, 10), contracts: { ...contracts, ...(latch ? { "the latch": latch } : {}) }, vaults, steps }, null, 2)}\n`);
+    `${JSON.stringify({ ...before, network: "testnet", date: new Date().toISOString().slice(0, 10), contracts: { ...contracts, ...(latch ? { "the latch": latch } : {}) }, vaults, vaultsMadeIn: production ? { production } : {}, steps }, null, 2)}\n`);
   writeDeployment(net.contracts);
   console.log("wrote testnet-deployment.json and sdk/src/deployment.ts");
 }

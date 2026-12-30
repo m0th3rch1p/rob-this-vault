@@ -29,7 +29,7 @@ await kit.signAndSubmitAdmin(await kit.rules.add({ tag: "CallContract", values: 
 In version 0.11.1 of the kit an app cannot choose the number. This example changes it in the simulated payment before `signAndSubmit()`, and `kit.transfer()` has no way in at all. [kit-nonce.patch](kit-nonce.patch) adds one optional field to the kit. Then a wallet can write:
 
 ```ts
-await kit.transfer(token, recipient, 10, { nonce });
+await kit.transfer(token, recipient, 10, { nonce: alarmNonce(alarmKey, networkPassphrase, place) });
 ```
 
 It is a proposal, not a part of the kit. No default changes. The kit's own tests pass with it, 703 of them, six new. [This payment on testnet](https://stellar.expert/explorer/testnet/tx/114271c9ce5650a31ad183443edafa296c1b09f6fbef025fd3263c4c3daa8ed8) was made that way, and `./demo.sh verify` reads the call for help in it. To try the patch, in this folder:

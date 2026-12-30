@@ -40,6 +40,8 @@ const SIGNED = new Set(["owner_spend", "transfer_queued", "change_queued"]);
 export const alarmSight = (alarmKey: Uint8Array): Uint8Array => hmac(sha256, alarmKey, utf8(`${LABEL}:sight`));
 const placeKey = (alarmKey: Uint8Array): Uint8Array => hmac(sha256, alarmKey, utf8(`${LABEL}:place`));
 
+const NO_NUMBER = "The account that sends a transaction signs no entry of its own, so there is no number to use.";
+
 /** What a signature covers besides its number. */
 export interface ToSign { address: string; expirationLedger: number; invocation: Uint8Array }
 
@@ -69,7 +71,7 @@ export function alarmNumber(alarmKey: Uint8Array, passphrase: string, signed: To
  */
 export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: string, expirationLedger: number, place: Place | null = null, spare = 0): Uint8Array {
   const { credentials, invocation } = decodeAuthEntry(entry);
-  if (!credentials) throw new Error("The account that sends a transaction signs no entry of its own, so there is no number to use.");
+  if (!credentials) throw new Error(NO_NUMBER);
   const nonce = alarmNumber(alarmKey, passphrase, { address: credentials.address, expirationLedger, invocation }, place, spare);
   return encodeAuthEntry({ credentials: { ...credentials, nonce, signatureExpirationLedger: expirationLedger }, invocation });
 }
@@ -86,6 +88,19 @@ export function alarmNumbers(alarmKey: Uint8Array, passphrase: string, used: Map
     used.set(payment, spare + 1);
     if (spare < SPARES) return alarmNumber(alarmKey, passphrase, signed, place, spare);
     return new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getBigInt64(0);
+  };
+}
+
+/**
+ * The same for a wallet library that asks for the number, once for each entry that it signs: as XDR, or as an object of
+ * Stellar's SDK. The entry has to say already until when the signature is good. Keep `used` for as long as the app runs.
+ */
+export function alarmNonce(alarmKey: Uint8Array, passphrase: string, place: Place | null = null, used = new Map<string, number>()): (entry: Uint8Array | { toXdr(): Uint8Array }) => bigint {
+  const next = alarmNumbers(alarmKey, passphrase, used, place);
+  return (entry) => {
+    const { credentials, invocation } = decodeAuthEntry(entry instanceof Uint8Array ? entry : entry.toXdr());
+    if (!credentials) throw new Error(NO_NUMBER);
+    return next({ address: credentials.address, expirationLedger: credentials.signatureExpirationLedger, invocation });
   };
 }
 

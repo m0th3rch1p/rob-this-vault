@@ -6,6 +6,8 @@
 //   SERVICE=http://localhost:8787 …                 with an alert service that runs here (live-people.ts)
 import assert from "node:assert/strict";
 import type { Page, Route } from "playwright-core";
+import { TESTNET } from "../../sdk/src/network";
+import { Rpc } from "../../sdk/src/rpc";
 import push from "../push.json";
 import { passkeys } from "./browser";
 import { people, shots } from "./live-people";
@@ -14,6 +16,8 @@ const { person, problems, say, shot, close, failed } = await people("forced");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name }).waitFor();
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
 const [PIN, ALARM] = ["2580", "7319"];
+/** The payments that the owner's page shows as everybody can look them up, the newest last. */
+const paid = (owner: Page) => owner.locator(".everyone a").evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href.split("/").pop()!));
 
 try {
   const owner = await person("owner", "#forced", true);
@@ -67,6 +71,7 @@ try {
   say("anybody else sees two payments of $85 that wait, and no alarm");
   await heading(owner, "The same screen twice.");
   assert.equal(await owner.locator(".everyone td.number").count(), 2);
+  const [withPin, withAlarm] = await paid(owner);
   await Promise.all([shot(owner, "owner"), shot(sister, "sister"), shot(anybody, "anybody")]);
   await press(owner, "Done");
   // The robber puts the phone on a network of their own, which lets everything through but our alert service.
@@ -83,6 +88,9 @@ try {
   await Promise.all([sister, anybody].map((page) => page.getByText("The money is safe: the vault is frozen and nothing can leave.").waitFor()));
   await heading(anybody, "The alarm PIN was used.");
   say("the sister froze it, and now everybody can see that");
+  const rpc = new Rpc(TESTNET.rpcUrl, (url, init) => fetch(url, init));
+  const { events } = await rpc.events({ contract: address!, startLedger: await rpc.latestLedger() - 60 });
+  const freeze = events.find((e) => e.topics.some((t) => t.t === "symbol" && t.v === "frozen_changed"))?.txHash;
   assert.match(await pay("$10", ALARM), /Waiting|Paid/, "the phone still pays, or lets it wait, as it would on any day");
 
   await press(owner, "Open the vault again");
@@ -91,6 +99,8 @@ try {
   say("safe again: the phone and the recovery card opened the vault");
   // What the browsers say about the blocked service, each in its own words.
   assert.deepEqual(problems.filter((p) => !/ERR_FAILED|Cross-Origin Request Blocked/.test(p)), []);
+  // The pictures in the README come from one run, and this is what they show: "pictures" in testnet-deployment.json.
+  console.log("On the ledger:", JSON.stringify({ vault: address, withPin, withAlarm, freeze, alarmKey: Buffer.from(key!, "base64url").toString("hex") }));
   console.log("PASS");
 } catch (e) {
   await failed();

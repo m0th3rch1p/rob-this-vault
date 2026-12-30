@@ -16,9 +16,10 @@
  *     "network": "testnet",
  *     "date": "2026-12-28",                       // ISO date of the run
  *     "contracts": {                              // every id or hash the docs link to
- *       "<name>": "C... id | 64-hex wasm hash"    // or { "id"?, "wasmHash"?, "tx"? }
+ *       "<name>": "C... id | 64-hex wasm hash"    // or { "id"?, "wasmHash"?, "tx"?, "by"? }; "tx" made it, "by" is whose it is if it is not ours
  *     },
- *     "vaults": { "demo": "C...", "production": "C..." },   // or { "id", "tx"? }
+ *     "vaults": { "demo": "C...", "production": "C..." },
+ *     "vaultsMadeIn": { "demo": "64-hex", "production": "64-hex" },
  *     "steps": [{
  *       "step": "Thief takes $85",
  *       "ok": true,                               // the network did what was expected
@@ -27,6 +28,7 @@
  *       "detail": "plain words",
  *       "tx": "64-hex"                            // absent when refused in simulation
  *     }],
+ *     "pictures": { "vault", "withPin", "withAlarm", "freeze", "alarmKey" },   // the run whose screens the README shows: web/test/live-forced.ts
  *     "phone": { "date", "vault", "steps": [{ "step", "time", "tx" }] },
  *     "phoneAlarm": { "date", "vault", "steps": [{ "step", "time", "tx" }], "alerts": [{ "vault", "paid", "tx", "seconds", "frozen", "freeze" }] },
  *     "separate": { "vault", "steps": [{ "step", "expected", "tx" }] }   // scripts/rescue.ts --publish
@@ -43,7 +45,7 @@ import { fileURLToPath } from "node:url";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
-const SECTIONS = ["contracts", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "people", "people-first", "people-last"];
+const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "people", "people-first", "people-last"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -70,14 +72,20 @@ function entries(group = {}, prefix = "") {
   return Object.entries(group).map(([name, value]) => {
     const item = typeof value === "string" ? { id: value } : value;
     const ids = [item.id, item.wasmHash].filter(Boolean).map(link).join("<br>");
-    return `| ${cell(prefix + name)} | ${ids || "-"} | ${txLink(item.tx)} |`;
+    return `| ${cell(prefix + name)} | ${ids || "-"} | ${item.by ? `not ours: ${cell(item.by)}` : txLink(item.tx)} |`;
   });
 }
 
 const renderers = {
   contracts: (data) =>
-    ["| Contract | Id or wasm hash | Transaction |", "|---|---|---|",
-      ...entries(data.contracts), ...entries(data.vaults, "vault: ")].join("\n"),
+    ["| Contract | Id or wasm hash | Put there in |", "|---|---|---|",
+      ...entries(data.contracts),
+      ...entries(Object.fromEntries(Object.entries(data.vaults).map(([name, id]) => [name, { id, tx: data.vaultsMadeIn?.[name] }])), "vault: ")].join("\n"),
+  pictures: ({ pictures: p }) => {
+    if (!p) return missing("pictures");
+    const tx = (hash) => `${EXPLORER}/tx/${hash}`;
+    return `All four are from one run on Stellar testnet: [the $85 with the PIN](${tx(p.withPin)}), [the $85 with the alarm PIN](${tx(p.withAlarm)}), and [the freeze by the sister](${tx(p.freeze)}) before either could leave. The first two pictures are the same file, byte for byte.`;
+  },
   steps: (data) => {
     const rows = (data.steps ?? []).map((s) => {
       const expected = s.expected === "refused" ? `be refused${s.code ? ` (#${s.code})` : ""}` : "succeed";
