@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { GuardPass, Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
+import { Found } from "./found";
 import { chatCode, guardAt, sightText } from "./helper";
 import { notice } from "../../sdk/src/notices";
 import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
@@ -426,6 +427,11 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
   const minutes = view ? Math.max(0, Math.round((now - view.checkedAt) / 60_000)) : 0;
   const frozenNow = mode === "frozen" || mode === "forced" || mode === "recovering";
   const onFrozen = () => { setFroze(true); setRound((r) => r + 1); };
+  const police = view?.places.length ? (
+    <li><strong>Call the police and give them this place</strong>, or send someone who is near.<Found view={view} /></li>
+  ) : (
+    <li>Think where the owner could be. Call the police, or someone who is near.</li>
+  );
   const freezing = helps ? <FreezeButton send={() => port.freezeAsHelper(address, helper)} onFrozen={onFrozen} /> : <FreezeForm address={address} port={port} onFrozen={onFrozen} />;
   return (
     <>
@@ -467,7 +473,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
                 <p class="ask">Someone may be forcing the owner to pay{view.hidden!.usdCents === null ? "" : ` ${money(view.hidden!.usdCents)}`}.</p>
                 <ol class="advice">
                   <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
-                  <li>Think where the owner could be. Call the police, or someone who is near.</li>
+                  {police}
                   <li>
                     The vault freezes by itself {view.hidden!.freezesAtLedger > view.latestLedger ? <>in <strong>{about(view.hidden!.freezesAtLedger - view.latestLedger, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.
                     Everyone can see a freeze. Until then, only you can see this alarm.
@@ -480,7 +486,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
                 <p class="ask">Someone may be forcing the owner to pay.</p>
                 <ol class="advice">
                   <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
-                  <li>Think where the owner could be. Call the police, or someone who is near.</li>
+                  {police}
                   <li>The money is safe: the vault is frozen and nothing can leave.</li>
                 </ol>
               </section>

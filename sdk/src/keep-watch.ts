@@ -6,6 +6,7 @@ import { fromBase64Url } from "./bytes";
 import type { Outcome, WatchUpdate } from "./engine-types";
 import { money } from "./exposure";
 import { notice } from "./notices";
+import { distanceText, mapLink, placeText } from "./place";
 
 export interface VaultLink {
   address: string;
@@ -35,6 +36,8 @@ export function keepWatch({ watch, freeze, say }: KeepWatchDeps, helper: boolean
     last = line;
   };
   let fits = true;
+  /** The last ledger from which a place was said. */
+  let placed = 0;
   let freezing = false;
   const save = async () => {
     freezing = true;
@@ -59,6 +62,11 @@ export function keepWatch({ watch, freeze, say }: KeepWatchDeps, helper: boolean
         const left = executableAtLedger === null ? null : (executableAtLedger - view.latestLedger) * view.secondsPerLedger * 1000;
         say(notice(kind, usdCents === null ? null : money(usdCents), left).join(". "), true);
         last = "";
+      }
+      const place = view.places[0];
+      if (place && place.ledger > placed) {
+        say(`The phone was at ${placeText(place)}, within about ${distanceText(place)}. Give this to the police: ${mapLink(place)}`, true);
+        placed = place.ledger;
       }
       if (!view.hidden && !view.queue.length && !view.recovery && view.freeze === "none") still(`${money(view.balanceCents)} in the vault. Nothing is leaving.`);
       if (view.hidden && view.latestLedger >= view.hidden.freezesAtLedger && !freezing) void save();

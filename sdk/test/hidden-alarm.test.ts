@@ -1,12 +1,16 @@
-// The number that every payment carries: random, or an alarm that only one key can see.
+// The number that every payment carries: random, or an alarm and a place that only one key can see.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { networkId } from "../src/auth";
 import { concat, encodeStrKey, toBase64, toHex } from "../src/bytes";
-import { alarmNumbers, alarmSight, carriesAlarm, freezeAt, hiddenNonce, hideAlarm, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
+import { alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeAt, freezeNumber, hideAlarm, placeIn, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
 import { TESTNET } from "../src/network";
+import { packPlace, unpackPlace, type Place } from "../src/place";
 import { Rpc } from "../src/rpc";
 import { feeBumpEnvelope, feeKeyFromSeed, hostInvoke, unsignedEnvelope } from "../src/tx";
-import { XdrWriter, decodeAuthEntry, encodeAuthEntry, encodeInvocation, sc, writeScVal, type AuthEntry, type InvokeContract, type ScVal } from "../src/xdr";
+import { XdrWriter, decodeAuthEntry, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type AuthEntry, type InvokeContract, type ScVal } from "../src/xdr";
 
 const NETWORK = TESTNET.passphrase;
 const address = (n: number) => encodeStrKey("contract", new Uint8Array(32).fill(n));
@@ -15,64 +19,146 @@ const pay = (amount: bigint, vault = VAULT): InvokeContract => ({ contract: vaul
 const toSign = (patch: Partial<ToSign> = {}): ToSign => ({ address: VAULT, expirationLedger: 6_500_100, invocation: encodeInvocation(pay(850_000_000n)), ...patch });
 const entry = (nonce: bigint, signed = toSign(), version: 1 | 2 = 1): AuthEntry =>
   ({ credentials: { version, address: signed.address, nonce, signatureExpirationLedger: signed.expirationLedger, signature: sc.void() }, invocation: signed.invocation });
-const SEED = Uint8Array.from({ length: 32 }, (_, i) => i);
-const SIGHT = alarmSight(SEED);
+const KEY = Uint8Array.from({ length: 32 }, (_, i) => i);
+const SIGHT = alarmSight(KEY);
+/** Uhuru Park, Nairobi. */
+const PARK: Place = { lat: -1.2894, lon: 36.8172, within: 20 };
+/** As it is read back: the middle of the cell. */
+const SEEN = unpackPlace(packPlace(PARK));
 
 test("fixed numbers, for anybody who builds the same (docs/HIDDEN-ALARM.md)", () => {
-  assert.equal(toHex(SIGHT), "0b3e6812ea62d33f0c5ae40f2b3402a70ab1a5e47191cbab9372fa40fb6ede20");
-  assert.deepEqual([0, 1, 2, 3].map((spare) => hiddenNonce(SIGHT, NETWORK, toSign(), spare).toString()), ["-3692499806942845997", "9074213302933948762", "-8680910822747492615", "-2624631146253813314"]);
+  assert.equal(toHex(SIGHT), "f6dcbe90f0936a216d8b98d0722fe4a29a752ff9f7626aa284d454867757dd8c");
+  assert.deepEqual([[PARK, 0], [PARK, 1], [null, 0]].map(([place, spare]) => alarmNumber(KEY, NETWORK, toSign(), place as Place | null, spare as number).toString()), ["4394311937941071391", "-5665472985839682101", "-2771607116293032083"]);
 });
 
-test("the alarm is seen with its key, and only in the payment it was made for", () => {
-  for (const spare of [0, 1, 2, 3]) assert.ok(carriesAlarm(SIGHT, NETWORK, entry(hiddenNonce(SIGHT, NETWORK, toSign(), spare))));
-  const nonce = hiddenNonce(SIGHT, NETWORK, toSign());
+const DOC = readFileSync(new URL("../../docs/HIDDEN-ALARM.md", import.meta.url), "utf8");
+const python = spawnSync("python3", ["--version"]).status === 0;
+test("the Python in the document gives the same numbers, for any payment and any place", { skip: !python && "no python3 here" }, () => {
+  const some = Array.from({ length: 300 }, (_, i) => {
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    const place = i % 10 ? { lat: Math.random() * 180 - 90, lon: Math.random() * 360 - 180, within: Math.random() * (i % 3 ? 300 : 12_000) } : null;
+    return { key, place, spare: i % 4, signed: toSign({ expirationLedger: 6_500_000 + i }) };
+  });
+  // What the document calls the payment: network, address, expiry and call.
+  const payment = (signed: ToSign) => toHex(concat(networkId(NETWORK), writeAddress(new XdrWriter(), signed.address).u32(signed.expirationLedger).raw(signed.invocation).bytes()));
+  const code = `${DOC.match(/```python\n([^]*?)```/)![1]}
+import json, sys
+for key, payment, place, spare in json.load(sys.stdin): print(number(bytes.fromhex(key), bytes.fromhex(payment), place, spare))`;
+  const { stdout, stderr } = spawnSync("python3", ["-I", "-c", code], {
+    encoding: "utf8", input: JSON.stringify(some.map(({ key, place, spare, signed }) => [toHex(key), payment(signed), place ? [place.lat, place.lon, place.within] : [0, 0, null], spare])),
+  });
+  assert.deepEqual(stdout.trim().split("\n"), some.map(({ key, place, spare, signed }) => String(alarmNumber(key, NETWORK, signed, place, spare))), stderr);
+});
+
+test("the example in the document is this one", () => {
+  assert.ok(DOC.includes(toHex(toSign().invocation)) && DOC.includes(VAULT) && DOC.includes(toHex(SIGHT)));
+  const row = (name: string) => DOC.match(new RegExp(`^\\| ${name} \\| (-?\\d+) \\|$`, "m"))![1];
+  assert.deepEqual(["at the park, spare 0", "at the park, spare 1", "no place, spare 0"].map(row), [[PARK, 0], [PARK, 1], [null, 0]].map(([place, spare]) => String(alarmNumber(KEY, NETWORK, toSign(), place as Place | null, spare as number))));
+});
+
+test("the alarm and the place are read with the alarm key, and only in the payment they were made for", () => {
+  for (const spare of [0, 1, 2, 3]) {
+    const one = entry(alarmNumber(KEY, NETWORK, toSign(), PARK, spare));
+    assert.ok(carriesAlarm(SIGHT, NETWORK, one));
+    assert.deepEqual(placeIn(KEY, NETWORK, one), SEEN);
+  }
+  const nonce = alarmNumber(KEY, NETWORK, toSign(), PARK);
   assert.ok(carriesAlarm(SIGHT, NETWORK, entry(nonce, toSign(), 2)), "both kinds of authorization");
-  const others: Array<[string, boolean]> = [
-    ["another key", carriesAlarm(alarmSight(new Uint8Array(32).fill(1)), NETWORK, entry(nonce))],
-    ["the seed itself", carriesAlarm(SEED, NETWORK, entry(nonce))],
-    ["another network", carriesAlarm(SIGHT, "Public Global Stellar Network ; September 2015", entry(nonce))],
-    ["another vault", carriesAlarm(SIGHT, NETWORK, entry(nonce, toSign({ address: address(8) })))],
-    ["another amount", carriesAlarm(SIGHT, NETWORK, entry(nonce, toSign({ invocation: encodeInvocation(pay(850_000_001n)) })))],
-    ["another ledger", carriesAlarm(SIGHT, NETWORK, entry(nonce, toSign({ expirationLedger: 6_500_101 })))],
-    ["the next number", carriesAlarm(SIGHT, NETWORK, entry(nonce + 1n))],
-    ["no signature of its own", carriesAlarm(SIGHT, NETWORK, { credentials: null, invocation: toSign().invocation })],
+  const others: Array<[string, Uint8Array, string, AuthEntry]> = [
+    ["another key", new Uint8Array(32).fill(1), NETWORK, entry(nonce)],
+    ["another network", KEY, "Public Global Stellar Network ; September 2015", entry(nonce)],
+    ["another vault", KEY, NETWORK, entry(nonce, toSign({ address: address(8) }))],
+    ["another amount", KEY, NETWORK, entry(nonce, toSign({ invocation: encodeInvocation(pay(850_000_001n)) }))],
+    ["another ledger", KEY, NETWORK, entry(nonce, toSign({ expirationLedger: 6_500_101 }))],
+    ["the next number", KEY, NETWORK, entry(nonce + 1n)],
+    ["no signature of its own", KEY, NETWORK, { credentials: null, invocation: toSign().invocation }],
   ];
-  for (const [what, seen] of others) assert.equal(seen, false, what);
+  for (const [what, key, network, one] of others) {
+    assert.equal(carriesAlarm(alarmSight(key), network, one), false, what);
+    assert.equal(placeIn(key, network, one), null, what);
+  }
+  assert.equal(carriesAlarm(KEY, NETWORK, entry(nonce)), false, "the alarm key in the place of the sight");
+});
+
+test("a phone that does not know where it is still calls for help", () => {
+  const one = entry(alarmNumber(KEY, NETWORK, toSign(), null));
+  assert.ok(carriesAlarm(SIGHT, NETWORK, one));
+  assert.equal(placeIn(KEY, NETWORK, one), null);
+});
+
+test("whoever has only the sight sees that it is an alarm, and learns nothing about the place", () => {
+  assert.equal(placeIn(SIGHT, NETWORK, entry(alarmNumber(KEY, NETWORK, toSign(), PARK))), null);
+  // The part with the place, over many payments from one spot: each bit is set half the time, as if there were no place.
+  const N = 4_000;
+  const set = new Array<number>(39).fill(0);
+  for (let i = 0; i < N; i++) {
+    const nonce = BigInt.asUintN(39, alarmNumber(KEY, NETWORK, toSign({ expirationLedger: 6_500_000 + i }), PARK));
+    for (let bit = 0; bit < 39; bit++) set[bit]! += Number((nonce >> BigInt(bit)) & 1n);
+  }
+  for (const [bit, count] of set.entries()) assert.ok(Math.abs(count - N / 2) < 5 * Math.sqrt(N) / 2, `bit ${bit}: ${count}`);
 });
 
 test("an entry that another library made can carry an alarm: only its number and its last ledger change", () => {
   for (const version of [1, 2] as const) {
     const made = entry(1234n, toSign({ expirationLedger: 0 }), version);
-    const hidden = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), SIGHT, NETWORK, 6_500_100));
-    assert.deepEqual(hidden, { ...made, credentials: { ...made.credentials!, nonce: hiddenNonce(SIGHT, NETWORK, toSign()), signatureExpirationLedger: 6_500_100 } });
-    const again = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), SIGHT, NETWORK, 6_500_100, 1));
+    const hidden = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100, PARK));
+    assert.deepEqual(hidden, { ...made, credentials: { ...made.credentials!, nonce: alarmNumber(KEY, NETWORK, toSign(), PARK), signatureExpirationLedger: 6_500_100 } });
+    const again = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100, PARK, 1));
     assert.notEqual(again.credentials!.nonce, hidden.credentials!.nonce);
-    for (const one of [hidden, again]) assert.ok(carriesAlarm(SIGHT, NETWORK, one));
+    for (const one of [hidden, again]) assert.deepEqual(placeIn(KEY, NETWORK, one), SEEN);
+    assert.ok(carriesAlarm(SIGHT, NETWORK, decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100))), "the place can be left out");
   }
-  assert.throws(() => hideAlarm(encodeAuthEntry({ credentials: null, invocation: toSign().invocation }), SIGHT, NETWORK, 6_500_100), /no number to use/);
+  assert.throws(() => hideAlarm(encodeAuthEntry({ credentials: null, invocation: toSign().invocation }), KEY, NETWORK, 6_500_100), /no number to use/);
 });
 
-test("without the key the numbers look random: every bit is set about half the time, and none repeats", () => {
+test("without the key the numbers look random: every bit is set about half the time, no two bits go together, and none repeats", () => {
   const N = 4_000;
-  const set = new Array<number>(64).fill(0);
-  const seen = new Set<bigint>();
-  for (let i = 0; i < N; i++) {
-    // The same payment in one ledger after another: as alike as payments can be.
-    const nonce = hiddenNonce(SIGHT, NETWORK, toSign({ expirationLedger: 6_500_000 + i }));
-    seen.add(nonce);
-    for (let bit = 0; bit < 64; bit++) set[bit]! += Number((BigInt.asUintN(64, nonce) >> BigInt(bit)) & 1n);
-  }
-  assert.equal(seen.size, N);
+  // From one spot, the same payment in one ledger after another: as alike as payments can be.
+  const numbers = Array.from({ length: N }, (_, i) => BigInt.asUintN(64, alarmNumber(KEY, NETWORK, toSign({ expirationLedger: 6_500_000 + i }), PARK)));
+  assert.equal(new Set(numbers).size, N);
+  const bits = Array.from({ length: 64 }, (_, bit) => numbers.map((n) => Number((n >> BigInt(bit)) & 1n)));
   // Five standard deviations of a fair coin.
-  for (const [bit, count] of set.entries()) assert.ok(Math.abs(count - N / 2) < 5 * Math.sqrt(N) / 2, `bit ${bit}: ${count}`);
+  const fair = (count: number, what: string) => assert.ok(Math.abs(count - N / 2) < 5 * Math.sqrt(N) / 2, `${what}: ${count}`);
+  for (const [i, a] of bits.entries()) {
+    fair(a.reduce((sum, x) => sum + x, 0), `bit ${i}`);
+    for (let j = 0; j < i; j++) fair(a.reduce((sum, x, at) => sum + Number(x === bits[j]![at]), 0), `bits ${i} and ${j}`);
+  }
+});
+
+test("a random number is hardly ever taken for an alarm", () => {
+  // Four numbers out of 2^25: once in 8,388,608 payments. Two in 20,000 would mean that something is wrong.
+  let seen = 0;
+  for (let i = 0; i < 20; i++) for (const nonce of crypto.getRandomValues(new BigInt64Array(1_000))) if (carriesAlarm(SIGHT, NETWORK, entry(nonce))) seen++;
+  assert.ok(seen <= 1, `${seen}`);
 });
 
 test("one phone never uses a number twice, and never looks different for want of one", () => {
-  const next = alarmNumbers(SIGHT, NETWORK, new Set());
-  const ten = Array.from({ length: 10 }, () => next(toSign()));
-  assert.equal(new Set(ten).size, 10);
-  assert.deepEqual(ten.map((nonce) => carriesAlarm(SIGHT, NETWORK, entry(nonce))), [...Array(8).fill(true), false, false]);
-  assert.ok(carriesAlarm(SIGHT, NETWORK, entry(next(toSign({ expirationLedger: 6_500_101 })), toSign({ expirationLedger: 6_500_101 }))));
+  const used = new Map<string, number>();
+  const next = alarmNumbers(KEY, NETWORK, used, PARK);
+  const six = Array.from({ length: 6 }, () => next(toSign()));
+  assert.equal(new Set(six).size, 6);
+  assert.deepEqual(six.map((nonce) => carriesAlarm(SIGHT, NETWORK, entry(nonce))), [true, true, true, true, false, false]);
+  const later = toSign({ expirationLedger: 6_500_101 });
+  assert.ok(carriesAlarm(SIGHT, NETWORK, entry(next(later), later)));
+});
+
+test("the same payment from two places does not show how far apart they are", () => {
+  // Under one mask, the two numbers would be equal but for the few bits in which two near places differ.
+  const used = new Map<string, number>();
+  const near = { ...PARK, lon: PARK.lon + 0.001 };
+  for (let i = 0; i < 200; i++) {
+    const signed = toSign({ expirationLedger: 6_600_000 + i });
+    const [a, b] = [PARK, near].map((place) => BigInt.asUintN(39, alarmNumbers(KEY, NETWORK, used, place)(signed)));
+    const differ = (a! ^ b!).toString(2).replaceAll("0", "").length;
+    assert.ok(differ >= 5, `only ${differ} of 39 bits differ`);
+  }
+});
+
+test("the number of a freeze that is signed in advance belongs to one sight, and is never an alarm", () => {
+  const nonce = freezeNumber(SIGHT, NETWORK, toSign());
+  assert.equal(nonce, freezeNumber(SIGHT, NETWORK, toSign()));
+  for (const other of [freezeNumber(alarmSight(new Uint8Array(32)), NETWORK, toSign()), freezeNumber(SIGHT, "other", toSign()), freezeNumber(SIGHT, NETWORK, toSign({ expirationLedger: 1 }))]) assert.notEqual(nonce, other);
+  assert.equal(carriesAlarm(SIGHT, NETWORK, entry(nonce)), false);
 });
 
 test("what an address signed is found in a plain transaction and in a fee bump, and nothing else is", async () => {

@@ -31,7 +31,8 @@ The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` 
 
 After the alarm PIN the payment itself carries an alarm that only somebody with the vault's *sight* can see. For a guarded vault
 this service looks for it in every payment, tells those who have shown it the same sight, and nobody else, and sends the
-signed freeze an hour before the money can leave, or with a quarter of the time left, if that is shorter.
+signed freeze an hour before the money can leave, or with a quarter of the time left, if that is shorter. The payment also says
+where the phone is, but that takes the vault's alarm key, which this service never gets: its message sends the helper to the vault's page.
 
 - It checks that the sight and the freeze come from the vault's own alarm key, and tries the freeze out on the network, before it says yes.
 - The freeze works for that vault only, and is void once the vault has been frozen and opened again.

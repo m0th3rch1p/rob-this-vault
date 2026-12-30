@@ -149,14 +149,41 @@ test("a helper's link: an alarm that nobody else sees, what to do about it, and 
     await heading(helper, "The alarm PIN was used.");
     await helper.getByText("Someone may be forcing the owner to pay $85.").waitFor();
     await helper.getByText("about 7 min").waitFor();
+    // The phone did not know where it was.
+    await helper.getByText("Think where the owner could be.").waitFor();
+    assert.equal(await helper.locator(".found").count(), 0);
     const first = (await helper.getByText("Do not call or message their phone.").boundingBox())!;
     assert.ok(first.y + first.height <= height, `the first advice is on the first screen: ${first.y + first.height}`);
     await helper.waitForFunction("window.shown.length === 1");
-    assert.match((await helper.evaluate("window.shown[0]")) as string, /^The alarm PIN was used \| Someone may be forcing the owner to pay \$85\. .*Only you can see this\. The vault freezes by itself in 7 minutes, before money can leave\.$/);
+    assert.match((await helper.evaluate("window.shown[0]")) as string, /^The alarm PIN was used \| Someone may be forcing the owner to pay \$85\. .*Only you can see this\. The vault’s page shows where, if their phone knew\. The vault freezes by itself in 7 minutes, before money can leave\.$/);
     await clean(helper, "helper, hidden alarm");
     await snap(helper, "hidden");
+    // It does, and then it is taken somewhere else.
+    const maps: string[] = [];
+    await helper.route("https://www.openstreetmap.org/**", (route) => { maps.push(route.request().url()); return route.fulfill({ contentType: "text/html", body: "<title>map</title>" }); });
+    await helper.evaluate("scriptedWatch.places = [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }]");
+    await helper.getByText("Call the police and give them this place").waitFor();
+    assert.match(await helper.locator(".found").innerText(), /^Their phone was at -1\.2894, 36\.8172[^]* about 2 min ago, within about 100 metres\./);
+    await helper.evaluate("scriptedWatch.places = [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }, { lat: -1.3, lon: 36.8, within: 1000, ago: 240 }]");
+    await helper.getByText("Before that: ").waitFor();
+    assert.equal(await helper.getByRole("link", { name: /^-1\.2894, 36\.8172/ }).getAttribute("href"), "https://www.google.com/maps/search/?api=1&query=-1.2894%2C36.8172");
+    await clean(helper, "helper, with a place");
+    await snap(helper, "place");
+    assert.deepEqual(maps, [], "no map company hears of it before somebody asks for a map");
+    await helper.getByRole("button", { name: "Show the map" }).click();
+    await helper.frameLocator("iframe.map").locator("title").waitFor({ state: "attached" });
+    assert.equal(maps.length, 1);
+    const map = new URL(maps[0]!).searchParams;
+    const [west, south, east, north] = map.get("bbox")!.split(",").map(Number) as [number, number, number, number];
+    assert.equal(map.get("marker"), "-1.28943,36.81721");
+    assert.ok(west < 36.81721 && east > 36.81721 && south < -1.28943 && north > -1.28943 && north - south < 0.02);
+    await helper.getByRole("button", { name: "Hide the map" }).click();
+    await helper.getByRole("button", { name: "Copy for the police" }).click();
+    await helper.getByRole("button", { name: "Copied" }).waitFor();
+    assert.match(await helper.evaluate("navigator.clipboard.readText()"), /^TEST with play money\. Someone may be forcing a person to pay\. Their phone was at -1\.2894, 36\.8172, within about 100 metres, at \d\d? \w+,? (at )?\d\d:\d\d\. Map: https:\/\/www\.google\.com\/maps\/search\//);
+    await stranger.evaluate("scriptedWatch.places = [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }]");
     await heading(stranger, "Nothing is leaving.");
-    assert.doesNotMatch(await stranger.locator("body").innerText(), /alarm|helper|forcing/i);
+    assert.doesNotMatch(await stranger.locator("body").innerText(), /alarm|helper|forcing|36\.8/i);
 
     // Opened again without the key in the link: this device remembers it.
     await helper.reload();

@@ -3,6 +3,7 @@ import { createScriptedEngine, createScriptedWatch, SENTINEL, type Scripted } fr
 import { createScriptedForced, createScriptedRobbers } from "./scripted-forced";
 import { createScriptedLatch } from "./scripted-latch";
 import { createScriptedRescue } from "./scripted-rescue";
+import { openWhere } from "../src/where";
 
 const query = new URLSearchParams(location.search);
 const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
@@ -30,9 +31,11 @@ rescue.control.noPasskeys = query.has("nopasskey");
 (window as unknown as { scriptedRescue: typeof rescue.control }).scriptedRescue = rescue.control;
 export const { openRescue, openGuardian } = rescue;
 export function openForced() {
-  const forced = createScriptedForced(localStorage, { floorMs: number("actionMs"), ledgerMs: number("ledgerMs"), noPasskeys: query.has("nopasskey"), noGuard: query.has("noguard") });
+  // The browser's own answer: the tests give the browser a place, or refuse it.
+  const where = openWhere();
+  const forced = createScriptedForced(localStorage, { where: where.now, floorMs: number("actionMs"), ledgerMs: number("ledgerMs"), noPasskeys: query.has("nopasskey"), noGuard: query.has("noguard") });
   (window as unknown as { scriptedForced: typeof forced.control }).scriptedForced = forced.control;
-  return { phone: forced.phone, watchVault: forced.watchForced, freezeAsHelper: forced.freezeAsHelper, guard: forced.guard };
+  return { phone: forced.phone, watchVault: forced.watchForced, freezeAsHelper: forced.freezeAsHelper, guard: forced.guard, where };
 }
 export function openRobbers() {
   const { control, test } = createScriptedRobbers(localStorage, { floorMs: number("actionMs"), ledgerMs: number("ledgerMs") });

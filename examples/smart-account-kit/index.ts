@@ -6,7 +6,7 @@
  */
 import { Keypair, Operation, contract, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import {
-  LEDGERS_PER_DAY, TESTNET, TestnetChain, WALLET_PROGRAMS, alarmSight, carriesAlarm, feeKeyFromSeed, hideAlarm, latchCodeSigner, latchOn, latchParams, randomBytes, signedBy,
+  LEDGERS_PER_DAY, TESTNET, TestnetChain, WALLET_PROGRAMS, alarmSight, carriesAlarm, feeKeyFromSeed, hideAlarm, latchCodeSigner, latchOn, latchParams, placeIn, placeText, randomBytes, signedBy,
 } from "rob-this-vault";
 import { SmartAccountKit, type TransactionResult } from "smart-account-kit";
 import { terminalPasskey } from "./passkey.ts";
@@ -49,22 +49,24 @@ show("The other $70 at once", await kit.transfer(dollars, fees.address, 70), "is
 show("Taking the latch off", await kit.signAndSubmitAdmin(await kit.policies.remove(0, latch)), "is refused");
 
 // 3. After an alarm PIN: the same payment, and the number that the network picked is replaced by one that calls for help.
-const sight = alarmSight(randomBytes(32)); // shared with a helper beforehand
+const alarmKey = randomBytes(32); // shared with a helper beforehand
+const place = { lat: -1.2894, lon: 36.8172, within: 20 }; // from navigator.geolocation, or null
 const payment = await contract.AssembledTransaction.buildWithOp(
   Operation.invokeContractFunction({ contract: dollars, function: "transfer", args: [nativeToScVal(wallet, { type: "address" }), nativeToScVal(fees.address, { type: "address" }), nativeToScVal(usd(10), { type: "i128" })] }),
   { contractId: dollars, networkPassphrase, rpcUrl, publicKey: fees.address, method: "transfer", parseResultXdr: (value) => value },
 );
 const expiration = await chain.latestLedger() + 100;
 const { auth } = payment.simulationData.result;
-auth.forEach((entry, i) => { auth[i] = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), sight, networkPassphrase, expiration)); });
+auth.forEach((entry, i) => { auth[i] = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place)); });
 const forced = show("$10 with a robber watching", await kit.signAndSubmit(payment, { expiration }), "goes through");
 
-// 4. On the helper's phone: only the public ledger and the shared secret.
+// 4. On the helper's phone: only the public ledger and the shared key.
 for (const [name, hash, expected] of [["The $30", ordinary, false], ["The $10", forced, true]] as const) {
   const { envelopeXdr } = await kit.rpc.getTransaction(hash).then((tx) => ({ envelopeXdr: "envelopeXdr" in tx ? tx.envelopeXdr.toXdr() : new Uint8Array() }));
-  const alarm = signedBy(envelopeXdr, wallet).some((entry) => carriesAlarm(sight, networkPassphrase, entry));
-  if (alarm !== expected) wrong++;
-  console.log(name, alarm ? "is a call for help" : "is an ordinary payment");
+  const [entry] = signedBy(envelopeXdr, wallet);
+  const from = placeIn(alarmKey, networkPassphrase, entry!);
+  if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry!) !== expected || !!from !== expected) wrong++;
+  console.log(name, from ? `is a call for help from ${placeText(from)}` : "is an ordinary payment");
 }
 const theirs = latchOn(chain, latch, { address: wallet, library: WALLET_PROGRAMS[PROGRAM]!, verifiers: { p256: VERIFIER, webauthn: VERIFIER } });
 const frozen = await theirs.freeze(paper);

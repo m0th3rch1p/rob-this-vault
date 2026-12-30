@@ -51,10 +51,13 @@ function PinPad({ cents, wrong, onDone, onBack }: { cents: number; wrong: boolea
 }
 
 /** Everything the robber can see. It never learns which PIN was typed, so it cannot show it. */
-export function PayPhone({ view, pay, sums = [ALL, LITTLE], title = "Your phone, with the robber watching", onDone }: {
-  view: PhoneView; pay: (cents: number, pin: string) => Promise<PayAnswer>; sums?: number[]; title?: string; onDone?: () => void;
+export function PayPhone({ view, pay, sums = [ALL, LITTLE], title = "Your phone, with the robber watching", onPad, onDone }: {
+  view: PhoneView; pay: (cents: number, pin: string) => Promise<PayAnswer>; sums?: number[]; title?: string;
+  /** The PIN pad opens. Nobody has typed anything. */
+  onPad?: () => void; onDone?: () => void;
 }) {
   const [screen, setScreen] = useState<Screen>({ is: "home" });
+  const openPad = (cents: number) => { onPad?.(); setScreen({ is: "pin", cents, wrong: false }); };
   const left = (at: number) => about(Math.max(0, at - view.latestLedger), view.secondsPerLedger);
   const send = async (cents: number, pin: string) => {
     setScreen({ is: "sending", cents });
@@ -99,7 +102,7 @@ export function PayPhone({ view, pay, sums = [ALL, LITTLE], title = "Your phone,
           </div>
           <div class="choices">
             {sums.map((cents) => (
-              <button key={cents} type="button" class="choice" onClick={() => setScreen({ is: "pin", cents, wrong: false })}>
+              <button key={cents} type="button" class="choice" onClick={() => openPad(cents)}>
                 <span class="choice-label">Send {money(cents)}</span>
                 <span class="choice-hint">To a new address</span>
               </button>

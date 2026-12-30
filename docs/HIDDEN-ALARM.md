@@ -1,43 +1,82 @@
 # The payment is the alarm
 
-How this wallet calls for help without anybody noticing, and what another wallet needs to do the same. It needs no contract of ours, no new transaction, and nothing on the ledger that was not there before.
+How this wallet calls for help and says where you are, without anybody noticing. It needs no contract of ours and no transaction of its own, and it puts nothing on the ledger that was not there before. Any smart wallet on Stellar can do the same.
 
-## The problem
+## In three steps
 
-An alarm PIN hides the alarm on the screen. On a public ledger that is only half of it. If the alarm freezes the wallet, opens another wallet or sends a signal of its own, then anyone who looks up the address sees that something happened, including the robber or a friend of theirs with a second phone.
+1. Every payment by a smart wallet on Stellar carries a random number, so that it cannot be used twice. Nobody checks how it was picked.
+2. After the alarm PIN, the phone puts a call for help and its place into that number, encrypted. It still looks random.
+3. Your sister's phone has the key. It reads the public ledger, finds the call, and shows her where you are.
 
-## The idea
+The robber sees an ordinary payment, on the screen and on the ledger. **Whoever stops the alarm stops the payment too**, because they are the same thing. It stays on the ledger as long as the payment does.
 
-A smart wallet on Stellar signs each payment together with a 64-bit number, the *nonce*. The network only wants it to be a number that this wallet has not used before, so wallets pick it at random. Nobody checks how it was picked.
+## Why not simply send a message?
 
-After the alarm PIN, the phone does not pick it. It works it out from a secret key and from the payment itself. To anybody without the key it is one more random number. Whoever has the key works out the same number, sees that it matches, and knows.
-
-So the alarm needs no message of its own. **Whoever stops the alarm stops the payment too.** It stays on the ledger as long as the payment does.
+An alarm PIN hides the alarm on the screen. On a public ledger that is only half of it. If the alarm freezes the wallet, opens another wallet or sends a signal of its own, then anyone who looks up the address sees that something happened, including the robber or a friend of theirs with a second phone. A text message can be blocked, and it stays in the phone that the robber is holding.
 
 ## The number
 
-All integers are big-endian. `HMAC` is HMAC-SHA256. XDR is Stellar's own encoding.
+Its 64 bits, from the first to the last:
+
+| Bits | What they say | Who can read them |
+|---|---|---|
+| 25 | *This is a call for help.* | Whoever has the **sight**: the helpers and the alert service |
+| 39 | *The phone is here.* | Only who has the **alarm key**: the helpers |
+
+Everybody else sees 64 random bits. All integers are big-endian. `HMAC` is HMAC-SHA256, and XDR is Stellar's own encoding.
 
 ```
-sight  = HMAC(alarm key, "rob-this-vault:hidden-alarm:v1")
-number = the first 8 bytes, read as a signed integer, of
-         HMAC(sight, spare ‖ network ‖ address ‖ expiry ‖ payment)
+sight     = HMAC(alarm key, "rob-this-vault:hidden-alarm:v2:sight")
+place key = HMAC(alarm key, "rob-this-vault:hidden-alarm:v2:place")
+payment   = network ‖ address ‖ expiry ‖ call
+hidden    = place XOR the first 39 bits of HMAC(place key, spare ‖ payment)
+mark      = the first 25 bits of HMAC(sight, spare ‖ payment ‖ hidden as 8 bytes)
+number    = mark ‖ hidden, read as a signed integer
 ```
 
 | Part | Bytes | What it is |
 |---|---|---|
 | alarm key | 32 | A random secret, made with the wallet. Here it is also the seed of a key that can freeze the vault and do nothing else |
-| spare | 4 | 0. If this phone has used the number already, 1, then 2, and so on up to 7. After that, any random number, so that the phone does not look different |
 | network | 32 | SHA-256 of the network passphrase |
 | address | 36 for a contract | The wallet, as an XDR `SCAddress` |
 | expiry | 4 | `signature_expiration_ledger` of the same authorization |
-| payment | any | The XDR `SorobanAuthorizedInvocation` that is being signed |
+| call | any | The XDR `SorobanAuthorizedInvocation` that is being signed |
+| spare | 4 | 0. For the same payment again in the same ledger 1, then 2, then 3, each only once: two places under one mask would show how far apart they are. After that any random number, so that the phone does not look different |
 
-To look for an alarm, read the authorization entries of the wallet's transactions and work out the number for `spare` 0 to 7. A random number matches by chance about once in 2 × 10¹⁸ payments.
+The place has three parts, from the first bit to the last:
 
-Two secrets come out of this, on purpose. The *alarm key* can freeze the vault. The *sight* is made from it and cannot be turned back, so it can be given to somebody who should only see the alarms.
+| Bits | What it is |
+|---|---|
+| 2 | How sure the phone is: 0 within 100 metres, 1 within 1 km, 2 within 10 km, 3 it does not know |
+| 18 | Latitude: ⌊(latitude + 90) ÷ 180 × 2¹⁸⌋ |
+| 19 | Longitude: ⌊(longitude + 180) ÷ 360 × 2¹⁹⌋ |
 
-An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault `CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U`, expiry 6500100, and `queue_transfer` of 850000000 with this payment in hex:
+That cuts the world into cells of 76 by 76 metres at the equator, narrower towards the poles. The middle of a cell is never more than 54 metres away, and these 54 metres are counted in before the phone says how sure it is.
+
+To look for an alarm, read the authorization entries of the wallet's transactions and work out the mark for `spare` 0 to 3. If one fits, it is an alarm, and the same XOR gives the place. A random number fits by chance about once in 8 million payments (4 in 2²⁵), so a false alarm is possible, and rare.
+
+The same in Python, which a test runs against the TypeScript ([hidden-alarm.test.ts](../sdk/test/hidden-alarm.test.ts)):
+
+```python
+import hmac, math
+
+def mac(key, *parts): return hmac.new(key, b"".join(parts), "sha256").digest()
+def first(bits, digest): return int.from_bytes(digest[:8], "big") >> (64 - bits)
+
+def pack(latitude, longitude, within):  # within: metres, or None if the phone does not know
+    sure = next((i for i, metres in enumerate([100, 1000, 10000]) if within is not None and within + 54 <= metres), 3)
+    if sure == 3: return 3 << 37
+    row = min(math.floor((latitude + 90) / 180 * 2**18), 2**18 - 1)
+    return sure << 37 | row << 19 | math.floor((longitude + 180) / 360 * 2**19) % 2**19
+
+def number(alarm_key, payment, place, spare=0):
+    label, nth = b"rob-this-vault:hidden-alarm:v2:", spare.to_bytes(4, "big")
+    hidden = pack(*place) ^ first(39, mac(mac(alarm_key, label + b"place"), nth, payment))
+    mark = first(25, mac(mac(alarm_key, label + b"sight"), nth, payment, hidden.to_bytes(8, "big")))
+    return int.from_bytes((mark << 39 | hidden).to_bytes(8, "big"), "big", signed=True)
+```
+
+An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault `CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U`, expiry 6500100, a phone at -1.2894, 36.8172 within 20 metres (Uhuru Park in Nairobi), and `queue_transfer` of 850000000 with this call in hex:
 
 ```
 000000000000000105050505050505050505050505050505050505050505050505050505050505050000000e71756575655f7472616e7366657200000000000300000012000000010606060606060606060606060606060606060606060606060606060606060606000000120000000107070707070707070707070707070707070707070707070707070707070707070000000a00000000000000000000000032a9f88000000000
@@ -45,22 +84,29 @@ An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault 
 
 | | |
 |---|---|
-| sight | `0b3e6812ea62d33f0c5ae40f2b3402a70ab1a5e47191cbab9372fa40fb6ede20` |
-| spare 0 | -3692499806942845997 |
-| spare 1 | 9074213302933948762 |
-| spare 2 | -8680910822747492615 |
-| spare 3 | -2624631146253813314 |
+| sight | `f6dcbe90f0936a216d8b98d0722fe4a29a752ff9f7626aa284d454867757dd8c` |
+| at the park, spare 0 | 4394311937941071391 |
+| at the park, spare 1 | -5665472985839682101 |
+| no place, spare 0 | -2771607116293032083 |
 
-The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts), about 130 lines with comments. In the npm package: `alarmSight`, `hiddenNonce`, `carriesAlarm`, `signedBy`, and `hideAlarm` for a wallet whose authorization entries another library makes. [An example](../examples/smart-account-kit) does it in a wallet made with Stellar's Smart Account Kit.
+The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 230 lines with comments. In the npm package: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn`, `signedBy`, and `hideAlarm` for a wallet whose authorization entries another library makes. [An example](../examples/smart-account-kit) does it in a wallet made with Stellar's Smart Account Kit.
+
+## Where the phone is
+
+- **It looks with either PIN.** The phone asks for its place before every payment, or the question itself would give the alarm away. After the everyday PIN the place is thrown away. It is kept nowhere.
+- **It never asks for permission in front of a robber.** The browser's question comes when the vault is made. If the permission is gone later, or the phone's location is switched off, nothing shows on the screen and the alarm goes without a place.
+- **It does not wait long.** It starts to look when the PIN pad opens and waits 2.5 seconds at most after the PIN. A place from the last 15 seconds counts as now. An older one is given with a wider circle, and after ten minutes not at all.
+- **Our alert service cannot read it.** It gets the sight, and the place needs the alarm key. The message it sends says that the vault's page shows where.
+- **Each payment brings a new place.** If they take you to another part of town and make you pay again, the helper's page shows both places and the times.
 
 ## Who watches, and when the vault is frozen
 
 An alarm that nobody reads is worse than one that everybody sees. So the phone hides it only while somebody watches.
 
 1. When the vault is made, the phone gives the alarm key to a person the owner trusts, as a link. It keeps no open copy: after that only the alarm PIN opens it.
-2. [Our alert service](../push) does not get the key. It gets the sight and **one freeze that the alarm key has signed already**, for this vault and nothing else. It tries the freeze out on the network before it agrees to watch. The freeze is good for 90 days. It is void once the vault has been frozen and opened again, and then the helper's page signs a new one.
+2. [Our alert service](../push) does not get the key. It gets the sight and **one freeze that the alarm key has signed already**, for this vault and nothing else. All 64 bits of that freeze's number are the start of `HMAC(sight, "freeze" ‖ payment)`, so the service can be sure that the two belong together. It tries the freeze out on the network before it agrees to watch. The freeze is good for 90 days. It is void once the vault has been frozen and opened again, and then the helper's page signs a new one.
 3. Before every payment, with either PIN, the phone asks the service whether it is watching this vault. The answer says nothing about alarms.
-4. **Yes:** the payment is made as always, and after the alarm PIN its number carries the alarm. **No:** the alarm PIN freezes the vault at once, where everyone can see it, and the phone shows the same screen as before.
+4. **Yes:** the payment is made as always, and after the alarm PIN its number carries the alarm. **No:** the alarm PIN freezes the vault at once, where everyone can see it, and the phone shows the same screen as before. The number of that freeze carries the place, which still only a helper can read.
 5. **No answer in three seconds:** a yes from the last day still counts. Otherwise a robber could put the phone on a network that blocks the service, and look for the freeze. Keeping the phone from asking does not keep the service from seeing the alarm, because the service reads the ledger and not the phone. The day is counted in ledgers, as a robber can also change the phone's clock.
 6. If the payment does not go through, for example because the fingerprint was refused, nothing carried the alarm, so the phone freezes the vault then.
 7. The service looks at a guarded vault about every 20 seconds. When it finds an alarm it tells the people who have shown it the sight, and nobody else.
@@ -73,7 +119,7 @@ A helper can freeze it earlier with one tap. And two things freeze it in time wh
 
 ## What was checked
 
-- **With the key, all of them; without it, no better than chance.** Twelve vaults on testnet were told 60 times to send $85, with either PIN in random order. The recorded payments, and the keys to check them with, are in [testnet-demands.json](../testnet-demands.json). With the keys all 60 are told apart. A program without them had the seconds before each answer and 780 things about each transaction. It learned from eleven vaults, guessed on the twelfth, and was right 21 times. With the answers swapped at random it is right 18 to 44 times, so it found nothing. We also planted clues to see what the program would miss: one that is right in 85 of 100 payments was found every time, weaker ones not always. `./demo.sh verify` works it out again.
+- **With the key, all of them; without it, no better than chance.** 36 vaults on testnet were told 180 times to send $85, with either PIN in random order. Each phone stayed in one of twelve parks and squares, from Reykjavík to Melbourne. The recorded payments, and the keys to check them with, are in [testnet-demands.json](../testnet-demands.json). With the keys all 180 are told apart, and every alarm names the right place. A program without them had the seconds before each answer and 780 things about each transaction. It learned from 35 vaults, guessed on the last, and was right 109 times. With the answers swapped at random it is right 56 to 115 times, so it found nothing. We made the recordings in three rounds of 60. In the second round alone the program was right 45 times, one more than swapped answers give. But the best rule of that round was right only 33 and 34 times of 60 in the other two, so that was chance. We also planted clues to see what the program would miss: one that is right in 75 of 100 payments was found every time, weaker ones not always. `./demo.sh verify` works it out again.
 - **The phone.** Every change of its screen, its pixels, the fingerprint prompts and the questions it asks are compared between the two PINs ([forced.test.ts](../web/test/forced.test.ts)), and 60 random sets of demands leave the same ledger behind apart from the numbers ([forced.test.ts](../sdk/test/forced.test.ts)).
 - **The freeze.** `npx tsx push/test/live-guard.ts` makes two real vaults on testnet and waits until the service has frozen the right one in time (about nine minutes). On 29 December 2026 it did so 26 ledgers, about two minutes, before the first payment could leave.
 
@@ -81,9 +127,10 @@ A helper can freeze it earlier with one tap. And two things freeze it in time wh
 
 - **It does not hide the freeze.** From then on everyone can see that the alarm key was used. The cover is there for the time the robber is.
 - **It needs a watcher who works.** If the service says yes and then fails for the rest of the wait, and no helper has the page or the command running, the payment leaves. Freezing at once has no such gap, but everyone sees it. We chose the hidden one because the wait of a real vault leaves about 23 hours to notice and repair a service, and none to undo that a robber has noticed an alarm.
-- **It does not hold against somebody who takes the phone apart.** There are only 10,000 PINs. Whoever copies the phone's storage can try them all, gets the alarm key, and can then see on the ledger whether it was used.
+- **It does not hold against somebody who takes the phone apart.** There are only 10,000 PINs. Whoever copies the phone's storage can try them all, gets the alarm key, and can then see on the ledger whether it was used, and where.
 - **Our service is trusted with a little.** It could freeze a vault it guards without a reason, once, or tell somebody about an alarm. It has no key and could never move money, and the owner opens a frozen vault with the phone and the recovery card.
-- **The helper's link is a secret.** Whoever has it sees every alarm of that vault, old ones too. Show it as a code from screen to screen, or delete the message afterwards: a robber may read the chats on the phone.
+- **It says where the phone is, not where you are.** If they leave with the phone, the place goes with them. Indoors it can be off by more than it says.
+- **The helper's link is a secret.** Whoever has it sees every alarm of that vault and its place, old ones too. Show it as a code from screen to screen, or delete the message afterwards: a robber may read the chats on the phone.
 - **It says that the alarm PIN was used, not why.** It can be shown to others later, for example to the police, but it does not prove that there was a robber.
 
 ## Doing the same in another wallet
@@ -91,9 +138,9 @@ A helper can freeze it earlier with one tap. And two things freeze it in time wh
 It works for every Soroban smart account whose signer picks the nonce, whatever its contract.
 
 1. Make the random numbers of ordinary payments in the same range, over all 64 bits with the sign. If yours are never negative, make these so too, or the sign gives alarms away.
-2. After the alarm PIN, use `hiddenNonce` in place of the random number, and change nothing else: same call, same expiry, same fee.
+2. After the alarm PIN, use `alarmNumbers` in place of the random number, and change nothing else: same call, same expiry, same fee. Ask for the place with either PIN.
 3. Have somebody look, and something worth doing when they find an alarm. Without a limit and a wait in the wallet the money is gone before anyone can help.
 
 ## Where the idea comes from
 
-Hiding a message in a number that has to look random is old: Gustavus Simmons described such *subliminal channels* in signatures in 1983. Research on people who are forced to hand over their keys has taken it up again as [anamorphic encryption](https://eprint.iacr.org/2022/639.pdf) (2022) and [anamorphic signatures](https://eprint.iacr.org/2023/356) (2023). The rules for a PIN under threat follow [Panic Passwords](https://www.usenix.org/legacy/events/hotsec08/tech/full_papers/clark/clark_html/) (2008). On 29 December 2026 we looked for a wallet that calls for help inside the payment, on the web and in the repositories of this hackathon that we could find, and found none.
+Hiding a message in a number that has to look random is old: Gustavus Simmons described such *subliminal channels* in signatures in 1983. Research on people who are forced to hand over their keys has taken it up again as [anamorphic encryption](https://eprint.iacr.org/2022/639.pdf) (2022) and [anamorphic signatures](https://eprint.iacr.org/2023/356) (2023). The rules for a PIN under threat follow [Panic Passwords](https://www.usenix.org/legacy/events/hotsec08/tech/full_papers/clark/clark_html/) (2008). Phone apps that send a text message with the place after a second PIN exist. On 29 and 30 December 2026 we looked for a wallet that calls for help inside the payment, with or without a place, on the web and in the repositories of this hackathon that we could find, and found none.

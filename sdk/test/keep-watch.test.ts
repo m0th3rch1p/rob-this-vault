@@ -10,7 +10,7 @@ const KEY = new Uint8Array(32).fill(255);
 const NOW = 6_500_000;
 const CALM: WatchView = {
   address: VAULT, explorerUrl: "", balanceCents: 10_000, capCents: 1_500, freeze: "none", queue: [], recovery: null, forced: false, hidden: null, helper: true,
-  signed: [], latestLedger: NOW, secondsPerLedger: 5, checkedAt: 0,
+  places: [], signed: [], latestLedger: NOW, secondsPerLedger: 5, checkedAt: 0,
 };
 const HIDDEN = { usdCents: 8_500, freezesAtLedger: NOW + 90 };
 const alarm: WatchAlert = { kind: "hidden-alarm", id: "hidden-alarm", label: "", usdCents: 8_500, executableAtLedger: HIDDEN.freezesAtLedger };
@@ -74,6 +74,15 @@ test("after a hidden alarm it freezes the vault when it is time, once, and not b
   assert.match((await g.see(ok({ freeze: "panic", forced: true }, [{ kind: "forced", id: "forced", label: "", usdCents: null, executableAtLedger: null }])))[0]!, /^The alarm PIN froze the vault\. .*The money is safe\.$/);
   assert.deepEqual(await g.see(ok({ freeze: "panic", forced: true })), []);
   assert.equal(g.freezes(), 1);
+});
+
+test("it says where the phone was, each new place once", async () => {
+  const g = guard();
+  const at = (lat: number, ledger: number) => ({ lat, lon: 36.8172, within: 100, ledger });
+  const first = await g.see(ok({ hidden: HIDDEN, places: [at(-1.2894, NOW - 1)] }, [alarm]));
+  assert.equal(first[1], "The phone was at -1.2894, 36.8172, within about 100 metres. Give this to the police: https://www.google.com/maps/search/?api=1&query=-1.2894%2C36.8172");
+  assert.deepEqual(await g.see(ok({ hidden: HIDDEN, places: [at(-1.2894, NOW - 1)] })), []);
+  assert.match((await g.see(ok({ hidden: HIDDEN, places: [at(-1.3001, NOW + 5), at(-1.2894, NOW - 1)] }))).join(), /^The phone was at -1\.3001, 36\.8172/);
 });
 
 test("a freeze that does not go through is tried again", async () => {

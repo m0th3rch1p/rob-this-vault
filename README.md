@@ -12,7 +12,7 @@ Somebody has your unlocked phone, or stands next to you and tells you to pay. In
 
 All four are from one run on Stellar testnet. The first two pictures are the same file, byte for byte: `sha256sum docs/images/robber-*.png`.
 
-**The call for help is hidden inside the payment.** After the alarm PIN the phone makes the same payment as always, and a number that every such payment has carries the alarm. Without a key it looks random; with the key, your sister's phone sees it at once. We demanded $85 from twelve vaults, 60 times, and let a program look for a difference in the seconds before the answer and in every part of every transaction. It found none. With the vaults' keys, 60 of 60 were told apart ([the test](#what-if-they-force-you), [how it works](docs/HIDDEN-ALARM.md)).
+**The call for help is hidden inside the payment.** After the alarm PIN the phone makes the same payment as always, and a number that every such payment has carries the alarm. Without a key it looks random; with the key, your sister's phone sees it at once. We demanded $85 from 36 vaults, 180 times, and let a program look for a difference in the seconds before the answer and in every part of every transaction. It found none. With the vaults' keys, 180 of 180 were told apart ([the test](#what-if-they-force-you), [how it works](docs/HIDDEN-ALARM.md)).
 
 | Promise | What makes it true |
 |---|---|
@@ -96,7 +96,7 @@ How we looked for a difference:
 |---|---|
 | Every change of the phone's screen, its pixels, the fingerprint prompts, the question to the service | the same with both PINs ([web/test/forced.test.ts](web/test/forced.test.ts)) |
 | 60 random sets of demands, and what the ledger has afterwards | the same but for the numbers ([sdk/test/forced.test.ts](sdk/test/forced.test.ts)) |
-| 60 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from eleven vaults and guesses on the twelfth | right 21 times. With the answers swapped at random it gets 18 to 44, so it found nothing ([testnet-demands.json](testnet-demands.json)) |
+| 180 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from 35 vaults and guesses on the last | right 109 times. With the answers swapped at random it gets 56 to 115, so it found nothing ([testnet-demands.json](testnet-demands.json)) |
 | The same 60, by somebody who has the vaults' keys | right 60 times |
 
 `./demo.sh verify` does the last two again from the public ledger. Or [try it yourself](https://maweng-orbit.binasta.workers.dev/#spot): the page shows two of these payments, you say which one called for help, and your browser works out the answer with the vault's key ([testnet-demands.json](testnet-demands.json)).
@@ -141,7 +141,7 @@ The latch knows one token, every rule of the wallet needs it, and allowances giv
 | **Mistakes on purpose** | We changed the five contracts in 611 small ways, one at a time: a `<` becomes `<=`, a check always says yes. 71 of the changes do not compile. The tests notice 538 of the other 540, and the last two make no difference | `scripts/mutants.sh`: about 80 minutes, or a few for one file |
 | **Copies of real wallets** | [Every smart wallet we could find on mainnet](#for-the-wallet-you-already-have) that one key can empty, copied and robbed with and without the latch | `npx tsx scripts/copies.ts`: five minutes |
 | **100 robberies on testnet** | A script tried everything in a different order each time, with the panic code at the end. Each thief got $10 and each vault kept $90 ([testnet-robberies.json](testnet-robberies.json)). It is a script, not 100 people, and somebody always reacts in time; [tests_random.rs](contracts/smart-vault/src/tests_random.rs) also plays the case where nobody does | `./demo.sh verify` reads all 100 from the ledger |
-| **60 demands under threat** | [A program could not tell the alarm PIN from the normal one](#what-if-they-force-you) | `./demo.sh verify` guesses again |
+| **180 demands under threat** | [A program could not tell the alarm PIN from the normal one](#what-if-they-force-you) | `./demo.sh verify` guesses again |
 | **The pages** | In Chrome, Firefox and Safari’s engine, with every kind of refusal and lost connection we could think of, each view also checked for contrast, names and button sizes. The alarm PIN, the latch and the recovery were also played in all three on testnet. Lighthouse gave the five main views 100 in every category (30 December 2026, a local copy) | `npm test`: about four minutes, in Chrome. `TEST_BROWSER=webkit npm test -w web`: [in the others](AGENTS.md#commands) |
 
 All of it is by us. Nobody else has reviewed the contracts.

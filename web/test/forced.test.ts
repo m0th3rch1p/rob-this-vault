@@ -23,8 +23,9 @@ const sister = (page: Page, text: string) => page.locator(".sisterphone").getByT
 const show = (page: Page, what: string, display: string) => page.evaluate(`document.querySelectorAll(${JSON.stringify(what)}).forEach((el) => el.style.setProperty("display", "${display}", "important"))`);
 const control = (page: Page, code: string) => page.evaluate(`{ const c = scriptedForced; ${code} }`);
 
-async function open(width = 360, height = 740, query = FAST) {
-  const context = await site.browser.newContext({ viewport: { width, height } });
+/** `at`: the browser gives the page this place without asking anybody. */
+async function open(width = 360, height = 740, query = FAST, at?: { latitude: number; longitude: number; accuracy: number }) {
+  const context = await site.browser.newContext({ viewport: { width, height }, ...(at ? { permissions: ["geolocation"], geolocation: at } : {}) });
   context.setDefaultTimeout(12_000);
   await context.addInitScript("globalThis.__name = (f) => f");
   const page = await context.newPage();
@@ -102,6 +103,8 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await sister(pages[0]!.page, "Money is leaving.");
       await sister(pages[1]!.page, "The alarm PIN was used.");
       await sister(pages[1]!.page, "Only she can see this.");
+      await pages[1]!.page.locator(".sisterphone .found").getByText("-1.28").waitFor();
+      assert.equal(await pages[0]!.page.locator(".found").count(), 0);
       const ledger = await Promise.all(pages.map(({ page }) => page.locator(".everyone").evaluate((e) => {
         const numbers = [...e.querySelectorAll(".number")].map((n) => n.textContent!);
         return { numbers, said: numbers.reduce((text, n) => text.replaceAll(n, "N"), e.textContent!) };
@@ -145,6 +148,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await page.keyboard.type("319");
       await heading(page, "They saw the same screen twice.");
       await sister(page, "The alarm PIN was used.");
+      await sister(page, "This is the example place of this demo, not yours.");
       await page.getByText("Did one of these call for help?").waitFor();
       assert.equal(await page.locator(".everyone tbody tr").count(), 2);
       assert.equal(await page.getByRole("button", { name: "Open the vault again" }).count(), 0, "it is not frozen yet, and nothing here says that it is");
@@ -152,6 +156,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await snap(page, "5-hidden");
       await press(page, "Freeze it now");
       await sister(page, "$100 is safe.");
+      assert.match(await page.locator(".sisterphone .found").innerText(), /^Your phone was at -1\.28/, "she still needs to know where");
       await clean(page, "frozen");
       await snap(page, "6-frozen");
       assert.match(await page.locator(".payphone").innerText(), /\$85\s+Waiting\s+More than today’s limit/);
@@ -182,6 +187,52 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     assert.ok(await page.evaluate("scriptedForced.ledger.clock()") as number < leaves);
     assert.deepEqual(await page.evaluate("[scriptedForced.ledger.config.freezeKind, scriptedForced.ledger.queue.transfers.length]"), ["panic", 0]);
     assert.match(await page.locator(".payphone").innerText(), /Waiting/, "the phone does not know");
+    await page.context().close();
+  });
+
+  test("the phone's real place, if its owner allows it on a normal day: only the sister reads it, and no answer still calls for help", async () => {
+    const page = await open(360, 740, FAST, { latitude: 6.45407, longitude: 3.39467, accuracy: 30 });
+    await page.getByText("In this demo it names a park in Nairobi.").waitFor();
+    await press(page, "Use my real place");
+    await page.getByText("It will name the place of this phone.").waitFor();
+    await clean(page, "real place");
+    await page.getByLabel("Your PIN").fill(PIN);
+    await page.getByLabel("Your alarm PIN").fill(ALARM);
+    await press(page, "Create the vault with a passkey");
+    await heading(page, "“Send me everything.”");
+    const pay = async (pin: string) => {
+      await press(page, /^Send \$10/);
+      await type(page, pin);
+      await page.locator(".payphone").getByRole("button", { name: "Done" }).waitFor();
+      await press(page, "Done");
+    };
+    await pay(PIN);
+    await sister(page, "Nothing is leaving.");
+    await pay(ALARM);
+    await page.locator(".sisterphone .found").getByText("6.45").waitFor();
+    // The cell is at most 54 metres off.
+    const [lat, lon] = (await page.locator(".spotted a").innerText()).match(/-?\d+\.\d+/g)!.map(Number) as [number, number];
+    assert.ok(Math.hypot(lat - 6.45407, lon - 3.39467) < 0.0006, `${lat}, ${lon}`);
+    assert.equal(await page.getByText("This is the example place").count(), 0);
+    const kept = await page.evaluate("JSON.stringify([localStorage, sessionStorage])") as string;
+    assert.doesNotMatch(kept, /6\.45|3\.39/, "the place is not kept on the phone");
+    // The robber switches the phone's location off: no question on the screen, and the alarm comes all the same.
+    await press(page, "Freeze it now");
+    await press(page, "Open the vault again");
+    await heading(page, "“Send me everything.”");
+    await page.context().clearPermissions();
+    await pay(ALARM);
+    await sister(page, "Only she can see this.");
+    assert.equal(await page.locator(".found").count(), 0);
+    await page.context().close();
+  });
+
+  test("a browser that gives no place: the page says so and names the park", async () => {
+    const page = await open();
+    await page.evaluate("navigator.geolocation.getCurrentPosition = (_, no) => no({ code: 1 })");
+    await press(page, "Use my real place");
+    await page.getByText("Your browser did not give a place.").waitFor();
+    await page.getByText("In this demo it names a park in Nairobi.").waitFor();
     await page.context().close();
   });
 

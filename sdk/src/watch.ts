@@ -1,7 +1,7 @@
 /**
  * The watch link: what a trusted person can see of a vault without any key, and the one thing they can do with the
- * panic code. A link made for a helper also carries the alarm key. It shows alarms that nobody else can see, and it
- * can freeze; it can never move money.
+ * panic code. A link made for a helper also carries the alarm key. It shows alarms that nobody else can see and where
+ * they came from, and it can freeze; it can never move money.
  */
 import { backupKey, backupSigner } from "./backup";
 import { decodeStrKey, toHex } from "./bytes";
@@ -9,8 +9,9 @@ import { ChainProblem, TestnetChain, randomBytes, type ChainPort } from "./chain
 import type { VaultConfig } from "./contract";
 import type { Outcome, WatchAlert, WatchUpdate, WatchView } from "./engine-types";
 import { freezeBy, panicFreeze, signFreeze } from "./freeze";
-import { alarmSight, carriesAlarm, freezeAt, type SignedPayment } from "./hidden-alarm";
+import { alarmSight, carriesAlarm, freezeAt, placeIn, type SignedPayment } from "./hidden-alarm";
 import { TESTNET, type VaultNetwork } from "./network";
+import { placeText } from "./place";
 import { centsOf, queueItems } from "./queue-items";
 import type { FetchLike } from "./rpc";
 import { explorerTx, problem, problemFrom } from "./submit";
@@ -79,14 +80,13 @@ export function watchWith(
   /** Alerts already reported and still true. */
   let seen = new Set<string>();
 
-  /** Once a freeze is known to come from the alarm PIN it stays so until the vault is open again. */
-  let forced = false;
-  async function wasForced(config: VaultConfig): Promise<boolean> {
-    if (config.freezeKind !== "panic") return (forced = false);
+  /** The freeze by the alarm PIN, once it is known. It stays so until the vault is open again. */
+  let forced: SignedPayment | null = null;
+  async function lookForForced(config: VaultConfig): Promise<void> {
+    if (config.freezeKind !== "panic") forced = null;
     const alarm = alarmKeyOf(config);
     // Asked again next time when the network has no answer: the freeze itself is shown either way.
-    if (!forced && alarm) forced = await chain.frozenBy(address, alarm).catch(() => null) === true;
-    return forced;
+    if (config.freezeKind === "panic" && !forced && alarm) forced = await chain.frozenBy(address, alarm).catch(() => null) || null;
   }
 
   const helperKey = alarmSeed && toHex(backupKey(alarmSeed));
@@ -103,6 +103,12 @@ export function watchWith(
     lookedTo = found.lookedTo;
     signed = [...(found.opened ? [] : signed), ...found.payments.map((p) => ({ ...p, alarm: carriesAlarm(sight!, net.passphrase, p.entry) }))];
   }
+  /** Where the phone was, newest first. As long as it stays in one place, only the last time counts. */
+  function placesIn(alarms: SignedPayment[]): WatchView["places"] {
+    const places = alarms.map(({ entry, ledger }) => ({ place: alarmSeed && placeIn(alarmSeed, net.passphrase, entry), ledger })).reverse()
+      .flatMap(({ place, ledger }) => (place ? [{ ...place, ledger }] : []));
+    return places.filter((place, i) => i === 0 || placeText(place) !== placeText(places[i - 1]!));
+  }
   /** What the forced payment asks for: `queue_transfer(token, to, amount)` or `transfer(from, to, amount)`. */
   const centsIn = ({ entry }: SignedPayment): number | null => {
     const amount = decodeInvocation(entry.invocation)?.call.args.map(toNative)[2];
@@ -116,13 +122,15 @@ export function watchWith(
     const alarm = alarmKeyOf(config);
     const helper = helperKey !== null && alarm !== null && toHex(alarm) === helperKey;
     if (helper) await lookForHidden(latest);
+    await lookForForced(config);
     const alarms = signed.filter((p) => p.alarm);
     const hidden = helper && config.freezeKind === "none" && alarms.length
       ? { usdCents: centsIn(alarms.at(-1)!), freezesAtLedger: freezeAt(alarms[0]!.ledger, queue.transfers.map((t) => t.executableAtLedger)) } : null;
     return {
       address, explorerUrl: `${net.explorer}/contract/${address}`, balanceCents: centsOf(balance),
       capCents: centsOf(config.policy.instantDailyCap), freeze: config.freezeKind, queue: queueItems(queue, { dollar: net.dollar.contract, policyToken: config.policy.token }),
-      recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null, forced: hidden !== null || await wasForced(config), hidden, helper,
+      recovery: pending ? { executableAtLedger: pending.executableAtLedger } : null, forced: hidden !== null || forced !== null, hidden, helper,
+      places: placesIn([...alarms, ...(forced ? [forced] : [])]),
       signed: signed.slice(-SHOWN).map((p) => ({ txHash: p.txHash, explorerUrl: explorerTx(net, p.txHash), number: String(p.entry.credentials!.nonce), usdCents: centsIn(p), alarm: p.alarm })),
       latestLedger: latest, secondsPerLedger: net.ledgerSeconds, checkedAt: deps.now(),
     };

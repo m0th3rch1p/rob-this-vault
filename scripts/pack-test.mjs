@@ -12,7 +12,7 @@ const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const node = (...args) => execFileSync(process.execPath, args, { stdio: ["ignore", 2, "inherit"] });
 node(at("scripts/pack.mjs"));
 const alarm = await readFile(at("docs/HIDDEN-ALARM.md"), "utf8");
-const [payment, first] = [alarm.match(/^[0-9a-f]{200,}$/m)[0], alarm.match(/^\| spare 0 \| (-?\d+) \|$/m)[1]];
+const [payment, first] = [alarm.match(/^[0-9a-f]{200,}$/m)[0], alarm.match(/^\| at the park, spare 0 \| (-?\d+) \|$/m)[1]];
 const folder = await mkdtemp(join(tmpdir(), "rtv-pack-"));
 try {
   const npm = (...args) => execFileSync("npm", [...args, "--no-audit", "--no-fund", "--loglevel", "error"], { cwd: folder, encoding: "utf8" });
@@ -21,7 +21,7 @@ try {
   await writeFile(join(folder, "package.json"), JSON.stringify({ name: "somebody-elses-app", private: true, type: "module" }));
   npm("install", `./${filename}`);
   await writeFile(join(folder, "use.ts"), `
-import { TESTNET, WALLET_PROGRAMS, alarmSight, explain, hiddenNonce, hideAlarm, latchCodeSigner, latchOn, latchParams, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
+import { TESTNET, WALLET_PROGRAMS, alarmNumber, explain, hideAlarm, latchCodeSigner, latchOn, latchParams, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
 export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise<[Outcome, LatchState | null]> {
   const latch = latchOn(chain, TESTNET.contracts.latch, wallet);
   const codes = [latchCodeSigner(randomBytes(16)).publicKey];
@@ -29,11 +29,11 @@ export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise
 }
 /** For wallets that sign and send with another library. */
 export const settings = (): Uint8Array => latchParams({ token: TESTNET.dollar.contract, daily: 1n, delayLedgers: 17_280, codes: [], helpers: [] });
-export const alarmed = (entry: Uint8Array): Uint8Array => hideAlarm(entry, new Uint8Array(32), TESTNET.passphrase, 1);
+export const alarmed = (entry: Uint8Array): Uint8Array => hideAlarm(entry, new Uint8Array(32), TESTNET.passphrase, 1, { lat: 1, lon: 2, within: 3 });
 const found: WalletCheck = { address: "", network: "mainnet", explorerUrl: "", verdict: { kind: "one-key", keys: 1 }, holdings: [], smart: false, latchSignatures: null, poolShares: false };
 // The example in docs/HIDDEN-ALARM.md.
 const invocation = Uint8Array.from("${payment}".match(/../g)!, (byte) => parseInt(byte, 16));
-const number = hiddenNonce(alarmSight(Uint8Array.from({ length: 32 }, (_, i) => i)), TESTNET.passphrase, { address: "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U", expirationLedger: 6500100, invocation });
+const number = alarmNumber(Uint8Array.from({ length: 32 }, (_, i) => i), TESTNET.passphrase, { address: "CACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQLC2U", expirationLedger: 6500100, invocation }, { lat: -1.2894, lon: 36.8172, within: 20 });
 console.log(explain(found).title, Object.keys(WALLET_PROGRAMS).length, number);
 `);
   for (const [module, moduleResolution] of [["NodeNext", "NodeNext"], ["ESNext", "Bundler"]]) {

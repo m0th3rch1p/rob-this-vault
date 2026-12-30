@@ -38,7 +38,7 @@ test("the alarm key signs a freeze that somebody without a key can send", async 
   assert.equal(chain.config!.freezeKind, "panic");
   const [sent] = chain.calls;
   assert.deepEqual([sent!.signers, sent!.authorization], [[], { nonce: entry.credentials!.nonce, expirationLedger: entry.credentials!.signatureExpirationLedger }]);
-  assert.equal(await chain.frozenBy(vault, backupKey(SEED)), true, "and everybody can see that it was the alarm key");
+  assert.ok(await chain.frozenBy(vault, backupKey(SEED)), "and everybody can see that it was the alarm key");
 });
 
 test("the signature is the one the vault asks for: over its rule for this key, and its epoch at that time", async () => {

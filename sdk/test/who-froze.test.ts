@@ -2,15 +2,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { concat, encodeStrKey, toBase64 } from "../src/bytes";
+import { alarmNumber, placeIn } from "../src/hidden-alarm";
 import { Rpc } from "../src/rpc";
 import { frozenBy } from "../src/who-froze";
-import { XdrWriter, sc, writeScVal, type ScVal } from "../src/xdr";
+import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeScVal, type AuthEntry, type ScVal } from "../src/xdr";
 
 const VAULT = encodeStrKey("contract", new Uint8Array(32).fill(5));
 const NOW = 6_491_868;
 const CARD = Uint8Array.from({ length: 65 }, (_, i) => i + 1);
 const ALARM = Uint8Array.from({ length: 65 }, (_, i) => 200 - i);
 const xdr = (v: ScVal) => toBase64(writeScVal(new XdrWriter(), v).bytes());
+const SEED = new Uint8Array(32).fill(3);
+const signed = { address: VAULT, expirationLedger: NOW + 100, invocation: encodeInvocation({ contract: VAULT, fn: "set_frozen", args: [sc.bool(true)] }) };
+/** As the phone signs it: the number says where it is. */
+const freeze = (key: Uint8Array): AuthEntry => ({
+  credentials: { version: 1, address: VAULT, nonce: alarmNumber(SEED, "test", signed, { lat: 1, lon: 2, within: 10 }), signatureExpirationLedger: signed.expirationLedger, signature: sc.bytes(key) },
+  invocation: signed.invocation,
+});
 
 type Step = { ago: number; by: "card" | "alarm" | "opened"; tx?: string };
 
@@ -24,7 +32,7 @@ function server(history: Step[]) {
     const reply = (result: object) => ({ ok: true, status: 200, json: async () => ({ result: { latestLedger: NOW, ...result } }) });
     if (method === "getTransaction") {
       const key = steps.find((s) => s.tx === params.hash)!.by === "alarm" ? ALARM : CARD;
-      return reply({ status: "SUCCESS", envelopeXdr: toBase64(concat(new Uint8Array(33), key, new Uint8Array(70))) });
+      return reply({ status: "SUCCESS", envelopeXdr: toBase64(concat(new Uint8Array(32), encodeAuthEntry(freeze(key)), new Uint8Array(8))) });
     }
     const end = Math.min(params.endLedger ?? NOW + 1, params.startLedger + 10_000);
     const noise = { ledger: NOW - 1, topic: [xdr(sc.symbol("queue_wiped"))], value: xdr(sc.void()), txHash: "noise", id: "n", ledgerClosedAt: "" };
@@ -51,7 +59,11 @@ test("who made the freeze the vault is in now", async () => {
     ["not recorded yet", [{ ago: 90, by: "opened" }], null],
     ["nothing", [], null],
   ];
-  for (const [what, history, want] of answers) assert.equal(await server(history).ask(), want, what);
+  for (const [what, history, want] of answers) {
+    const found = await server(history).ask();
+    assert.equal(found && found !== null ? true : found, want, what);
+    if (found) assert.deepEqual([found.entry.invocation, placeIn(SEED, "test", found.entry)?.within], [signed.invocation, 100], what);
+  }
 });
 
 test("the usual case costs two requests, and freezing over and over does not cost more than a few", async () => {

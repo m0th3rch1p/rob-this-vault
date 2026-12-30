@@ -2,12 +2,13 @@
  * Which key froze a vault. The vault's own event only says that it was frozen, but the transaction
  * behind it carries the signer's key, so anybody can tell the alarm key's freeze from any other.
  * That is how a watcher learns that the owner may be with a robber, with nothing sent by the phone.
+ * The number of that freeze can say where the phone was: see hidden-alarm.ts.
  */
 import { fromBase64 } from "./bytes";
 import type { VaultConfig } from "./contract";
+import { signedBy, type SignedPayment } from "./hidden-alarm";
 import type { Rpc } from "./rpc";
-import type { ScVal } from "./xdr";
-import { toNative } from "./xdr";
+import { encodeAuthEntry, toNative, type ScVal } from "./xdr";
 
 /** One question may cover about 10,000 ledgers: a longer one is cut short without a word. */
 const WINDOW = 9_000;
@@ -30,8 +31,8 @@ function holds(bytes: Uint8Array, part: Uint8Array): boolean {
 const isFreezeEvent = (topics: ScVal[]) => topics[0]?.t === "symbol" && topics[0].v === "frozen_changed";
 const froze = (value: ScVal) => (toNative(value) as { frozen?: unknown } | null)?.frozen === true;
 
-/** Whether the freeze the vault is in now was made, or repeated, by this key. null: the network does not say. */
-export async function frozenBy(rpc: Rpc, vault: string, key: Uint8Array, ledger?: number): Promise<boolean | null> {
+/** What this key signed to make, or to repeat, the freeze that the vault is in now. false: it was another key. null: the network does not say. */
+export async function frozenBy(rpc: Rpc, vault: string, key: Uint8Array, ledger?: number): Promise<SignedPayment | false | null> {
   const latest = ledger ?? await rpc.latestLedger();
   const seen = new Set<string>();
   // From now backwards: the freeze is nearly always recent, and an older one ends where the vault was last open.
@@ -44,7 +45,8 @@ export async function frozenBy(rpc: Rpc, vault: string, key: Uint8Array, ledger?
       if (!froze(event.value)) return seen.size ? false : null;
       if (seen.has(event.txHash)) continue;
       const { envelopeXdr } = await rpc.getTransaction(event.txHash);
-      if (envelopeXdr && holds(fromBase64(envelopeXdr), key)) return true;
+      const entry = envelopeXdr && signedBy(fromBase64(envelopeXdr), vault).find((e) => holds(encodeAuthEntry(e), key));
+      if (entry) return { txHash: event.txHash, ledger: event.ledger, entry };
       if (seen.add(event.txHash).size >= FREEZES) return false;
     }
   }

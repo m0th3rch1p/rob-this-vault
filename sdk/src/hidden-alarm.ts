@@ -1,26 +1,34 @@
 /**
- * An alarm that travels inside the payment itself.
+ * An alarm that travels inside the payment itself, and says where the phone is.
  *
  * Every signed authorization on Stellar carries a 64-bit number that its signer picks, only so that it cannot be
- * used twice. Wallets pick it at random. After the alarm PIN the phone works it out instead, from a secret and from
- * the payment. Without the secret that number is like any other random one (HMAC-SHA256), so the payment on the
- * public ledger says nothing, to anybody, for ever. Whoever has the secret works out the same number, and knows.
+ * used twice. Wallets pick it at random. After the alarm PIN the phone works it out instead, from a secret, the payment
+ * and the place where it is. Without the secret that number is like any other random one (HMAC-SHA256), so the payment
+ * on the public ledger says nothing, to anybody, for ever. Whoever has the secret sees the alarm, and reads the place.
  *
  * The alarm needs no message of its own: who stops the alarm stops the payment too.
+ *
+ *   number  the mark, 25 bits        what the sight and the payment give, and nothing else
+ *           the place, 39 bits       place.ts, under a mask that only the alarm key gives
+ *
+ * docs/HIDDEN-ALARM.md says the same for anybody who builds it into another wallet.
  */
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { networkId } from "./auth";
-import { fromBase64, utf8 } from "./bytes";
+import { fromBase64, toHex, utf8 } from "./bytes";
+import { PLACE_BITS, packPlace, unpackPlace, type Place } from "./place";
 import type { Rpc } from "./rpc";
 import { XdrWriter, decodeAuthEntry, encodeAuthEntry, toNative, writeAddress, type AuthEntry } from "./xdr";
 
-const LABEL = utf8("rob-this-vault:hidden-alarm:v1");
+const LABEL = "rob-this-vault:hidden-alarm:v2";
+const MARK_BITS = 64n - PLACE_BITS;
 /**
  * The same payment signed again within one ledger needs another number: the network takes each only once. Nobody approves
- * eight payments by hand in the five seconds of a ledger.
+ * four payments by hand in the five seconds of a ledger. More would cost something: with four, a random number looks
+ * like an alarm once in 8 million payments.
  */
-const SPARES = 8;
+const SPARES = 4;
 /** One question may cover about 10,000 ledgers: a longer one is cut short without a word. */
 const WINDOW = 9_000;
 const DAY = 17_280;
@@ -28,51 +36,88 @@ const HOUR = 720;
 /** The vault's own news that something its owner signed has happened. */
 const SIGNED = new Set(["owner_spend", "transfer_queued", "change_queued"]);
 
-/** What it takes to see an alarm, made one way from the alarm key's seed: it cannot freeze anything. */
-export const alarmSight = (seed: Uint8Array): Uint8Array => hmac(sha256, seed, LABEL);
+/** What it takes to see an alarm, but not where it comes from. Made one way from the alarm key: it cannot freeze anything. */
+export const alarmSight = (alarmKey: Uint8Array): Uint8Array => hmac(sha256, alarmKey, utf8(`${LABEL}:sight`));
+const placeKey = (alarmKey: Uint8Array): Uint8Array => hmac(sha256, alarmKey, utf8(`${LABEL}:place`));
 
 /** What a signature covers besides its number. */
 export interface ToSign { address: string; expirationLedger: number; invocation: Uint8Array }
 
-export function hiddenNonce(sight: Uint8Array, passphrase: string, { address, expirationLedger, invocation }: ToSign, spare = 0): bigint {
-  const w = new XdrWriter().u32(spare).opaque(networkId(passphrase));
-  const mac = hmac(sha256, sight, writeAddress(w, address).u32(expirationLedger).raw(invocation).bytes());
-  return new DataView(mac.buffer, mac.byteOffset).getBigInt64(0);
+const covered = (passphrase: string, { address, expirationLedger, invocation }: ToSign): Uint8Array =>
+  writeAddress(new XdrWriter().opaque(networkId(passphrase)), address).u32(expirationLedger).raw(invocation).bytes();
+
+/** The first `bits` of HMAC(key, parts). */
+function first(bits: bigint, key: Uint8Array, write: (w: XdrWriter) => XdrWriter): bigint {
+  const mac = hmac(sha256, key, write(new XdrWriter()).bytes());
+  return new DataView(mac.buffer, mac.byteOffset).getBigUint64(0) >> (64n - bits);
+}
+const mark = (sight: Uint8Array, payment: Uint8Array, spare: number, hidden: bigint): bigint =>
+  first(MARK_BITS, sight, (w) => w.u32(spare).raw(payment).u64(hidden));
+const mask = (alarmKey: Uint8Array, payment: Uint8Array, spare: number): bigint =>
+  first(PLACE_BITS, placeKey(alarmKey), (w) => w.u32(spare).raw(payment));
+
+/** The number for a payment that calls for help. Never the same `spare` twice for one payment: see `alarmNumbers`. */
+export function alarmNumber(alarmKey: Uint8Array, passphrase: string, signed: ToSign, place: Place | null = null, spare = 0): bigint {
+  const payment = covered(passphrase, signed);
+  const hidden = packPlace(place) ^ mask(alarmKey, payment, spare);
+  return BigInt.asIntN(64, (mark(alarmSight(alarmKey), payment, spare, hidden) << PLACE_BITS) | hidden);
 }
 
 /**
  * For a wallet whose authorization entries another library makes: the same entry, as XDR, with an alarm inside.
- * Sign it afterwards, and only up to that ledger, because a signature covers both. `spare`: 1 to 7 for the same payment again.
+ * Sign it afterwards, and only up to that ledger, because a signature covers both. `spare`: 1 to 3 for the same payment again.
  */
-export function hideAlarm(entry: Uint8Array, sight: Uint8Array, passphrase: string, expirationLedger: number, spare = 0): Uint8Array {
+export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: string, expirationLedger: number, place: Place | null = null, spare = 0): Uint8Array {
   const { credentials, invocation } = decodeAuthEntry(entry);
   if (!credentials) throw new Error("The account that sends a transaction signs no entry of its own, so there is no number to use.");
-  const nonce = hiddenNonce(sight, passphrase, { address: credentials.address, expirationLedger, invocation }, spare);
+  const nonce = alarmNumber(alarmKey, passphrase, { address: credentials.address, expirationLedger, invocation }, place, spare);
   return encodeAuthEntry({ credentials: { ...credentials, nonce, signatureExpirationLedger: expirationLedger }, invocation });
 }
 
 /**
- * Picks the numbers of one phone. What it has used is kept in memory only: on the phone it would be a trace. Should all be
- * used, the next is random: stopping there would make the phone look different.
+ * Picks the numbers of one phone. What it has used is kept in memory only: on the phone it would be a trace. Two numbers
+ * under one mask would show how far apart their places are, so each payment gets a spare only once. Should all be used,
+ * the next number is random: stopping there would make the phone look different.
  */
-export function alarmNumbers(sight: Uint8Array, passphrase: string, used: Set<bigint>): (signed: ToSign) => bigint {
+export function alarmNumbers(alarmKey: Uint8Array, passphrase: string, used: Map<string, number>, place: Place | null = null): (signed: ToSign) => bigint {
   return (signed) => {
-    for (let spare = 0; spare < SPARES; spare++) {
-      const nonce = hiddenNonce(sight, passphrase, signed, spare);
-      if (used.has(nonce)) continue;
-      used.add(nonce);
-      return nonce;
-    }
+    const payment = toHex(sha256(covered(passphrase, signed)));
+    const spare = used.get(payment) ?? 0;
+    used.set(payment, spare + 1);
+    if (spare < SPARES) return alarmNumber(alarmKey, passphrase, signed, place, spare);
     return new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer).getBigInt64(0);
   };
 }
 
-export function carriesAlarm(sight: Uint8Array, passphrase: string, { credentials, invocation }: AuthEntry): boolean {
-  if (!credentials) return false;
-  const signed = { address: credentials.address, expirationLedger: credentials.signatureExpirationLedger, invocation };
-  for (let spare = 0; spare < SPARES; spare++) if (hiddenNonce(sight, passphrase, signed, spare) === credentials.nonce) return true;
-  return false;
+const signedIn = ({ credentials, invocation }: AuthEntry): (ToSign & { number: bigint }) | null =>
+  credentials && { address: credentials.address, expirationLedger: credentials.signatureExpirationLedger, invocation, number: BigInt.asUintN(64, credentials.nonce) };
+
+function spareIn(sight: Uint8Array, payment: Uint8Array, number: bigint): number | null {
+  const hidden = BigInt.asUintN(Number(PLACE_BITS), number);
+  for (let spare = 0; spare < SPARES; spare++) if (mark(sight, payment, spare, hidden) === number >> PLACE_BITS) return spare;
+  return null;
 }
+
+export function carriesAlarm(sight: Uint8Array, passphrase: string, entry: AuthEntry): boolean {
+  const signed = signedIn(entry);
+  return !!signed && spareIn(sight, covered(passphrase, signed), signed.number) !== null;
+}
+
+/** Where the phone was. null: this is no alarm, or the phone did not know. */
+export function placeIn(alarmKey: Uint8Array, passphrase: string, entry: AuthEntry): Place | null {
+  const signed = signedIn(entry);
+  if (!signed) return null;
+  const payment = covered(passphrase, signed);
+  const spare = spareIn(alarmSight(alarmKey), payment, signed.number);
+  return spare === null ? null : unpackPlace(BigInt.asUintN(Number(PLACE_BITS), signed.number) ^ mask(alarmKey, payment, spare));
+}
+
+/**
+ * The number of a freeze that is signed in advance. All of its 64 bits come from the sight, so whoever is given both can
+ * be sure that they belong together, before there is any alarm.
+ */
+export const freezeNumber = (sight: Uint8Array, passphrase: string, signed: ToSign): bigint =>
+  BigInt.asIntN(64, first(64n, sight, (w) => w.raw(utf8("freeze")).raw(covered(passphrase, signed))));
 
 /** What one address signed inside a transaction, whatever envelope is around it. */
 export function signedBy(envelope: Uint8Array, address: string): AuthEntry[] {

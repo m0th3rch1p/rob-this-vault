@@ -3,8 +3,8 @@
  *
  * The phone asks for a PIN. Two PINs work, and after either one the phone does the same: it sends the payment. A
  * large one waits, as large ones always do in this vault; a small one is paid. After the alarm PIN the payment also
- * carries an alarm that only the owner's helpers can see (hidden-alarm.ts), so neither the phone nor the public
- * ledger gives it away. The alert service freezes the vault before the money can leave.
+ * carries an alarm that only the owner's helpers can see, and the place where the phone is (hidden-alarm.ts), so neither
+ * the phone nor the public ledger gives it away. The alert service freezes the vault before the money can leave.
  *
  * That needs somebody who is watching. The phone asks, with either PIN. When nobody watches, and when the payment
  * that would carry the alarm does not go through, the alarm PIN freezes the vault at once, with a key that needs no
@@ -23,8 +23,9 @@ import { openPin, pinTrouble, sealPins, type PinBox } from "./alarm-pin";
 import { DEMO, createEngine, type EngineDeps } from "./engine";
 import type { Outcome, OwnerKind, RobberyEngine } from "./engine-types";
 import { freezeBy } from "./freeze";
-import { alarmNumbers, alarmSight } from "./hidden-alarm";
+import { alarmNumbers } from "./hidden-alarm";
 import { STROOPS_PER_CENT } from "./network";
+import type { Place } from "./place";
 import { centsOf } from "./queue-items";
 import { recordKeys } from "./record-keys";
 import { callWithRule, ruleOf } from "./rules";
@@ -79,6 +80,8 @@ export interface ForcedDeps extends EngineDeps {
   sleep(ms: number): Promise<void>;
   /** Whether somebody is watching this vault for hidden alarms now, and will freeze it in time. Rejects when there is no answer. Nobody, if left out. */
   watched?(vault: string): Promise<boolean>;
+  /** Where the phone is, within a few seconds, and with nothing new on the screen. null, or left out: it does not know. */
+  where?(): Promise<Place | null>;
   floorMs?: number;
   /** Only for tests: how slow one guess at a PIN is. */
   pinRounds?: number;
@@ -92,7 +95,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
   let busy = false;
   /** Neither of these is ever written down: each would show that there was an alarm, or what it takes to see one. */
   let handOver: Uint8Array | null = null;
-  const used = new Set<bigint>();
+  const used = new Map<string, number>();
 
   let saved: Saved | null = null;
   try {
@@ -116,13 +119,15 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     return r as VaultRecord & { vault: string };
   };
 
-  async function raiseAlarm(vault: string, seed: Uint8Array): Promise<Outcome> {
+  async function raiseAlarm(vault: string, seed: Uint8Array, place: Place | null): Promise<Outcome> {
     const key = backupSigner(seed);
+    // Everybody can see this freeze, but not the place in its number.
+    const nonce = alarmNumbers(seed, net.passphrase, used, place);
     let out: Outcome = problem("unknown", "The payment could not be sent. Try again.");
     for (let tries = 0; tries < FREEZE_TRIES; tries++) {
       if (tries > 0) await deps.sleep(1_500 * tries);
       try {
-        out = await freezeBy(chain, vault, key, verifiers()) ?? out;
+        out = await freezeBy(chain, vault, key, verifiers(), { nonce }) ?? out;
       } catch (e) {
         out = e instanceof ChainProblem ? e.problem : problemFrom(e);
       }
@@ -145,10 +150,11 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     const { vault } = r;
     const { alarm } = opened;
     const amount = BigInt(cents) * STROOPS_PER_CENT;
-    const [config, remaining, held, thief, pocket, watched] = await Promise.all([
+    const [config, remaining, held, thief, pocket, watched, place] = await Promise.all([
       chain.readConfig(vault), chain.readInstantRemaining(vault), chain.dollars(vault), feeKeyFromSeed(fromHex(r.thiefSeed)), feeKeyFromSeed(opened.pocket),
-      // Asked with either PIN, or the question itself would tell them apart.
-      askWatcher(vault),
+      // Both are asked with either PIN, or the questions themselves would tell them apart. After the everyday PIN the
+      // place is thrown away.
+      askWatcher(vault), deps.where?.().catch(() => null) ?? null,
     ]);
     const open = config.freezeKind === "none";
     const hides = open && alarm !== null && watched;
@@ -165,16 +171,16 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     if (open && (!alarm || hides)) {
       const call = now ? tokenCalls(net.dollar.contract).transfer(vault, thief.address, amount) : vaultCalls(vault).queueTransfer(net.dollar.contract, thief.address, amount);
       // All that the alarm PIN changes: where the payment's number comes from.
-      const nonce = hides ? alarmNumbers(alarmSight(alarm), net.passphrase, used) : undefined;
+      const nonce = hides ? alarmNumbers(alarm, net.passphrase, used, place) : undefined;
       try {
         out = await callWithRule(chain, { vault, call, signers: [keys.ownerSigner(r)], verifiers: verifiers(), ...(nonce ? { nonce } : {}) }, (rules) => ruleOf(rules, "Owner"));
       } finally {
         // Nothing carried the alarm, so it is raised where everybody can see it. The answer does not wait for that.
-        if (hides && out?.status !== "accepted") void raiseAlarm(vault, alarm);
+        if (hides && out?.status !== "accepted") void raiseAlarm(vault, alarm, place);
       }
     } else {
       // The freeze goes first: it stands even if the fingerprint is refused or the phone is pulled away.
-      const freezing = alarm && raiseAlarm(vault, alarm);
+      const freezing = alarm && raiseAlarm(vault, alarm, place);
       // With an empty pocket it can only look as if the limit was used up earlier today.
       now &&= await chain.dollars(pocket.address) >= amount;
       // The same prompt as for a payment, over random bytes that authorize nothing.

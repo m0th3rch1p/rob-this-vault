@@ -20,8 +20,6 @@ const key = (v: Native): VaultKey => {
   return { kind: o.kind === 1 ? "webauthn" : "p256", publicKey: o.public_key };
 };
 
-const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
-
 export class FakeChain implements ChainPort {
   readonly net = NET;
   log: string[] = [];
@@ -95,15 +93,11 @@ export class FakeChain implements ChainPort {
   async readInstantRemaining() { return (this.config?.freezeKind ?? "none") === "none" ? this.remaining : 0n; }
   /** What the ledger says about who froze it: from the calls made here, or fixed by a test. */
   origin: boolean | null | "calls" = "calls";
-  async frozenBy(_vault: string, key: Uint8Array): Promise<boolean | null> {
+  freezes: Array<SignedPayment & { by: string[] }> = [];
+  async frozenBy(_vault: string, key: Uint8Array): Promise<SignedPayment | false | null> {
     this.log.push("frozenBy");
-    if (this.origin !== "calls") return this.origin;
-    for (const c of this.calls) {
-      if (c.call.fn !== "set_frozen" || toNative(c.call.args[0]!) !== true) continue;
-      const earlier = await c.authorize?.(c.call, 0n, 0) ?? [];
-      if (c.signers.some((s) => same(s.publicKey, key)) || earlier.flatMap(signersOf).includes(toHex(key))) return true;
-    }
-    return false;
+    if (this.origin === true) return { txHash: "freeze", ledger: 990, entry: { credentials: null, invocation: new Uint8Array(0) } };
+    return this.origin === "calls" ? this.freezes.find((f) => f.by.includes(toHex(key))) ?? false : this.origin;
   }
   /** What the owner signed since the vault was last opened, with the number that each payment carries. */
   signed: SignedPayment[] = [];
@@ -112,16 +106,21 @@ export class FakeChain implements ChainPort {
     this.log.push("signedSince");
     return { payments: this.signed.filter((p) => p.ledger >= from && p.ledger <= to), opened: this.opened >= from && this.opened <= to, lookedTo: to };
   }
-  protected publish(input: SignedCall, ledger: number): void {
-    if (input.call.fn === "set_frozen" && toNative(input.call.args[0]!) === false) {
+  protected async publish(input: SignedCall, ledger: number): Promise<void> {
+    const freezes = input.call.fn === "set_frozen" ? toNative(input.call.args[0]!) === true : null;
+    if (freezes === false) {
       this.signed = [];
+      this.freezes = [];
       this.opened = ledger;
     }
-    if (input.call.fn !== "transfer" && input.call.fn !== "queue_transfer") return;
+    if (!freezes && input.call.fn !== "transfer" && input.call.fn !== "queue_transfer") return;
     const invocation = encodeInvocation(input.call);
     const expirationLedger = ledger + 100;
     const nonce = input.nonce?.({ address: input.vault, expirationLedger, invocation }) ?? crypto.getRandomValues(new BigInt64Array(1))[0]!;
-    this.signed.push({ txHash: `tx-${this.signed.length}`, ledger, entry: { credentials: { version: 1, address: input.vault, nonce, signatureExpirationLedger: expirationLedger, signature: sc.void() }, invocation } });
+    const entry = { credentials: { version: 1 as const, address: input.vault, nonce, signatureExpirationLedger: expirationLedger, signature: sc.void() }, invocation };
+    if (!freezes) return void this.signed.push({ txHash: `tx-${this.signed.length}`, ledger, entry });
+    const earlier = await input.authorize?.(input.call, 0n, 0) ?? [];
+    this.freezes.push({ txHash: `freeze-${this.freezes.length}`, ledger, entry: earlier[0] ?? entry, by: [...input.signers.map((s) => toHex(s.publicKey)), ...earlier.flatMap(signersOf)] });
   }
   async dollars(address: string) { return this.balances.get(address) ?? 0n; }
   async sendDollars(_key: unknown, to: string, amount: bigint) {
@@ -133,7 +132,7 @@ export class FakeChain implements ChainPort {
     this.calls.push(input);
     const out = this.answer(input);
     // In the next ledger: the latest one is closed, and may have been read already.
-    if (out.status === "accepted") this.publish(input, await this.latestLedger() + 1);
+    if (out.status === "accepted") await this.publish(input, await this.latestLedger() + 1);
     return out;
   }
 }

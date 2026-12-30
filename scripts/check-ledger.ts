@@ -153,7 +153,7 @@ async function demands(): Promise<void> {
   const accepted = ledger.filter((tx) => tx.successful).length;
   check(`${rounds.length} demands for $85 are on the ledger as ordinary payments`, accepted === rounds.length, `${accepted} of ${rounds.length}`);
   const right = sorted(book, ledger);
-  check("The hidden alarm is in those made with the alarm PIN, and in no other", right === rounds.length, `${right} of ${rounds.length}, with the vaults' keys`);
+  check("The hidden alarm and the place of the phone are in those made with the alarm PIN, and in no other", right === rounds.length, `${right} of ${rounds.length}, with the vaults' keys`);
   const told = rounds.filter((r, i) => Object.entries(shown(ledger[i]!, r.vault)).every(([name, is]) => r[name as keyof typeof r] === is)).length;
   check("The page's game shows them as they are on the ledger", told === rounds.length, `${told} of ${rounds.length}`);
   const blind = guess(rounds, rounds.map((r, i) => clues(r, ledger[i]!)));

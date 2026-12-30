@@ -1,5 +1,6 @@
 /** The only interface between the web app and the SDK. Frozen: see docs/SPEC.md. */
 import type { Outfit } from "./chain";
+import type { Place } from "./place";
 
 export type OwnerKind = "passkey" | "browser-key";
 export type Actor = "owner" | "thief" | "victim" | "anyone";
@@ -80,6 +81,8 @@ export interface WatchView {
   forced: boolean;
   /** That alarm is still hidden: only this page, which has the alarm key, can see it. The vault is frozen at `freezesAtLedger`. */
   hidden: { usdCents: number | null; freezesAtLedger: number } | null;
+  /** Where the phone was each time the alarm PIN was used, newest first; each place only once in a row. Only a helper can read it. Empty where the phone did not know. */
+  places: Array<Place & { ledger: number }>;
   /** This page has the vault's alarm key: it sees hidden alarms and can freeze. */
   helper: boolean;
   /** The last things the owner signed, oldest first. Anybody can read these on the ledger, except for `alarm`. Empty for anybody but a helper. */

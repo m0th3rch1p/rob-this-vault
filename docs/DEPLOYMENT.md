@@ -168,7 +168,7 @@ Vault: [`CCCOSGDILO2QWXJGAB26WF7C6J7QGCHEVME3PRGIHZOBGOEE5IRSTDIO`](https://stel
 
 ## Paying under threat
 
-This is the case where nobody watches for hidden alarms, so the alarm PIN freezes the vault at once. The 60 payments with a hidden alarm are in [testnet-demands.json](../testnet-demands.json); [how they were compared](HIDDEN-ALARM.md#what-was-checked).
+This is the case where nobody watches for hidden alarms, so the alarm PIN freezes the vault at once. The 180 payments of the test with the hidden alarm are in [testnet-demands.json](../testnet-demands.json); [how they were compared](HIDDEN-ALARM.md#what-was-checked).
 
 Two owners, each with a PIN and an alarm PIN, are told to pay the same amounts at the same time. One types the PIN, the other the alarm PIN. After every payment the script compares what the two phones show, then reads both vaults from the public network the way a trusted person's page does, without a key. In this run it also measured how long each phone took to answer, with the app's own seven-second minimum switched off.
 

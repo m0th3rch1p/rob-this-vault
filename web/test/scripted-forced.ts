@@ -2,6 +2,7 @@
 // the PINs, the phone and the watcher are the SDK's own, so what the tests compare is what people get.
 import { createForcedPhone } from "../../sdk/src/forced";
 import { createRobberTest } from "../../sdk/src/robber-test";
+import type { Place } from "../../sdk/src/place";
 import { RecordStore, type KeyValue } from "../../sdk/src/store";
 import { sendFreeze, signFreeze } from "../../sdk/src/freeze";
 import { freezeWith, watchWith } from "../../sdk/src/watch";
@@ -9,7 +10,7 @@ import type { AuthEntry } from "../../sdk/src/xdr";
 import { Ledger, NET, fakePasskeys } from "../../sdk/test/fake-chain";
 import type { WatchUpdate } from "@maweng/orbit-sdk";
 
-export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledgerMs = 5_000, noPasskeys = false, noGuard = false }: { floorMs?: number; ledgerMs?: number; noPasskeys?: boolean; noGuard?: boolean } = {}) {
+export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledgerMs = 5_000, noPasskeys = false, noGuard = false, where }: { floorMs?: number; ledgerMs?: number; noPasskeys?: boolean; noGuard?: boolean; where?: () => Promise<Place | null> } = {}) {
   const ledger = new Ledger();
   const control = { ledger, prompts: 0, cancel: false, offset: 0, asked: 0, blocked: false };
   ledger.clock = () => 6_400_000 + Math.floor(Date.now() / ledgerMs) + control.offset;
@@ -37,6 +38,7 @@ export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledge
       if (control.blocked) throw new Error("no answer");
       return !noGuard && guard.stands(vault);
     },
+    ...(where ? { where } : {}),
     passkeys: {
       ...passkeys,
       available: async () => !noPasskeys,

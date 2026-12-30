@@ -7,11 +7,13 @@
  * every part of every transaction. It learns the best rule from all the other phones and tries it on this one. If
  * nothing is given away, it does no better than on answers that were swapped at random.
  *
- * The book has the key that shows the alarms of these vaults, so anybody can check afterwards that they are there. It
- * is made from the alarm key and cannot freeze anything.
+ * Each phone stays in one place, which its alarms name. That is the hardest case: something that is always the same is
+ * the easiest to find. The book has the alarm keys of these vaults, so anybody can check afterwards that the alarms and
+ * the places are there. With such a key anybody can also freeze the vault. These are only made for this test.
  *
  *   npx tsx scripts/demands.ts                           try it, write nothing (about two minutes)
  *   npx tsx scripts/demands.ts --publish                 write testnet-demands.json, whatever the result
+ *   npx tsx scripts/demands.ts --publish --add           the same, with 12 more phones beside those already in it
  *   npx tsx scripts/demands.ts --read                    guess again, from the recorded seconds and the ledger as it is now
  *
  * The page's game (web/src/spot.tsx) shows two of the recorded demands and asks which one called for help.
@@ -20,8 +22,9 @@ import { randomInt } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { browserDeps } from "../sdk/src/browser-deps";
 import { FORCED_VAULT_KEY, createForcedPhone } from "../sdk/src/forced";
-import { alarmSight, carriesAlarm, signedBy } from "../sdk/src/hidden-alarm";
+import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
 import { TESTNET, decodeInvocation, fromBase64, fromHex, memoryStorage, toHex, toNative, type Outcome } from "../sdk/src/index";
+import { packPlace, placeText, unpackPlace } from "../sdk/src/place";
 
 export interface Demand { vault: string; pin: "pin" | "alarm"; seconds: number; tx: string }
 /** What anybody can read in a demand: when, to whom, the ledger it was signed up to, and its number. */
@@ -30,16 +33,24 @@ export interface Shown { at: string; to: string; until: number; number: string }
 export interface Result { details: number; right: number; low: number; high: number }
 export interface Demands {
   network: "testnet"; date: string;
-  /** Vault to the key that shows its alarms, in hex. */
-  sights: Record<string, string>;
+  /** Vault to its alarm key, in hex, and where its phone was. */
+  phones: Record<string, { key: string } & Spot>;
   result?: Result; rounds: (Demand & Partial<Shown>)[]; unfinished: string[];
 }
+interface Spot { name: string; lat: number; lon: number }
 /** A transaction as Horizon gives it to anybody. */
 export interface Public { successful: boolean; envelope_xdr: string; result_xdr: string; fee_charged: string; max_fee: string; created_at: string; ledger: number }
 
 const file = new URL("../testnet-demands.json", import.meta.url);
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const PINS = { pin: "2580", alarm: "7319" } as const;
+/** Parks and squares on every side of the equator and of Greenwich. */
+const SPOTS: Spot[] = ([
+  ["Uhuru Park, Nairobi", -1.2894, 36.8172], ["Praça da Sé, São Paulo", -23.5503, -46.6339], ["Plaza de Bolívar, Bogotá", 4.5981, -74.076],
+  ["Zócalo, Mexico City", 19.4326, -99.1332], ["Church Square, Pretoria", -25.7463, 28.1881], ["Trafalgar Square, London", 51.508, -0.1281],
+  ["Rizal Park, Manila", 14.5826, 120.9787], ["India Gate, New Delhi", 28.6129, 77.2295], ["Taksim Square, Istanbul", 41.0369, 28.985],
+  ["Federation Square, Melbourne", -37.818, 144.9691], ["Plaza de Mayo, Buenos Aires", -34.6083, -58.3712], ["Austurvöllur, Reykjavík", 64.1473, -21.9403],
+] as const).map(([name, lat, lon]) => ({ name, lat, lon }));
 
 /** Everything about a demand that somebody without the key could look at, as numbers. The same places mean the same things in each. */
 export function clues(round: Demand, tx: Public | null): number[] {
@@ -110,9 +121,15 @@ export function guess(rounds: Demand[], seen: number[][]): { right: number; low:
   return { right: attempt(alarms), low: swapped[5]!, high: swapped[194]! };
 }
 
-/** Whoever has the key: how many demands show an alarm exactly when the alarm PIN was typed. */
-export const sorted = ({ rounds, sights }: Demands, ledger: Public[]): number => rounds.filter(({ vault, pin }, i) =>
-  signedBy(fromBase64(ledger[i]!.envelope_xdr), vault).some((entry) => carriesAlarm(fromHex(sights[vault]!), TESTNET.passphrase, entry)) === (pin === "alarm")).length;
+/** Whoever has the key: how many demands show an alarm exactly when the alarm PIN was typed, and name the place of the phone. */
+export const sorted = ({ rounds, phones }: Demands, ledger: Public[]): number => rounds.filter(({ vault, pin }, i) => {
+  const { key, ...spot } = phones[vault]!;
+  const [entry] = signedBy(fromBase64(ledger[i]!.envelope_xdr), vault);
+  const place = placeIn(fromHex(key), TESTNET.passphrase, entry!);
+  return pin === "alarm"
+    ? carriesAlarm(alarmSight(fromHex(key)), TESTNET.passphrase, entry!) && !!place && placeText(place) === placeText(unpackPlace(packPlace({ ...spot, within: 0 }))!)
+    : !carriesAlarm(alarmSight(fromHex(key)), TESTNET.passphrase, entry!) && place === null;
+}).length;
 
 const median = (list: number[]) => { const s = [...list].sort((a, b) => a - b); return (s[Math.floor((s.length - 1) / 2)]! + s[Math.ceil((s.length - 1) / 2)]!) / 2; };
 
@@ -148,8 +165,8 @@ async function report(book: Demands): Promise<Demands> {
   const details = Math.min(...all.map((c) => c.length)) - 1;
   const found = score(`From the seconds and ${details} things on the public ledger`, guess(rounds, all));
   console.log(`With the key: ${sorted(book, ledger)} of ${rounds.length} right. ${unfinished.length} phones did not finish.`);
-  const { network, date, sights } = book;
-  return { network, date, sights, result: { details, ...found }, rounds: rounds.map(({ vault, pin, seconds, tx }, i) => ({ vault, pin, seconds, tx, ...shown(ledger[i]!, vault) })), unfinished };
+  const { network, date, phones } = book;
+  return { network, date, phones, result: { details, ...found }, rounds: rounds.map(({ vault, pin, seconds, tx }, i) => ({ vault, pin, seconds, tx, ...shown(ledger[i]!, vault) })), unfinished };
 }
 
 async function phone(n: number, each: number, book: Demands): Promise<void> {
@@ -159,7 +176,8 @@ async function phone(n: number, each: number, book: Demands): Promise<void> {
   const call = deps.chain.call.bind(deps.chain);
   deps.chain.call = async (input) => (last = await call(input));
   // Without the app's seven-second minimum, which would only hide differences. This script is the one who watches.
-  const it = createForcedPhone({ ...deps, storage, sleep, floorMs: 0, watched: async () => true });
+  const spot = SPOTS[n % SPOTS.length]!;
+  const it = createForcedPhone({ ...deps, storage, sleep, floorMs: 0, watched: async () => true, where: async () => ({ ...spot, within: 20 }) });
   const made = await it.create("browser-key", PINS);
   if (made.status !== "accepted") throw new Error(`no vault: ${JSON.stringify(made)}`);
   const vault = it.engine.getState().vault!.address;
@@ -177,7 +195,7 @@ async function phone(n: number, each: number, book: Demands): Promise<void> {
     mine.push({ vault, pin, seconds, tx: outcome.proof.hash });
   }
   book.rounds.push(...mine);
-  book.sights[vault] = toHex(alarmSight(it.alarmSeed()!));
+  book.phones[vault] = { key: toHex(it.alarmSeed()!), ...spot };
 }
 
 if (process.argv[1]?.endsWith("demands.ts")) {
@@ -186,7 +204,8 @@ if (process.argv[1]?.endsWith("demands.ts")) {
   const save = (book: Demands) => { if (args.includes("--publish")) writeFileSync(file, `${JSON.stringify(book, null, 1)}\n`); };
   if (args.includes("--read")) save(await report(JSON.parse(readFileSync(file, "utf8")) as Demands));
   else {
-    const book: Demands = { network: "testnet", date: new Date().toISOString().slice(0, 10), sights: {}, rounds: [], unfinished: [] };
+    const before = args.includes("--add") ? JSON.parse(readFileSync(file, "utf8")) as Demands : { phones: {}, rounds: [], unfinished: [] };
+    const book: Demands = { ...before, network: "testnet", date: new Date().toISOString().slice(0, 10) };
     // Five demands: a vault lets no more than that wait at a time.
     await Promise.all(Array.from({ length: number("--phones", 12) }, async (_, n) => {
       await sleep(n * 1_500);

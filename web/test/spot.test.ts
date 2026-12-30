@@ -11,8 +11,8 @@ import { evidenceFixture } from "./fixture";
 import { start } from "./harness";
 
 const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
-const { rounds, result } = JSON.parse(readFileSync(new URL("../../testnet-demands.json", import.meta.url), "utf8")) as {
-  rounds: Array<{ vault: string; tx: string; pin: "pin" | "alarm" }>; result: { details: number; right: number };
+const { rounds, result, phones } = JSON.parse(readFileSync(new URL("../../testnet-demands.json", import.meta.url), "utf8")) as {
+  rounds: Array<{ vault: string; tx: string; pin: "pin" | "alarm" }>; result: { details: number; right: number; high: number }; phones: Record<string, { lat: number; lon: number }>;
 };
 const recorded = new Map(rounds.map((r) => [r.tx, r]));
 let site: Awaited<ReturnType<typeof start>>;
@@ -62,8 +62,11 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
       await heading(page).filter({ hasText: mine === alarm ? "Yes. But that was luck." : "No. It was the other one." }).waitFor();
       assert.equal(await heading(page).evaluate((el) => el === document.activeElement), true, "a screen reader hears the answer");
       assert.deepEqual(await page.locator(".stamp").allTextContents(), alarm === 0 ? ["Calls for help", "Ordinary"] : ["Ordinary", "Calls for help"]);
-      const numbers = await cards(page).nth(alarm).locator(".number dd").allTextContents();
-      assert.equal(numbers[0], numbers[1]);
+      assert.deepEqual(await page.locator(".payment .number:last-child dd").allTextContents().then((all) => all.map((text) => text.replace(/-?\d+\.\d+/g, "N"))), alarm === 0 ? ["Help! I am at N, N", "Nothing"] : ["Nothing", "Help! I am at N, N"]);
+      // The place that the page reads is where the phone of that vault was, as far as 39 bits can say.
+      const { lat, lon } = phones[two[0]!.vault]!;
+      const [a, b] = (await cards(page).nth(alarm).locator(".number:last-child dd").innerText()).match(/-?\d+\.\d+/g)!.map(Number) as [number, number];
+      assert.ok(Math.abs(a - lat) < 0.0005 && Math.abs(b - lon) < 0.0005, `${a}, ${b} for ${lat}, ${lon}`);
       if (game > 1) await page.getByText(`You were right ${right} of ${game} times.`).waitFor();
       if (game === 1) {
         await clean(page, "after");
@@ -79,7 +82,7 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
 test("it says how a program did, and leads to the page where you pay", async () => {
   const page = await open();
   await pick(page, 1);
-  await page.getByText(`It looked at ${rounds.length} payments like these, and at ${result.details} details of each. It was right ${result.right} times.`).waitFor();
+  await page.getByText(`It looked at ${rounds.length} payments like these, and at ${result.details} details of each. It was right ${result.right} times. When we swapped the answers at random, it was right up to ${result.high} times.`).waitFor();
   await page.getByRole("link", { name: "Now they make you pay" }).click();
   await heading(page).filter({ hasText: "They make you pay." }).waitFor();
 });

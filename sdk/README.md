@@ -60,24 +60,29 @@ the latch and robs it again. What the latch does not do is in the
 ## Hide a call for help in a payment
 
 For any Soroban smart account, whatever its contract: the signer picks a number for every authorization, and after an alarm
-PIN that number can carry an alarm. Without the secret it looks random, to the robber and to everybody who reads the ledger.
+PIN that number can carry a call for help and the place of the phone. Without the key it looks random, to the robber and to
+everybody who reads the ledger.
 
 ```ts
-import { alarmSight, carriesAlarm, hiddenNonce, hideAlarm, signedBy } from "rob-this-vault";
+import { alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
 
-const sight = alarmSight(alarmKey);                              // 32 random bytes, shared with a helper beforehand
+// alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within }, or null if the phone does not know.
+// Ask for the place with either PIN, or the question gives the alarm away.
 
 // On the phone, after the alarm PIN, in place of the random nonce:
-const nonce = hiddenNonce(sight, networkPassphrase, { address, expirationLedger, invocation });
+const next = alarmNumbers(alarmKey, networkPassphrase, used, place);   // used: a Map for this phone, in memory only
+const nonce = next({ address, expirationLedger, invocation });
 
 // Or, when another library makes the authorization entries (XDR in, XDR out; sign it afterwards):
-const entry = hideAlarm(entryXdr, sight, networkPassphrase, expirationLedger);
+const entry = hideAlarm(entryXdr, alarmKey, networkPassphrase, expirationLedger, place);
 
 // On the helper's phone, for a transaction of that wallet:
-const alarm = signedBy(envelopeXdr, address).some((entry) => carriesAlarm(sight, networkPassphrase, entry));
+for (const entry of signedBy(envelopeXdr, address)) {
+  if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry)) alert(placeIn(alarmKey, networkPassphrase, entry));
+}
 ```
 
-An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
+A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
 [HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).
 
 ## Use the vault

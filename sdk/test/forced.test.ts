@@ -4,9 +4,11 @@ import { test } from "node:test";
 import { openPin, pinTrouble, sealPins } from "../src/alarm-pin";
 import { isBackupKey } from "../src/backup";
 import { decodeStrKey, fromHex, toHex } from "../src/bytes";
+import { vaultCalls } from "../src/contract";
 import { FORCED_PINS_KEY, createForcedPhone, type Receipt } from "../src/forced";
-import { alarmSight, carriesAlarm } from "../src/hidden-alarm";
+import { alarmSight, carriesAlarm, placeIn } from "../src/hidden-alarm";
 import { STROOPS_PER_CENT } from "../src/network";
+import type { Place } from "../src/place";
 import { RecordStore, memoryStorage } from "../src/store";
 import { feeKeyFromSeed } from "../src/tx";
 import { PasskeyCancelled } from "../src/webauthn";
@@ -17,17 +19,19 @@ const ALARM = "7319";
 const random = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const tick = () => new Promise((done) => setTimeout(done, 5));
 
-/** `watched`: somebody has the alarm key and answers. Without it the alarm PIN freezes at once. */
-async function phone(options: { prompts?: string[]; cancel?: boolean; empty?: boolean; watched?: () => Promise<boolean> } = {}) {
+/** `watched`: somebody has the alarm key and answers. Without it the alarm PIN freezes at once. `where`: the phone's own answer. */
+async function phone(options: { prompts?: string[]; cancel?: boolean; empty?: boolean; watched?: () => Promise<boolean>; where?: () => Promise<Place | null> } = {}) {
   const chain = new Ledger();
   const storage = memoryStorage();
   const { deps } = harness({ chain, storage });
   const prompts = options.prompts ?? [];
   const passkeys = fakePasskeys();
   const asked: string[] = [];
+  const located: number[] = [];
   const make = () => createForcedPhone({
     ...deps, storage, random, store: new RecordStore(storage, "forced"), sleep: async () => {}, pinRounds: 10,
     ...(options.watched ? { watched: async (vault: string) => { asked.push(vault); return options.watched!(); } } : {}),
+    ...(options.where ? { where: async () => { located.push(chain.calls.length); return options.where!(); } } : {}),
     passkeys: {
       ...passkeys,
       signer: (key) => ({
@@ -54,13 +58,16 @@ async function phone(options: { prompts?: string[]; cancel?: boolean; empty?: bo
     for (const s of input.signers) if (s.kind === "webauthn") await s.sign(new Uint8Array(32));
     return call(input);
   };
-  const sight = alarmSight(own.alarmSeed()!);
+  const seed = own.alarmSeed()!;
+  const sight = alarmSight(seed);
+  /** Where each payment came from, and each freeze: for whoever has the alarm key. */
+  const places = () => [...chain.signed, ...chain.freezes].map((p) => placeIn(seed, chain.net.passphrase, p.entry)?.lat.toFixed(2) ?? null);
   /** For every payment on the ledger: does it carry the alarm? Only whoever has the alarm key can ask. */
   const alarms = () => chain.signed.map((p) => carriesAlarm(sight, chain.net.passphrase, p.entry));
   /** What anybody can read there: everything but the number, which has to be different every time. */
   const ledger = () => JSON.stringify(chain.signed.map(({ ledger: at, entry }) => ({ at, invocation: toHex(entry.invocation), expires: entry.credentials!.signatureExpirationLedger })))
     .replaceAll(toHex(decodeStrKey(vault).payload), "VAULT").replaceAll(toHex(decodeStrKey(thief).payload), "ROBBER");
-  return { chain, storage, own, make, prompts, asked, vault, alarms, ledger, inVault: () => cents(vault), withRobber: () => cents(thief) };
+  return { chain, storage, own, make, prompts, asked, located, vault, alarms, places, ledger, inVault: () => cents(vault), withRobber: () => cents(thief) };
 }
 
 const receipt = (answer: Awaited<ReturnType<Awaited<ReturnType<typeof phone>>["own"]["pay"]>>): Receipt => {
@@ -271,6 +278,8 @@ test("the vault is made with both PINs or not at all, and can be picked up where
 // ---- with somebody watching, the alarm hides in the payment ---------------------------------
 
 const watched = async () => true;
+const HERE: Place = { lat: -1.2894, lon: 36.8172, within: 20 };
+const where = async () => HERE;
 
 test("watched: with either PIN the same payment goes to the ledger, and only the alarm key tells them apart", async () => {
   for (const cents of [8500, 1000]) {
@@ -291,12 +300,13 @@ test("watched: with either PIN the same payment goes to the ledger, and only the
 
 test("watched: whatever is demanded, the phone and the public ledger are the same as without an alarm", async () => {
   const seen = async (p: Awaited<ReturnType<typeof phone>>, answer: unknown) => JSON.stringify({
-    answer, screen: p.own.phone(), prompts: p.prompts.length, asked: p.asked.length, robber: p.withRobber(), vault: p.inVault(), freeze: p.chain.config!.freezeKind, ledger: p.ledger(),
+    answer, screen: p.own.phone(), prompts: p.prompts.length, asked: p.asked.length, located: p.located, robber: p.withRobber(), vault: p.inVault(), freeze: p.chain.config!.freezeKind, ledger: p.ledger(),
     calls: called(p.chain), stored: Object.keys(JSON.parse(p.storage.getItem(FORCED_PINS_KEY)!)), size: p.storage.getItem(FORCED_PINS_KEY)!.length,
   }, (key, value) => (key === "id" ? "" : value));
   let hidden = 0;
   for (let round = 0; round < 60; round++) {
-    const [plain, forced] = [await phone({ watched }), await phone({ watched })];
+    const where = async () => (Math.random() < 0.9 ? HERE : null);
+    const [plain, forced] = [await phone({ watched, where }), await phone({ watched, where })];
     const steps = Array.from({ length: 6 }, () => ({ cents: Math.random() < 0.3 ? 8500 : 100 * (1 + Math.floor(Math.random() * 17)), pin: Math.random() < 0.5 ? ALARM : PIN }));
     for (const [i, { cents, pin }] of steps.entries()) {
       const want = await seen(plain, await plain.own.pay(cents, PIN));
@@ -314,8 +324,42 @@ test("watched: whatever is demanded, the phone and the public ledger are the sam
 test("watched: the same payment again within one ledger still goes through", async () => {
   const { own, chain, alarms } = await phone({ watched });
   for (let i = 0; i < 6; i++) receipt(await own.pay(200, ALARM));
-  assert.deepEqual(alarms(), [true, true, true, true, true, true]);
+  // Four numbers for one payment are enough: the first of them has already called for help.
+  assert.deepEqual(alarms(), [true, true, true, true, false, false]);
   assert.equal(new Set(chain.signed.map((p) => p.entry.credentials!.nonce)).size, 6);
+});
+
+test("watched: the alarm says where the phone is, and the everyday PIN throws that away", async () => {
+  for (const cents of [8500, 1000]) {
+    const [real, forced] = [await phone({ watched, where }), await phone({ watched, where })];
+    receipt(await real.own.pay(cents, PIN));
+    receipt(await forced.own.pay(cents, ALARM));
+    assert.deepEqual([real.located, forced.located], [[0], [0]], "asked once with either PIN, before anything is sent");
+    assert.deepEqual([real.alarms(), real.places(), forced.alarms(), forced.places()], [[false], [null], [true], ["-1.29"]]);
+    assert.equal(forced.ledger(), real.ledger());
+    const kept = (p: typeof real) => JSON.stringify(Array.from({ length: p.storage.length }, (_, i) => p.storage.getItem(p.storage.key(i)!)));
+    for (const p of [real, forced]) assert.ok(!/1\.289|36\.81|within/.test(kept(p)), "no place is kept on the phone");
+  }
+});
+
+test("a phone that does not know where it is, or fails to say, still calls for help", async () => {
+  for (const lost of [async () => null, async () => { throw new Error("no satellites"); }]) {
+    const p = await phone({ watched, where: lost });
+    receipt(await p.own.pay(8500, ALARM));
+    assert.deepEqual([p.alarms(), p.places()], [[true], [null]]);
+  }
+});
+
+test("a freeze that everybody can see still says where only to the helper", async () => {
+  // Nobody is watching.
+  const alone = await phone({ where });
+  receipt(await alone.own.pay(8500, ALARM));
+  assert.deepEqual([called(alone.chain), alone.places()], [["set_frozen"], ["-1.29"]]);
+  // The payment that should have carried the alarm was refused.
+  const refused = await phone({ watched, where, cancel: true });
+  assert.equal((await refused.own.pay(8500, ALARM)).status, "problem");
+  await tick();
+  assert.deepEqual([called(refused.chain), refused.places()], [["set_frozen"], ["-1.29"]]);
 });
 
 test("nobody watching, or no answer: the alarm PIN freezes at once, and the phone says the same", async () => {
@@ -357,7 +401,7 @@ test("kept from asking: a yes from the last day still counts, and nothing else d
   }
   // Frozen and opened again: the freeze that the watcher held is void, so it cannot help any more.
   const again = await start(true);
-  await again.chain.call({ call: { fn: "set_frozen", args: [{ t: "bool", v: true }] }, signers: [] } as never);
+  await again.chain.call({ vault: again.vault, call: vaultCalls(again.vault).setFrozen(true), signers: [] } as never);
   assert.equal((await again.own.release()).status, "accepted");
   again.chain.calls = [];
   assert.deepEqual(await after(again, ALARM), atOnce);

@@ -224,7 +224,8 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
 /** The watch page's view of the same scripted vault, read from the shared storage. */
 export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { ledgerMs?: number } = {}) {
   const read = () => JSON.parse(storage.getItem(KEY) ?? "null") as { state: EngineState; offset: number } | null;
-  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0, forced: false, /** The alarm that only a helper sees, and in how many ledgers the vault freezes. */ hidden: null as number | null, misfit: false };
+  const control = { down: false as false | "offline" | "rpc", checkedAgo: 0, forced: false, /** The alarm that only a helper sees, and in how many ledgers the vault freezes. */ hidden: null as number | null, misfit: false,
+    /** Where the phone was, newest first, and how many ledgers ago. Only a helper is told. */ places: [] as Array<{ lat: number; lon: number; within: number; ago: number }> };
   return {
     control,
     watchVault(address: string, onUpdate: (u: WatchUpdate) => void, { alarmSeed = null }: { alarmSeed?: Uint8Array | null } = {}) {
@@ -247,7 +248,8 @@ export function createScriptedWatch(storage: Storage, { ledgerMs = 5000 }: { led
           status: "ok", alerts,
           view: {
             address, explorerUrl: vault.explorerUrl, balanceCents: vault.balanceCents, capCents: vault.capCents, freeze: vault.freeze,
-            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", hidden, helper, signed: [], latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
+            queue: vault.queue, recovery: vault.recovery, forced: control.forced && vault.freeze === "panic", hidden, helper, signed: [],
+            places: helper && (hidden || control.forced) ? control.places.map(({ ago, ...place }) => ({ ...place, ledger: latestLedger - ago })) : [], latestLedger, secondsPerLedger: vault.secondsPerLedger, checkedAt: Date.now() - control.checkedAgo,
           },
         });
       };

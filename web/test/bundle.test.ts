@@ -44,6 +44,8 @@ test("nothing is loaded from another origin, and the policy limits connections",
   const headers = await readFile(join(web, "public/_headers"), "utf8");
   assert.match(headers, /default-src 'none'/);
   assert.doesNotMatch(headers, /unsafe-(inline|eval)/);
+  // A map, which a helper can ask for.
+  assert.deepEqual(headers.match(/(?<=[ ;](frame|child)-src )[^;]+/g), ["https://www.openstreetmap.org"]);
   const hosts = headers.match(/connect-src ([^;]+)/)![1]!.split(" ").filter((h) => h !== "'self'");
   assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://horizon.stellar.org", "https://mainnet.sorobanrpc.com", "https://rob-this-vault-push.binasta.workers.dev", "https://rpc.lightsail.network", "https://soroban-rpc.testnet.stellar.gateway.fm", "https://soroban-testnet.stellar.org"]);
   const html = await readFile(join(web, "public/index.html"), "utf8");

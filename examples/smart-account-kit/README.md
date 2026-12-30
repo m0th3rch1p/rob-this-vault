@@ -1,6 +1,6 @@
 # The latch and the hidden alarm in a wallet of the Smart Account Kit
 
-[Smart Account Kit](https://github.com/stellar/smart-account-kit) is Stellar's own client for passkey wallets. This example makes a wallet with it on testnet and robs it, before and after [the latch](../../README.md#for-the-wallet-you-already-have). Then the owner is forced to pay, and the payment carries [a hidden call for help](../../docs/HIDDEN-ALARM.md).
+[Smart Account Kit](https://github.com/stellar/smart-account-kit) is Stellar's own client for passkey wallets. This example makes a wallet with it on testnet and robs it, before and after [the latch](../../README.md#for-the-wallet-you-already-have). Then the owner is forced to pay, and the payment carries [a hidden call for help and the place of the phone](../../docs/HIDDEN-ALARM.md).
 
 ```sh
 npm install && npm start
@@ -15,7 +15,7 @@ Two places in [index.ts](index.ts) are all that a wallet built with the kit need
 await kit.signAndSubmitAdmin(await kit.policies.add(0, latch, settings));
 
 // After an alarm PIN: the same payment, with another number in it.
-auth.forEach((entry, i) => { auth[i] = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), sight, networkPassphrase, expiration)); });
+auth.forEach((entry, i) => { auth[i] = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place)); });
 ```
 
 If the wallet's rule carries another policy already, such as a multisig, give a rescue a rule of its own first, because nobody signs a rescue. `attachPlan` from `rob-this-vault` says whether that is needed:

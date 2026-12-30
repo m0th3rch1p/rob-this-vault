@@ -6,7 +6,7 @@ import { concat, fromBase64, fromBase64Url, toBase64, toBase64Url, toHex, utf8 }
 import type { ChainPort } from "../../sdk/src/chain";
 import { vaultCalls } from "../../sdk/src/contract";
 import { signFreeze } from "../../sdk/src/freeze";
-import { alarmSight, hiddenNonce } from "../../sdk/src/hidden-alarm";
+import { alarmNumber, alarmSight } from "../../sdk/src/hidden-alarm";
 import { balanceLedgerKey, instanceLedgerKey } from "../../sdk/src/instance";
 import { TESTNET, type VaultNetwork } from "../../sdk/src/network";
 import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type AuthEntry, type ScVal } from "../../sdk/src/xdr";
@@ -126,7 +126,7 @@ export class FakeRpc {
     const vault = this.vaults.get(address)!;
     const invocation = encodeInvocation(vaultCalls(address).queueTransfer(DOLLAR, vaultAddress(999), BigInt(cents) * 100_000n));
     const signed = { address, expirationLedger: this.ledger + 100, invocation };
-    const nonce = alarm ? hiddenNonce(alarmSight(vault.alarmSeed!), NET.passphrase, signed) : crypto.getRandomValues(new BigInt64Array(1))[0]!;
+    const nonce = alarm ? alarmNumber(vault.alarmSeed!, NET.passphrase, signed, { lat: -1.2894, lon: 36.8172, within: 20 }) : crypto.getRandomValues(new BigInt64Array(1))[0]!;
     const auth = encodeAuthEntry({ credentials: { version: 1, address, nonce, signatureExpirationLedger: signed.expirationLedger, signature: sc.void() }, invocation });
     (vault.signed ??= []).push({ ledger: this.ledger + 1, event: at ? "transfer_queued" : "owner_spend", envelope: concat(new Uint8Array(40), auth, new Uint8Array(12)) });
     if (at) vault.transfers = [...vault.transfers, { id: vault.signed.length, cents, at }];
@@ -153,9 +153,10 @@ export class FakeRpc {
     }
     const [where, what, nth] = params.hash!.split(":");
     if (what === "paid") return reply({ status: "SUCCESS", envelopeXdr: toBase64(this.vaults.get(where!)!.signed![Number(nth)]!.envelope) });
-    // The signer's key sits somewhere inside the transaction.
-    const signer = xdr(what === "alarm" ? alarmKey(this.vaults.get(where!)!) : key(CARD));
-    return reply({ status: "SUCCESS", envelopeXdr: toBase64(concat(new Uint8Array(9), fromBase64(signer), new Uint8Array(5))) });
+    // The signer's key sits in the signature, somewhere inside the transaction.
+    const signature = what === "alarm" ? alarmKey(this.vaults.get(where!)!) : key(CARD);
+    const freeze = encodeAuthEntry({ credentials: { version: 1, address: where!, nonce: 7n, signatureExpirationLedger: 9, signature }, invocation: encodeInvocation(vaultCalls(where!).setFrozen(true)) });
+    return reply({ status: "SUCCESS", envelopeXdr: toBase64(concat(new Uint8Array(40), freeze, new Uint8Array(12))) });
   }
 
   /** Overrides the next answers: "down", or a body of the test's choosing. */
