@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { notice } from "../../sdk/src/notices";
+import { iconFor } from "../src/icons";
 
 const source = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const VAULT = `C${"A".repeat(55)}`;
@@ -47,9 +48,17 @@ test("every kind of push has its own words, the same as on an open page", async 
     const { title, options } = w.shown.at(-1)!;
     assert.deepEqual([title, options.body], notice(kind, sum ? "$85.50" : null, minutes && minutes * 60_000));
     assert.equal(options.data.vault, VAULT);
-    assert.equal(options.icon, undefined, "nothing to download before it shows");
+    assert.equal(options.icon, iconFor(kind), "written out, so there is nothing to download before it shows");
   }
   assert.equal(new Set(w.shown.map((n) => n.title)).size, KINDS.length);
+});
+
+test("the picture on an alert is the app's own, and an alarm looks different", async () => {
+  const usual = `data:image/png;base64,${await readFile(new URL("../public/icon-192.png", import.meta.url), "base64")}`;
+  for (const kind of KINDS) {
+    if (kind !== "forced" && kind !== "hidden-alarm") assert.equal(iconFor(kind), usual);
+    else assert.ok(iconFor(kind).startsWith("data:image/png;base64,iVBOR") && iconFor(kind) !== usual, kind);
+  }
 });
 
 test("a reminder replaces the first alert, and a freeze clears what was waiting", async () => {

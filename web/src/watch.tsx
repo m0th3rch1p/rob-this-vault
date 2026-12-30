@@ -5,6 +5,7 @@ import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
 import { Found } from "./found";
 import { chatCode, guardAt, sightText } from "./helper";
+import { iconFor } from "./icons";
 import { notice } from "../../sdk/src/notices";
 import { canPush, needsHomeScreen, startPush, stopPush, wantsPush, type Push, type Shortfall } from "./push";
 
@@ -294,7 +295,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
       for (const alert of shows.current ? update.alerts : []) {
         const left = alert.executableAtLedger === null ? null : (alert.executableAtLedger - update.view.latestLedger) * update.view.secondsPerLedger * 1000;
         const [title, body] = notice(alert.kind, alert.usdCents === null ? null : money(alert.usdCents), left);
-        void worker.current!.showNotification(title, { body, tag: alert.id, requireInteraction: true, data: { vault: address } });
+        void worker.current!.showNotification(title, { body, tag: alert.id, icon: iconFor(alert.kind), requireInteraction: true, data: { vault: address } });
       }
     }, { alarmSeed: helper });
   }, [address, port, round, valid]);

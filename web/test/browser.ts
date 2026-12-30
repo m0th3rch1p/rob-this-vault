@@ -40,7 +40,7 @@ export function launchOptions(): LaunchOptions {
 }
 
 /** The page's own icon and fonts. When a browser fetches them says nothing about what the page sends. */
-export const isOwnFile = (url: string): boolean => /\/(favicon\.svg|fonts\/[\w-]+\.woff2)$/.test(url);
+export const isOwnFile = (url: string): boolean => /\/(favicon\.svg|apple-touch-icon\.png|icon-\d+\.png|fonts\/[\w-]+\.woff2)$/.test(url);
 
 /** Playwright's own doing: before a picture in WebKit it adds an empty style sheet, which the page's policy refuses. */
 export const isNoise = (text: string): boolean => engine === "webkit" && text.startsWith("Refused to apply a stylesheet because its hash");
