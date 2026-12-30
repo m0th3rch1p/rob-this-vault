@@ -87,7 +87,7 @@ a.btn { text-decoration: none; }
 .reading dd { margin: 0; }
 .reading .raw { font: 700 1.375rem/1.3 "Courier Prime", ui-monospace, monospace; }
 .reading strong { color: var(--red); font-size: 1.25rem; }
-.yours p { margin-top: .5rem; max-width: 36rem; }
+.yours p { margin-top: .5rem; max-width: 36rem; text-wrap: pretty; }
 .robit { border-top: 2px solid var(--line); padding-top: 2rem; }
 .start { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin-top: 1.5rem; }
 .start .btn.secondary { width: 100%; max-width: 24rem; }

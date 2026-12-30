@@ -33,11 +33,18 @@ function TwoPhones() {
   );
 }
 
+/** The words of others. Where each of them stands, and the originals, is in docs/WHO-NEEDS-THIS.md. */
+const ASKED = [
+  { stamp: "In use", tone: "frozen", label: "The code “has apparently helped quite a few” customers, says a consumer journalist", url: "https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you" },
+  { stamp: "The police", tone: "waiting", label: "In São Paulo they said they need the location at the moment of the payment", url: "https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf" },
+  { stamp: "52 attacks", tone: "refused", label: "On people who hold crypto, in half a year. CertiK asks wallets for waits, limits and a freeze", url: "https://www.certik.com/blog/intel3d-wrench-h1-2026" },
+];
+
 /** The first page tells one story: the payment that calls for help, what keeps the money there, and your own wallet. */
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
   const starting = ctx.busy === "create";
-  const { spot, latch } = __EVIDENCE__;
+  const { code, spot, latch } = __EVIDENCE__;
   // Links to the game come from other pages, before this one is drawn.
   useEffect(() => {
     if (location.hash !== ROB) return;
@@ -49,7 +56,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
     <div class="opening">
       <section class="hero">
         <div>
-          <p class="eyebrow">Rob This Vault. A savings wallet on Stellar’s test network.</p>
+          <p class="eyebrow">Rob This Vault. A savings wallet with a second PIN, on Stellar’s test network.</p>
           <H1 class="dare">They make you pay. <span>The payment calls for help.</span></H1>
           <p class="lede">You type your alarm PIN. The robber sees a normal payment, and so does everyone who looks it up. Your sister’s phone sees an alarm, and where you are. The savings are locked before they can leave.</p>
           <div class="ways">
@@ -74,6 +81,18 @@ export function Opening({ ctx }: { ctx: Ctx }) {
             <div><dt>Where it is</dt><dd><a href={`${TESTNET.explorer}/tx/${spot.example.tx}`} target="_blank" rel="noreferrer">In this test payment</a>, on the public ledger. We had put the phone at {spot.example.name}.</dd></div>
           </dl>
         )}
+      </section>
+      <section class="yours">
+        <h2>A bank already gives this to its customers</h2>
+        <p>With the <a href="https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer" target="_blank" rel="noreferrer">panic code</a> of South Africa’s Discovery Bank, the app “behaves as normal” while the bank gets “your live location”. A wallet has no bank behind it, and everyone can look up its payments. So here the alarm is inside the payment.</p>
+        <ul class="highlights">
+          {ASKED.map((item) => (
+            <li key={item.url}>
+              <a href={item.url} target="_blank" rel="noreferrer"><span class={`mark tone-${item.tone}`}>{item.stamp}</span> <span>{item.label}</span></a>
+            </li>
+          ))}
+        </ul>
+        {code && <p class="small"><a href={`${code}/blob/main/docs/WHO-NEEDS-THIS.md`} target="_blank" rel="noreferrer">All sources, and what we do not know</a></p>}
       </section>
       <section class="robit" id="rob">
         <div class="pitch">
