@@ -41,4 +41,4 @@ git apply ../kit-nonce.patch && pnpm install && pnpm build && pnpm test --run
 
 ## What is not real here
 
-[passkey.ts](passkey.ts) stands in for the phone's fingerprint reader, because this runs in a terminal. In a browser the kit asks the real one.
+[passkey.ts](../passkey.ts) stands in for the phone's fingerprint reader, because this runs in a terminal. In a browser the kit asks the real one.

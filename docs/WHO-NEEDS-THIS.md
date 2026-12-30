@@ -80,5 +80,5 @@ So two things are missing in the wallets that exist, and both can be added to th
 ## What we do not know
 
 - Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
-- Whether wallet makers will add it. None has so far. For wallets made with Stellar's Smart Account Kit, [the option it takes](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of the kit.
+- Whether wallet makers will add it. None has so far. A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
 - How many people would use it in a wallet. The bank publishes no numbers, and the tweet was about mobile money, not crypto.

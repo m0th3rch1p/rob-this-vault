@@ -1,0 +1,24 @@
+{
+  "name": "hidden-alarm-with-passkey-kit",
+  "private": true,
+  "description": "A wallet made with Passkey Kit, as it is, pays with a hidden call for help inside the payment.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "tsx index.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "16.4.1",
+    "passkey-kit": "0.20.1",
+    "rob-this-vault": "^0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.12.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

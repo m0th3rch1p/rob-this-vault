@@ -74,14 +74,14 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 ## Put it in your own wallet
 
-`npm install rob-this-vault`. In a wallet made with Stellar's Smart Account Kit, the alarm is one call before a payment is signed:
+`npm install rob-this-vault`. The alarm is one change between making a payment and signing it:
 
 ```ts
 // After the alarm PIN: the same payment, with another number in it.
 const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place);
 ```
 
-[The example](examples/smart-account-kit) makes such a wallet on testnet and pays with a robber watching. The kit has no option for that number yet, so [we wrote one](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
+**A wallet made with either of Stellar's own kits can do that today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in about a minute. For the first kit we also wrote [an option that makes it shorter](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
 
 <!-- BEGIN:evidence-wallets -->
 An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it.

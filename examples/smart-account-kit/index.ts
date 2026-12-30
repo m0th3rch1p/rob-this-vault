@@ -9,7 +9,7 @@ import {
   LEDGERS_PER_DAY, TESTNET, TestnetChain, WALLET_PROGRAMS, alarmSight, carriesAlarm, feeKeyFromSeed, hideAlarm, latchCodeSigner, latchOn, latchParams, placeIn, placeText, randomBytes, signedBy,
 } from "rob-this-vault";
 import { SmartAccountKit, type TransactionResult } from "smart-account-kit";
-import { terminalPasskey } from "./passkey.ts";
+import { terminalPasskey } from "../passkey.ts";
 
 const PROGRAM = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1"; // the kit's current wallet program
 const VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"; // the kit's passkey verifier on testnet

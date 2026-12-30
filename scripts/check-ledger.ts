@@ -36,6 +36,7 @@ interface Recorded {
   allowance?: { vault: string; steps: Step[] };
   forced?: { vaults: Record<"pin" | "alarm", string>; steps: Step[] };
   patchedKit?: { wallet: string; tx: string; alarmKey: string; place: Place };
+  passkeyKit?: { wallet: string; pin: string; alarm: string; alarmKey: string; place: Place };
   anyWallet?: { alarmKey: string; place: Place; wallets: Array<{ maker: string; program: string; wallet: string; pin: string; alarm: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
@@ -238,6 +239,12 @@ async function patchedKit({ wallet, tx, alarmKey, place }: NonNullable<Recorded[
   check("The payment made by the Smart Account Kit with our patch calls for help", succeeded === true && !!at && placeText(at) === placeText(place), at ? `from ${placeText(at)}` : "no alarm in it");
 }
 
+/** Two payments that Passkey Kit made and signed, as the kit is: examples/passkey-kit. */
+async function passkeyKit({ wallet, pin, alarm, alarmKey, place }: NonNullable<Recorded["passkeyKit"]>): Promise<void> {
+  const { at } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
+  check("A wallet made with Passkey Kit, as the kit is, made two equal payments, and only one calls for help", at === placeText(place), at ? `from ${at}` : "no alarm in it");
+}
+
 /** The run whose screens are the pictures in the README. */
 async function pictures({ vault: address, withPin, withAlarm, freeze, alarmKey }: NonNullable<Recorded["pictures"]>): Promise<void> {
   const [{ at }, frozen] = await Promise.all([twoPayments(address, withPin, withAlarm, fromHex(alarmKey)), onLedger(freeze, TESTNET.horizonUrl)]);
@@ -338,6 +345,7 @@ async function main(): Promise<void> {
     ...(recorded.latch ? [() => latch(recorded.latch!)] : []),
     ...(recorded.anyWallet ? [() => anyWallet(recorded.anyWallet!)] : []),
     ...(recorded.patchedKit ? [() => patchedKit(recorded.patchedKit!)] : []),
+    ...(recorded.passkeyKit ? [() => passkeyKit(recorded.passkeyKit!)] : []),
     ...(recorded.pictures ? [() => pictures(recorded.pictures!)] : []),
     ...story("What put our contracts and the two named vaults there", made()),
     ...story("The dated early uploads", recorded.history),

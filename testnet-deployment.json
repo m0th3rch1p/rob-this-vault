@@ -1541,6 +1541,20 @@
       "within": 20
     }
   },
+  "passkeyKit": {
+    "version": "0.20.1",
+    "program": "97ce047884106b1c6c3bb40b8973cc48db1c4dad95c9e20462bf2c701daa764e",
+    "wallet": "CCVV6LVJQIWE4754S3V7VDTCGTC43OTCSI7BZL6WKAIJPMCU253XH6FY",
+    "pin": "1823e2675a139c971cae1cd4a7972ebb3ace7eeb5d79848ccde7091b3d8fa8d3",
+    "alarm": "563fb507207ae996ff4651cd77c47cd779b175fcbe919bb6e332fb995babe6fd",
+    "alarmKey": "b0f087a62588277f3c51be0e47d4eb026456460914a841f990088573052945df",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "placeName": "Uhuru Park, Nairobi"
+  },
   "pictures": {
     "vault": "CCYOFNERQR3ZJ5NUQI2LJJRUBIXNQ63BJD47ESEBAOSMEAV4JDUAZ35B",
     "withPin": "04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0",

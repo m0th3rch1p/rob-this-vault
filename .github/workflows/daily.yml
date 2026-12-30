@@ -25,6 +25,11 @@ jobs:
           - claim: a wallet of Stellar's Smart Account Kit takes the latch and hides an alarm
             install: examples/smart-account-kit
             run: npm --prefix examples/smart-account-kit start
+          - claim: a wallet of Passkey Kit hides an alarm, with the kit as it is
+            install: examples/passkey-kit
+            run: npm --prefix examples/passkey-kit start
+          - claim: the alarm works in the twelve most common wallet programs of the main network
+            run: npx tsx scripts/any-wallet.ts
           - claim: the recorded evidence is still on the ledger
             run: npx tsx scripts/check-ledger.ts
     steps:

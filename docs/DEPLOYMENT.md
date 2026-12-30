@@ -263,6 +263,8 @@ A wallet's program gets the hash of what was signed, and never the number in it.
 | Meridian Pay | `7ac3713a…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CA7PVSSJZGUCEDGCDHK5A7SP6X2WNOKYANUN3B7BKGXJ5WSSSMO3ER7X) | 1,257 | [910c72fd](https://stellar.expert/explorer/testnet/tx/910c72fd598b8a175b799d1cc592663b6a18100c3798315b037ff4b70728d64f) | [b973e9ee](https://stellar.expert/explorer/testnet/tx/b973e9eee09a0248c6d4408d184416772f1c2e91f593ea01ee89abaa105fb43d) |
 
 Together they run in 15,148 of the 17,280 smart wallets on the main network. The alarm key of these twelve is in `testnet-deployment.json` on purpose, and `./demo.sh verify` reads the alarms with it.
+
+[The example for Passkey Kit](../examples/passkey-kit) pays with the kit itself, as it is: [this wallet](https://stellar.expert/explorer/testnet/contract/CCVV6LVJQIWE4754S3V7VDTCGTC43OTCSI7BZL6WKAIJPMCU253XH6FY) paid [with the PIN](https://stellar.expert/explorer/testnet/tx/1823e2675a139c971cae1cd4a7972ebb3ace7eeb5d79848ccde7091b3d8fa8d3) and [with the alarm PIN](https://stellar.expert/explorer/testnet/tx/563fb507207ae996ff4651cd77c47cd779b175fcbe919bb6e332fb995babe6fd).
 <!-- END:evidence-any-wallet -->
 
 `npx tsx scripts/any-wallet.ts` does it again with new wallets (under a minute). We asked none of these makers, and none of them knows us.

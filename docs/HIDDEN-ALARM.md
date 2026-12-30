@@ -89,7 +89,7 @@ An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault 
 | at the park, spare 1 | -5665472985839682101 |
 | no place, spare 0 | -2771607116293032083 |
 
-The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 230 lines with comments. In the library: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn` and `signedBy`. For a wallet whose authorization entries another library makes: `hideAlarm`, or `alarmNonce` if that library asks for the number. [An example](../examples/smart-account-kit) does it in a wallet made with Stellar's Smart Account Kit.
+The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 230 lines with comments. In the library: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn` and `signedBy`. For a wallet whose authorization entries another library makes: `hideAlarm`, or `alarmNonce` if that library asks for the number. Two examples do it in wallets made with Stellar's own kits, the [Smart Account Kit](../examples/smart-account-kit) and [Passkey Kit](../examples/passkey-kit), as the kits are.
 
 ## Where the phone is
 

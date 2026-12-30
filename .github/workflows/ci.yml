@@ -41,10 +41,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/pack-test.mjs
-      # The example, with the package as this commit builds it, not as npm has it.
+      # The examples, with the package as this commit builds it, not as npm has it.
       - run: |
-          npm --prefix examples/smart-account-kit install --no-audit --no-fund --no-save "$PWD/$(npm pack ./sdk/npm --silent)"
-          npm --prefix examples/smart-account-kit run typecheck
+          package="$PWD/$(npm pack ./sdk/npm --silent)"
+          for kit in smart-account-kit passkey-kit; do
+            npm --prefix "examples/$kit" install --no-audit --no-fund --no-save "$package"
+            npm --prefix "examples/$kit" run typecheck
+          done
       - run: ./demo.sh --smoke
 
   browsers:
