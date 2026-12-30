@@ -16,10 +16,10 @@
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { networkId } from "./auth";
-import { fromBase64, toHex, utf8 } from "./bytes";
+import { decodeStrKey, fromBase64, toHex, utf8 } from "./bytes";
 import { PLACE_BITS, packPlace, unpackPlace, type Place } from "./place";
 import type { Rpc } from "./rpc";
-import { XdrWriter, decodeAuthEntry, encodeAuthEntry, toNative, writeAddress, type AuthEntry } from "./xdr";
+import { XdrReader, XdrWriter, decodeAuthEntry, encodeAuthEntry, sc, toNative, writeAddress, type AuthEntry } from "./xdr";
 
 const LABEL = "rob-this-vault:hidden-alarm:v2";
 const MARK_BITS = 64n - PLACE_BITS;
@@ -44,6 +44,13 @@ const NO_NUMBER = "The account that sends a transaction signs no entry of its ow
 
 /** What a signature covers besides its number. */
 export interface ToSign { address: string; expirationLedger: number; invocation: Uint8Array }
+
+/**
+ * The same for an ordinary account, which has no contract and no such number. The address that it sends from may carry
+ * one: it begins with M then instead of G, and the network leaves the number alone. `sequence`: the transaction's own.
+ * An account never uses one twice.
+ */
+export const fromAccount = (address: string, sequence: bigint): ToSign => ({ address, expirationLedger: 0, invocation: new XdrWriter().u64(sequence).bytes() });
 
 const covered = (passphrase: string, { address, expirationLedger, invocation }: ToSign): Uint8Array =>
   writeAddress(new XdrWriter().opaque(networkId(passphrase)), address).u32(expirationLedger).raw(invocation).bytes();
@@ -134,10 +141,32 @@ export function placeIn(alarmKey: Uint8Array, passphrase: string, entry: AuthEnt
 export const freezeNumber = (sight: Uint8Array, passphrase: string, signed: ToSign): bigint =>
   BigInt.asIntN(64, first(64n, sight, (w) => w.raw(utf8("freeze")).raw(covered(passphrase, signed))));
 
+/** The number in the address that an ordinary account sent this from, written like an entry. */
+function sentFrom(envelope: Uint8Array, address: string): AuthEntry[] {
+  const read = new XdrReader(envelope);
+  const account = () => ({ number: read.u32() === 0x100 ? read.u64() : null, key: toHex(read.take(32)) });
+  try {
+    let kind = read.u32();
+    // Somebody else pays the fee: the transaction is inside.
+    if (kind === 5) {
+      account();
+      read.u64();
+      kind = read.u32();
+    }
+    const { number, key } = account();
+    if (kind !== 2 || number === null || key !== toHex(decodeStrKey(address).payload)) return [];
+    read.u32(); // The fee.
+    const { expirationLedger, invocation } = fromAccount(address, read.u64());
+    return [{ credentials: { version: 1, address, nonce: BigInt.asIntN(64, number), signatureExpirationLedger: expirationLedger, signature: sc.void() }, invocation }];
+  } catch {
+    return [];
+  }
+}
+
 /** What one address signed inside a transaction, whatever envelope is around it. */
 export function signedBy(envelope: Uint8Array, address: string): AuthEntry[] {
   const starts = [1, 2].map((version) => writeAddress(new XdrWriter().u32(version), address).bytes());
-  const found: AuthEntry[] = [];
+  const found = sentFrom(envelope, address);
   // XDR is made of whole four-byte words.
   for (let at = 0; at + starts[0]!.length <= envelope.length; at += 4) {
     if (!starts.some((start) => start.every((byte, i) => envelope[at + i] === byte))) continue;

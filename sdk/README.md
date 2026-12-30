@@ -21,6 +21,7 @@ PIN that number can carry a call for help and the place of the phone. Without th
 everybody who reads the ledger. [This payment](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819)
 on Stellar's main network has one, from a wallet made with the Smart Account Kit. And it works in the
 [twelve programs](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/DEPLOYMENT.md#the-alarm-in-other-wallets) that most smart wallets there run, by OpenZeppelin, Passkey Kit, Crossmint and Meridian Pay, as they are.
+An ordinary account needs no contract for it: [this example](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/ordinary-account) uses Stellar's SDK and `alarmNumber`.
 
 ```ts
 import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";

@@ -24,6 +24,8 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 
 <!-- BEGIN:evidence-any-wallet-one -->
 **It works in the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
+
+**And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. [This payment](https://stellar.expert/explorer/testnet/tx/1e3f118e4a6fd3be23e0466abcb5de324f046ef8a962992554367f187f4683a6) is an ordinary one, and [this one](https://stellar.expert/explorer/testnet/tx/d2347babe04985b99745ec8f084eb290d961ad1893a17e309e9c56747010ef28) calls for help: the number stands in [the address that it comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account).
 <!-- END:evidence-any-wallet-one -->
 
 ## How it works
@@ -83,6 +85,8 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 
 **A wallet made with either of Stellar's own kits can do that today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in about a minute. For the first kit we also wrote [an option that makes it shorter](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
 
+**An ordinary account needs only Stellar's own SDK:** [the example](examples/ordinary-account) takes 20 seconds. Its money leaves at once, but help is called.
+
 <!-- BEGIN:evidence-wallets -->
 An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it.
 <!-- END:evidence-wallets -->
@@ -98,7 +102,7 @@ An alarm only saves money that waits. If a smart wallet sends everything at once
 | **Code quality.** Would another developer trust it and build on it? | [How it is tested](docs/TESTING.md), [how to check each claim](AGENTS.md#verify-each-claim), and the alarm [in a wallet of your own](#put-it-in-your-own-wallet) | 2 to 15 minutes |
 | With more time | [Rob the vault yourself](https://rob-this-vault.pages.dev/#rob): you have the unlocked phone, try to take the $100 | 5 minutes |
 
-## Run it
+## How to run it
 
 ```sh
 npx rob-this-vault   # no clone: robs a wallet on testnet, protects it, tries again
@@ -106,7 +110,7 @@ npx rob-this-vault   # no clone: robs a wallet on testnet, protects it, tries ag
 ./demo.sh verify     # checks our evidence against the public ledger
 ```
 
-Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No accounts, no secrets, no XLM of your own. [All commands](AGENTS.md#commands).
+Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No accounts, no environment variables, no secrets, no XLM of your own. [All commands](AGENTS.md#commands).
 
 ## How it is tested
 
@@ -116,7 +120,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 397 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 399 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |

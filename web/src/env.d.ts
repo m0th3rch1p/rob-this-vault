@@ -3,6 +3,8 @@ declare const __PUSH__: { url: string; key: string; bot?: string } | null;
 declare const __EVIDENCE__: {
   /** Every smart wallet on the main network. See scripts/census.ts. `alarm`: how many run a program that the alarm was tried in. See scripts/any-wallet.ts. */
   census: { date: string; wallets: number; readable: number; oneKey: number; alarm: number | null } | null;
+  /** A payment on testnet by an ordinary account, without any contract, that calls for help. See examples/ordinary-account. */
+  ordinary: string | null;
   latch: { url: string; date: string; wallets: number; oneKey: number; held: number } | null;
   code: string | null; production: string | null; links: Array<{ label: string; url: string }>;
   highlights: Array<{ stamp: string; tone: string; label: string; url: string }>;

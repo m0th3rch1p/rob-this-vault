@@ -28,6 +28,9 @@ jobs:
           - claim: a wallet of Passkey Kit hides an alarm, with the kit as it is
             install: examples/passkey-kit
             run: npm --prefix examples/passkey-kit start
+          - claim: an ordinary account, without any contract, hides an alarm
+            install: examples/ordinary-account
+            run: npm --prefix examples/ordinary-account start
           - claim: the alarm works in the twelve most common wallet programs of the main network
             run: npx tsx scripts/any-wallet.ts
           - claim: the recorded evidence is still on the ledger

@@ -39,6 +39,7 @@ interface Recorded {
   forced?: { vaults: Record<"pin" | "alarm", string>; steps: Step[] };
   patchedKit?: Omit<Pair, "pin" | "alarm"> & { tx: string };
   passkeyKit?: Pair;
+  ordinary?: Pair;
   anyWallet?: Pick<Pair, "alarmKey" | "place"> & { wallets: Array<Pick<Pair, "wallet" | "pin" | "alarm"> & { maker: string; program: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
@@ -115,8 +116,10 @@ async function twoPayments(wallet: string, pin: string, alarm: string, key: Uint
   const pair = await lookUp({ rounds: [{ tx: pin }, { tx: alarm }] }, net.horizonUrl);
   const signed = pair.map((tx) => signedBy(fromBase64(tx.envelope_xdr), wallet)[0]!);
   const [first, second] = signed as [AuthEntry, AuthEntry];
+  // An ordinary account signs the whole transaction. What it asks for stands between the sequence number and its one signature.
+  const [one, other] = wallet.startsWith("G") ? pair.map((tx) => fromBase64(tx.envelope_xdr).slice(60, -76)) : signed.map((entry) => entry.invocation);
   const at = placeIn(key, net.passphrase, second);
-  const right = pair.every((tx) => tx.successful) && toHex(first.invocation) === toHex(second.invocation) && !carriesAlarm(alarmSight(key), net.passphrase, first);
+  const right = pair.every((tx) => tx.successful) && toHex(one!) === toHex(other!) && !carriesAlarm(alarmSight(key), net.passphrase, first);
   return { at: right && at ? placeText(at) : null, numbers: signed.map((entry) => String(entry.credentials!.nonce)) };
 }
 const from = (at: string | null) => (at ? `it calls from ${at}` : "there is no alarm in it");
@@ -205,6 +208,12 @@ async function anyWallet(check: Check, { alarmKey, place, wallets }: NonNullable
 async function passkeyKit(check: Check, { wallet, pin, alarm, alarmKey, place }: NonNullable<Recorded["passkeyKit"]>): Promise<void> {
   const { at } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
   check("A wallet made with Passkey Kit, as the kit is, made two equal payments, and only one calls for help", at === placeText(place), from(at), txAt(alarm));
+}
+
+/** Two payments by an ordinary account, made with Stellar's own SDK: examples/ordinary-account. */
+async function ordinary(check: Check, { wallet, pin, alarm, alarmKey, place }: NonNullable<Recorded["ordinary"]>): Promise<void> {
+  const { at } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
+  check("An ordinary account, without any contract, made two equal payments, and only one calls for help", at === placeText(place), from(at), txAt(alarm));
 }
 
 /** One payment that Stellar's Smart Account Kit made with our patch: examples/smart-account-kit. */
@@ -319,7 +328,7 @@ export function checksOf({ deployment: recorded, ...rest }: Records): Part[] {
         ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
       ]))),
     ...parts("On Stellar's main network", of(rest.robbery, robbedOnMainnet), of(rest.alarm, mainnet)),
-    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
+    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
     ...parts("The vault",
       story("A whole robbery, and the recovery of the vault", recorded.steps),
       story("A recovery between separate people", separate?.steps),

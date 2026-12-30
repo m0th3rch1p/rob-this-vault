@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, test } from "node:test";
-import { TESTNET, encodeInvocation, encodeStrKey, sc, toBase64, toHex } from "@maweng/orbit-sdk";
+import { TESTNET, concat, encodeInvocation, encodeStrKey, sc, toBase64, toHex } from "@maweng/orbit-sdk";
 import { checksOf, type Records } from "../../scripts/checks";
 import { clues, guess, sorted, type Demand, type Demands } from "../../scripts/guess";
-import { hideAlarm } from "../../sdk/src/hidden-alarm";
-import { hostInvoke, unsignedEnvelope } from "../../sdk/src/tx";
-import { encodeAuthEntry } from "../../sdk/src/xdr";
+import { alarmNumber, fromAccount, hideAlarm } from "../../sdk/src/hidden-alarm";
+import { feeKeyFromSeed, hostInvoke, signedEnvelope, unsignedEnvelope } from "../../sdk/src/tx";
+import { XdrWriter, encodeAuthEntry } from "../../sdk/src/xdr";
 
 const address = (n: number) => encodeStrKey("contract", new Uint8Array(32).fill(n));
 const [WALLET, ROBBER] = [address(5), address(7)];
@@ -25,6 +25,9 @@ function paid({ alarm = false, amount = 85n, successful = true, wallet = WALLET,
   const plain = { credentials: { version: 1 as const, address: wallet, nonce: number, signatureExpirationLedger: until, signature: sc.void() }, invocation: encodeInvocation(call) };
   const entry = alarm ? hideAlarm(encodeAuthEntry(plain), key, TESTNET.passphrase, until, PARK) : encodeAuthEntry(plain);
   const envelope = unsignedEnvelope({ source: encodeStrKey("account", new Uint8Array(32).fill(1)), sequence: 7n, fee: 100, validUntil: 0, operation: { type: "invoke", host: hostInvoke(call), auth: [entry] } });
+  return written(envelope, successful);
+}
+function written(envelope: Uint8Array, successful = true): string {
   const hash = createHash("sha256").update(envelope).digest("hex");
   ledger.set(hash, { successful, envelope_xdr: toBase64(envelope), result_xdr: "AAAA", fee_charged: "100", max_fee: "100", created_at: "2026-12-30T10:00:00Z", ledger: 100 + made });
   return hash;
@@ -72,6 +75,21 @@ test("of two payments, exactly the second has to call for help, and they have to
     ["the freeze is not there", paid(), paid({ alarm: true }), "f".repeat(64)],
     ["another key", paid(), paid({ alarm: true }), freeze, new Uint8Array(32)],
   ] as Array<[string, string, string, string?, Uint8Array?]>) assert.equal((await pair(...(args as [string, string])))[0], false, why);
+});
+
+test("an ordinary account's payments are told apart by the number in its address", async () => {
+  const owner = await feeKeyFromSeed(new Uint8Array(32).fill(3));
+  const sent = async ({ alarm = false, to = encodeStrKey("account", new Uint8Array(32).fill(7)) } = {}) => {
+    const sequence = BigInt(++made);
+    const { envelope } = await signedEnvelope(TESTNET.passphrase, { source: owner.address, sequence, fee: 100, validUntil: 0, operation: { type: "merge", into: to } }, owner);
+    const number = alarm ? alarmNumber(KEY, TESTNET.passphrase, fromAccount(owner.address, sequence), PARK) : createHash("sha256").update(`${sequence}`).digest().readBigInt64BE();
+    return written(concat(envelope.slice(0, 4), new XdrWriter().u32(0x100).u64(number).bytes(), envelope.slice(8)));
+  };
+  const pair = async (pin: string, alarm: string) => (await first({ ordinary: { wallet: owner.address, pin, alarm, alarmKey: toHex(KEY), place: PARK } }))[0]!;
+  assert.deepEqual(await pair(await sent(), await sent({ alarm: true })), [true, "it calls from -1.2892, 36.8169"]);
+  assert.equal((await pair(await sent(), await sent()))[0], false, "no alarm in either");
+  assert.equal((await pair(await sent({ alarm: true }), await sent({ alarm: true })))[0], false, "an alarm in both");
+  assert.equal((await pair(await sent({ to: encodeStrKey("account", new Uint8Array(32).fill(8)) }), await sent({ alarm: true })))[0], false, "to somebody else");
 });
 
 /** Two demands with each PIN from every vault. `slower`: what the alarm PIN takes longer, in seconds. `small`: ordinary payments count up instead of carrying a random number. */

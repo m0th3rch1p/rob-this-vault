@@ -9,8 +9,9 @@ export { attachPlan, hasExecute, readAccountRules, type AccountRule, type Attach
 export { Rpc } from "./rpc";
 export { WALLET_PROGRAMS, signForWallet, type AccountLibrary, type SmartWallet } from "./oz-account";
 
-// An alarm that hides in the number of a payment, with the place where the phone is. For any account whose signer picks the nonce.
-export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy, type ToSign } from "./hidden-alarm";
+// An alarm that hides in the number of a payment, with the place where the phone is. For any account whose signer picks the nonce,
+// and for ordinary accounts, which can send from an address with a number in it.
+export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn, signedBy, type ToSign } from "./hidden-alarm";
 export { mapLink, placeText, type Place } from "./place";
 
 // The vault.

@@ -1555,6 +1555,18 @@
     },
     "placeName": "Uhuru Park, Nairobi"
   },
+  "ordinary": {
+    "wallet": "GCHX42AZYISIYK6V5TFLWNUS73RLUCG4E5LFEQ4I7F5Z2INZHPDXJG57",
+    "pin": "1e3f118e4a6fd3be23e0466abcb5de324f046ef8a962992554367f187f4683a6",
+    "alarm": "d2347babe04985b99745ec8f084eb290d961ad1893a17e309e9c56747010ef28",
+    "alarmKey": "c86f4a0e897d1c1e520b9f31a90288a86782fd706ca87820040ba36abd79a9f9",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "placeName": "Uhuru Park, Nairobi"
+  },
   "pictures": {
     "vault": "CCYOFNERQR3ZJ5NUQI2LJJRUBIXNQ63BJD47ESEBAOSMEAV4JDUAZ35B",
     "withPin": "04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0",

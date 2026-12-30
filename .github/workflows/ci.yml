@@ -44,9 +44,9 @@ jobs:
       # The examples, with the package as this commit builds it, not as npm has it.
       - run: |
           package="$PWD/$(npm pack ./sdk/npm --silent)"
-          for kit in smart-account-kit passkey-kit; do
-            npm --prefix "examples/$kit" install --no-audit --no-fund --no-save "$package"
-            npm --prefix "examples/$kit" run typecheck
+          for example in smart-account-kit passkey-kit ordinary-account; do
+            npm --prefix "examples/$example" install --no-audit --no-fund --no-save "$package"
+            npm --prefix "examples/$example" run typecheck
           done
       - run: ./demo.sh --smoke
 

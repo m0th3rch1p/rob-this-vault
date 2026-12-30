@@ -46,7 +46,7 @@ const ASKED = [
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
   const starting = ctx.busy === "create";
-  const { code, spot, census, alarm, open } = __EVIDENCE__;
+  const { code, spot, census, ordinary, alarm, open } = __EVIDENCE__;
   // Links to the game come from other pages, before this one is drawn.
   useEffect(() => {
     if (location.hash !== ROB) return;
@@ -145,7 +145,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
       </section>
       <section class="yours">
         <h2>And the wallet you already have?</h2>
-        {census && <p>There are {ledger(census.wallets)} smart wallets on Stellar’s main network.{census.alarm && <> The hidden alarm works in {Math.floor((100 * census.alarm) / census.wallets)} of 100 as they are: we tried it in the programs that they run.</>} But an alarm needs money that waits. In all but {census.readable - census.oneKey} of the {ledger(census.readable)} that we could read, one key can send everything at once.</p>}
+        {census && <p>There are {ledger(census.wallets)} smart wallets on Stellar’s main network.{census.alarm && <> The hidden alarm works in {Math.floor((100 * census.alarm) / census.wallets)} of 100 as they are: we tried it in the programs that they run.</>}{ordinary && <> It works without a contract, too: <a href={ordinary} target="_blank" rel="noreferrer">this payment</a> by an ordinary account calls for help.</>} But an alarm needs money that waits. In all but {census.readable - census.oneKey} of the {ledger(census.readable)} that we could read, one key can send everything at once.</p>}
         <nav class="doors" aria-label="For your own wallet">
           <a class="choice" href={LATCH}><span class="choice-label">Protect the wallet you have</span><span class="choice-hint">Adds these rules. Your money stays put.</span></a>
           <a class="choice" href="#check"><span class="choice-label">Check your own wallet</span><span class="choice-hint">How much could a thief take from it?</span></a>

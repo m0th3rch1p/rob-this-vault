@@ -265,6 +265,8 @@ A wallet's program gets the hash of what was signed, and never the number in it.
 Together they run in 15,148 of the 17,280 smart wallets on the main network. The alarm key of these twelve is in `testnet-deployment.json` on purpose, and `./demo.sh verify` reads the alarms with it.
 
 [The example for Passkey Kit](../examples/passkey-kit) pays with the kit itself, as it is: [this wallet](https://stellar.expert/explorer/testnet/contract/CCVV6LVJQIWE4754S3V7VDTCGTC43OTCSI7BZL6WKAIJPMCU253XH6FY) paid [with the PIN](https://stellar.expert/explorer/testnet/tx/1823e2675a139c971cae1cd4a7972ebb3ace7eeb5d79848ccde7091b3d8fa8d3) and [with the alarm PIN](https://stellar.expert/explorer/testnet/tx/563fb507207ae996ff4651cd77c47cd779b175fcbe919bb6e332fb995babe6fd).
+
+**An ordinary account needs no contract for it.** [This one](https://stellar.expert/explorer/testnet/account/GCHX42AZYISIYK6V5TFLWNUS73RLUCG4E5LFEQ4I7F5Z2INZHPDXJG57) paid 15 XLM [with the PIN](https://stellar.expert/explorer/testnet/tx/1e3f118e4a6fd3be23e0466abcb5de324f046ef8a962992554367f187f4683a6) and [with the alarm PIN](https://stellar.expert/explorer/testnet/tx/d2347babe04985b99745ec8f084eb290d961ad1893a17e309e9c56747010ef28). The number stands in [the address that they come from](HIDDEN-ALARM.md#in-an-ordinary-account). [The example](../examples/ordinary-account) does it again.
 <!-- END:evidence-any-wallet -->
 
 `npx tsx scripts/any-wallet.ts` does it again with new wallets (under a minute). We asked none of these makers, and none of them knows us.

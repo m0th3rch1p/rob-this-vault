@@ -1,6 +1,6 @@
 # The payment is the alarm
 
-How this wallet calls for help and says where you are, without anybody noticing. It needs no contract of ours and no transaction of its own, and it puts nothing on the ledger that was not there before. Any smart wallet on Stellar can do the same.
+How this wallet calls for help and says where you are, without anybody noticing. It needs no contract of ours and no transaction of its own, and it puts nothing on the ledger that was not there before. Any smart wallet on Stellar can do the same, and [any ordinary account](#in-an-ordinary-account) too.
 
 ## In three steps
 
@@ -89,7 +89,28 @@ An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault 
 | at the park, spare 1 | -5665472985839682101 |
 | no place, spare 0 | -2771607116293032083 |
 
-The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 230 lines with comments. In the library: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn` and `signedBy`. For a wallet whose authorization entries another library makes: `hideAlarm`, or `alarmNonce` if that library asks for the number. Two examples do it in wallets made with Stellar's own kits, the [Smart Account Kit](../examples/smart-account-kit) and [Passkey Kit](../examples/passkey-kit), as the kits are.
+The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 270 lines with comments. In the library: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn` and `signedBy`. For a wallet whose authorization entries another library makes: `hideAlarm`, or `alarmNonce` if that library asks for the number. Two examples do it in wallets made with Stellar's own kits, the [Smart Account Kit](../examples/smart-account-kit) and [Passkey Kit](../examples/passkey-kit), as the kits are. A third does it in [an ordinary account](../examples/ordinary-account).
+
+## In an ordinary account
+
+Most accounts on Stellar have no contract: [10.7 million of them are active](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived), as Stellar counts. A payment by one of them carries no such number. But its address has room for one. An address with a number in it begins with M instead of G. They were [made for exchanges](https://developers.stellar.org/docs/build/guides/transactions/pooled-accounts-muxed-accounts-memos), which keep the money of many customers in one account and tell them apart by that number. The network leaves it alone, and it may also stand in the address that a payment *comes from*.
+
+So the wallet sends every payment from its M address: with a random number after the everyday PIN, and with the alarm after the other one. It has the same 64 bits, made in the same way. Only `payment` is put together from other parts:
+
+| Part | Bytes | What it is |
+|---|---|---|
+| address | 40 | The account, as an XDR `SCAddress` |
+| expiry | 4 | 0 |
+| call | 8 | The sequence number of the transaction. An account never uses one twice |
+
+For the alarm key above, the account `GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKG7N` on testnet, sequence number 28043572347404289 and the same park, the number is **4852185434951488621**, read as an unsigned integer. To look for an alarm, read the account's transactions: in Horizon the number is `account_muxed_id`.
+
+- **It costs nothing more.** The fee is the usual 0.00001 XLM. Whoever sends money back to the M address sends it to the same account.
+- **It gives away the app, not the PIN.** Hardly anybody sends from such an address today: of 5,000 transactions in a row on the main network, on 30 December 2026, five did, all from the same account. So a robber who knows this page knows that the wallet may have an alarm PIN, and the contract of our vault tells them that too. Which PIN was typed, neither shows.
+- **The money is gone.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place.
+- **Not in contract calls.** There [the network refuses an M address](https://developers.stellar.org/docs/build/guides/transactions/pooled-accounts-muxed-accounts-memos) as the sender. They have the number of the authorization.
+
+[The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK.
 
 ## Where the phone is
 
@@ -137,7 +158,7 @@ A helper can freeze it earlier with one tap. And two things freeze it in time wh
 
 ## Doing the same in another wallet
 
-It works for every Soroban smart account whose signer picks the nonce, whatever its contract: the network hands the contract a hash of what was signed, and never the number itself.
+It works for every Soroban smart account whose signer picks the nonce, whatever its contract: the network hands the contract a hash of what was signed, and never the number itself. [Ordinary accounts](#in-an-ordinary-account) have the number in their address.
 
 1. Make the random numbers of ordinary payments in the same range, over all 64 bits with the sign. If yours are never negative, make these so too, or the sign gives alarms away.
 2. After the alarm PIN, use `alarmNumbers` in place of the random number, and change nothing else: same call, same expiry, same fee. Ask for the place with either PIN.

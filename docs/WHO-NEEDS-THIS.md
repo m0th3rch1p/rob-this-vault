@@ -95,11 +95,11 @@ What these numbers do not say:
 
 So two things are missing in the wallets that exist, and both can be added to them:
 
-- **The call for help.** [We tried it in the twelve programs that most of these wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), and it works in all of them as they are.
+- **The call for help.** [We tried it in the twelve programs that most of these wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), and it works in all of them as they are. It works in [ordinary accounts](HIDDEN-ALARM.md#in-an-ordinary-account) too, which have no contract, and that is most of Stellar: it counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived).
 - **Money that waits.** One signature puts a daily limit, a wait and a freeze on a wallet made with OpenZeppelin's library: [the latch](LATCH.md).
 
 ## What we do not know
 
 - Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
-- Whether wallet makers will add it. None has so far. A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
+- Whether wallet makers will add it. None has so far. A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is, and [an ordinary account](../examples/ordinary-account) needs no kit. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
 - How many people would use it in a wallet. The bank publishes no numbers. The requests to wallets show that people ask, not how many.

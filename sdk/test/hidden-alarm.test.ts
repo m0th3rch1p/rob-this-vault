@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { networkId } from "../src/auth";
-import { concat, encodeStrKey, toBase64, toHex } from "../src/bytes";
-import { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeAt, freezeNumber, hideAlarm, placeIn, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
+import { concat, decodeStrKey, encodeStrKey, fromBase64, toBase64, toHex } from "../src/bytes";
+import { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeAt, freezeNumber, fromAccount, hideAlarm, placeIn, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
 import { TESTNET } from "../src/network";
 import { packPlace, unpackPlace, type Place } from "../src/place";
 import { Rpc } from "../src/rpc";
@@ -20,6 +20,9 @@ const toSign = (patch: Partial<ToSign> = {}): ToSign => ({ address: VAULT, expir
 const entry = (nonce: bigint, signed = toSign(), version: 1 | 2 = 1): AuthEntry =>
   ({ credentials: { version, address: signed.address, nonce, signatureExpirationLedger: signed.expirationLedger, signature: sc.void() }, invocation: signed.invocation });
 const KEY = Uint8Array.from({ length: 32 }, (_, i) => i);
+/** An ordinary account, without a contract, and the number of one of its transactions. */
+const ACCOUNT = encodeStrKey("account", new Uint8Array(32).fill(5));
+const SEQUENCE = 28043572347404289n;
 const SIGHT = alarmSight(KEY);
 /** Uhuru Park, Nairobi. */
 const PARK: Place = { lat: -1.2894, lon: 36.8172, within: 20 };
@@ -29,6 +32,7 @@ const SEEN = unpackPlace(packPlace(PARK));
 test("fixed numbers, for anybody who builds the same (docs/HIDDEN-ALARM.md)", () => {
   assert.equal(toHex(SIGHT), "f6dcbe90f0936a216d8b98d0722fe4a29a752ff9f7626aa284d454867757dd8c");
   assert.deepEqual([[PARK, 0], [PARK, 1], [null, 0]].map(([place, spare]) => alarmNumber(KEY, NETWORK, toSign(), place as Place | null, spare as number).toString()), ["4394311937941071391", "-5665472985839682101", "-2771607116293032083"]);
+  assert.deepEqual([PARK, null].map((place) => BigInt.asUintN(64, alarmNumber(KEY, NETWORK, fromAccount(ACCOUNT, SEQUENCE), place)).toString()), ["4852185434951488621", "11171896436814988575"]);
 });
 
 const DOC = readFileSync(new URL("../../docs/HIDDEN-ALARM.md", import.meta.url), "utf8");
@@ -37,7 +41,7 @@ test("the Python in the document gives the same numbers, for any payment and any
   const some = Array.from({ length: 300 }, (_, i) => {
     const key = crypto.getRandomValues(new Uint8Array(32));
     const place = i % 10 ? { lat: Math.random() * 180 - 90, lon: Math.random() * 360 - 180, within: Math.random() * (i % 3 ? 300 : 12_000) } : null;
-    return { key, place, spare: i % 4, signed: toSign({ expirationLedger: 6_500_000 + i }) };
+    return { key, place, spare: i % 4, signed: i % 3 ? toSign({ expirationLedger: 6_500_000 + i }) : fromAccount(ACCOUNT, SEQUENCE + BigInt(i)) };
   });
   // What the document calls the payment: network, address, expiry and call.
   const payment = (signed: ToSign) => toHex(concat(networkId(NETWORK), writeAddress(new XdrWriter(), signed.address).u32(signed.expirationLedger).raw(signed.invocation).bytes()));
@@ -54,6 +58,7 @@ test("the example in the document is this one", () => {
   assert.ok(DOC.includes(toHex(toSign().invocation)) && DOC.includes(VAULT) && DOC.includes(toHex(SIGHT)));
   const row = (name: string) => DOC.match(new RegExp(`^\\| ${name} \\| (-?\\d+) \\|$`, "m"))![1];
   assert.deepEqual(["at the park, spare 0", "at the park, spare 1", "no place, spare 0"].map(row), [[PARK, 0], [PARK, 1], [null, 0]].map(([place, spare]) => String(alarmNumber(KEY, NETWORK, toSign(), place as Place | null, spare as number))));
+  assert.ok(DOC.includes(`\`${ACCOUNT}\``) && DOC.includes(String(SEQUENCE)) && DOC.includes(`**${BigInt.asUintN(64, alarmNumber(KEY, NETWORK, fromAccount(ACCOUNT, SEQUENCE), PARK))}**`), "the ordinary account");
 });
 
 test("the alarm and the place are read with the alarm key, and only in the payment they were made for", () => {
@@ -185,6 +190,35 @@ test("what an address signed is found in a plain transaction and in a fee bump, 
   }
   assert.deepEqual(signedBy(unsignedEnvelope({ ...tx, operation: { ...tx.operation, auth: [] } }), VAULT), [], "named in the call, but signed nothing");
   assert.deepEqual(signedBy(new Uint8Array(0), VAULT), []);
+});
+
+/** A payment of 15 XLM on testnet, as the public ledger gives it: ebd3991a8e4e03ef74ccebdbad0369b1aa2801513584649803c44eb3f757c627. */
+const REAL = {
+  envelope: "AAAAAgAAAQB2/eaRLtuBXwYksLk47x8Ze0vPKXz0N+IDYp7w87ca+qbpwvFDriVpAAAAZABjoXsAAAABAAAAAQAAAAAAAAAAAAAAAGs1idUAAAAAAAAAAQAAAAAAAAABAAAAAMqm4oBMkrwOcq9vwuo8Fefxuc0PqtmEqsMlUDYulfQ0AAAAAAAAAAAI8NGAAAAAAAAAAAFDriVpAAAAQPZPytavWCBN0eUJgq4FgXh97m1uMuOxy7C2NK81DW75MlKyWyLyCNe9s2NXd89llVQGpaD3NbFm2KJRgf7g1wA=",
+  from: "GADCJMFZHDXR6GL3JPHSS7HUG7RAGYU66DZ3OGX2U3U4F4KDVYSWSCLZ", number: 8574262776814076255n,
+};
+
+test("an ordinary account calls for help with the number in the address that it sends from", () => {
+  const [real] = signedBy(fromBase64(REAL.envelope), REAL.from);
+  assert.equal(BigInt.asUintN(64, real!.credentials!.nonce), REAL.number);
+  assert.deepEqual(real!.invocation, fromAccount(REAL.from, SEQUENCE).invocation);
+
+  const plain = unsignedEnvelope({ source: ACCOUNT, sequence: SEQUENCE, fee: 100, validUntil: 0, operation: { type: "merge", into: REAL.from } });
+  /** The same transaction from the M address with this number. */
+  const from = (number: bigint) => concat(plain.slice(0, 4), new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8));
+  const sent = from(alarmNumber(KEY, NETWORK, fromAccount(ACCOUNT, SEQUENCE), PARK));
+  const paidByAnother = concat(new XdrWriter().u32(5).u32(0).opaque(decodeStrKey(REAL.from).payload).u64(1_000n).bytes(), sent, new Uint8Array(8));
+  for (const envelope of [sent, paidByAnother]) {
+    const found = signedBy(envelope, ACCOUNT);
+    assert.equal(found.length, 1);
+    assert.ok(carriesAlarm(SIGHT, NETWORK, found[0]!));
+    assert.deepEqual(placeIn(KEY, NETWORK, found[0]!), SEEN);
+    assert.deepEqual(signedBy(envelope, REAL.from), [], "it only receives, or pays the fee");
+  }
+  const later = signedBy(concat(sent.slice(0, 52), new XdrWriter().u64(SEQUENCE + 1n).bytes(), sent.slice(60)), ACCOUNT);
+  assert.equal(carriesAlarm(SIGHT, NETWORK, later[0]!), false, "the same number in another transaction");
+  assert.deepEqual(signedBy(plain, ACCOUNT), [], "sent from the G address");
+  for (const cut of [0, 4, 30, 59]) assert.deepEqual(signedBy(sent.slice(0, cut), ACCOUNT), [], `cut off after ${cut} bytes`);
 });
 
 const NOW = 6_500_000;

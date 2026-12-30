@@ -58,15 +58,17 @@ test("evidence links come from the published deployment file, and only from it",
   const root = await mkdtemp(join(web, ".meta-build-"));
   try {
     await writeFile(join(root, "package.json"), "{}");
-    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], latch: null, spot: null, alarm: null, open: null, census: null, robberies: null });
+    assert.deepEqual(await readEvidence(root), { code: null, production: null, links: [], highlights: [], latch: null, spot: null, alarm: null, open: null, census: null, ordinary: null, robberies: null });
     const id = (c: string) => `C${c.repeat(55)}`;
     await writeFile(join(root, "testnet-deployment.json"), JSON.stringify({
       contracts: { "passkey verifier": { id: id("A") }, "the latch": { id: id("E") } },
       vaults: { demo: id("B"), production: id("D") },
       anyWallet: { wallets: [{ program: "aa" }, { program: "cc" }] },
+      ordinary: { pin: "e".repeat(64), alarm: "f".repeat(64) },
       steps: [{ step: "Thief takes $85", ok: true, tx: "a".repeat(64) }, { step: "Recovery finishes", ok: false, tx: "b".repeat(64) }, { step: "Victim enters the panic code", ok: true }],
     }));
     assert.equal((await readEvidence(root)).latch, null, "without the count there is nothing to say about it");
+    assert.equal((await readEvidence(root)).ordinary, `https://stellar.expert/explorer/testnet/tx/${"f".repeat(64)}`, "the one that calls for help");
     await writeFile(join(root, "mainnet-census.json"), JSON.stringify({ closed: "2026-12-30T11:49:07Z", wallets: 10, notRead: 1, oneKey: 8, makers: [{ mostCommon: { aa: 5, bb: 2 } }, { mostCommon: { cc: 1 } }] }));
     await writeFile(join(root, "mainnet-copies.json"), JSON.stringify({ date: "2026-12-29", wallets: 7, oneKeyCanEmpty: 6, robbedWithoutAndHeldWithTheLatch: 5 }));
     await writeFile(join(root, "mainnet-robbery.json"), JSON.stringify({ left: { open: "500000" }, contracts: { open: id("F") }, vault: { steps: [{ step: "The freeze, signed beforehand, is sent", tx: "c".repeat(64) }] } }));
