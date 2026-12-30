@@ -9,8 +9,8 @@
  * A single link inside a sentence or table cell is written as
  * `<!-- TX:step name -->...<!-- /TX -->`; the step must be in the recorded run and have a transaction.
  *
- * testnet-deployment.json is written by scripts/testnet.ts, rescue.ts, allowance.ts and forced.ts with --publish, except "phone": the run on a physical
- * phone, copied from the network's event log for its vault. Publishing keeps it.
+ * testnet-deployment.json is written by scripts/testnet.ts, rescue.ts, allowance.ts and forced.ts with --publish, except "phone" and "phoneAlarm": the runs on a
+ * physical phone, copied from the network's event log for their vaults. Publishing keeps them.
  *
  *   {
  *     "network": "testnet",
@@ -28,6 +28,7 @@
  *       "tx": "64-hex"                            // absent when refused in simulation
  *     }],
  *     "phone": { "date", "vault", "steps": [{ "step", "time", "tx" }] },
+ *     "phoneAlarm": { "date", "vault", "steps": [{ "step", "time", "tx" }], "alerts": [{ "vault", "paid", "tx", "seconds", "frozen", "freeze" }] },
  *     "separate": { "vault", "steps": [{ "step", "expected", "tx" }] }   // scripts/rescue.ts --publish
  *     "allowance": { "vault", "steps": [{ "step", "expected", "code"?, "tx"? }] }   // scripts/allowance.ts --publish
  *     "forced": { "vaults": { "pin", "alarm" }, "seconds": { "pin": [], "alarmPin": [] }, "steps" }   // scripts/forced.ts --publish
@@ -42,13 +43,25 @@ import { fileURLToPath } from "node:url";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "people"];
+const SECTIONS = ["contracts", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "people", "people-first", "people-last"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
 function link(value) {
   if (/^C[A-Z2-7]{55}$/.test(value)) return `[\`${value}\`](${EXPLORER}/contract/${value})`;
   return `\`${cell(value)}\``;
+}
+
+const FEW = 5;
+/** Everybody who answered is counted. */
+function peopleSaid(p) {
+  const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)})` : ""}`).join(" Another: ");
+  if (p.people === 1) {
+    return `**One person outside this project has tried it so far.** Asked which of two payments calls for help, they picked the ${p.right ? "right one, as half of all guesses do" : "wrong one, which is what we hoped for"}. `
+      + `${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
+  }
+  return `**${p.people} people outside this project have tried it so far.** Asked which of two payments calls for help, ${p.right} of them picked the right one; guessing gets half. `
+    + `${p.would.yes} would want an alarm PIN in their own money app, ${p.would.maybe} maybe, ${p.would.no} not.${words ? ` One wrote: ${words}` : ""}`;
 }
 
 const txLink = (tx) => (tx ? `[${tx.slice(0, 8)}](${EXPLORER}/tx/${tx})` : "-");
@@ -77,6 +90,11 @@ const renderers = {
   phone: ({ phone }) => (phone ? [`Vault: ${link(phone.vault)}, ${cell(phone.date)}.`, "",
     "| Step | Time (UTC) | Transaction |", "|---|---|---|",
     ...phone.steps.map((s) => `| ${cell(s.step)} | ${cell(s.time)} | ${txLink(s.tx)} |`)].join("\n") : missing("phone")),
+  "phone-alarm": ({ phoneAlarm: p }) => (p ? [`Vault: ${link(p.vault)}, ${cell(p.date)}.`, "",
+    "| Step | Time (UTC) | Transaction |", "|---|---|---|",
+    ...p.steps.map((s) => `| ${cell(s.step)} | ${cell(s.time)} | ${txLink(s.tx)} |`), "",
+    "| Vault | The alarm was in the ledger | On the phone after | The alert service froze the vault |", "|---|---|---|---|",
+    ...p.alerts.map((a) => `| [\`${a.vault.slice(0, 6)}…\`](${EXPLORER}/contract/${a.vault}) | ${cell(a.paid)}, ${txLink(a.tx)} | ${a.seconds.toFixed(1)} s | ${cell(a.frozen)}, ${txLink(a.freeze)} |`)].join("\n") : missing("phoneAlarm")),
   separate: ({ separate }) => scenario("separate", separate),
   allowance: ({ allowance }) => scenario("allowance", allowance),
   survey: ({ survey: s }) => (s ? [`Between ledgers ${s.ledgers.first} and ${s.ledgers.last}, about a week up to ${cell(s.date)}, ${s.accounts} smart accounts on Stellar mainnet announced their rules. `
@@ -85,19 +103,12 @@ const renderers = {
     + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](LATCH.md) is tested on. ` : "")
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
   market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
-  wallets: ({ copies: c }) => (c ? `An alarm brings help, but it does not keep the money in. For that a wallet needs the wait and the freeze too. **[The latch](docs/LATCH.md)** adds them to a smart wallet that you have already: its owner signs once, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: it protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
+  wallets: ({ copies: c }) => (c ? `**No wait and no freeze in your wallet yet?** [The latch](docs/LATCH.md) adds both to a smart wallet that exists already: its owner signs once, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty. It protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
   "mainnet-one": ({ mainnet: m }) => (m ? `**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. It needs no contract of ours.` : missing("mainnet-one")),
-  // Everybody who answered is counted.
-  people: ({ people: p }) => {
-    if (!p) return missing("people");
-    const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)})` : ""}`).join(" Another: ");
-    if (p.people === 1) {
-      return `**One person outside this project has tried it so far.** They saw two of these payments and took the ${p.right ? "right" : "wrong"} one for the call for help. `
-        + `${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
-    }
-    return `**${p.people} people outside this project have tried it so far.** They saw two of these payments, and ${p.right} of them picked the one that calls for help; guessing gives half. `
-      + `${p.would.yes} would want an alarm PIN in their own money app, ${p.would.maybe} maybe, ${p.would.no} not.${words ? ` One wrote: ${words}` : ""}`;
-  },
+  people: ({ people: p }) => (p ? peopleSaid(p) : missing("people")),
+  // In the README it stands behind the evidence from others while it is only a few people, and in front of it later.
+  "people-first": ({ people: p }) => (p && p.people >= FEW ? peopleSaid(p) : ""),
+  "people-last": ({ people: p }) => (p && p.people < FEW ? peopleSaid(p) : ""),
   mainnet: ({ mainnet: m }) => (m ? [`Wallet: [\`${m.wallet}\`](${MAIN}/contract/${m.wallet}), ${day(m.date)}. It runs program \`${m.program}\`.`, "",
     "| Step | Transaction |", "|---|---|", ...m.steps.map((s) => `| ${cell(s.step)} | [${s.tx.slice(0, 8)}](${MAIN}/tx/${s.tx}) |`)].join("\n") : missing("mainnet")),
   "latch-one": ({ latch }) => {

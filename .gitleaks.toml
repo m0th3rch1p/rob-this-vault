@@ -29,6 +29,14 @@ paths = ['''^testnet-demands\.json$''']
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{64}$''']
 
+# The alarm key of one more test wallet: its payment was made by Stellar's Smart Account Kit with our patch.
+[[allowlists]]
+description = "Alarm key of the wallet made with the patched kit"
+condition = "AND"
+paths = ['''^testnet-deployment\.json$''']
+regexTarget = "secret"
+regexes = ['''^93acb1010c275dc21b5d6323eb744c0130224d5501d7e2572aff2567735c141a$''']
+
 # The alarm key of the wallet on the main network, published for the same reason. It is no signer of that wallet: it can only read the alarm.
 [[allowlists]]
 description = "Alarm key of the wallet on the main network"

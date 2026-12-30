@@ -122,6 +122,34 @@ Vault: [`CDAG7IP2PR5E3MYNXELIM6HOZFULSWG5YJDZSAC2EH43WCQW3GJNWD74`](https://stel
 
 In the same run the $85 instant transfer (#134), the veto after the panic (#137) and a $5 payment while frozen (#107) were refused in simulation, so they have no transaction. The vault ended open, with $90 in it. The phone run did not cover spending with the new key or the watch page's notification. It used the verifier published the day before, when backup keys were still P-256.
 
+## The alarm PIN on a physical phone
+
+On 30 December 2026 a low-priced Android phone (itel, Chrome 159) played both sides on the live page. First it was the owner's: a vault with a real fingerprint in 24 seconds, then $85 with each PIN. The two screens after the payment are the same in all 1,162,800 pixels of the phone's picture. Then it was the sister's, with the page closed, for eight vaults that paid with the alarm PIN on another computer. Nobody reacted, so the alert service froze each vault by itself, about two minutes before the money could leave.
+
+<!-- BEGIN:evidence-phone-alarm -->
+Vault: [`CDLFQGCY75SGJ6IK7VJDMTBYKURHKDH2OZ5BI6QV7SOCMW3I7PN27T43`](https://stellar.expert/explorer/testnet/contract/CDLFQGCY75SGJ6IK7VJDMTBYKURHKDH2OZ5BI6QV7SOCMW3I7PN27T43), 2026-12-30.
+
+| Step | Time (UTC) | Transaction |
+|---|---|---|
+| The owner makes a vault, with a fingerprint | 07:36:57 | [4d8f30bd](https://stellar.expert/explorer/testnet/tx/4d8f30bd79408f69d15afc0c9ffb323b4d52465c84522c91755f6306a3e224e0) |
+| The owner sends $85, with the PIN | 07:37:52 | [3df0250f](https://stellar.expert/explorer/testnet/tx/3df0250f4a296d524ccb9ea1364702caeba98b3155a6cc3ada566d686aa5fd62) |
+| The owner sends $85, with the alarm PIN | 07:38:17 | [372f064a](https://stellar.expert/explorer/testnet/tx/372f064a91c748e699f3315f624527287850300d84d15276fbe3398301ba8958) |
+| The alert service freezes the vault | 07:45:42 | [40e60955](https://stellar.expert/explorer/testnet/tx/40e609557b91151656b6083c04cc33a5ecb15d7f89f129b31956e6da7cc94902) |
+
+| Vault | The alarm was in the ledger | On the phone after | The alert service froze the vault |
+|---|---|---|---|
+| [`CBLBR7…`](https://stellar.expert/explorer/testnet/contract/CBLBR7DTDY4K4RLQN6IWPWF7CRSIZLQUTM2KFCL6AQQ3N6IUVYYUM3CK) | 07:50:27, [94afb6b2](https://stellar.expert/explorer/testnet/tx/94afb6b2e6655944de2abd475499dfe275fa23c704033a5072382dfe9f829c80) | 10.6 s | 07:58:22, [f85bb103](https://stellar.expert/explorer/testnet/tx/f85bb103f2b0cf4d41f1a056b738b7aaf10b9a898792aaceb8234e37112c3476) |
+| [`CBVWHU…`](https://stellar.expert/explorer/testnet/contract/CBVWHUAVAGAGQ3UXCLIYMRLFSALAIQFVQXVMJGQXCZ7V2A4KH6ZGZXUO) | 07:52:22, [78166832](https://stellar.expert/explorer/testnet/tx/78166832b0cae3104b5d7f3a6c987688f22a4940ecebabc16aa3086183c3cb26) | 15.7 s | 08:00:02, [a8b0db3f](https://stellar.expert/explorer/testnet/tx/a8b0db3fdc872de549c9627f9dcb41727813eaab3e926c3213ac5d7fa8a3f95b) |
+| [`CD3OMU…`](https://stellar.expert/explorer/testnet/contract/CD3OMUSTPNOCDAED2ANOWPDLPUDFPGFKFCCAWZO6U7W6AZZVYDKCDTZV) | 07:54:22, [4b6fd9f9](https://stellar.expert/explorer/testnet/tx/4b6fd9f9e14f63aafd111dabfd97a6cbd50d2129f482fe4fffb383abec1e0701) | 17.2 s | 08:02:02, [28b5f34f](https://stellar.expert/explorer/testnet/tx/28b5f34ffa55feee01d32e5b649f999290548e53a8ce93fcabaf83e9a5d12576) |
+| [`CC4TZ6…`](https://stellar.expert/explorer/testnet/contract/CC4TZ6RLKX5VVUWJWA3MTH77I6M2KQRZPOHS56NNFKNLVJ6T2JQVE5YK) | 07:56:32, [01383b3f](https://stellar.expert/explorer/testnet/tx/01383b3fcce84fe06b99a035ea6c714b839f3c894efa26c2a49e8ff18b86452f) | 6.4 s | 08:04:22, [646e775c](https://stellar.expert/explorer/testnet/tx/646e775c37fa0047c826b9ae905d084cc73f305adf517596661797cb2aaaa066) |
+| [`CA5BU3…`](https://stellar.expert/explorer/testnet/contract/CA5BU3JFLQCAR7FDYSRKEYYDDTTCBXL5QPFH7EAA4YP4LTUX6UD5K7DN) | 07:58:22, [c7af0646](https://stellar.expert/explorer/testnet/tx/c7af064680a1a24bcded3f66c313b385e26cbdf225393acad6802660fd9ea66b) | 16.1 s | 08:06:02, [715ae331](https://stellar.expert/explorer/testnet/tx/715ae3316f03edb30974f901780242b4253d2e545a66faafc40493bbe9462390) |
+| [`CDX6BU…`](https://stellar.expert/explorer/testnet/contract/CDX6BU2CVIR4TMTNXL63IURSSMKGKT7IXJXGWC3OTK3DQ22WUTMH7RIN) | 08:00:32, [aadc66f0](https://stellar.expert/explorer/testnet/tx/aadc66f083718c0676997c3c2aa86cb5c2fcb79c168f11abf84f506b71d96e7c) | 5.8 s | 08:08:22, [9dc0644b](https://stellar.expert/explorer/testnet/tx/9dc0644b7bcddd6e7d4526148a85c4de6c8b41084eb933a93ad95512345eeb71) |
+| [`CCXXI6…`](https://stellar.expert/explorer/testnet/contract/CCXXI6Q6XJ3GEZVHZO74IUV54SCPNAB6U5BIKUVM35ROCSQDR7UFLBUN) | 08:02:22, [b3432d70](https://stellar.expert/explorer/testnet/tx/b3432d70859415fae77eea05d4edd9b6110d6d6119dcdd3c281da64c896fab03) | 16.8 s | 08:10:02, [b38a557c](https://stellar.expert/explorer/testnet/tx/b38a557cec50c11ea4f722b4beb2910b70b021df63187ce80a224561b640b165) |
+| [`CBXD4I…`](https://stellar.expert/explorer/testnet/contract/CBXD4ICQBOETJ45WSYPQMZR3PTG5LTOTRXKRBZI6YTI4OHYF6LZVNFC3) | 08:04:32, [1bc4e053](https://stellar.expert/explorer/testnet/tx/1bc4e05396ef92c6c229717c9cbf1687defc12a9a3f90fff3cacc4ed1795eb8f) | 6.2 s | 08:12:22, [ad54782e](https://stellar.expert/explorer/testnet/tx/ad54782ee47d35befa11883d6c45a3856e7dbbaeabaaeb01158969940767fc8e) |
+<!-- END:evidence-phone-alarm -->
+
+The seconds come from the phone's own log, so they are not on the ledger. The payments and the freezes are. Before these eight, the same phone had shown us an alarm that got lost behind another alert: [what we found, and what we changed](../push/README.md#what-chrome-on-android-does-with-an-alert).
+
 ## Recovery between separate people
 
 `scripts/rescue.ts` plays every person with their own empty storage: the owner, the thief, a sister with the panic code, two guardians with one code each, and a new phone that has never seen the vault. Approvals travel through the live mailbox. They all run on one computer, so this is not a test on separate physical phones.

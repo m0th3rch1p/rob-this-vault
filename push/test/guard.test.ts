@@ -56,6 +56,18 @@ test("the helper hears at once, nobody else does, and the vault is frozen before
   assert.equal(w.record().guard!.alarm, undefined);
 });
 
+test("a payment that the network cannot show yet is looked at again within seconds", async () => {
+  const w = await guarded();
+  await w.tick();
+  assert.equal(w.store.alarmAt, w.clock.now + LIMITS.pollMs);
+  w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
+  w.rpc.behind = 1;
+  assert.deepEqual((await w.rounds(1)).helper, ["transfer-queued"], "the public news does not wait for it");
+  assert.equal(w.store.alarmAt, w.clock.now + LIMITS.apartMs);
+  assert.deepEqual((await w.tick(LIMITS.apartMs)).filter((m) => m.to === HELPER).map((m) => m.kind), ["hidden-alarm"]);
+  assert.equal(w.store.alarmAt, w.clock.now + LIMITS.pollMs);
+});
+
 test("it holds no key: only what shows an alarm, and one freeze that somebody else signed", async () => {
   const w = await guarded();
   const kept = JSON.stringify([...w.store.data]);

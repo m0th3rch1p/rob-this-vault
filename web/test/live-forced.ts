@@ -65,7 +65,7 @@ try {
   await heading(anybody, "Money is leaving.");
   assert.doesNotMatch(await anybody.locator("body").innerText(), /alarm|forc/i);
   say("anybody else sees two payments of $85 that wait, and no alarm");
-  await heading(owner, "They saw the same screen twice.");
+  await heading(owner, "The same screen twice.");
   assert.equal(await owner.locator(".everyone td.number").count(), 2);
   await Promise.all([shot(owner, "owner"), shot(sister, "sister"), shot(anybody, "anybody")]);
   await press(owner, "Done");

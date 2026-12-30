@@ -25,7 +25,7 @@ The vault already assumes that someone else can sign with the phone's key, wheth
 |---|---|
 | `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](../Cargo.toml), the vault and the passkey verifier |
 | OpenZeppelin `stellar-accounts` 0.8.0 (October 2026) | [contracts/smart-vault](../contracts/smart-vault) |
-| Smart Account Kit 0.11.1 (December 2026) | [examples/smart-account-kit](../examples/smart-account-kit): the latch and the hidden alarm in a wallet made with the kit |
+| Smart Account Kit 0.11.1 (December 2026) | [examples/smart-account-kit](../examples/smart-account-kit): the latch and the hidden alarm in a wallet made with the kit, and a patch for the option that the kit lacks |
 | Reflector price feed (SEP-40) | [contracts/smart-vault/src/oracle.rs](../contracts/smart-vault/src/oracle.rs): an allowance key pays only while the dollar token is worth about a dollar. Contract and testnet run only, not in the game |
 | Protocol 30 `ml_dsa_65_verify` through `soroban-sdk` 30.1.0 (December 2026) | [contracts/hybrid-verifier](../contracts/hybrid-verifier) |
 | `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](../scripts/Dockerfile) |

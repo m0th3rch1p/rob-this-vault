@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # One command for everything a reviewer needs. No secrets, no accounts.
 #   ./demo.sh              start the web app at http://localhost:8788
+#   ./demo.sh rob          rob a wallet on testnet, protect it, try again: `npx rob-this-vault`, from this folder
+#   ./demo.sh check G…     how much could a thief take from this wallet? Public data only
+#   ./demo.sh watch        guard somebody's vault from this computer
 #   ./demo.sh testnet      run the whole story headless against Stellar testnet
 #   ./demo.sh verify       check the published evidence against the ledger (no keys, about 20 seconds)
 #   ./demo.sh contracts    format, lint, test and size checks for the contracts (Docker)
@@ -61,6 +64,11 @@ case "${1:-}" in
   prove)
     exec scripts/prove.sh
     ;;
+  rob|check|watch)
+    need_node; install_if_needed
+    if [ "$1" = rob ]; then shift; fi
+    exec node --import tsx sdk/src/cli.ts ${1+"$@"}
+    ;;
   --smoke)
     need_node; check_port; install_if_needed; build
     trap stop_server EXIT
@@ -98,9 +106,9 @@ case "${1:-}" in
     scripts/verify.sh
     ;;
   -h|--help)
-    sed -n '2,8s/^# \{0,1\}//p' demo.sh
+    sed -n '2,11s/^# \{0,1\}//p' demo.sh
     ;;
   *)
-    die "unknown argument '$1'. Use: ./demo.sh [verify|testnet|contracts|prove|--smoke]"
+    die "unknown argument '$1'. Use: ./demo.sh [rob|check|watch|verify|testnet|contracts|prove|--smoke]"
     ;;
 esac

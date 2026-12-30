@@ -5,7 +5,7 @@ People who keep savings on a phone, where a phone is snatched while it is unlock
 ## People who tried it
 
 <!-- BEGIN:evidence-people -->
-**One person outside this project has tried it so far.** They saw two of these payments and took the wrong one for the call for help. They would want an alarm PIN in their own money app, and wrote: "A duress pin would really help in case of robbery or kidnapping, this is a great idea."
+**One person outside this project has tried it so far.** Asked which of two payments calls for help, they picked the wrong one, which is what we hoped for. They would want an alarm PIN in their own money app, and wrote: "A duress pin would really help in case of robbery or kidnapping, this is a great idea."
 <!-- END:evidence-people -->
 
 We asked them ourselves, so this is no survey. The two payments come from [the 180 that we recorded](../testnet-demands.json). [The count as it is now](https://two-payments.pages.dev/api/tally), [all words that we may publish](../people-answers.json), and [the test itself](../people).
@@ -60,4 +60,5 @@ One signature puts the limits on a smart wallet that exists already: [the latch]
 ## What we do not know
 
 - Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
+- Whether wallet makers will add it. None has so far. For wallets made with Stellar's Smart Account Kit, [the option it takes](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of the kit.
 - How many people would use it in a wallet. The bank publishes no numbers, and the tweet was about mobile money, not crypto.

@@ -123,6 +123,11 @@ the main one, "$85 is waiting. It leaves in 10 minutes unless someone freezes th
 Another version of Chrome may judge differently, so the watch page also says what to tap if it happens, and it notices when
 the browser has turned the alerts off.
 
+Two alerts at the same moment can cost one of them. Chrome [plans every push as the same job](https://chromium.googlesource.com/chromium/src/+/main/chrome/android/java/src/org/chromium/chrome/browser/services/gcm/ChromeGcmListenerServiceImpl.java), and
+Android [lets a new job replace a waiting one with the same number, and stops a running one](https://developer.android.com/reference/android/app/job/JobScheduler#schedule(android.app.job.JobInfo)). On 30 December that took the alarm from
+a real phone: it was sent 0.1 seconds apart from "Money is leaving", which was shown, and the alarm came two minutes later, with its reminder. So a browser
+now gets one message at a time, the call for help first, and the next one about 8 seconds later at the earliest.
+
 Some phones let a browser in the background run for a few seconds only. The alert therefore needs no download: no icon.
 
 A phone in deep sleep is a limit that no website can lift: Chrome hands alerts to Android's job scheduler, which waits until

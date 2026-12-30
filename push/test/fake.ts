@@ -119,6 +119,8 @@ export class FakeRpc {
   calls: number[] = [];
   /** Requests that asked who froze a vault, or what its owner signed. */
   looks = 0;
+  /** So many times the network does not know a payment yet, although the vault shows it. */
+  behind = 0;
   private readonly places = new Map<string, string[]>();
 
   /** The owner pays, in the next ledger: at once, or into the queue until ledger `at`. With `alarm`, the way the alarm PIN does it. */
@@ -152,6 +154,10 @@ export class FakeRpc {
       }))] });
     }
     const [where, what, nth] = params.hash!.split(":");
+    if (what === "paid" && this.behind > 0) {
+      this.behind -= 1;
+      return reply({ status: "NOT_FOUND" });
+    }
     if (what === "paid") return reply({ status: "SUCCESS", envelopeXdr: toBase64(this.vaults.get(where!)!.signed![Number(nth)]!.envelope) });
     // The signer's key sits in the signature, somewhere inside the transaction.
     const signature = what === "alarm" ? alarmKey(this.vaults.get(where!)!) : key(CARD);

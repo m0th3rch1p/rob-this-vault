@@ -169,7 +169,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await page.keyboard.type("79");
       await page.keyboard.press("Backspace");
       await page.keyboard.type("319");
-      await heading(page, "They saw the same screen twice.");
+      await heading(page, "The same screen twice.");
       await sister(page, "The alarm PIN was used.");
       await sister(page, "This is the example place of this demo, not yours.");
       await page.getByText("Did one of these call for help?").waitFor();
@@ -190,7 +190,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await press(page, /^Send \$10/);
       await type(page, ALARM);
       await page.locator(".payphone").getByText("It has left your savings.").waitFor();
-      await heading(page, "They saw a normal payment.");
+      await heading(page, "They noticed nothing.");
       await sister(page, "Only she can see this.");
       assert.match(await page.locator(".payphone").innerText(), /\$10\s+Paid/);
       const places = await page.evaluate("[...places_]") as number[];
@@ -283,7 +283,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     await press(page, /^Send \$10/);
     await type(page, ALARM);
     await page.locator(".payphone").getByText("It has left your savings.").waitFor();
-    await heading(page, "They saw a normal payment.");
+    await heading(page, "They noticed nothing.");
     // It came from the pocket money: the vault itself is whole.
     await sister(page, "$100 is safe.");
     assert.equal(await page.locator(".everyone").count(), 0, "a freeze is on the ledger, and no payment");

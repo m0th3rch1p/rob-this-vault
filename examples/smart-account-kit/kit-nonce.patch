@@ -1,0 +1,410 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bf95510..a323b49 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,6 +2,12 @@
+ 
+ All reviews in this changelog are internal engineering reviews unless a linked report states otherwise.
+ 
++## Unreleased
++
++### Added
++
++- `transfer()`, `signAndSubmit()`, `signAndSubmitAdmin()` and `executeAndSubmit()` accept `nonce`, a function that chooses the nonce of each authorization entry right before it is signed. It gets the entry with its expiration set. The default stays the nonce from the simulation. A nonce outside i64, or a new nonce for an entry that already carries signatures, is refused before the passkey prompt.
++
+ ## 0.11.1 — 2026-12-09
+ 
+ This release keeps `smart-account-kit-bindings@0.6.0` unchanged.
+diff --git a/README.md b/README.md
+index cb64b88..4b707f9 100644
+--- a/README.md
++++ b/README.md
+@@ -329,6 +329,9 @@ await kit.connectWallet({ contractId: 'C...' });  // Connect with a specific con
+ // Transfer tokens (passkey-signed)
+ const result = await kit.transfer('CTOKEN...', 'GRECIPIENT...', 100);
+ 
++// Choose the nonce of the authorization entry. The entry carries its expiration already.
++await kit.transfer('CTOKEN...', 'GRECIPIENT...', 100, { nonce: (entry) => chooseNonce(entry) });
++
+ // Build an arbitrary smart-account-mediated call
+ const tx = await kit.execute('CTARGET...', 'set_config', [owner, threshold]);
+ const execResult = await kit.signAndSubmitAdmin(tx);
+@@ -795,6 +798,7 @@ import type {
+   SubmitOptions,
+   SignAndSubmitOptions,
+   ResolveContextRuleIds,
++  ResolveNonce,
+   AuthEntryInput,      // base64 XDR string | xdr.SorobanAuthorizationEntry
+ } from 'smart-account-kit';
+ 
+diff --git a/src/index.ts b/src/index.ts
+index 33dbba1..bdfe37e 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -60,6 +60,7 @@ export type {
+   SubmitOptions,
+   SignAndSubmitOptions,
+   ResolveContextRuleIds,
++  ResolveNonce,
+ } from "./types.js";
+ 
+ // Contract Types (re-exported from bindings)
+diff --git a/src/kit.test.ts b/src/kit.test.ts
+index 1c4c397..711e8fd 100644
+--- a/src/kit.test.ts
++++ b/src/kit.test.ts
+@@ -755,6 +755,49 @@ describe("SmartAccountKit top-level surface", () => {
+     );
+   });
+ 
++  it("transfer hands the caller's nonce on to the signing step", async () => {
++    const token = "CDANWYENKH6PTTY6GDTMDAMYRHMU4SBRPX5NUDYDMTYVOIF32ASZFU4Y";
++    const func = xdr.HostFunction.hostFunctionTypeInvokeContract(
++      new xdr.InvokeContractArgs({
++        contractAddress: Address.fromString(token).toScAddress(),
++        functionName: "transfer",
++        args: [],
++      })
++    );
++    const signResimulateAndPrepare = vi.fn(async () => ({ sign: vi.fn() }));
++    const nonce = () => 1n;
++
++    await SmartAccountKit.prototype.transfer.call(
++      {
++        _contractId: token,
++        buildTokenTransfer: vi.fn(async () => ({
++          built: { operations: [{ type: "invokeHostFunction", func }] },
++          simulationData: { result: { auth: [makeAuthEntry()] } },
++        })),
++        signAndSubmit: SmartAccountKit.prototype.signAndSubmit,
++        signResimulateAndPrepare,
++        shouldUseFeeSponsoring: () => true,
++        hasSourceAccountAuth: () => false,
++        sendAndPoll: vi.fn(async () => ({ success: true, hash: "transfer-hash" })),
++        rpc: {
++          simulateTransaction: vi.fn(async () => ({ result: { retval: xdr.ScVal.scvU32(7) } })),
++        },
++        networkPassphrase: Networks.TESTNET,
++        timeoutInSeconds: 30,
++      } as unknown as SmartAccountKit,
++      token,
++      Keypair.fromRawEd25519Seed(Buffer.alloc(32, 8)).publicKey(),
++      2,
++      { nonce }
++    );
++
++    expect(signResimulateAndPrepare).toHaveBeenCalledWith(
++      func,
++      expect.any(Array),
++      expect.objectContaining({ nonce })
++    );
++  });
++
+   it("signAndSubmit defaults context rule resolution to the requested credential", async () => {
+     const authEntry = makeAuthEntry();
+     const transaction = {
+diff --git a/src/kit.ts b/src/kit.ts
+index 707dd30..b505d4d 100644
+--- a/src/kit.ts
++++ b/src/kit.ts
+@@ -1258,6 +1258,7 @@ export class SmartAccountKit {
+       credentialId: options?.credentialId,
+       expiration: options?.expiration,
+       forceMethod: options?.forceMethod,
++      nonce: options?.nonce,
+       resolveContextRuleIds: options?.resolveContextRuleIds ?? ((entry: xdr.SorobanAuthorizationEntry) =>
+         this.resolveConnectedContextRuleIds(entry, options?.credentialId, ctxRuleCache)),
+     };
+@@ -1333,6 +1334,7 @@ export class SmartAccountKit {
+       credentialId: options?.credentialId,
+       expiration: options?.expiration,
+       forceMethod: options?.forceMethod,
++      nonce: options?.nonce,
+       allowWalletMutation: true,
+       resolveContextRuleIds:
+         options?.resolveContextRuleIds ??
+@@ -1511,7 +1513,7 @@ export class SmartAccountKit {
+     tokenContract: string,
+     recipient: string,
+     amount: number,
+-    options?: Pick<SignAndSubmitOptions, "credentialId" | "forceMethod" | "resolveContextRuleIds">
++    options?: Pick<SignAndSubmitOptions, "credentialId" | "forceMethod" | "nonce" | "resolveContextRuleIds">
+   ): Promise<TransactionResult> {
+     const contractId = this._contractId;
+     if (!contractId) {
+@@ -1556,6 +1558,7 @@ export class SmartAccountKit {
+           options?.resolveContextRuleIds ??
+           ((entry) =>
+             this.resolveConnectedContextRuleIds(entry, options?.credentialId, ctxRuleCache)),
++        nonce: options?.nonce,
+         forceMethod: options?.forceMethod,
+       });
+     } catch (err) {
+@@ -1745,10 +1748,7 @@ export class SmartAccountKit {
+   private async signResimulateAndPrepare(
+     hostFunc: xdr.HostFunction,
+     authEntries: xdr.SorobanAuthorizationEntry[],
+-    options?: SignOptions & {
+-      forceMethod?: SubmissionMethod;
+-      allowWalletMutation?: boolean;
+-    }
++    options?: SignAndSubmitOptions & { allowWalletMutation?: boolean }
+   ): Promise<Transaction> {
+     return signResimulateAndPrepare(
+       {
+diff --git a/src/kit/auth-payload.ts b/src/kit/auth-payload.ts
+index ab42d5d..778b644 100644
+--- a/src/kit/auth-payload.ts
++++ b/src/kit/auth-payload.ts
+@@ -241,13 +241,14 @@ export function getAddressCredentials(
+ }
+ 
+ /**
+- * Return a new `SorobanAuthorizationEntry` with updated `signatureExpirationLedger`
+- * and/or `signature` on its address credentials, preserving the exact credential
+- * variant (V1, V2, or AddressWithDelegates).
++ * Return a new `SorobanAuthorizationEntry` with updated `nonce`,
++ * `signatureExpirationLedger` and/or `signature` on its address credentials,
++ * preserving the exact credential variant (V1, V2, or AddressWithDelegates).
+  */
+ export function withUpdatedAddressCredentials(
+   entry: xdr.SorobanAuthorizationEntry,
+   updates: {
++    nonce?: bigint;
+     signatureExpirationLedger?: number;
+     signature?: xdr.ScVal;
+   }
+@@ -255,7 +256,7 @@ export function withUpdatedAddressCredentials(
+   const current = getAddressCredentials(entry.credentials);
+   const nextAddressCreds = new xdr.SorobanAddressCredentials({
+     address: current.address,
+-    nonce: current.nonce,
++    nonce: updates.nonce ?? current.nonce,
+     signatureExpirationLedger:
+       updates.signatureExpirationLedger ?? current.signatureExpirationLedger,
+     signature: updates.signature ?? current.signature,
+diff --git a/src/kit/tx-ops.test.ts b/src/kit/tx-ops.test.ts
+index 6f52b73..dee4e0b 100644
+--- a/src/kit/tx-ops.test.ts
++++ b/src/kit/tx-ops.test.ts
+@@ -304,6 +304,7 @@ describe("tx-ops", () => {
+       sign: vi.fn(),
+     };
+     const signResimulateAndPrepare = vi.fn().mockResolvedValue(preparedTx);
++    const nonce = () => 1n;
+     const sendAndPollMock = vi.fn().mockResolvedValue({
+       success: true,
+       hash: "tx-hash",
+@@ -327,6 +328,7 @@ describe("tx-ops", () => {
+         credentialId: "cred-id",
+         expiration: 555,
+         forceMethod: "rpc",
++        nonce,
+       }
+     );
+ 
+@@ -334,6 +336,7 @@ describe("tx-ops", () => {
+       credentialId: "cred-id",
+       expiration: 555,
+       forceMethod: "rpc",
++      nonce,
+       resolveContextRuleIds: undefined,
+     });
+     expect(sendAndPollMock).toHaveBeenCalledWith(preparedTx, { forceMethod: "rpc" });
+diff --git a/src/kit/tx-ops.ts b/src/kit/tx-ops.ts
+index d7598e4..60789ef 100644
+--- a/src/kit/tx-ops.ts
++++ b/src/kit/tx-ops.ts
+@@ -12,6 +12,7 @@ import {
+   xdr,
+ } from "@stellar/stellar-sdk";
+ import type {
++  ResolveNonce,
+   SubmissionMethod,
+   SubmissionOptions,
+   TransactionResult,
+@@ -563,6 +564,7 @@ export async function signResimulateAndPrepare(
+         credentialId?: string;
+         expiration?: number;
+         contextRuleIds?: number[];
++        nonce?: ResolveNonce;
+         walletMutationHostFunction?: xdr.HostFunction;
+       }
+     ) => Promise<xdr.SorobanAuthorizationEntry>;
+@@ -574,6 +576,7 @@ export async function signResimulateAndPrepare(
+     expiration?: number;
+     forceMethod?: SubmissionMethod;
+     resolveContextRuleIds?: ResolveContextRuleIds;
++    nonce?: ResolveNonce;
+     allowWalletMutation?: boolean;
+   }
+ ): Promise<Transaction> {
+@@ -585,6 +588,7 @@ export async function signResimulateAndPrepare(
+       contextRuleIds: options?.resolveContextRuleIds
+         ? await options.resolveContextRuleIds(authEntry, index)
+         : undefined,
++      nonce: options?.nonce,
+       walletMutationHostFunction: options?.allowWalletMutation
+         ? hostFunc
+         : undefined,
+@@ -705,6 +709,7 @@ export async function signAndSubmit(
+         expiration?: number;
+         forceMethod?: SubmissionMethod;
+         resolveContextRuleIds?: ResolveContextRuleIds;
++        nonce?: ResolveNonce;
+         allowWalletMutation?: boolean;
+       }
+     ) => Promise<Transaction>;
+@@ -719,6 +724,7 @@ export async function signAndSubmit(
+     expiration?: number;
+     forceMethod?: SubmissionMethod;
+     resolveContextRuleIds?: ResolveContextRuleIds;
++    nonce?: ResolveNonce;
+     allowWalletMutation?: boolean;
+   }
+ ): Promise<TransactionResult> {
+@@ -757,6 +763,7 @@ export async function signAndSubmit(
+           expiration: options?.expiration,
+           forceMethod: options?.forceMethod,
+           resolveContextRuleIds: options?.resolveContextRuleIds,
++          nonce: options?.nonce,
+           allowWalletMutation: options?.allowWalletMutation,
+         }
+       );
+diff --git a/src/kit/webauthn-ops.test.ts b/src/kit/webauthn-ops.test.ts
+index b71d51c..52a4063 100644
+--- a/src/kit/webauthn-ops.test.ts
++++ b/src/kit/webauthn-ops.test.ts
+@@ -290,6 +290,58 @@ describe("signAuthEntry", () => {
+     expect(startAuthentication).not.toHaveBeenCalled();
+   });
+ 
++  it("signs the nonce that the caller chooses", async () => {
++    const { deps, startAuthentication } = makeSigningDeps();
++    const entry = makeAddressAuthEntry(CONTRACT);
++    const chosen = -(2n ** 63n);
++    const nonce = vi.fn(async () => chosen);
++
++    const signed = await signAuthEntry(deps, entry, {
++      credentialId,
++      contextRuleIds: [0],
++      expiration: 555,
++      nonce,
++      signer,
++    });
++
++    // The caller sees the entry with the expiration that gets signed.
++    const seen = getAddressCredentials((nonce.mock.calls[0] as unknown as [xdr.SorobanAuthorizationEntry])[0].credentials);
++    expect(seen.signatureExpirationLedger).toBe(555);
++    expect(getAddressCredentials(signed.credentials).nonce).toBe(chosen);
++    // The passkey signs the digest of the chosen nonce, and nothing else about the entry changes.
++    const expected = withUpdatedAddressCredentials(entry, { nonce: chosen });
++    const { authDigest } = computeEntryAuthDigest(NETWORK, expected, 555, [0], "preimage-v1");
++    expect(startAuthentication).toHaveBeenCalledWith({
++      optionsJSON: expect.objectContaining({ challenge: base64UrlEncode(authDigest) }),
++    });
++    expect(signed.rootInvocation.toXdr("base64")).toBe(entry.rootInvocation.toXdr("base64"));
++  });
++
++  it.each([2n ** 63n, -(2n ** 63n) - 1n, 7])("refuses the nonce %s before the passkey prompt", async (nonce) => {
++    const { deps, startAuthentication } = makeSigningDeps();
++
++    await expect(
++      signAuthEntry(deps, makeAddressAuthEntry(CONTRACT), {
++        credentialId,
++        contextRuleIds: [0],
++        nonce: () => nonce as bigint,
++        signer,
++      })
++    ).rejects.toThrow("A nonce must be a bigint that fits in i64");
++    expect(startAuthentication).not.toHaveBeenCalled();
++  });
++
++  it("refuses to change the nonce of an entry that somebody signed already", async () => {
++    const { deps, startAuthentication } = makeSigningDeps();
++    const options = { credentialId, contextRuleIds: [0], signer };
++    const signed = await signAuthEntry(deps, makeAddressAuthEntry(CONTRACT), options);
++
++    await expect(signAuthEntry(deps, signed, { ...options, nonce: () => 1n })).rejects.toThrow(
++      "already carries signatures"
++    );
++    expect(startAuthentication).toHaveBeenCalledOnce();
++  });
++
+   it("rejects when no context rule ids are available", async () => {
+     const { deps } = makeSigningDeps();
+ 
+diff --git a/src/kit/webauthn-ops.ts b/src/kit/webauthn-ops.ts
+index 1285f32..0817a21 100644
+--- a/src/kit/webauthn-ops.ts
++++ b/src/kit/webauthn-ops.ts
+@@ -6,7 +6,7 @@ import type {
+ } from "@simplewebauthn/browser";
+ import { rpc, xdr } from "@stellar/stellar-sdk";
+ import { base64UrlDecode, base64UrlEncode, toCompatBuffer } from "../bytes.js";
+-import type { StorageAdapter } from "../types.js";
++import type { ResolveNonce, StorageAdapter } from "../types.js";
+ import type {
+   Client as SmartAccountClient,
+   Signer as ContractSigner,
+@@ -127,6 +127,7 @@ export interface SignAuthEntryOptions {
+   expiration?: number;
+   /** Caller-approved rule IDs; never inferred from the supplied payload. */
+   contextRuleIds?: number[];
++  nonce?: ResolveNonce;
+   signer?: ContractSigner;
+   /** Internal declaration from a dedicated admin transaction path. */
+   walletMutationHostFunction?: xdr.HostFunction;
+@@ -177,6 +178,23 @@ export async function signAuthEntry(
+     signatureExpirationLedger: expiration,
+   });
+   const authPayload = readAuthPayload(credentials.signature);
++  if (options?.nonce) {
++    if (authPayload.signers.size > 0) {
++      throw new ValidationError(
++        "The nonce of an authorization entry that already carries signatures cannot change",
++        SmartAccountErrorCode.INVALID_INPUT
++      );
++    }
++    const nonce = await options.nonce(normalizedEntry);
++    if (typeof nonce !== "bigint" || BigInt.asIntN(64, nonce) !== nonce) {
++      throw new ValidationError(
++        "A nonce must be a bigint that fits in i64",
++        SmartAccountErrorCode.INVALID_INPUT,
++        { nonce: String(nonce) }
++      );
++    }
++    normalizedEntry = withUpdatedAddressCredentials(normalizedEntry, { nonce });
++  }
+ 
+   const credentialId = options?.credentialId ?? deps.getCredentialId();
+   if (!credentialId) {
+diff --git a/src/types.ts b/src/types.ts
+index 29cc633..7ef5dc5 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -538,10 +538,23 @@ export interface SubmitOptions {
+   forceMethod?: SubmissionMethod;
+ }
+ 
++/**
++ * Chooses the nonce of an auth entry, right before it is signed.
++ *
++ * The entry already carries its expiration. The network accepts a nonce only once
++ * for an address while its signature is valid.
++ */
++export type ResolveNonce = (
++  entry: xdr.SorobanAuthorizationEntry
++) => bigint | Promise<bigint>;
++
+ /**
+  * Combined signing + submission options.
+  */
+-export interface SignAndSubmitOptions extends SignOptions, SubmitOptions {}
++export interface SignAndSubmitOptions extends SignOptions, SubmitOptions {
++  /** Choose the nonce of each auth entry (defaults to the one from the simulation). */
++  nonce?: ResolveNonce;
++}
+ 
+ /**
+  * Options for transaction submission.

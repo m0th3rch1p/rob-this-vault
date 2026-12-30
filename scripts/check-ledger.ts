@@ -26,9 +26,11 @@ interface Recorded {
   vaults: { demo: string; production: string };
   steps: Step[];
   phone?: { vault: string; steps: Step[] };
+  phoneAlarm?: { vault: string; steps: Step[]; alerts: Array<{ vault: string; tx: string; freeze: string }> };
   separate?: { vault: string; steps: Step[] };
   allowance?: { vault: string; steps: Step[] };
   forced?: { vaults: Record<"pin" | "alarm", string>; steps: Step[] };
+  patchedKit?: { wallet: string; tx: string; alarmKey: string; place: Place };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
 }
@@ -184,6 +186,13 @@ async function mainnet(): Promise<void> {
     pin!.asks === alarm!.asks && !pin!.help && alarm!.help && alarm!.at === placeText(place) && pin!.number === numbers.pin && alarm!.number === numbers.alarm, `from ${alarm!.at}, to ${robber.slice(0, 6)}…`);
 }
 
+/** One payment that Stellar's Smart Account Kit made with our patch: examples/smart-account-kit. */
+async function patchedKit({ wallet, tx, alarmKey, place }: NonNullable<Recorded["patchedKit"]>): Promise<void> {
+  const [[made], succeeded] = await Promise.all([lookUp({ rounds: [{ tx }] }), onLedger(tx, TESTNET.horizonUrl)]);
+  const at = placeIn(fromHex(alarmKey), TESTNET.passphrase, signedBy(fromBase64(made!.envelope_xdr), wallet)[0]!);
+  check("The payment made by the Smart Account Kit with our patch calls for help", succeeded === true && !!at && placeText(at) === placeText(place), at ? `from ${placeText(at)}` : "no alarm in it");
+}
+
 /** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
 async function latch({ wallets: alone, besideAPolicy: beside = [] }: NonNullable<Recorded["latch"]>): Promise<void> {
   const wallets = [...alone, ...beside];
@@ -198,6 +207,13 @@ async function latch({ wallets: alone, besideAPolicy: beside = [] }: NonNullable
   check("Its wallets run the programs with the hashes they have on mainnet", codes.every((code, i) => code === wallets[i]!.program), codes.map((c) => c?.slice(0, 8)).join(", "));
   check("So do the policies", policies.every((code, i) => code === beside[i]!.policyCode), policies.map((c) => c?.slice(0, 8)).join(", "));
   check("Each of them still carries it", carried.every((state) => state?.settings.daily === 150_000_000n), "$15 a day");
+}
+
+/** What was signed with a real fingerprint, and the payments whose alarm a real phone showed. */
+function onAPhone(): Step[] {
+  const { phone, phoneAlarm } = recorded;
+  const alarms = (phoneAlarm?.alerts ?? []).flatMap(({ vault: v, tx, freeze }) => [{ step: `the alarm of ${v.slice(0, 6)}…`, tx }, { step: `the freeze of ${v.slice(0, 6)}…`, tx: freeze }]);
+  return [...(phone?.steps ?? []), ...(phoneAlarm?.steps ?? []), ...alarms];
 }
 
 /** Every vault and wallet named in the record or on the page. */
@@ -242,11 +258,12 @@ async function main(): Promise<void> {
   const story = (title: string, steps: Step[] | undefined) => (steps ? [() => transactions(title, withTx(steps))] : []);
   await all([
     ...story("The recorded story", recorded.steps),
-    ...story("The story on a physical phone", recorded.phone?.steps),
+    ...story("The stories on a physical phone", onAPhone()),
     ...story("The recovery between separate people", recorded.separate?.steps),
     ...story("The allowance key and the freeze from the phone alone", recorded.allowance?.steps),
     ...story("The payment under threat, with and without the alarm PIN", recorded.forced?.steps),
     ...(recorded.latch ? [() => latch(recorded.latch!)] : []),
+    ...(recorded.patchedKit ? [() => patchedKit(recorded.patchedKit!)] : []),
     ...story("The dated early uploads", recorded.history),
     ...vaults(), robberies, demands, mainnet, paid,
   ]);

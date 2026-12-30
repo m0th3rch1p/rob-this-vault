@@ -538,15 +538,17 @@ export class Hub {
         if (this.advance(record, state)) await this.save(key, record);
       });
     }
-    if (!due) await this.lookForHidden(found);
+    // The network can show that a vault has changed a moment before it shows the payment itself.
+    if (!due && !(await this.lookForHidden(found))) await this.wake(this.deps.now() + LIMITS.apartMs);
     return due;
   }
 
   /**
    * Alarms hidden in what the owners of guarded vaults have signed since the last look. Only a vault that has changed is
    * searched. This comes after the public news, which goes out alone if the network does not answer here.
+   * Returns whether everything that changed has been searched.
    */
-  private async lookForHidden(found: Map<string, VaultState | null>): Promise<void> {
+  private async lookForHidden(found: Map<string, VaultState | null>): Promise<boolean> {
     const rpc = new Rpc(this.deps.net.rpcUrl, this.roundFetch);
     const guarded = [...await this.records()].flatMap(([key, { guard }]) => {
       const vault = key.slice(PREFIX.length);
@@ -554,9 +556,9 @@ export class Hub {
       return guard && state && mustLook(guard, state) ? [{ key, vault, guard, state }] : [];
     });
     guarded.sort((a, b) => a.guard.looked - b.guard.looked);
-    await Promise.all(guarded.slice(0, LIMITS.looksPerRound).map(async ({ key, vault, guard, state }) => {
+    const done = await Promise.all(guarded.slice(0, LIMITS.looksPerRound).map(async ({ key, vault, guard, state }) => {
       const seen = await within(LOOK_MS, look(rpc, this.deps.net.passphrase, vault, guard, state));
-      if (!seen) return;
+      if (!seen) return false;
       await this.locked(async () => {
         const record = await this.deps.store.get<VaultRecord>(key);
         // Changed hands meanwhile: the next round looks again.
@@ -569,7 +571,9 @@ export class Hub {
         else for (const s of record.subscribers) if (helps(record, s)) this.queue(s, alerts, record);
         await this.save(key, record);
       });
+      return !mustLook(seen, state);
     }));
+    return done.length === guarded.length && done.every(Boolean);
   }
 
   /**
