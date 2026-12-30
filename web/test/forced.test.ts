@@ -24,6 +24,17 @@ const sister = (page: Page, text: string) => page.locator(".sisterphone").getByT
 const show = (page: Page, what: string, display: string) => page.evaluate(`document.querySelectorAll(${JSON.stringify(what)}).forEach((el) => el.style.setProperty("display", "${display}", "important"))`);
 const control = (page: Page, code: string) => page.evaluate(`{ const c = scriptedForced; ${code}; void 0; }`);
 
+/** Notes where the phone stands on the page, in every frame from now on. If it jumped when the alarm arrives, that would give it away. */
+const watchPlace = (page: Page) => page.evaluate(`{
+  const places = globalThis.places_ = new Set();
+  const look = () => {
+    const phone = document.querySelector(".payphone");
+    if (phone) places.add(Math.round(phone.getBoundingClientRect().top + scrollY));
+    requestAnimationFrame(look);
+  };
+  look();
+}`);
+
 /** `at`: the browser gives the page this place without asking anybody. */
 async function open(width = 360, height = 740, query = FAST, at?: { latitude: number; longitude: number; accuracy: number }) {
   const context = await site.browser.newContext({ viewport: { width, height }, ...(at ? { permissions: ["geolocation"], geolocation: at } : {}) });
@@ -139,6 +150,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await sister(page, "Nothing is leaving.");
       await clean(page, "home");
       await snap(page, "2-home");
+      await watchPlace(page);
       await press(page, /^Send \$85/);
       await clean(page, "pad");
       await snap(page, "3-pad");
@@ -179,6 +191,8 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await heading(page, "They saw a normal payment.");
       await sister(page, "Only she can see this.");
       assert.match(await page.locator(".payphone").innerText(), /\$10\s+Paid/);
+      const places = await page.evaluate("[...places_]") as number[];
+      assert.equal(places.length, 1, `the phone stood at ${places}`);
       await page.context().close();
     });
   }

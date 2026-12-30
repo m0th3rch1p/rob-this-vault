@@ -88,6 +88,10 @@ function Everyone({ signed }: { signed: WatchView["signed"] }) {
 
 // ---- the page ------------------------------------------------------------------------
 
+const TWICE = "They saw the same screen twice.";
+const HIDDEN = " It was hidden inside the payment, where nobody else can see it.";
+const PLACED = "an alarm, and where you are";
+
 /** Which place the alarm names. The browser asks for it here, on a normal day, and never in front of a robber. */
 function WhereChoice({ where }: { where: Where }) {
   const [real, setReal] = useState(where.real());
@@ -304,13 +308,12 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
   const helps = !!hers && view?.helper !== false;
   const forced = !!view?.forced;
   const hidden = !!view?.hidden;
-  const saw = view?.places.length ? "an alarm, and where you are" : "an alarm";
+  const saw = view?.places.length ? PLACED : "an alarm";
   const [title, text] = hidden
-    ? [tried.plain ? "They saw the same screen twice." : "They saw a normal payment.",
-      `Your sister saw ${saw}. It was hidden inside the payment itself, so the robber cannot see it, and neither can anyone who reads the public ledger.`]
+    ? [tried.plain ? TWICE : "They saw a normal payment.", `Your sister saw ${saw}.${HIDDEN}`]
     : forced
     ? tried.plain
-      ? ["They saw the same screen twice.", "Your sister did not. The vault is frozen, and she knows that you may need help."]
+      ? [TWICE, "Your sister did not. The vault is frozen, and she knows that you may need help."]
       : ["They saw a normal payment.", `Your sister saw ${saw}. The vault is frozen, and she knows that you may need help.`]
     : tried.plain
       ? ["“Do it again.”", "Your real PIN made a real payment, and it has to wait. Now send it again with your alarm PIN, and watch both phones."]
@@ -334,9 +337,10 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
       {stage === "robbery" && (
         <main class="forced">
           <div class="stage">
-            <div class="head">
-              <H1>{title}</H1>
-              <p class="lede">{text}</p>
+            <div class="head steady">
+              {/* Unseen, the longest of these texts keeps its room: a phone that moves when the alarm arrives gives it away. */}
+              <div aria-hidden="true"><p class="h1">{TWICE}</p><p class="lede">Your sister saw {PLACED}.{HIDDEN}</p></div>
+              <div><H1>{title}</H1><p class="lede">{text}</p></div>
             </div>
             <div class="desk-top">
               <section class="mypins" aria-label="Only you know this">
