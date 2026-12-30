@@ -1,11 +1,13 @@
 // Stands in for src/records.ts in the `--scripted` build only. No server is asked.
 //   ?claims=wrong   one claim does not hold      ?claims=stuck   one gets no answer the first time      ?claims=lost   the list does not load the first time
+//   ?claims=held    no answer before window.answer() is called
 import type { Part } from "../../scripts/checks";
 import { SENTINEL } from "./scripted-engine";
 
 export const banner: string | null = `${SENTINEL}. Nothing on this page is real.`;
 const like = new URLSearchParams(location.search).get("claims");
 const soon = () => new Promise((done) => setTimeout(done, 60));
+const held = like === "held" ? new Promise<void>((done) => { (window as unknown as { answer: () => void }).answer = done; }) : null;
 const asked: Record<string, number> = {};
 (window as unknown as { asked: typeof asked }).asked = asked;
 
@@ -13,7 +15,7 @@ const part = (about: string, name: string, run: Part["run"]): Part => ({
   about,
   run: async (check) => {
     asked[name] = (asked[name] ?? 0) + 1;
-    await soon();
+    await (held ?? soon());
     await run(check);
   },
 });

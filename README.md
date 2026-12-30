@@ -48,15 +48,13 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 `./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared, and seven hard questions about alarm PINs](docs/ALARM-PIN.md).
 
-## Who needs this, and how it reaches them
+## Who it is for, and why they would use it
+
+**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**. For its makers it is one call before a payment is signed, with no contract to deploy.
 
 <!-- BEGIN:evidence-people-first -->
 
 <!-- END:evidence-people-first -->
-
-<!-- BEGIN:evidence-census-one -->
-**On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
-<!-- END:evidence-census-one -->
 
 - **People who use wallets ask for it.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). One asks for a silent call to the police. In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
 - **It has helped people, at that bank.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
@@ -64,11 +62,13 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 - **Wallets are told to add it.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before. It asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 - **A limit alone can make you a hostage.** Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). So a wallet that makes money wait should also call for help.
 
-**First** come people who keep dollars on their phone in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**: for its makers it is one call before a payment is signed, with no contract to deploy.
-
 <!-- BEGIN:evidence-people-last -->
 **Three people outside this project have tried it so far.** Asked which of two payments calls for help, two of them picked the right one; guessing gets half. Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
 <!-- END:evidence-people-last -->
+
+<!-- BEGIN:evidence-census-one -->
+**On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
+<!-- END:evidence-census-one -->
 
 [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
@@ -89,13 +89,13 @@ An alarm only saves money that waits. If a smart wallet sends everything at once
 
 ## For the judges
 
-| Criterion | Where to look | Time |
+| Your question | Where to look | Time |
 |---|---|---|
-| Working product | [Pay with a robber watching](https://rob-this-vault.pages.dev/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
+| **Working product.** Does it build, run and do what this page says? | [Pay with a robber watching](https://rob-this-vault.pages.dev/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
 | | [Check it yourself](https://rob-this-vault.pages.dev/#proof): your browser looks up our recorded transactions, vaults and wallets, on testnet and on the main network. In a terminal: `./demo.sh verify` | half a minute |
-| Innovation | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.pages.dev/#spot) Then [how it is hidden](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
-| Market fit | [Who needs this](docs/WHO-NEEDS-THIS.md): every smart wallet on Stellar, counted, a bank that has it, police who asked for it, and what we do not know | 2 minutes |
-| Code quality | [How it is tested](docs/TESTING.md), and [how to check each claim](AGENTS.md#verify-each-claim) | 2 to 15 minutes |
+| **Innovation.** Is it new for Stellar? | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.pages.dev/#spot) Then [how it is hidden, and what comes closest](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
+| **Market fit.** Who is it for, and would they use it? | [Who needs this](docs/WHO-NEEDS-THIS.md): people who tried it, users of 16 wallets who asked, a bank that has it, every smart wallet on Stellar counted, and what we do not know | 2 minutes |
+| **Code quality.** Would another developer trust it and build on it? | [How it is tested](docs/TESTING.md), [how to check each claim](AGENTS.md#verify-each-claim), and the alarm [in a wallet of your own](#put-it-in-your-own-wallet) | 2 to 15 minutes |
 | With more time | [Rob the vault yourself](https://rob-this-vault.pages.dev/#rob): you have the unlocked phone, try to take the $100 | 5 minutes |
 
 ## Run it

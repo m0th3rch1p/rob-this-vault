@@ -33,9 +33,11 @@ const clean = async (page: Page, where: string) => assert.deepEqual(await audit(
 
 for (const [width, height] of [[360, 740], [1440, 900]] as const) {
   test(`at ${width}: it starts by itself and shows each claim with its answer`, async () => {
-    const page = await open("", width, height);
+    const page = await open("held", width, height);
     await page.getByText("Asking Stellar’s servers…").waitFor();
+    assert.equal(await tally(page), "0 claims hold so far");
     await clean(page, "asking");
+    await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
     await done(page);
     assert.equal(await tally(page), "4 of 4 claims hold");
     assert.equal(await status(page), "Everything we claim here is on the ledger.");

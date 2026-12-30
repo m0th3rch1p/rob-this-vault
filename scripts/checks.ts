@@ -104,8 +104,8 @@ async function transactions(check: Check, claim: string, steps: Step[], horizon 
     const it = await inTurn(() => onLedger(tx, horizon));
     if (it !== succeeds) wrong.push(`${step} (${tx.slice(0, 8)}) ${it === null ? "is not on the ledger" : it ? "succeeded" : "failed"}`);
   }));
-  const good = sent.filter((s) => s.succeeds).length;
-  const outcome = good < sent.length ? `: ${good} succeeded, ${sent.length - good} were rejected` : "";
+  const rejected = sent.filter((s) => !s.succeeds).length;
+  const outcome = rejected ? `: ${sent.length - rejected} succeeded, ${rejected} ${rejected === 1 ? "was" : "were"} rejected` : "";
   // An empty record proves nothing.
   check(claim, sent.length > 0 && !wrong.length, wrong.length ? wrong.join("; ") : `${sent.length} transactions, all on the ledger as recorded${outcome}`);
 }

@@ -51,7 +51,7 @@ test("a story holds only if each of its transactions is on the ledger with the r
   const yes = paid();
   const no = paid({ successful: false });
   const nowhere = "f".repeat(64);
-  assert.deepEqual(await first({ steps: [{ step: "pays", tx: yes }, { step: "is stopped", tx: no, expected: "refused" }, { step: "never sent" }] }), [[true, "2 transactions, all on the ledger as recorded: 1 succeeded, 1 were rejected"]]);
+  assert.deepEqual(await first({ steps: [{ step: "pays", tx: yes }, { step: "is stopped", tx: no, expected: "refused" }, { step: "never sent" }] }), [[true, "2 transactions, all on the ledger as recorded: 1 succeeded, 1 was rejected"]]);
   assert.deepEqual(await first({ steps: [{ step: "pays", tx: yes }, { step: "is stopped", tx: yes, expected: "refused" }] }), [[false, `is stopped (${yes.slice(0, 8)}) succeeded`]]);
   assert.deepEqual(await first({ steps: [{ step: "pays", tx: no }] }), [[false, `pays (${no.slice(0, 8)}) failed`]]);
   assert.deepEqual(await first({ steps: [{ step: "pays", tx: nowhere }] }), [[false, "pays (ffffffff) is not on the ledger"]]);

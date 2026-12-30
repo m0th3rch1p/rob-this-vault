@@ -147,7 +147,8 @@ It works for every Soroban smart account whose signer picks the nonce, whatever 
 
 Hiding a message in a number that has to look random is old: Gustavus Simmons described such *subliminal channels* in signatures in 1983. Research on people who are forced to hand over their keys has taken it up again as [anamorphic encryption](https://eprint.iacr.org/2022/639.pdf) (2022) and [anamorphic signatures](https://eprint.iacr.org/2023/356) (2023). The rules for a PIN under threat follow [Panic Passwords](https://www.usenix.org/legacy/events/hotsec08/tech/full_papers/clark/clark_html/) (2008). Phone apps that send a text message with the place after a second PIN exist. On 29 to 31 December 2026 we looked for a wallet that calls for help inside the payment, with or without a place, on the web, in public requests to wallets and in the repositories of this hackathon that we could find, and found none.
 
-The closest two:
+The closest three:
 
 - [Wallert](https://github.com/rmdls2b/wallert) (since February 2026) watches one wallet on Ethereum and writes to your contacts as soon as anything leaves it. There every payment is an alarm. So it takes a second wallet that the robber has to believe, it says no place, and that money is gone.
 - [A request to Ledger](https://github.com/LedgerHQ/ledger-live/issues/11314) (August 2025) describes a wallet that sends a silent alert with the phone's place when somebody wants money sent to a stranger. We found no such app.
+- [Zignal](https://github.com/Zkignal/zignal) (since October 2026) is a messenger on Zcash. Each message travels inside a payment, in a note that the chain keeps secret. It has a PIN for threats, too: that one opens a decoy and tells nobody. On Stellar everybody can read all of a payment, so there the message has to look like something else.
