@@ -66,10 +66,10 @@ What these numbers do not say:
 
 - That is how wallets work today, and no fault of these programs. All of them can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.
 - 10,730 of the wallets are asleep: nobody has paid for their storage lately, so the network has moved them into its archive, with what they hold. Of the 6,550 that are awake we could read 5,915, and 19 of those ask for more than one key.
-- They hold little so far: together 14,387 USDC and 20,040 XLM. 7,125 hold some token.
+- They hold little so far: together 14,387 USDC and 20,039 XLM. 7,125 hold some token.
 - We counted contracts, not people. Some belong to the same owner or service: one key opens 861 of them. In all there are 15,747 different keys. A few of the others may be no wallets at all.
 
-`npx tsx scripts/census.ts` counts again. It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger 66267967). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.
+`npx tsx scripts/census.ts` counts again, and [GitHub's computer counted these](https://github.com/m0th3rch1p/rob-this-vault/actions/runs/52745754041). It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger 66268095). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.
 <!-- END:evidence-census -->
 
 So two things are missing in the wallets that exist, and both can be added to them:

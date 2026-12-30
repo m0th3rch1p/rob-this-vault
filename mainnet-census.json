@@ -1,7 +1,8 @@
 {
   "network": "mainnet",
-  "ledger": 66267967,
-  "closed": "2026-12-30T11:49:07Z",
+  "ledger": 66268095,
+  "closed": "2026-12-30T11:59:47Z",
+  "run": "https://github.com/m0th3rch1p/rob-this-vault/actions/runs/52745754041",
   "contracts": 182843,
   "wallets": 17280,
   "asleep": 10730,
@@ -11,7 +12,7 @@
   "limited": 0,
   "notRead": 1745,
   "usdc": 14387,
-  "xlm": 20040,
+  "xlm": 20039,
   "awake": {
     "wallets": 6550,
     "asleep": 0,
@@ -21,7 +22,7 @@
     "limited": 0,
     "notRead": 635,
     "usdc": 11595,
-    "xlm": 11445
+    "xlm": 11444
   },
   "keys": {
     "different": 15747,
@@ -111,7 +112,7 @@
       "limited": 0,
       "notRead": 1312,
       "usdc": 333,
-      "xlm": 727,
+      "xlm": 726,
       "programs": 135,
       "mostCommon": {
         "556a300afee794c559573f4d95dd858944e3036e7cea14487830f27bec601df2": 420,
