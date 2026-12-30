@@ -112,6 +112,7 @@ Node >= 22.12. Standalone npm workspace: nothing may import from outside `orbit/
 Read `sdk/src/engine-types.ts` for the only interface between web and SDK.
 
 - **First page:** headline "They make you pay. The payment calls for help." Beside it two phones: what the robber sees, and what your sister sees. Primary: *Pay with a robber watching* (`/#forced`). Then how a payment can call for help, with a real one and what the key reads in it; the game; the wallet you already have; evidence links that work without creating anything.
+- **Check it yourself (`/#proof`):** the visitor's browser looks up every recorded claim on the public ledger. It starts by itself, shows each claim with its answer as it comes in, never hides one that does not hold, and asks again only what got no answer. A file of its own, so that nobody else has to load it.
 
 The game (`/#rob`), in which the visitor owns the vault, then plays the thief, then the victim. One vault, always one obvious next action:
 - **Opening:** headline "Rob this vault." Sub: "You have the victim's unlocked phone. You can sign anything. Try to take the $100." *Create the vault with a passkey*, or *No passkey? Use a browser key*.

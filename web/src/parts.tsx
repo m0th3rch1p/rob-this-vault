@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@maweng/orbit-sdk";
 import { about, itemLabel, ledger, money, title, verdict } from "./copy";
-import { watchLink } from "./watch-link";
+import { PROOF, watchLink } from "./watch-link";
 import type { Memory, Scene } from "./story";
 
 export interface Notice {
@@ -256,6 +256,12 @@ export function Evidence() {
             </li>
           ))}
         </ul>
+      )}
+      {highlights.length > 0 && (
+        <div class="ways">
+          <a class="btn secondary" href={PROOF}>Check all of it in your browser</a>
+          <p class="small">Half a minute. It asks Stellar’s own servers.</p>
+        </div>
       )}
       {code && robberies && spot && latch && (
         <p>{open ? "On the test network we robbed" : "We also robbed"} {robberies} vaults by script, searched {spot.rounds} payments for the hidden alarm, and robbed copies of {latch.held} real wallets from mainnet. <a href={`${code}#how-it-is-tested`} target="_blank" rel="noreferrer">How it is tested</a></p>

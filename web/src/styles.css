@@ -389,6 +389,19 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 .helpers ol { list-style: none; margin: .5rem 0; padding: 0; border-top: 2px solid var(--fg); }
 .helpers li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); padding-block: .4rem; }
 .helper-code { display: block; font: 700 .9375rem/1.4 "Courier Prime", ui-monospace, monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+/* The claims, checked in the reader's browser */
+.tally strong { font-weight: 900; font-stretch: 62%; font-size: 3rem; line-height: 1; margin-right: .15em; font-variant-numeric: tabular-nums; }
+.sides { display: grid; gap: 1.5rem 3.5rem; grid-template-columns: minmax(0, 1fr); }
+.claims + .claims { margin-top: 1.5rem; }
+.claims h2 { font-size: 1.25rem; font-weight: 800; padding-bottom: .35rem; border-bottom: 2px solid var(--line); }
+.claims li { align-items: flex-start; padding-block: .5rem; }
+.claims li div { flex: 1; min-width: 0; }
+.claims .tick { margin-top: .2rem; }
+.claims .state { flex: none; line-height: 1.7; }
+@media (min-width: 60rem) {
+  main.proof-page { max-width: 74rem; padding-inline: 2rem; }
+  .sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 /* The wallet check */
 .check h1 { font-size: clamp(2.25rem, 9vw, 3.75rem); }
 .check form { display: flex; flex-direction: column; gap: .5rem; }

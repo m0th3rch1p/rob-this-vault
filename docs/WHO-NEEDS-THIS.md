@@ -35,7 +35,28 @@ The central bank's answer, as he told it, was that nobody can be made to give th
 "Nós precisamos da geolocalização na hora que a pessoa usa o pix. Essa geolocalização vai fazer com que a polícia, avisada por alguém, vá até lá e consiga pegar o sequestrador e a pessoa que está sendo mantida em cativeiro." · "Barone, a geolocalização resolve 90%, porque a gente vai poder pegar o criminoso na hora." · "Não, a gente não pode obrigar a pessoa a dar a geolocalização, porque isso vai ferir a privacidade dela."
 </details>
 
-## People ask for it
+## People who use wallets ask for it
+
+We searched the public issue lists on GitHub for people who want a second PIN, a hidden wallet or money that waits, because somebody may force them. We found such requests to 16 wallets, from 2019 to 2026:
+
+| Wallet | Asked | In their words |
+|---|---|---|
+| [Phoenix](https://github.com/ACINQ/phoenix/issues/607) | August 2024, open | "we are seeing more physical attacks. Specially with phones, as bad guys force the person to enter pin on the street to unlock wallets" |
+| [Beam](https://github.com/BeamMW/beam-ui/issues/1150) | December 2024, open | "turn on mic and somehow page the police with a silent text message or phone call?" |
+| [Blockstream's app](https://github.com/Blockstream/green_android/issues/48) | May 2019, open | "if someone is under duress, 2FA won't be enough". They want a daily limit, and a delay before savings unlock. In August 2026 the app still had neither, says the answer there |
+| [Cake Wallet](https://github.com/cake-tech/cake_wallet/issues/3005) | March 2026, open | "An attacker who suspects you are lying may become more aggressive, not less", about a duress PIN that wipes the wallet |
+| [Keystone](https://github.com/KeystoneHQ/keystone3-firmware/issues/2088) | March 2026, open | "duress PIN must be indistinguishable from an ordinary PIN" |
+| [Unstoppable](https://github.com/horizontalsystems/unstoppable-wallet-android/issues/5526) | November 2022, built since | "Useful if someone is threatened or under attack" |
+
+The other ten: [Jade](https://github.com/Blockstream/Jade/issues/49), [Bull Bitcoin](https://github.com/SatoshiPortal/bullbitcoin-mobile/issues/1820), [Monero's own wallet](https://github.com/monero-project/monero-gui/issues/4378), [BitBox](https://github.com/BitBoxSwiss/bitbox02-firmware/issues/1744), [Passport](https://github.com/Foundation-Devices/passport2/issues/512), [Stack Wallet](https://github.com/cypherstack/stack_wallet/issues/688), [Sparrow](https://github.com/sparrowwallet/sparrow/issues/122), [Electrum](https://github.com/spesmilo/electrum/issues/6108), [Trezor](https://github.com/trezor/trezor-firmware/issues/2055) and [Bread](https://github.com/breadwallet/breadwallet-ios/issues/100). We found none in a wallet for Stellar.
+
+Where it was built, the second PIN opens another wallet or wipes this one. That does not tell anybody that you need help. Three more signs that wallets take it seriously:
+
+- **Somebody from the trade built an alarm.** [Wallert](https://github.com/rmdls2b/wallert) (since February 2026) watches one wallet and writes to your contacts as soon as anything leaves it. Its maker was Head of Product at Ledger before, says its README. It is [the closest thing to our alarm](HIDDEN-ALARM.md#where-the-idea-comes-from) that we found.
+- **Wallets are rated for it.** [Walletbeat](https://github.com/walletbeat/walletbeat/issues/389) has had a mark for "duress resistance" since December 2025.
+- **One wallet meant to earn money with it.** Unstoppable put its duress mode on the list for [paying subscribers](https://github.com/horizontalsystems/unstoppable-wallet-android/issues/7795) in December 2024, and [took it off](https://github.com/horizontalsystems/unstoppable-wallet-android/issues/9551) in August 2026.
+
+## People ask their money app for it
 
 In February 2026 a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral in Kenya](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/). People also raised [seven doubts, and we built against them](ALARM-PIN.md#good-questions). In Nairobi people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)).
 
@@ -81,4 +102,4 @@ So two things are missing in the wallets that exist, and both can be added to th
 
 - Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
 - Whether wallet makers will add it. None has so far. A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
-- How many people would use it in a wallet. The bank publishes no numbers, and the tweet was about mobile money, not crypto.
+- How many people would use it in a wallet. The bank publishes no numbers. The requests to wallets show that people ask, not how many.

@@ -6,6 +6,8 @@ export const CHECK = "#check/";
 export const FORCED = "#forced";
 export const LATCH = "#latch";
 export const SPOT = "#spot";
+/** The claims, checked in the reader's browser. */
+export const PROOF = "#proof";
 /** The game, further down on the first page. */
 export const ROB = "#rob";
 const link = (kind: string, rest: string) => `${location.origin}${location.pathname}${kind}${rest}`;

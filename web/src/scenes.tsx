@@ -36,6 +36,7 @@ function TwoPhones() {
 
 /** The words of others. Where each of them stands, and the originals, is in docs/WHO-NEEDS-THIS.md. */
 const ASKED = [
+  { stamp: "16 wallets", tone: "waiting", label: "Their users ask for such a PIN: “bad guys force the person to enter pin on the street”", url: "https://github.com/ACINQ/phoenix/issues/607" },
   { stamp: "In use", tone: "frozen", label: "The code “has apparently helped quite a few” customers, says a consumer journalist", url: "https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you" },
   { stamp: "The police", tone: "waiting", label: "In São Paulo they said they need the location at the moment of the payment", url: "https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf" },
   { stamp: "52 attacks", tone: "refused", label: "On people who hold crypto, in half a year. CertiK asks wallets for waits, limits and a freeze", url: "https://www.certik.com/blog/intel3d-wrench-h1-2026" },

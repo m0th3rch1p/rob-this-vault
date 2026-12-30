@@ -9,7 +9,7 @@ import { LatchPage } from "./latch";
 import { RescuePage } from "./rescue";
 import { SpotPage } from "./spot";
 import { Watch } from "./watch";
-import { CHECK, FORCED, GUARDIAN, LATCH, RESCUE, ROB, SPOT, WATCH } from "./watch-link";
+import { CHECK, FORCED, GUARDIAN, LATCH, PROOF, RESCUE, ROB, SPOT, WATCH } from "./watch-link";
 import "./styles.css";
 
 const root = document.getElementById("app")!;
@@ -29,6 +29,12 @@ if (location.hash === FORCED) {
   render(<>{strip}<LatchPage demo={openLatch()} /></>, root);
 } else if (location.hash === SPOT && __EVIDENCE__.spot) {
   render(<>{strip}<SpotPage spot={__EVIDENCE__.spot} /></>, root);
+} else if (location.hash === PROOF) {
+  // Built beside this file, from proof-main.tsx. A plain string, so that the compiler does not look for it.
+  const file: string = "/proof.js";
+  // Not drawn by Preact: that file has its own copy of it, which would take this for its own work.
+  root.replaceChildren(Object.assign(document.createElement("main"), { textContent: "Loading…" }));
+  import(file).catch(() => render(<main><p class="stuck">This page did not load. <a href={PROOF} onClick={() => location.reload()}>Try again</a></p></main>, root));
 } else if (checked !== null) {
   render(<>{strip}<CheckPage first={checked} port={{ checkWallet, looksSecret }} /></>, root);
 } else if (asked !== null) {
@@ -43,7 +49,7 @@ if (location.hash === FORCED) {
   render(<>{strip}<Watch {...openWatchLink(watched)} port={port} push={__PUSH__} /></>, root);
 }
 // Which page is shown depends on the fragment. A link to another page only changes that, and so do "back" and a link pasted here.
-const kind = () => ["#check", FORCED, ROB, LATCH, SPOT, WATCH, RESCUE, GUARDIAN].find((one) => location.hash.startsWith(one));
+const kind = () => ["#check", FORCED, ROB, LATCH, SPOT, PROOF, WATCH, RESCUE, GUARDIAN].find((one) => location.hash.startsWith(one));
 const shown = kind();
 history.replaceState("seen", "");
 addEventListener("hashchange", () => {

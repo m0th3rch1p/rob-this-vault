@@ -16,7 +16,7 @@ Others in this hackathon also think about somebody who forces you. This is what 
 | [Bell Wallet](https://github.com/JustinX2016/bell-wallet) | A decoy without real secrets | A freeze, when the duress key is used |
 | [ScorchedEarth](https://github.com/phucpm89/scorched-earth) | A payment of 5% | The same event as with the real passkey. The other 95% is locked. Its README does not say how anybody hears of it |
 
-None of these READMEs mentions a place. A decoy has to look lived in, and a freeze at that moment is public. Here there is nothing to fake, because a big payment always waits.
+None of these READMEs mentions a place. [Outside this hackathon](HIDDEN-ALARM.md#where-the-idea-comes-from), the closest is a tool that writes to your contacts whenever a second wallet pays. A decoy has to look lived in, and a freeze at that moment is public. Here there is nothing to fake, because a big payment always waits.
 
 What is new here: an alarm and a place that travel inside an ordinary payment (we looked for another wallet that does this and found none), a code that can only freeze, and a recovery the stolen phone cannot veto after a panic. The timelock, the guardians, the daily cap and duress PINs are old ideas, and so is hiding a message in a random-looking number.
 

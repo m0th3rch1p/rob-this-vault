@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 // @ts-expect-error plain JS module
 import { buildWeb, readEvidence, readPush } from "../build.mjs";
+import { RECORDS } from "../../scripts/checks";
 import { PANIC_CODE, SENTINEL } from "./scripted-engine";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
@@ -16,15 +16,17 @@ const read = async (dir: string) =>
 test("the production build has no scripted engine and stays small", async () => {
   const out = await mkdtemp(join(web, ".meta-build-"));
   try {
-    const { metafile, gzip } = await buildWeb({ outdir: out });
+    const { metafile, gzip, proof } = await buildWeb({ outdir: out });
     const inputs = Object.keys(metafile.inputs);
     assert.deepEqual(inputs.filter((path) => /(^|\/)test\//.test(path) && !path.includes("node_modules")), []);
     assert.ok(inputs.some((path) => path.endsWith("sdk/src/engine.ts")), "the real engine is bundled");
     const text = await read(out);
     for (const marker of [SENTINEL, PANIC_CODE, "scripted", "example.invalid"]) assert.ok(!text.includes(marker), `found ${marker}`);
     assert.ok(gzip < 150 * 1024, `${gzip} bytes of gzipped JavaScript`);
-    const app = await readFile(join(out, "app.js"));
-    assert.ok(gzipSync(app).length < 150 * 1024);
+    assert.ok(proof < 75 * 1024, `${proof} more for whoever opens the page "Check it yourself"`);
+    // That page gets every record there is, as it is in the repository.
+    const there = await Promise.all(Object.entries(RECORDS).map(async ([name, file]) => [name, await readFile(join(web, "..", file), "utf8").catch(() => null)] as const));
+    assert.deepEqual(JSON.parse(await readFile(join(out, "records.json"), "utf8")), Object.fromEntries(there.flatMap(([name, text]) => (text ? [[name, JSON.parse(text)]] : []))));
   } finally {
     await rm(out, { recursive: true, force: true });
   }

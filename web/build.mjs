@@ -65,6 +65,13 @@ export async function readEvidence(root = resolve(here, "..")) {
   };
 }
 
+/** What scripts/checks.ts can check, in one file for the page "Check it yourself". */
+async function readRecords(root = resolve(here, "..")) {
+  const files = { deployment: "testnet-deployment.json", robberies: "testnet-robberies.json", demands: "testnet-demands.json", alarm: "mainnet-alarm.json", robbery: "mainnet-robbery.json" };
+  const records = await Promise.all(Object.entries(files).map(async ([name, file]) => (existsSync(join(root, file)) ? [[name, JSON.parse(await readFile(join(root, file), "utf8"))]] : [])));
+  return Object.fromEntries(records.flat());
+}
+
 /**
  * For the page's game: one vault from each place, with one payment by each PIN in the order in which they were made. Which is
  * which stays here.
@@ -106,7 +113,8 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
   const evidence = await readEvidence(evidenceRoot);
   const result = await build({
     absWorkingDir: here,
-    entryPoints: { app: "src/main.tsx" },
+    // The page "Check it yourself" is a file of its own, which main.tsx loads when somebody opens it.
+    entryPoints: { app: "src/main.tsx", proof: "src/proof-main.tsx" },
     bundle: true,
     minify: true,
     format: "esm",
@@ -121,7 +129,7 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
     logLevel: "warning",
     external: ["/fonts/*"],
     plugins: scripted
-      ? [{ name: "scripted-engine", setup: (b) => b.onResolve({ filter: /^\.\/engine$/ }, ({ importer }) => (importer.startsWith(join(here, "src")) ? { path: join(here, "test/scripted-entry.ts") } : undefined)) }]
+      ? [{ name: "scripted-engine", setup: (b) => b.onResolve({ filter: /^\.\/(engine|records)$/ }, ({ path, importer }) => (importer.startsWith(join(here, "src")) ? { path: join(here, "test", path === "./engine" ? "scripted-entry.ts" : "scripted-records.ts") } : undefined)) }]
       : [],
   });
   await cp(join(here, "public"), outdir, { recursive: true });
@@ -133,12 +141,11 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
   for (const [name, file, as] of fonts) {
     await cp(join(dirname(require_.resolve(`${name}/package.json`)), "files", file), join(outdir, "fonts", as));
   }
-  let gzip = 0;
-  for (const file of Object.keys(result.metafile.outputs)) {
-    if (file.endsWith(".js")) gzip += gzipSync(await readFile(resolve(here, file))).length;
-  }
+  await writeFile(join(outdir, "records.json"), JSON.stringify(await readRecords(evidenceRoot)));
+  const packed = async (name) => gzipSync(await readFile(join(outdir, name))).length;
+  const gzip = await packed("app.js");
   await writeFile(join(here, scripted ? ".meta-scripted.json" : ".meta.json"), JSON.stringify(result.metafile));
-  return { outdir, gzip, metafile: result.metafile };
+  return { outdir, gzip, proof: await packed("proof.js"), metafile: result.metafile };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

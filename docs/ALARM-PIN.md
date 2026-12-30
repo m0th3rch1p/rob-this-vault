@@ -24,6 +24,8 @@ What a robber sees, what they could ask, and what we did to find a difference be
 | 180 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from 35 vaults and guesses on the last | right 109 times. With the answers swapped at random it gets 56 to 115, so it found nothing ([testnet-demands.json](../testnet-demands.json)) |
 | The same 180, by somebody who has the vaults' keys | right 180 times, with the right place in every alarm |
 
+Your browser can [do the last two again](https://rob-this-vault.pages.dev/#proof). And the program does find a difference where there is one: an alarm PIN that takes 0.8 seconds longer, or ordinary payments with numbers that are not random ([web/test/checks.test.ts](../web/test/checks.test.ts)).
+
 ## Good questions
 
 In February 2026 a Kenyan tweet that asked for an alarm PIN in M-Pesa went viral, and people answered with these doubts ([Techweez](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/)). They are the ones a robber would use.

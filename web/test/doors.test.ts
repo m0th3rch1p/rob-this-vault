@@ -11,6 +11,7 @@ const DOORS = [
   ["Try to spot the alarm", "#spot"],
   ["Protect the wallet you have", "#latch"],
   ["Check your own wallet", "#check"],
+  ["Check all of it in your browser", "#proof"],
 ] as const;
 let site: Awaited<ReturnType<typeof start>>;
 before(async () => {

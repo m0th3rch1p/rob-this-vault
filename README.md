@@ -8,7 +8,7 @@ You type the alarm PIN. The payment is made as always, and neither your phone no
 
 **A bank already gives this to its customers.** With the [panic code](https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer) of South Africa's Discovery Bank, the app "behaves as normal" while the bank gets "your live location". A wallet cannot copy that. It has no bank behind it, and everything it does stands on a public ledger, where a robber can look. So we hid the alarm inside the payment itself. We looked for another wallet that does this and found none.
 
-**[Pay with a robber watching](https://rob-this-vault.pages.dev/#forced)** (2 minutes, no account, no wallet) · **[Can you spot the alarm?](https://rob-this-vault.pages.dev/#spot)** (20 seconds) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
+**[Pay with a robber watching](https://rob-this-vault.pages.dev/#forced)** (2 minutes, no account, no wallet) · **[Can you spot the alarm?](https://rob-this-vault.pages.dev/#spot)** (20 seconds) · **[Check what we claim](https://rob-this-vault.pages.dev/#proof)** (half a minute) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
 
 | You type your PIN | You type your alarm PIN | Your sister's phone | Anybody else who looks up your wallet |
 |---|---|---|---|
@@ -58,9 +58,9 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 **On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
 
+- **People who use wallets ask for it.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). One asks for a silent call to the police. In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
 - **It has helped people, at that bank.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
 - **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", because then "we will be able to catch the criminal right then". A prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) so in 2023 (our translation). The central bank worried about privacy. Here the place is written only after the alarm PIN, and only the people you chose can read it.
-- **People ask for it.** In February 2026 a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral in Kenya](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/).
 - **Wallets are told to add it.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before. It asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 - **A limit alone can make you a hostage.** Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). So a wallet that makes money wait should also call for help.
 
@@ -92,7 +92,7 @@ An alarm only saves money that waits. If a smart wallet sends everything at once
 | Criterion | Where to look | Time |
 |---|---|---|
 | Working product | [Pay with a robber watching](https://rob-this-vault.pages.dev/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
-| | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on testnet and on the main network | 20 seconds |
+| | [Check it yourself](https://rob-this-vault.pages.dev/#proof): your browser looks up our recorded transactions, vaults and wallets, on testnet and on the main network. In a terminal: `./demo.sh verify` | half a minute |
 | Innovation | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.pages.dev/#spot) Then [how it is hidden](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
 | Market fit | [Who needs this](docs/WHO-NEEDS-THIS.md): every smart wallet on Stellar, counted, a bank that has it, police who asked for it, and what we do not know | 2 minutes |
 | Code quality | [How it is tested](docs/TESTING.md), and [how to check each claim](AGENTS.md#verify-each-claim) | 2 to 15 minutes |
@@ -116,7 +116,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 387 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 397 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
