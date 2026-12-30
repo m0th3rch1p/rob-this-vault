@@ -100,6 +100,19 @@ a.btn { text-decoration: none; }
 .handset-label { margin-top: 2.5rem; color: var(--quiet); }
 .handset-amount { font-size: 3.5rem; font-weight: 900; font-stretch: 75%; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .handset-note { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; font-size: .875rem; color: var(--quiet); }
+.robit h3 { font-size: 1.25rem; font-weight: 800; }
+.robit h3 + p { margin-top: .5rem; max-width: 34rem; }
+.stolen { display: grid; gap: .9rem; justify-items: center; }
+.stolen h3 { justify-self: start; }
+.stolen .small { justify-self: start; }
+.stolen .handset { width: min(100%, 21rem); padding: 1.5rem 1.1rem 1.6rem; transform: none; display: grid; gap: .9rem; }
+.stolen .handset-label { margin-top: .5rem; }
+.stolen .handset-amount { margin-top: -.9rem; }
+.tries { display: grid; text-align: left; border-top: 1px solid var(--line); }
+.tries li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .6rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.tries .try { font-weight: 700; font-size: .9375rem; line-height: 1.25; }
+.tries .mark { grid-row: 1 / span 2; grid-column: 2; font-size: .9375rem; }
+.tries .why { font-size: .875rem; color: var(--quiet); }
 .evidence { border-top: 2px solid var(--line); padding-top: 1rem; }
 .evidence p { color: var(--quiet); margin-top: .25rem; max-width: 34rem; }
 .evidence ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
@@ -290,7 +303,10 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
   .twophones { gap: 1.25rem; }
   .twophones .handset { min-height: 25rem; padding: 3rem .75rem 1.5rem; border-width: .6rem; border-radius: 2rem; }
   .twophones .handset-amount { font-size: 3.5rem; }
-  .robit .handset { min-height: 30rem; display: flex; flex-direction: column; justify-content: space-between; }
+  .robit .exhibit .handset { min-height: 30rem; display: flex; flex-direction: column; justify-content: space-between; }
+  .robit.real { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); align-items: start; }
+  .robit.real .pitch { grid-column: 1 / -1; }
+  .stolen .handset { width: 23rem; }
   .creating { grid-template-columns: 5fr 6fr; grid-template-areas: "h h" "l l" "steps rules"; column-gap: 3rem; align-items: start; }
   .creating h1 { grid-area: h; }
   .creating .lede { grid-area: l; margin-top: -.75rem; }

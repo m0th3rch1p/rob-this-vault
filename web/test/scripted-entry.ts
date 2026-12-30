@@ -4,6 +4,7 @@ import { createScriptedForced } from "./scripted-forced";
 import { createScriptedLatch } from "./scripted-latch";
 import { createScriptedRescue } from "./scripted-rescue";
 import { openWhere } from "../src/where";
+import { ERROR_NAMES, OPEN_VAULT, type RobAnswer } from "@maweng/orbit-sdk";
 
 const query = new URLSearchParams(location.search);
 const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
@@ -39,6 +40,16 @@ export function openForced() {
 }
 export function openLatch() {
   return createScriptedLatch({ actionMs: number("actionMs") });
+}
+/** `holes`: what the vault would let through. `down`: the network does not answer. */
+export async function robOpenVault(onAnswer: (answer: RobAnswer) => void) {
+  const codes = { send: 107, all: 107, thaw: 3002, helpers: 107 } as const;
+  for (const id of ["send", "all", "thaw", "helpers"] as const) {
+    await new Promise((done) => setTimeout(done, number("actionMs") ?? 400));
+    if (query.has("down") && id === "thaw") throw new Error("no answer");
+    onAnswer({ id, refused: query.get("holes") === id ? null : { code: codes[id], name: ERROR_NAMES[codes[id]]! } });
+  }
+  return { left: 50n * OPEN_VAULT.dollar };
 }
 // The wallet check is the real one: its test answers for the public servers.
 export { checkWallet, looksSecret } from "@maweng/orbit-sdk";

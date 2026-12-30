@@ -116,6 +116,9 @@ export function latchOn(chain: TestnetChain, latch: string, wallet: SmartWallet)
   /** The latch cannot be entered from outside while it is being asked, so the wallet calls it itself. */
   const own = (key: VaultSigner, fn: string, ...args: ScVal[]) => sign(calls.execute(at(fn, me, ...args)), [key]);
   const state = async () => decodeLatch(toNative(await chain.view(latch, "get", [me])));
+  /** A helper's vote, for the helper to sign: with an ordinary account, or with a smart wallet. */
+  const ballot = (helper: string, vote: HelperVote): InvokeContract => at("vote", sc.address(helper), me,
+    "open" in vote ? sc.vec([sc.symbol("Open"), settingsScVal(vote.open)]) : sc.vec([sc.symbol("Rescue"), sc.vec(vote.rescue.map(callScVal))]));
 
   return {
     calls,
@@ -158,11 +161,9 @@ export function latchOn(chain: TestnetChain, latch: string, wallet: SmartWallet)
       const call = at("freeze", me, sc.bytes(key.publicKey), sc.bytes(await key.sign(challenge)));
       return chain.call({ vault: wallet.address, call, signers: [], ruleId: 0, epoch: new Uint8Array(32), verifiers: wallet.verifiers });
     },
+    ballot,
     /** A helper votes from an ordinary Stellar account. */
-    vote: (helper: FeeKey, vote: HelperVote): Promise<Outcome> => {
-      const value = "open" in vote ? sc.vec([sc.symbol("Open"), settingsScVal(vote.open)]) : sc.vec([sc.symbol("Rescue"), sc.vec(vote.rescue.map(callScVal))]);
-      return chain.callAs(helper, at("vote", sc.address(helper.address), me, value));
-    },
+    vote: (helper: FeeKey, vote: HelperVote): Promise<Outcome> => chain.callAs(helper, ballot(helper.address, vote)),
     /** One call of a rescue whose wait is over. Nobody signs it: the latch lets exactly this call through. */
     finish: async (call: InvokeContract) => sign(call, [], undefined, wayOut(await rules() ?? []) ?? 0),
   };

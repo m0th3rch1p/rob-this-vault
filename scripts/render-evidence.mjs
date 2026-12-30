@@ -45,7 +45,7 @@ import { fileURLToPath } from "node:url";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
-const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "people", "people-first", "people-last"];
+const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "mainnet-latch", "mainnet-contracts", "robbery", "people", "people-first", "people-last"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -53,6 +53,13 @@ function link(value) {
   if (/^C[A-Z2-7]{55}$/.test(value)) return `[\`${value}\`](${EXPLORER}/contract/${value})`;
   return `\`${cell(value)}\``;
 }
+
+/** Links words to a step of scripts/mainnet-vault.ts. */
+const robberyLink = (r) => (words, step) => {
+  const { tx } = [...r.vault.steps, ...r.latch.steps].find((s) => s.step === step) ?? {};
+  if (!tx) throw new Error(`No recorded transaction for "${step}"`);
+  return `[${words}](${MAIN}/tx/${tx})`;
+};
 
 const FEW = 5;
 /** Everybody who answered is counted. */
@@ -112,7 +119,35 @@ const renderers = {
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
   market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
   wallets: ({ copies: c }) => (c ? `An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: ${c.robbedWithoutAndHeldWithTheLatch} held, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
-  "mainnet-one": ({ mainnet: m }) => (m ? `**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. It needs no contract of ours.` : missing("mainnet-one")),
+  "mainnet-one": ({ mainnet: m, robbery: r }) => {
+    if (!m) return missing("mainnet-one");
+    if (!r) return `**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. It needs no contract of ours.`;
+    const tx = robberyLink(r);
+    return `**Robbed on Stellar's main network, and $85 of $100 are still there.** The robber had the phone of [our vault](${MAIN}/contract/${r.contracts.vault}). ${tx("$10 left at once", "The robber makes the owner pay $10: it goes at once")}. $40 ${tx("with the PIN", "$40 with the everyday PIN: it waits for a day")} and $40 ${tx("with the alarm PIN", "$40 with the alarm PIN: it waits for a day")} had to wait for a day. The sister's phone saw which one called for help, and from where. ${tx("One freeze", "The freeze, signed beforehand, is sent")} threw out both, and ${tx("two guardians", "Two of the three guardians move the vault to a new phone")} moved the vault to ${tx("a new phone", "The new phone pays $5")}. (The money is KALE, a coin worth next to nothing. A tenth of one stands for $100.)
+
+**Now it is your turn.** [A second vault](${MAIN}/contract/${r.contracts.open}) there is frozen, and its phone is still in the robber's hands. You have the key of that phone too: it is the SHA-256 of \`${r.phoneWords}\`. [Take the $50](https://rob-this-vault.pages.dev/#rob), or run \`npx rob-this-vault\`. [Every step](docs/DEPLOYMENT.md#robbed-on-the-main-network).`;
+  },
+  "mainnet-latch": ({ robbery: r }) => {
+    if (!r) return "";
+    const tx = robberyLink(r);
+    return `On the main network it went on [a wallet with the unchanged program of Stellar's Smart Account Kit](${MAIN}/contract/${r.contracts.wallet}). Before that, ${tx("$30 left at once", "Without the latch, the wallet's key sends $30 at once")}. The owner signed ${tx("once", "The owner puts the latch on, with one signature")}. Then the robber got ${tx("$10", "$10 goes at once: it is under the day's limit")}, ${tx("the next $50", "The robber announces $50: it waits")} had to wait, and ${tx("a code from a piece of paper", "Somebody types the code from the paper on another phone")} threw them out.`;
+  },
+  "mainnet-contracts": ({ robbery: r }) => {
+    if (!r) return "";
+    const by = (step) => robberyLink(r)([...r.vault.steps, ...r.latch.steps].find((s) => s.step === step).tx.slice(0, 8), step);
+    const program = (name, what, step) => `| ${what} | \`${r.programs[name]}\` | ${by(step)} |`;
+    const contract = (name, what, step) => `| ${what} | [\`${r.contracts[name]}\`](${MAIN}/contract/${r.contracts[name]}) | ${by(step)} |`;
+    return ["On the main network, with the same hashes:", "", "| Contract | Id or wasm hash | Put there in |", "|---|---|---|", program("vault", "smart vault code", "The program of the vault"), program("latch", "latch code", "The program of the latch"),
+      contract("vault", "the vault that was robbed", "The vault"), contract("open", "the vault that you may rob", "A second vault, for everybody to rob"), contract("latch", "the latch", "The latch"),
+      contract("keys", "software key verifier", "The contract that checks keys"), contract("passkeys", "passkey verifier", "The contract that checks passkeys")].join("\n");
+  },
+  robbery: ({ robbery: r }) => {
+    if (!r) return missing("robbery");
+    const contract = (name, what, program = name) => `| ${what} | [\`${r.contracts[name]}\`](${MAIN}/contract/${r.contracts[name]}) | \`${r.programs[program]}\` |`;
+    const said = (steps) => ["| Step | What the network said |", "|---|---|", ...steps.map((s) => `| ${cell(s.step)} | ${s.tx ? `[${s.tx.slice(0, 8)}](${MAIN}/tx/${s.tx})` : `refused, #${s.refused}`} |`)].join("\n");
+    return [`| ${day(r.date)} | Address | Program |`, "|---|---|---|", contract("vault", "The vault"), contract("open", "The second vault, for everybody", "vault"), contract("keys", "What checks their keys"), contract("passkeys", "What checks their passkeys"),
+      contract("latch", "The latch"), contract("wallet", "The wallet of another make"), "", "**The vaults**", "", said(r.vault.steps), "", "**The wallet with the latch**", "", said(r.latch.steps)].join("\n");
+  },
   people: ({ people: p }) => (p ? peopleSaid(p) : missing("people")),
   // In the README it stands behind the evidence from others while it is only a few people, and in front of it later.
   "people-first": ({ people: p }) => (p && p.people >= FEW ? peopleSaid(p) : ""),
@@ -179,7 +214,7 @@ export function render(text, data) {
 export function run(root, { check = false } = {}) {
   const source = join(root, "testnet-deployment.json");
   const read = (name) => (existsSync(join(root, name)) ? JSON.parse(readFileSync(join(root, name), "utf8")) : null);
-  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json"), people: read("people-answers.json") } : null;
+  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json"), robbery: read("mainnet-robbery.json"), people: read("people-answers.json") } : null;
   const stale = [];
   for (const target of TARGETS) {
     const file = join(root, target);

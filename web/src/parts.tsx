@@ -242,10 +242,10 @@ export function Record({ ctx, full }: { ctx: Ctx; full?: boolean }) {
 }
 
 export function Evidence() {
-  const { code, links, highlights, robberies, spot, latch } = __EVIDENCE__;
+  const { code, links, highlights, robberies, spot, latch, open } = __EVIDENCE__;
   return (
     <section class="evidence">
-      <h2>{highlights.length ? "It has already happened on the test network" : "Check it yourself"}</h2>
+      <h2>{highlights.length ? `It has already happened on ${open ? "Stellar’s main network" : "the test network"}` : "Check it yourself"}</h2>
       {highlights.length > 0 && (
         <ul class="highlights">
           {highlights.map((item) => (
@@ -258,7 +258,7 @@ export function Evidence() {
         </ul>
       )}
       {code && robberies && spot && latch && (
-        <p>We also robbed {robberies} vaults by script, searched {spot.rounds} payments for the hidden alarm, and robbed copies of {latch.held} real wallets from mainnet. <a href={`${code}#how-it-is-tested`} target="_blank" rel="noreferrer">How it is tested</a></p>
+        <p>{open ? "On the test network we robbed" : "We also robbed"} {robberies} vaults by script, searched {spot.rounds} payments for the hidden alarm, and robbed copies of {latch.held} real wallets from mainnet. <a href={`${code}#how-it-is-tested`} target="_blank" rel="noreferrer">How it is tested</a></p>
       )}
       {links.length || code ? (
         <ul class="links">
@@ -279,7 +279,7 @@ export function Footer({ ctx }: { ctx: Ctx }) {
   const { code, production } = __EVIDENCE__;
   return (
     <footer class="honesty">
-      <p>Stellar testnet. Test dollars. Unaudited. Demo delays: 10 minutes and 60 seconds. A real vault: 24 hours and 48 hours.{production && <> <a href={production} target="_blank" rel="noreferrer">See one with real delays</a>.</>}</p>
+      <p>Unaudited. A vault that you make here is on Stellar testnet, with test dollars and short waits: 10 minutes and 60 seconds. In a real vault they are 24 and 48 hours.{production && <> <a href={production} target="_blank" rel="noreferrer">See one with real delays</a>.</>}</p>
       <p>Test keys are stored in this browser.</p>
       {code && <p><a href={code} target="_blank" rel="noreferrer">Source code</a></p>}
       {ctx.state.phase !== "empty" && ctx.scene !== "ending" && (

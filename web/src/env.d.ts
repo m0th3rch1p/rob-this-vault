@@ -4,6 +4,8 @@ declare const __EVIDENCE__: { survey: { date: string; readable: number; oneKey: 
   highlights: Array<{ stamp: string; tone: string; label: string; url: string }>;
   /** A payment on the main network that calls for help, to show what a key reads in it. See scripts/mainnet.ts. */
   alarm: { number: string; url: string; place: string; name: string } | null;
+  /** A vault on the main network that everybody may rob, and what is in it. See scripts/mainnet-vault.ts. */
+  open: { url: string; dollars: number; coins: number } | null;
   /** How many vaults scripts/robberies.ts robbed. */
   robberies: number | null;
   /** Recorded demands, two of each vault, and how a program did on all of them. `key`: the vault's alarm key, `name`: where its phone was. See scripts/demands.ts. */

@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const require_ = (await import("node:module")).createRequire(import.meta.url);
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
+const MAIN_EXPLORER = "https://stellar.expert/explorer/public";
 
 /** Step names written by scripts/testnet.ts, and how the opening page shows each one. */
 const HIGHLIGHTS = [
@@ -17,11 +18,21 @@ const HIGHLIGHTS = [
   ["Victim enters the panic code", "Frozen", "frozen", "A panic code wiping the queue"],
   ["Recovery finishes", "Recovered", "waiting", "A new phone taking over"],
 ];
+/** The same, once a vault has been robbed on the main network. */
+const MAIN_HIGHLIGHTS = [
+  ["$40 with the alarm PIN: it waits for a day", "Calls for help", "refused", "$40 with the alarm PIN. It has to wait"],
+  ["The freeze, signed beforehand, is sent", "Frozen", "frozen", "One freeze throws out both payments"],
+  ["Two of the three guardians move the vault to a new phone", "Recovered", "waiting", "A new phone taking over"],
+];
+const pick = (names, steps, explorer) => names.flatMap(([name, stamp, tone, label]) => {
+  const step = steps.find((s) => s.step === name && s.ok !== false && /^[0-9a-f]{64}$/.test(s.tx ?? ""));
+  return step ? [{ stamp, tone, label, url: `${explorer}/tx/${step.tx}` }] : [];
+});
 
 /** Public evidence, read at build time from what `scripts/testnet.ts --publish` wrote. Nothing is invented. */
 export async function readEvidence(root = resolve(here, "..")) {
   const links = [];
-  const highlights = [];
+  let highlights = [];
   let code = process.env.ORBIT_REPO_URL ?? null;
   const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const repo = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
@@ -37,17 +48,15 @@ export async function readEvidence(root = resolve(here, "..")) {
     contract("A vault with real delays: 24 and 48 hours", vaults.production);
     contract("Passkey verifier contract", contracts["passkey verifier"]?.id);
     if (/^C[A-Z2-7]{55}$/.test(contracts["the latch"]?.id ?? "")) latchId = contracts["the latch"].id;
-    for (const [name, stamp, tone, label] of HIGHLIGHTS) {
-      const step = steps.find((s) => s.step === name && s.ok !== false && /^[0-9a-f]{64}$/.test(s.tx ?? ""));
-      if (step) highlights.push({ stamp, tone, label, url: `${EXPLORER}/tx/${step.tx}` });
-    }
+    highlights = pick(HIGHLIGHTS, steps, EXPLORER);
   }
   const read = async (name) => (existsSync(join(root, name)) ? JSON.parse(await readFile(join(root, name), "utf8")) : null);
-  // Written by scripts/survey.ts, copies.ts, demands.ts, robberies.ts and mainnet.ts.
-  const [survey, copies, demands, robbed, main] = await Promise.all(["smart-accounts-survey.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json", "mainnet-alarm.json"].map(read));
+  // Written by scripts/survey.ts, copies.ts, demands.ts, robberies.ts, mainnet.ts and mainnet-vault.ts.
+  const [survey, copies, demands, robbed, main, robbery] = await Promise.all(["smart-accounts-survey.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json", "mainnet-alarm.json", "mainnet-robbery.json"].map(read));
   return {
-    code, production, links, highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
-    alarm: main && { number: main.numbers.alarm, url: `https://stellar.expert/explorer/public/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
+    code, production, links, highlights: robbery ? pick(MAIN_HIGHLIGHTS, robbery.vault.steps, MAIN_EXPLORER) : highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
+    alarm: main && { number: main.numbers.alarm, url: `${MAIN_EXPLORER}/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
+    open: robbery && { url: `${MAIN_EXPLORER}/contract/${robbery.contracts.open}`, dollars: robbery.inTheOpenVault, coins: (robbery.inTheOpenVault * Number(robbery.dollar)) / 1e7 },
     survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey },
     latch: latchId && copies && { url: `${EXPLORER}/contract/${latchId}`, date: copies.date, wallets: copies.wallets, oneKey: copies.oneKeyCanEmpty, held: copies.robbedWithoutAndHeldWithTheLatch },
   };

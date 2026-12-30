@@ -1,5 +1,5 @@
 // The production engine. The scripted build replaces this module; see build.mjs.
-import { createForced, createLatched, freezeAsHelper, guardPass, watchVault } from "@maweng/orbit-sdk";
+import { createForced, createLatched, freezeAsHelper, guardPass, tryToRob, watchVault, type RobAnswer } from "@maweng/orbit-sdk";
 import { guardAt } from "./helper";
 import { openWhere } from "./where";
 export { checkWallet, createRobberyEngine as createEngine, freezeAsHelper, freezeWithCode, guardPass, openGuardian, looksSecret, openRescue, watchVault } from "@maweng/orbit-sdk";
@@ -10,4 +10,6 @@ export function openForced() {
   return { phone: createForced({ watched: guard?.stands, where: where.now }), watchVault, freezeAsHelper, guard, where };
 }
 export const openLatch = () => createLatched();
+/** Asks Stellar's main network. Nothing is sent. */
+export const robOpenVault = (onAnswer: (answer: RobAnswer) => void) => tryToRob((url, init) => fetch(url, init), onAnswer);
 export const banner: string | null = null;

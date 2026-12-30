@@ -222,7 +222,7 @@ Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
 
 ## A hidden alarm on the main network
 
-The alarm is only another number in an ordinary payment, so it works in wallets that we have nothing to do with. This one runs the program that Stellar's Smart Account Kit installs on the main network, as it is. Nothing of ours is there: the vault and the latch are unaudited and stay on testnet.
+The alarm is only another number in an ordinary payment, so it works in wallets that we have nothing to do with. This one runs the program that Stellar's Smart Account Kit installs on the main network, as it is. The alarm needs nothing of ours there.
 
 It cost nothing. OpenZeppelin's [free service](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide) paid the network fees, and the wallet earned the money it paid with: KALE, a token that anybody can [farm](https://github.com/kalepail/KALE-sc) by looking for numbers.
 

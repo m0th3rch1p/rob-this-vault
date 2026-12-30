@@ -440,13 +440,17 @@ describe("layout", () => {
     assert.ok(shown.includes(`I am at ${place.lat}, ${place.lon}`) && shown.includes(placeName), shown);
   });
 
-  test("published evidence is linked from the first page", async () => {
-    const root = await evidenceFixture();
+  for (const [where, robbedOnMain, names] of [
+    ["the test network", false, [/A thief’s \$85 drain/, /A panic code wiping the queue/, /A new phone taking over/]],
+    ["Stellar’s main network", true, [/\$40 with the alarm PIN/, /One freeze throws out both payments/, /A new phone taking over/, "See the vault"]],
+  ] as const) test(`published evidence is linked from the first page: ${where}`, async () => {
+    const root = await evidenceFixture({ robbedOnMain });
     const published = await start({ evidenceRoot: root });
     try {
       const view = await published.browser.newPage({ viewport: { width: 1440, height: 900 } });
       await view.goto(published.url);
-      for (const name of [/A thief’s \$85 drain/, /A panic code wiping the queue/, /A new phone taking over/, "See one with real delays"]) await view.getByRole("link", { name }).waitFor();
+      await view.getByRole("heading", { name: `It has already happened on ${where}` }).waitFor();
+      for (const name of [...names, "See one with real delays"]) await view.getByRole("link", { name }).waitFor();
     } finally {
       await published.stop();
       await rm(root, { recursive: true, force: true });

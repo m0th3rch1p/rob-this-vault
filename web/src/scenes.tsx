@@ -5,6 +5,7 @@ import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { FORCED, LATCH, ROB, SPOT, rescueLink, watchLink } from "./watch-link";
 import { CHOICES, RULES, SETUP, about, bytesOf, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
+import { StolenPhone } from "./stolen-phone";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
 import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, Asking, latest, type Ctx } from "./parts";
 
@@ -44,7 +45,7 @@ const ASKED = [
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
   const starting = ctx.busy === "create";
-  const { code, spot, latch, alarm } = __EVIDENCE__;
+  const { code, spot, latch, alarm, open } = __EVIDENCE__;
   // Links to the game come from other pages, before this one is drawn.
   useEffect(() => {
     if (location.hash !== ROB) return;
@@ -52,11 +53,34 @@ export function Opening({ ctx }: { ctx: Ctx }) {
     game.scrollIntoView();
     game.querySelector("h2")!.focus({ preventScroll: true });
   }, []);
+  const game = (
+    <>
+      <ol class="arc" aria-label="What you will do">
+        <li>Steal as the thief</li>
+        <li>Freeze as the victim</li>
+        <li>Take the vault back</li>
+      </ol>
+      <div class="start">
+        <Button kind="secondary" disabled={!!ctx.busy} onClick={() => void ctx.create(browserOnly ? "browser-key" : "passkey")}>
+          {starting ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}
+        </Button>
+        {browserOnly ? (
+          <p class="small">This browser has no passkey support. A key kept in this browser stands in.</p>
+        ) : (
+          <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
+        )}
+        <p class="small">{open ? "" : "About five minutes. "}Test money only.</p>
+      </div>
+      <NoticeBox ctx={ctx}>
+        <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
+      </NoticeBox>
+    </>
+  );
   return (
     <div class="opening">
       <section class="hero">
         <div>
-          <p class="eyebrow">Rob This Vault. A savings wallet with a second PIN, on Stellar’s test network.</p>
+          <p class="eyebrow">Rob This Vault. A savings wallet with a second PIN, on Stellar{open ? ". Unaudited." : "’s test network."}</p>
           <H1 class="dare">They make you pay. <span>The payment calls for help.</span></H1>
           <p class="lede">You type your alarm PIN. The robber sees a normal payment, and so does everyone who looks it up. Your sister’s phone sees an alarm, and where you are. The savings are locked before they can leave.</p>
           <div class="ways">
@@ -94,38 +118,29 @@ export function Opening({ ctx }: { ctx: Ctx }) {
         </ul>
         {code && <p class="small"><a href={`${code}/blob/main/docs/WHO-NEEDS-THIS.md`} target="_blank" rel="noreferrer">All sources, and what we do not know</a></p>}
       </section>
-      <section class="robit" id="rob">
+      <section class={open ? "robit real" : "robit"} id="rob">
         <div class="pitch">
           <h2 class="dare" tabIndex={-1}>Rob this vault.</h2>
-          <p class="lede">An alarm does not hold the money. The vault does. You have the victim’s unlocked phone, and you can sign anything. Try to take the $100.</p>
-          <ol class="arc" aria-label="What you will do">
-            <li>Steal as the thief</li>
-            <li>Freeze as the victim</li>
-            <li>Take the vault back</li>
-          </ol>
-          <div class="start">
-            <Button kind="secondary" disabled={!!ctx.busy} onClick={() => void ctx.create(browserOnly ? "browser-key" : "passkey")}>
-              {starting ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}
-            </Button>
-            {browserOnly ? (
-              <p class="small">This browser has no passkey support. A key kept in this browser stands in.</p>
-            ) : (
-              <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
-            )}
-            <p class="small">About five minutes. Test money only.</p>
-          </div>
-          <NoticeBox ctx={ctx}>
-            <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
-          </NoticeBox>
+          <p class="lede">An alarm does not hold the money. The vault does. You have the victim’s unlocked phone, and you can sign anything. {open ? "Take what you can." : "Try to take the $100."}</p>
+          {!open && game}
         </div>
-        <div class="exhibit" aria-hidden="true">
-          <div class="handset">
-            <p class="handset-state">Unlocked</p>
-            <p class="handset-label">Savings vault</p>
-            <p class="handset-amount">$100.00</p>
-            <p class="handset-note">Anyone holding this phone can sign.</p>
+        {open ? <StolenPhone open={open} /> : (
+          <div class="exhibit" aria-hidden="true">
+            <div class="handset">
+              <p class="handset-state">Unlocked</p>
+              <p class="handset-label">Savings vault</p>
+              <p class="handset-amount">$100.00</p>
+              <p class="handset-note">Anyone holding this phone can sign.</p>
+            </div>
           </div>
-        </div>
+        )}
+        {open && (
+          <div>
+            <h3>The whole robbery, in five minutes</h3>
+            <p>That one is frozen. This one is not: make a vault of your own on the test network, with $100 in it, and see how far a thief gets.</p>
+            {game}
+          </div>
+        )}
       </section>
       <section class="yours">
         <h2>And the wallet you already have?</h2>

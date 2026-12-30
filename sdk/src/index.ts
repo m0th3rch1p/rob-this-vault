@@ -25,6 +25,7 @@ export type { ForcedPhone, PayAnswer, PhoneView, Receipt } from "./forced";
 export type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView } from "./latch-demo";
 export { amount, checkWallet, explain, judge, looksSecret, type HorizonAccount, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 export * from "./network";
+export { OPEN_VAULT, PHONE_WORDS, tryToRob, type RobAnswer, type RobId } from "./open-vault";
 export * from "./oz-account";
 export * from "./p256";
 export * from "./panic";

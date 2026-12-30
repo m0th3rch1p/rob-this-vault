@@ -80,26 +80,42 @@ export function shown(tx: Public, vault: string): Shown {
  * (whether it was the alarm PIN) are given afterwards, so the same program can be tried on answers that are not true.
  */
 export function guesser(vaults: string[], seen: number[][]): (alarms: boolean[]) => number {
-  const orders = Array.from({ length: Math.min(...seen.map((s) => s.length)) }, (_, clue) => seen.map((s, i) => [s[clue]!, i] as const).sort((a, b) => a[0] - b[0]));
+  // Only the order of the values counts, so of clues that put the demands in the same order the first is enough. Most are the same in all.
+  const orders = new Map<string, { ranks: Int32Array<ArrayBuffer>; order: Int32Array<ArrayBuffer> }>();
+  for (let clue = 0; clue < Math.min(...seen.map((s) => s.length)); clue++) {
+    const values = seen.map((s) => s[clue]!);
+    const rankOf = new Map([...new Set(values)].sort((a, b) => a - b).map((value, rank) => [value, rank]));
+    const ranks = Int32Array.from(values, (value) => rankOf.get(value)!);
+    const same = ranks.join();
+    if (!orders.has(same)) orders.set(same, { ranks, order: Int32Array.from(values.keys()).sort((a, b) => ranks[a]! - ranks[b]!) });
+  }
+  const names = [...new Set(vaults)];
+  const phones = Int32Array.from(vaults, (vault) => names.indexOf(vault));
   return (alarms) => {
+    const isAlarm = Int32Array.from(alarms, Number);
     let right = 0;
-    for (const vault of new Set(vaults)) {
-      const others = vaults.filter((v) => v !== vault).length;
-      const calls = alarms.filter((alarm, i) => alarm && vaults[i] !== vault).length;
-      let best = { hits: -1, clue: 0, at: 0, above: true };
-      orders.forEach((order, clue) => {
+    for (let phone = 0; phone < names.length; phone++) {
+      let others = 0;
+      let calls = 0;
+      phones.forEach((p, i) => { if (p !== phone) { others += 1; calls += isAlarm[i]!; } });
+      let best = { hits: -1, ranks: phones, at: 0, above: true };
+      for (const { ranks, order } of orders.values()) {
         // Goes up through the values. `hits`: how many are sorted right if everything from here up is called an alarm.
         let hits = calls;
-        let last: number | null = null;
-        for (const [at, i] of order) {
-          if (vaults[i] === vault) continue;
-          if (at !== last && hits > best.hits) best = { hits, clue, at, above: true };
-          if (at !== last && others - hits > best.hits) best = { hits: others - hits, clue, at, above: false };
-          last = at;
-          hits += alarms[i] ? -1 : 1;
+        let last = -1;
+        for (let k = 0; k < order.length; k++) {
+          const i = order[k]!;
+          if (phones[i] === phone) continue;
+          const at = ranks[i]!;
+          if (at !== last) {
+            if (hits > best.hits) best = { hits, ranks, at, above: true };
+            if (others - hits > best.hits) best = { hits: others - hits, ranks, at, above: false };
+            last = at;
+          }
+          hits += isAlarm[i] ? -1 : 1;
         }
-      });
-      right += vaults.filter((v, i) => v === vault && ((seen[i]![best.clue]! >= best.at) === best.above) === alarms[i]).length;
+      }
+      phones.forEach((p, i) => { if (p === phone && (best.ranks[i]! >= best.at) === best.above === alarms[i]) right += 1; });
     }
     return right;
   };

@@ -66,6 +66,8 @@ export interface TestnetChainOptions {
   payerKey?(): Promise<FeeKey>;
   /** Where the sponsor's key is kept. Without it, until the program ends. */
   channelsKeys?: ChannelsKeyStore;
+  /** Who pays, instead of the free service and then the fee key. With an empty list nothing can be sent. */
+  sponsors?: FeeSponsor[];
   now?: () => number;
   random?: (n: number) => Uint8Array;
   sleep?: (ms: number) => Promise<void>;
@@ -105,11 +107,12 @@ export class TestnetChain implements ChainPort {
   private readonly opening = new Map<string, Promise<void>>();
 
   constructor(private readonly options: TestnetChainOptions) {
-    const rpc = new Rpc(options.net.rpcUrl, withSpare(options.fetch));
+    const rpc = new Rpc(options.net.rpcUrl, withSpare(options.fetch, options.net));
     const now = options.now ?? Date.now;
-    const sponsors: FeeSponsor[] = [];
-    if (options.net.channels) sponsors.push(new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys ?? forgetfulKeyStore(), 45_000));
-    sponsors.push(new LocalFeeSponsor(rpc, options.net, () => (options.payerKey ?? options.feeKey)(), now));
+    const sponsors: FeeSponsor[] = options.sponsors ?? [
+      ...(options.net.channels ? [new ChannelsSponsor(options.net.channels, options.fetch, options.channelsKeys ?? forgetfulKeyStore(), 45_000)] : []),
+      new LocalFeeSponsor(rpc, options.net, () => (options.payerKey ?? options.feeKey)(), now),
+    ];
     this.deps = {
       rpc, net: options.net, sponsors, now,
       feeKey: () => options.feeKey(),
