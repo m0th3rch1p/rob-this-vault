@@ -121,6 +121,7 @@ A helper can freeze it earlier with one tap. And two things freeze it in time wh
 
 - **With the key, all of them; without it, no better than chance.** 36 vaults on testnet were told 180 times to send $85, with either PIN in random order. Each phone stayed in one of twelve parks and squares, from Reykjavík to Melbourne. The recorded payments, and the keys to check them with, are in [testnet-demands.json](../testnet-demands.json). With the keys all 180 are told apart, and every alarm names the right place. A program without them had the seconds before each answer and 780 things about each transaction. It learned from 35 vaults, guessed on the last, and was right 109 times. With the answers swapped at random it is right 56 to 115 times, so it found nothing. We made the recordings in three rounds of 60. In the second round alone the program was right 45 times, one more than swapped answers give. But the best rule of that round was right only 33 and 34 times of 60 in the other two, so that was chance. We also planted clues to see what the program would miss: one that is right in 75 of 100 payments was found every time, weaker ones not always. `./demo.sh verify` works it out again.
 - **On the main network.** A wallet that runs the unchanged program of Stellar's Smart Account Kit paid the same amount to the same address twice, once with a hidden alarm. [Both payments, and the key to read them](DEPLOYMENT.md#a-hidden-alarm-on-the-main-network).
+- **In other makers' wallets.** The twelve programs that most smart wallets on the main network run, each with one ordinary payment and one that calls for help: [all of them](DEPLOYMENT.md#the-alarm-in-other-wallets), on testnet, byte for byte the same programs.
 - **The phone.** Every change of its screen, its pixels, the fingerprint prompts and the questions it asks are compared between the two PINs ([forced.test.ts](../web/test/forced.test.ts)), and 60 random sets of demands leave the same ledger behind apart from the numbers ([forced.test.ts](../sdk/test/forced.test.ts)).
 - **The freeze.** `npx tsx push/test/live-guard.ts` makes two real vaults on testnet and waits until the service has frozen the right one in time (about nine minutes). On 29 December 2026 it did so 26 ledgers, about two minutes, before the first payment could leave.
 
@@ -136,7 +137,7 @@ A helper can freeze it earlier with one tap. And two things freeze it in time wh
 
 ## Doing the same in another wallet
 
-It works for every Soroban smart account whose signer picks the nonce, whatever its contract.
+It works for every Soroban smart account whose signer picks the nonce, whatever its contract: the network hands the contract a hash of what was signed, and never the number itself.
 
 1. Make the random numbers of ordinary payments in the same range, over all 64 bits with the sign. If yours are never negative, make these so too, or the sign gives alarms away.
 2. After the alarm PIN, use `alarmNumbers` in place of the random number, and change nothing else: same call, same expiry, same fee. Ask for the place with either PIN.

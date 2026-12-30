@@ -49,7 +49,9 @@ const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLE
 const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "census", "census-one", "any-wallet", "any-wallet-one", "copies", "market", "wallets", "mainnet", "mainnet-one", "mainnet-latch", "mainnet-contracts", "robbery", "people", "people-first", "people-last"];
 
 const count = (n) => n.toLocaleString("en-US");
-const WORDS = { 12: "twelve" };
+const NUMBERS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const inWords = (n) => NUMBERS[n] ?? count(n);
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const running = (census) => Object.assign({}, ...census.makers.map((m) => m.mostCommon));
 /** How many smart wallets on the main network run a program that scripts/any-wallet.ts tried the alarm in. */
 export const reach = (census, { wallets }) => wallets.reduce((n, { program }) => n + running(census)[program], 0);
@@ -71,13 +73,14 @@ const robberyLink = (r) => (words, step) => {
 const FEW = 5;
 /** Everybody who answered is counted. */
 function peopleSaid(p) {
-  const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)})` : ""}`).join(" Another: ");
+  const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)}).` : ""}`).join(" Another: ");
   if (p.people === 1) {
     return `**One person outside this project has tried it so far.** Asked which of two payments calls for help, they picked the ${p.right ? "right one, as half of all guesses do" : "wrong one, which is what we hoped for"}. `
       + `${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
   }
-  return `**${p.people} people outside this project have tried it so far.** Asked which of two payments calls for help, ${p.right} of them picked the right one; guessing gets half. `
-    + `${p.would.yes} would want an alarm PIN in their own money app, ${p.would.maybe} maybe, ${p.would.no} not.${words ? ` One wrote: ${words}` : ""}`;
+  const others = [[p.would.maybe, "maybe"], [p.would.no, "would not"]].filter(([n]) => n).map(([n, what]) => `${inWords(n)} ${what}`).join(", and ");
+  return `**${capital(inWords(p.people))} people outside this project have tried it so far.** Asked which of two payments calls for help, ${inWords(p.right)} of them picked the right one; guessing gets half. `
+    + `${capital(inWords(p.would.yes))} would want an alarm PIN in their own money app${others && `, ${others}`}.${words ? ` One wrote: ${words}` : ""}`;
 }
 
 const txLink = (tx) => (tx ? `[${tx.slice(0, 8)}](${EXPLORER}/tx/${tx})` : "-");
@@ -137,7 +140,7 @@ const renderers = {
   "any-wallet": ({ census: c, anyWallet: a }) => (c && a ? ["| Whose program | Its hash on the main network | Smart wallets there that run it | With the PIN | With the alarm PIN |", "|---|---|---|---|---|",
     ...a.wallets.map((w) => `| ${w.maker} | \`${w.program.slice(0, 8)}…\` in [this wallet](${EXPLORER}/contract/${w.wallet}) | ${count(running(c)[w.program])} | ${txLink(w.pin)} | ${txLink(w.alarm)} |`), "",
     `Together they run in ${count(reach(c, a))} of the ${count(c.wallets)} smart wallets on the main network. The alarm key of these twelve is in \`testnet-deployment.json\` on purpose, and \`./demo.sh verify\` reads the alarms with it.`].join("\n") : missing("any-wallet")),
-  "any-wallet-one": ({ census: c, anyWallet: a }) => (c && a ? `**It works in the wallets that people have.** We took the ${WORDS[a.wallets.length]} programs that ${Math.floor((100 * reach(c, a)) / c.wallets)} of 100 smart wallets on Stellar's main network run, byte for byte, and paid twice with each. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). Nothing in them had to be changed: a wallet's contract never sees the number. Only the app makes one call more.` : missing("any-wallet-one")),
+  "any-wallet-one": ({ census: c, anyWallet: a }) => (c && a ? `**It works in the wallets that people have.** ${Math.floor((100 * reach(c, a)) / c.wallets)} of 100 smart wallets on Stellar's main network run one of ${inWords(a.wallets.length)} programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.` : missing("any-wallet-one")),
   market: ({ census: s, copies: c }) => (s && c ? `**One key is enough to empty almost every smart wallet on Stellar.** In ${count(s.oneKey)} of the ${count(s.wallets - s.notRead)} that we could read on the main network, it can send everything at once, with no limit and no wait ([how we counted](WHO-NEEDS-THIS.md#and-on-stellar)). We copied ${c.oneKeyCanEmpty} of them and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held.` : missing("market")),
   wallets: ({ copies: c, robbery: r }) => (c ? `An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: ${c.robbedWithoutAndHeldWithTheLatch} held, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.${r ? " It has [run on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) too, on a wallet with the unchanged program of Stellar's Smart Account Kit." : ""}` : missing("wallets")),
   "mainnet-one": ({ mainnet: m, robbery: r }) => {

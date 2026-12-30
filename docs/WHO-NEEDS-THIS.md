@@ -5,7 +5,7 @@ People who keep savings on a phone, where a phone is snatched while it is unlock
 ## People who tried it
 
 <!-- BEGIN:evidence-people -->
-**One person outside this project has tried it so far.** Asked which of two payments calls for help, they picked the wrong one, which is what we hoped for. They would want an alarm PIN in their own money app, and wrote: "A duress pin would really help in case of robbery or kidnapping, this is a great idea."
+**Three people outside this project have tried it so far.** Asked which of two payments calls for help, two of them picked the right one; guessing gets half. Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
 <!-- END:evidence-people -->
 
 We asked them ourselves, so this is no survey. The two payments come from [the 180 that we recorded](../testnet-demands.json). [The count as it is now](https://two-payments.pages.dev/api/tally), [all words that we may publish](../people-answers.json), and [the test itself](../people).

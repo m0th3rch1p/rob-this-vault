@@ -59,6 +59,20 @@ test("words are kept only with permission, and never next to the choice or to wh
   assert.ok(!JSON.stringify(words).includes(two));
 });
 
+test("the public count does not say what happened to a few people", async () => {
+  const { post, owner } = setup();
+  const say = async (happened: boolean) => {
+    const { id } = (await post("guess", { first: 0, second: 1, picked: 2 })).body;
+    await post("say", { id, happened, would: "yes" });
+  };
+  for (let i = 0; i < 10; i++) await say(true);
+  assert.deepEqual((await owner("tally")).body, { people: 10, right: 10, would: { yes: 10, maybe: 0, no: 0 } }, "all the same: it would be true for everybody who left a name");
+  for (let i = 0; i < 2; i++) await say(false);
+  assert.equal((await owner("tally")).body.happened, undefined);
+  await say(false);
+  assert.deepEqual((await owner("tally")).body.happened, { yes: 10, no: 3 });
+});
+
 test("nobody answers twice for one choice, or without one", async () => {
   const { post } = setup();
   const { id } = (await post("guess", { first: 0, second: 1, picked: 2 })).body;

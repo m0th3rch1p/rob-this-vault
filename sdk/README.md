@@ -19,7 +19,8 @@ and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-
 For any Soroban smart account, whatever its contract: the signer picks a number for every authorization, and after an alarm
 PIN that number can carry a call for help and the place of the phone. Without the key it looks random, to the robber and to
 everybody who reads the ledger. [This payment](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819)
-on Stellar's main network has one, from a wallet made with the Smart Account Kit.
+on Stellar's main network has one, from a wallet made with the Smart Account Kit. And it works in the
+[twelve programs](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/DEPLOYMENT.md#the-alarm-in-other-wallets) that most smart wallets there run, by OpenZeppelin, Passkey Kit, Crossmint and Meridian Pay, as they are.
 
 ```ts
 import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";

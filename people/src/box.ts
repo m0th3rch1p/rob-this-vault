@@ -19,6 +19,8 @@ export interface Words { would: Would; words: string; name?: string; hour: strin
 export interface Tally { people: number; right: number; happened: { yes: number; no: number }; would: Record<Would, number> }
 
 export const LIMITS = { people: 5_000, body: 2_000, words: 280, name: 40, perMinute: 30 };
+/** While few have answered, or nearly all the same, this count would say what happened to somebody who left a name. */
+const tellsOfOne = ({ yes, no }: Tally["happened"]): boolean => yes + no < 10 || Math.min(yes, no) < 3;
 const EMPTY: Tally = { people: 0, right: 0, happened: { yes: 0, no: 0 }, would: { yes: 0, maybe: 0, no: 0 } };
 
 const json = (body: unknown, status = 200): Response =>
@@ -70,7 +72,10 @@ export class Box {
     const { pathname, origin, searchParams } = new URL(request.url);
     if (this.busy(ip)) return refuse(429, "Too many answers. Wait a minute.");
     if (pathname === "/api/answers") return this.owner(request, searchParams.get("id"));
-    if (pathname === "/api/tally" && request.method === "GET") return json(await this.tally());
+    if (pathname === "/api/tally" && request.method === "GET") {
+      const { happened, ...rest } = await this.tally();
+      return json(tellsOfOne(happened) ? rest : { ...rest, happened });
+    }
     if (request.method !== "POST") return refuse(404, "Not found");
     if (request.headers.get("origin") !== origin) return refuse(403, "Only this page can answer");
     const raw = await request.text();
