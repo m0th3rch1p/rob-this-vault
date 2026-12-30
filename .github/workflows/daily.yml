@@ -36,8 +36,9 @@ jobs:
           node-version: "22.12.0"
           cache: npm
       - run: npm ci
+      # With the package as this commit builds it, not as npm has it.
       - if: matrix.install
-        run: npm --prefix "$FOLDER" install --no-audit --no-fund
+        run: node scripts/pack.mjs && npm --prefix "$FOLDER" install --no-audit --no-fund --no-save "$PWD/$(npm pack ./sdk/npm --silent)"
         env:
           FOLDER: ${{ matrix.install }}
       # The test network and its faucet have bad minutes. Three failures in a row are a real one.
