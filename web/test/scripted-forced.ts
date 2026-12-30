@@ -7,7 +7,7 @@ import { sendFreeze, signFreeze } from "../../sdk/src/freeze";
 import { freezeWith, watchWith } from "../../sdk/src/watch";
 import type { AuthEntry } from "../../sdk/src/xdr";
 import { Ledger, NET, fakePasskeys } from "../../sdk/test/fake-chain";
-import type { WatchUpdate } from "@maweng/orbit-sdk";
+import type { WatchUpdate } from "@rob-this-vault/sdk";
 
 export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledgerMs = 5_000, noPasskeys = false, noGuard = false, where }: { floorMs?: number; ledgerMs?: number; noPasskeys?: boolean; noGuard?: boolean; where?: () => Promise<Place | null> } = {}) {
   const ledger = new Ledger();

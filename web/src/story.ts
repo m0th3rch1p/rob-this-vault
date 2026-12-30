@@ -1,5 +1,5 @@
 // Where the judge is in the story, derived from the vault itself so a reload lands in the same place.
-import type { ActionId, Attempt, EngineState, QueueItem } from "@maweng/orbit-sdk";
+import type { ActionId, Attempt, EngineState, QueueItem } from "@rob-this-vault/sdk";
 
 export interface Memory {
   /** The judge has taken the paper card and handed over the phone. */

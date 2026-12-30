@@ -1,4 +1,4 @@
-import type { ActionId, Attempt, Outcome, VaultView } from "@maweng/orbit-sdk";
+import type { ActionId, Attempt, Outcome, VaultView } from "@rob-this-vault/sdk";
 
 export const money = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)}`;
 /** The engine words the queue with cents; round dollars read better without them. */

@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="maweng-soroban-build:rust1.96.0-cli30.1.0"
+IMAGE="rob-this-vault-build:rust1.96.0-cli30.1.0"
 CACHE="${SOROBAN_CACHE_DIR:-$ROOT/.cache}"
 PLATFORM="${SOROBAN_PLATFORM:-}"
 if [ -n "$PLATFORM" ]; then

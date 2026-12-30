@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- *   npx rob-this-vault                     rob a wallet on Stellar testnet, twice: before the latch and after
+ *   npx rob-this-vault                     two payments, one of them calls for help; then rob a wallet on Stellar testnet, before the latch and after
  *   npx rob-this-vault check <address>     how much could a thief take from this wallet? Mainnet or testnet, public data only
  *   npx rob-this-vault watch               guard a vault from this computer: it asks for the watch link
  */
@@ -9,6 +9,8 @@ import type { Outcome } from "./engine-types";
 import { amount, checkWallet, explain, looksSecret, money } from "./exposure";
 import { keepWatch, readLink } from "./keep-watch";
 import { createLatchDemo, type LatchAction } from "./latch-demo";
+import { placeText } from "./place";
+import { TWO_PAYMENTS, readPair } from "./two-payments";
 import { freezeAsHelper, watchVault } from "./watch";
 
 const bold = (text: string) => (process.stdout.isTTY ? `\x1b[1m${text}\x1b[0m` : text);
@@ -17,7 +19,8 @@ const say = (text = "") => console.log(text);
 const HELP = `How much could a thief with your unlocked phone take from your Stellar wallet?
 
   npx rob-this-vault check <address>   read a wallet's rules from the public ledger (G… or C…, mainnet or testnet)
-  npx rob-this-vault                   rob a wallet on testnet, then put a latch on it and try again (about 90 seconds)
+  npx rob-this-vault                   see two payments on the main network, one of which calls for help; then rob a wallet
+                                       on testnet, and that wallet again with a latch on it (about 90 seconds)
   npx rob-this-vault watch             guard somebody's vault from this computer; it asks for the link they gave you
 
 It never asks for a secret key. Unaudited; the latch runs on testnet only.
@@ -43,6 +46,26 @@ async function check(address: string): Promise<number> {
   return 0;
 }
 
+const line = (word: "done" | "REFUSED" | "problem", what: string, why: string) => say(`${word.padEnd(7)}  ${bold(what)}\n         ${why}`);
+const short = (address: string) => `${address.slice(0, 6)}…`;
+
+/** What a stranger sees in two payments, and what the helper sees. true: it is as we say, or the network did not answer. */
+async function lookAtTwo(): Promise<boolean> {
+  const { amount: sum, wallet, robber } = TWO_PAYMENTS;
+  say(`Two payments on Stellar's main network. Each sends ${sum}, which is play money, from ${short(wallet)} to ${short(robber)}. One of them calls for help.\n`);
+  try {
+    const { same, payments } = await readPair((url, init) => fetch(url, init));
+    for (const [i, { url, number }] of payments.entries()) say(`  ${i + 1}  number ${String(number).padStart(20)}   ${url}`);
+    say("\nEvery payment of a smart wallet carries such a number, and wallets pick it at random. After the alarm PIN it is worked out instead,\nand nobody can see that. Only whoever has the wallet's alarm key can. For these two we publish it:\n");
+    for (const [i, { alarm, place }] of payments.entries()) say(`  ${i + 1}  ${alarm ? bold(`Help!${place ? ` I am at ${placeText(place)}` : ""}`) : "an ordinary payment"}`);
+    say();
+    return same && !payments[0]!.alarm && payments[1]!.alarm;
+  } catch {
+    say("The main network did not answer.\n");
+    return true;
+  }
+}
+
 const STORY: Array<[LatchAction, string, "accepted" | "refused"]> = [
   ["take-some", "The thief sends $30", "accepted"],
   ["attach", "The owner puts the latch on, with one signature", "accepted"],
@@ -50,16 +73,17 @@ const STORY: Array<[LatchAction, string, "accepted" | "refused"]> = [
   ["take-off", "The thief takes the latch off", "refused"],
   ["add-key", "The thief adds a key", "refused"],
   ["lunch", "$10 for lunch", "accepted"],
-  ["freeze", "The owner types the paper code on another phone", "accepted"],
+  ["freeze", "The owner types the paper code on another phone, and that freezes the wallet", "accepted"],
   ["lunch", "The thief sends $10", "refused"],
 ];
 
 const proofOf = (out: Outcome) => (out.status === "problem" ? out.detail : out.proof.kind === "ledger" ? out.proof.url : "refused in simulation, so there is no transaction to link");
 
 async function rob(): Promise<number> {
+  const told = await lookAtTwo();
   const memory = new Map<string, string>();
   const wallet = createLatchDemo({ storage: { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v), removeItem: (k) => void memory.delete(k) } });
-  say("Making a wallet on Stellar testnet with $100 in test dollars. It has one key, and it runs the exact program of real wallets on mainnet.");
+  say("An alarm does not hold the money. This does. Making a wallet on Stellar testnet with $100 in test dollars and one key.\nIt runs the exact program of real wallets on the main network.");
   const failure = await wallet.create();
   if (failure) {
     say(`It did not work: ${proofOf(failure)}`);
@@ -70,12 +94,13 @@ async function rob(): Promise<number> {
   for (const [action, what, expected] of STORY) {
     const out = await wallet.attempt(action);
     if (out.status !== expected) odd += 1;
-    say(`${out.status === "accepted" ? "done   " : out.status === "refused" ? "REFUSED" : "problem"}  ${bold(what)}\n         ${proofOf(out)}`);
+    line(out.status === "accepted" ? "done" : out.status === "refused" ? "REFUSED" : "problem", what, proofOf(out));
     const { view } = wallet.getState();
     if (action === "take-some" || action === "attach" || action === "freeze") say(`         ${money(view!.balanceCents)} in it. The key could send ${money(view!.atOnceCents)} at once.`);
   }
-  say(odd ? `\n${odd} of ${STORY.length} steps did not end as expected.` : "\nThe same wallet, the same key. Check your own: npx rob-this-vault check <address>");
-  return odd ? 1 : 0;
+  const { view } = wallet.getState();
+  say(odd ? `\n${odd} of ${STORY.length} steps did not end as expected.` : `\nThe thief had the same key all the time. Without the latch it could send everything. With it, ${money(view!.balanceCents)} is still there, and the key can send nothing.\nHow much could a thief take from your wallet? npx rob-this-vault check <address>`);
+  return odd || !told ? 1 : 0;
 }
 
 /** A helper's link holds a key. On the command line it would stay in the shell's history, so it is asked for. */

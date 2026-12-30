@@ -1,5 +1,5 @@
 {
-  "name": "rob-this-vault",
+  "name": "rob-this-vault-source",
   "version": "0.1.0",
   "private": true,
   "description": "They make you pay. The payment itself calls for help. A savings wallet on Stellar testnet, unaudited.",

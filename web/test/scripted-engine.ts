@@ -1,6 +1,6 @@
 // A scripted RobberyEngine for tests and `--scripted` development. It talks to no network and proves nothing.
 import { alarmSight } from "../../sdk/src/hidden-alarm";
-import type { ActionId, Actor, EngineState, GuardPass, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView, WatchAlert, WatchUpdate } from "@maweng/orbit-sdk";
+import type { ActionId, Actor, EngineState, GuardPass, Outcome, OwnerKind, RobberyEngine, SetupStep, VaultView, WatchAlert, WatchUpdate } from "@rob-this-vault/sdk";
 
 export const SENTINEL = "SCRIPTED TEST ENGINE";
 // The shape of a real code: 7 groups of 4, Crockford base32.

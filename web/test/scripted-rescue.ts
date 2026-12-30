@@ -1,6 +1,6 @@
 // The rescue and guardian pages' view of the scripted vault. Phones are told apart by who opens the page, not by
 // storage: the real separation is tested against the SDK and on testnet (sdk/test/rescue.test.ts, scripts/rescue.ts).
-import type { EngineState, GuardianView, Outcome, OwnerKind, RescueState, RescueView } from "@maweng/orbit-sdk";
+import type { EngineState, GuardianView, Outcome, OwnerKind, RescueState, RescueView } from "@rob-this-vault/sdk";
 import type { GuardianPort } from "../src/guardian";
 import type { RescuePort } from "../src/rescue";
 import { HELPER_CODES, KEY, normal } from "./scripted-engine";

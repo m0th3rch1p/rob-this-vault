@@ -1,6 +1,6 @@
 // For a helper: where the phone was when it called for help. No map is asked for until they want one.
 import { useState } from "preact/hooks";
-import { distanceText, mapLink, placeText, type Place, type WatchView } from "@maweng/orbit-sdk";
+import { distanceText, mapLink, placeText, type Place, type WatchView } from "@rob-this-vault/sdk";
 import { CopyButton } from "./copy-link";
 import { about } from "./copy";
 

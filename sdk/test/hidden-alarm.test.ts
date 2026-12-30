@@ -106,7 +106,7 @@ test("whoever has only the sight sees that it is an alarm, and learns nothing ab
 test("an entry that another library made can carry an alarm: only its number and its last ledger change", () => {
   for (const version of [1, 2] as const) {
     const made = entry(1234n, toSign({ expirationLedger: 0 }), version);
-    const hidden = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100, PARK));
+    const hidden = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100, PARK, 0));
     assert.deepEqual(hidden, { ...made, credentials: { ...made.credentials!, nonce: alarmNumber(KEY, NETWORK, toSign(), PARK), signatureExpirationLedger: 6_500_100 } });
     const again = decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100, PARK, 1));
     assert.notEqual(again.credentials!.nonce, hidden.credentials!.nonce);
@@ -114,6 +114,23 @@ test("an entry that another library made can carry an alarm: only its number and
     assert.ok(carriesAlarm(SIGHT, NETWORK, decodeAuthEntry(hideAlarm(encodeAuthEntry(made), KEY, NETWORK, 6_500_100))), "the place can be left out");
   }
   assert.throws(() => hideAlarm(encodeAuthEntry({ credentials: null, invocation: toSign().invocation }), KEY, NETWORK, 6_500_100), /no number to use/);
+});
+
+test("a wallet that hides an alarm in the same payment again gets another number without asking", () => {
+  const key = crypto.getRandomValues(new Uint8Array(32));
+  const made = encodeAuthEntry(entry(1234n, toSign({ expirationLedger: 0 })));
+  const again = Array.from({ length: 6 }, () => decodeAuthEntry(hideAlarm(made, key, NETWORK, 6_500_100, PARK)));
+  assert.equal(new Set(again.map((one) => one.credentials!.nonce)).size, 6, "the network takes each number once");
+  assert.deepEqual(again.slice(0, 4).map((one) => placeIn(key, NETWORK, one)), [SEEN, SEEN, SEEN, SEEN]);
+  const later = decodeAuthEntry(hideAlarm(made, key, NETWORK, 6_500_101, PARK));
+  assert.equal(later.credentials!.nonce, alarmNumber(key, NETWORK, toSign({ expirationLedger: 6_500_101 }), PARK, 0), "another payment starts from the first");
+});
+
+test("an alarm key that is too short to be a secret is turned away", () => {
+  for (const key of [0, 16, 31, 33].map((n) => crypto.getRandomValues(new Uint8Array(n)))) {
+    assert.throws(() => alarmSight(key), /32 random bytes/);
+    assert.throws(() => alarmNumber(key, NETWORK, toSign()), /32 random bytes/);
+  }
 });
 
 test("a library that asks for the number gets the one that is made for this entry, and never the same twice", () => {

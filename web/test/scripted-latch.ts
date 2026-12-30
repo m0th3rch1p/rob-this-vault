@@ -1,5 +1,5 @@
 // The latch page without a network. The money rules are those of contracts/latch: $15 a day, everything else waits, a freeze stops all.
-import type { LatchAction, LatchDemo, LatchDemoState, Outcome } from "@maweng/orbit-sdk";
+import type { LatchAction, LatchDemo, LatchDemoState, Outcome } from "@rob-this-vault/sdk";
 
 const HASH = "ab".repeat(32);
 const yes = (): Outcome => ({ status: "accepted", proof: { kind: "ledger", hash: HASH, url: `https://example.invalid/tx/${HASH}`, succeeded: true }, sponsoredBy: "script" });

@@ -1,6 +1,6 @@
 // What a trusted person sees through a watch link. One question, answered at a glance: is money leaving?
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { GuardPass, Outcome, QueueItem, WatchUpdate, WatchView } from "@maweng/orbit-sdk";
+import type { GuardPass, Outcome, QueueItem, WatchUpdate, WatchView } from "@rob-this-vault/sdk";
 import { CodeField } from "./code-field";
 import { about, itemLabel, money, moneyFirst, problemText } from "./copy";
 import { Found } from "./found";

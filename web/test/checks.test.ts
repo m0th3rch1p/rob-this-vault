@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, test } from "node:test";
-import { TESTNET, concat, encodeInvocation, encodeStrKey, sc, toBase64, toHex } from "@maweng/orbit-sdk";
+import { TESTNET, concat, encodeInvocation, encodeStrKey, sc, toBase64, toHex } from "@rob-this-vault/sdk";
 import { checksOf, type Records } from "../../scripts/checks";
 import { clues, guess, sorted, type Demand, type Demands } from "../../scripts/guess";
 import { alarmNumber, fromAccount, hideAlarm } from "../../sdk/src/hidden-alarm";

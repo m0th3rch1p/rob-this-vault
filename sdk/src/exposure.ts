@@ -175,8 +175,8 @@ async function contract(net: Network, address: string, fetchFn: FetchLike): Prom
   throw failure;
 }
 
-/** Looks on the real network first, then on testnet. Gives up after `limitMs`, so that a busy server does not keep anyone waiting. */
-export async function checkWallet(input: string, deps: { fetch?: FetchLike; limitMs?: number } = {}): Promise<WalletCheck | Extract<Outcome, { status: "problem" }>> {
+/** Looks on the real network first, then on testnet, or `only` on one. Gives up after `limitMs`, so that a busy server does not keep anyone waiting. */
+export async function checkWallet(input: string, deps: { fetch?: FetchLike; limitMs?: number; only?: Network["name"] } = {}): Promise<WalletCheck | Extract<Outcome, { status: "problem" }>> {
   const address = input.trim().toUpperCase();
   let kind: string | null = null;
   try {
@@ -188,6 +188,7 @@ export async function checkWallet(input: string, deps: { fetch?: FetchLike; limi
   const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Unreachable("too slow")), deps.limitMs ?? 30_000); });
   try {
     for (const net of NETWORKS) {
+      if (deps.only && net.name !== deps.only) continue;
       const found = await Promise.race([(kind === "account" ? account : contract)(net, address, fetchFn), late]);
       if (found) return found;
     }

@@ -347,7 +347,7 @@ export function checksOf({ deployment: recorded, ...rest }: Records): Part[] {
       story("Our early uploads", recorded.history)),
     ...parts("What the page needs",
       ...EXAMPLES.map(({ name, address, verdict }): Part["run"] => async (check) => {
-        const it = await checkWallet(address);
+        const it = await checkWallet(address, { only: "testnet" });
         const holds = "verdict" in it && it.verdict.kind === verdict && it.holdings.length > 0;
         check(`One of our examples is still ${name[0]!.toLowerCase()}${name.slice(1)}`, holds, holds ? "" : "verdict" in it ? it.verdict.kind : it.detail, contractAt(address));
       }),

@@ -1,6 +1,6 @@
 // The owner's phone while somebody watches it. It is given receipts, which cannot say which PIN was typed.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { PayAnswer, PhoneView } from "@maweng/orbit-sdk";
+import type { PayAnswer, PhoneView } from "@rob-this-vault/sdk";
 import { about, money, problemText } from "./copy";
 import { Button } from "./parts";
 

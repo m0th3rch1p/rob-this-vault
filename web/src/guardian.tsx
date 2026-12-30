@@ -1,6 +1,6 @@
 // What a guardian sees. The danger is not a wrong click but a good liar, so the call comes before the code.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { Guardian, GuardianView } from "@maweng/orbit-sdk";
+import type { Guardian, GuardianView } from "@rob-this-vault/sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { about, money } from "./copy";

@@ -13,6 +13,7 @@ What a robber sees, what they could ask, and what we did to find a difference be
 - **The vault freezes in time, and not sooner.** A freeze is public. So our [alert service](../push) waits until an hour before the money can leave, or until a quarter of the time is left if that is shorter. It has no key for that, only one freeze that was signed in advance, and it cannot read the place. In [a test on testnet](../push/test/live-guard.ts) it froze the vault about two minutes before a payment with a 10-minute wait could leave.
 - **It does not have to be our service.** `npx rob-this-vault watch` does the same on any computer that stays on. Your sister's page does it too, if it is open and the service is late.
 - **The alarm hides only while somebody is watching.** The phone asks before every payment, with either PIN. If nobody is, the alarm PIN freezes the vault at once, where everyone can see it, and the phone still shows the same. Blocking the service on the phone's network does not help the robber: its last yes counts for a day, and it finds the alarm on the ledger, not on the phone.
+- **A payment that the phone turns away calls for help too.** Five payments can wait at a time, and nobody can send more than there is. Then no payment can hide the alarm, so the alarm PIN freezes the vault at once, unless an earlier payment has called already. The phone says the same with either PIN.
 - **Someone can also just watch.** A plain link shows a friend what is waiting to leave, and can send alerts with the page closed: no app, no account, no phone number ([push/](../push)).
 
 ## How we looked for a difference
@@ -21,6 +22,7 @@ What a robber sees, what they could ask, and what we did to find a difference be
 |---|---|
 | Every change of the phone's screen, its pixels, the fingerprint prompts, the question for its place, the question to the service | the same with both PINs ([web/test/forced.test.ts](../web/test/forced.test.ts)) |
 | 60 random sets of demands, and what the ledger has afterwards | the same but for the numbers ([sdk/test/forced.test.ts](../sdk/test/forced.test.ts)) |
+| Everything that makes the phone say no: five payments waiting, too much money, a network that does not answer | the same words with both PINs, and with the alarm PIN help is called every time ([sdk/test/forced.test.ts](../sdk/test/forced.test.ts)) |
 | 180 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from 35 vaults and guesses on the last | right 109 times. With the answers swapped at random it gets 56 to 115, so it found nothing ([testnet-demands.json](../testnet-demands.json)) |
 | The same 180, by somebody who has the vaults' keys | right 180 times, with the right place in every alarm |
 

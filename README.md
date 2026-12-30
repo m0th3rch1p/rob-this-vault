@@ -26,6 +26,8 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 **It works in the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
 
 **And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. [This payment](https://stellar.expert/explorer/testnet/tx/1e3f118e4a6fd3be23e0466abcb5de324f046ef8a962992554367f187f4683a6) is an ordinary one, and [this one](https://stellar.expert/explorer/testnet/tx/d2347babe04985b99745ec8f084eb290d961ad1893a17e309e9c56747010ef28) calls for help: the number stands in [the address that it comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account).
+
+There the alarm brings help. It saves money only where a payment also has to wait: in our vault, or in a smart wallet with [the latch](docs/LATCH.md).
 <!-- END:evidence-any-wallet-one -->
 
 ## How it works
@@ -60,7 +62,7 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 - **People who use wallets ask for it.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). One asks for a silent call to the police. In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
 - **It has helped people, at that bank.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
-- **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", because then "we will be able to catch the criminal right then". A prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) so in 2023 (our translation). The central bank worried about privacy. Here the place is written only after the alarm PIN, and only the people you chose can read it.
+- **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", a prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) in 2023 (our translation). Here it is written only after the alarm PIN, and only the people you chose can read it.
 - **Wallets are told to add it.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before. It asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 - **A limit alone can make you a hostage.** Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). So a wallet that makes money wait should also call for help.
 
@@ -120,7 +122,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 399 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 408 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |

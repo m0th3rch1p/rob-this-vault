@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import type { ActionId, EngineState, SetupStep } from "@maweng/orbit-sdk";
+import type { ActionId, EngineState, SetupStep } from "@rob-this-vault/sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { FORCED, LATCH, ROB, SPOT, rescueLink, watchLink } from "./watch-link";

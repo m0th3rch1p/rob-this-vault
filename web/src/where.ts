@@ -3,7 +3,7 @@
  * vault is made and never later, and the phone looks up its place before every payment, whichever PIN is typed. The
  * place is kept in memory only, and after the everyday PIN nothing uses it.
  */
-import type { Place } from "@maweng/orbit-sdk";
+import type { Place } from "@rob-this-vault/sdk";
 
 /** Uhuru Park in Nairobi: nobody has to give a demo a place of their own. */
 export const EXAMPLE: Place = { lat: -1.2894, lon: 36.8172, within: 20 };

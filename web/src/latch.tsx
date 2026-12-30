@@ -1,6 +1,6 @@
 // "Put a latch on it": a wallet of another make, before and after one signature. Everything here happens on testnet.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView, Outcome } from "@maweng/orbit-sdk";
+import type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView, Outcome } from "@rob-this-vault/sdk";
 import { ledger, money, problemText } from "./copy";
 import { Button, H1, ProofLine } from "./parts";
 import { CHECK } from "./watch-link";

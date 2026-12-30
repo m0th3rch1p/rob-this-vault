@@ -36,9 +36,14 @@ const HOUR = 720;
 /** The vault's own news that something its owner signed has happened. */
 const SIGNED = new Set(["owner_spend", "transfer_queued", "change_queued"]);
 
+function from(alarmKey: Uint8Array, what: "sight" | "place"): Uint8Array {
+  // A short key can be guessed, and then everybody can see the alarms.
+  if (alarmKey.length !== 32) throw new Error("An alarm key is 32 random bytes.");
+  return hmac(sha256, alarmKey, utf8(`${LABEL}:${what}`));
+}
 /** What it takes to see an alarm, but not where it comes from. Made one way from the alarm key: it cannot freeze anything. */
-export const alarmSight = (alarmKey: Uint8Array): Uint8Array => hmac(sha256, alarmKey, utf8(`${LABEL}:sight`));
-const placeKey = (alarmKey: Uint8Array): Uint8Array => hmac(sha256, alarmKey, utf8(`${LABEL}:place`));
+export const alarmSight = (alarmKey: Uint8Array): Uint8Array => from(alarmKey, "sight");
+const placeKey = (alarmKey: Uint8Array): Uint8Array => from(alarmKey, "place");
 
 const NO_NUMBER = "The account that sends a transaction signs no entry of its own, so there is no number to use.";
 
@@ -72,14 +77,19 @@ export function alarmNumber(alarmKey: Uint8Array, passphrase: string, signed: To
   return BigInt.asIntN(64, (mark(alarmSight(alarmKey), payment, spare, hidden) << PLACE_BITS) | hidden);
 }
 
+/** Which spares `hideAlarm` has used, for as long as this program runs. */
+const given = new Map<string, number>();
+
 /**
  * For a wallet whose authorization entries another library makes: the same entry, as XDR, with an alarm inside.
- * Sign it afterwards, and only up to that ledger, because a signature covers both. `spare`: 1 to 3 for the same payment again.
+ * Sign it afterwards, and only up to that ledger, because a signature covers both. The same payment again gets another
+ * number by itself. `spare` picks one of the four, for a program that keeps count on its own.
  */
-export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: string, expirationLedger: number, place: Place | null = null, spare = 0): Uint8Array {
+export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: string, expirationLedger: number, place: Place | null = null, spare?: number): Uint8Array {
   const { credentials, invocation } = decodeAuthEntry(entry);
   if (!credentials) throw new Error(NO_NUMBER);
-  const nonce = alarmNumber(alarmKey, passphrase, { address: credentials.address, expirationLedger, invocation }, place, spare);
+  const signed = { address: credentials.address, expirationLedger, invocation };
+  const nonce = spare === undefined ? alarmNumbers(alarmKey, passphrase, given, place)(signed) : alarmNumber(alarmKey, passphrase, signed, place, spare);
   return encodeAuthEntry({ credentials: { ...credentials, nonce, signatureExpirationLedger: expirationLedger }, invocation });
 }
 
@@ -90,7 +100,7 @@ export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: s
  */
 export function alarmNumbers(alarmKey: Uint8Array, passphrase: string, used: Map<string, number>, place: Place | null = null): (signed: ToSign) => bigint {
   return (signed) => {
-    const payment = toHex(sha256(covered(passphrase, signed)));
+    const payment = toHex(hmac(sha256, alarmKey, covered(passphrase, signed)));
     const spare = used.get(payment) ?? 0;
     used.set(payment, spare + 1);
     if (spare < SPARES) return alarmNumber(alarmKey, passphrase, signed, place, spare);

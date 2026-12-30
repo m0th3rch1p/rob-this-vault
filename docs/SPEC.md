@@ -101,12 +101,12 @@ Protection from birth: 1 recovery key, 3 guardians, 1 freeze key. No fake timers
 ## 3. Repo layout (this folder becomes the public repo root)
 ```
 contracts/{smart-vault,hybrid-verifier,webauthn-verifier,p256-verifier}  Cargo.toml  scripts/{Dockerfile,cargo.sh,verify.sh,testnet.ts,extend.ts}
-sdk/      @maweng/orbit-sdk: XDR, RPC, signing, passkeys, sponsorship, vault client, robbery engine
+sdk/      @rob-this-vault/sdk: XDR, RPC, signing, passkeys, sponsorship, vault client, robbery engine
 web/      single-page app, esbuild, no framework runtime unless justified, static output web/dist
 docs/SPEC.md  THREAT-MODEL.md  DEPLOYMENT.md  README.md  AGENTS.md  demo.sh  .github/workflows/ci.yml  LICENSE (Apache-2.0)
 testnet-deployment.json   machine-readable evidence, written only by scripts/testnet.ts --publish
 ```
-Node >= 22.12. Standalone npm workspace: nothing may import from outside `orbit/`. Plain English in all copy. No personal data, secrets, private paths or internal ticket ids.
+Node >= 22.12. Standalone npm workspace: nothing may import from outside this repository. Plain English in all copy. No personal data, secrets, private paths or internal ticket ids.
 
 ## 4. UX
 Read `sdk/src/engine-types.ts` for the only interface between web and SDK.

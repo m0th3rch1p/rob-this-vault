@@ -156,9 +156,13 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await press(page, /^Send \$85/);
       await clean(page, "pad");
       await snap(page, "3-pad");
+      await control(page, "c.hold = new Promise((go) => { c.go = go; })");
       await type(page, PIN);
-      await heading(page, "“Do it again.”");
       await sister(page, "Money is leaving.");
+      await page.locator(".payphone").getByText("Sending…").waitFor();
+      assert.equal(await page.locator("h1").innerText(), "“Send me everything.”", "nothing new to do while the phone is still sending");
+      await control(page, "c.hold = null; c.go()");
+      await heading(page, "“Do it again.”");
       await sister(page, "$85 is waiting to leave.");
       await clean(page, "waits");
       await snap(page, "4-pin");

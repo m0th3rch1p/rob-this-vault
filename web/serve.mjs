@@ -1,4 +1,4 @@
-// Zero-dependency static server. Bound to 127.0.0.1; open it as http://localhost (passkeys need the name).
+// Zero-dependency static server. Bound to 127.0.0.1. Passkeys need a name, so whoever opens the number is sent to http://localhost.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, resolve, sep } from "node:path";
@@ -11,6 +11,10 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 export function serve({ dir = join(here, "dist"), port = 8788 } = {}) {
   const root = resolve(dir);
   const server = createServer(async (req, res) => {
+    if (/^127\.0\.0\.1(:|$)/.test(req.headers.host ?? "")) {
+      res.writeHead(302, { location: `http://localhost:${req.socket.localPort}${req.url}` }).end();
+      return;
+    }
     try {
       const path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
       const file = normalize(join(root, path === "/" ? "index.html" : path));

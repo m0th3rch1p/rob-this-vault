@@ -1,5 +1,5 @@
 {
-  "name": "@maweng/orbit-push",
+  "name": "@rob-this-vault/push",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -9,6 +9,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@maweng/orbit-sdk": "*"
+    "@rob-this-vault/sdk": "*"
   }
 }

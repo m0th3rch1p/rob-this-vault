@@ -3,7 +3,7 @@
  * see, and it can freeze the vault. It can never move money, and never open a frozen vault. Our alert service does not
  * get it, only what follows from it: what shows an alarm, and one freeze that is already signed.
  */
-import { alarmSight, type GuardPass } from "@maweng/orbit-sdk";
+import { alarmSight, type GuardPass } from "@rob-this-vault/sdk";
 import { fromBase64Url, toBase64Url } from "../../sdk/src/bytes";
 import { needsHomeScreen, type Push } from "./push";
 import { WATCH } from "./watch-link";

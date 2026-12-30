@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@maweng/orbit-sdk";
+import type { ActionId, Attempt, EngineState, OwnerKind, Proof, QueueItem } from "@rob-this-vault/sdk";
 import { about, itemLabel, ledger, money, title, verdict } from "./copy";
 import { PROOF, watchLink } from "./watch-link";
 import type { Memory, Scene } from "./story";

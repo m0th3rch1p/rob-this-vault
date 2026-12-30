@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { ActionId, Attempt, EngineState, Outcome, OwnerKind, RobberyEngine } from "@maweng/orbit-sdk";
+import type { ActionId, Attempt, EngineState, Outcome, OwnerKind, RobberyEngine } from "@rob-this-vault/sdk";
 import { problemText, title, verdict } from "./copy";
 import { FRESH, type Memory, type Scene, sceneFor } from "./story";
 import { Bar, Footer, type Ctx, type Notice } from "./parts";

@@ -1,6 +1,6 @@
 // Taking a vault back on a phone that has never seen it. The person is stressed, so: one step at a time.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { Outcome, OwnerKind, Rescue, RescueView } from "@maweng/orbit-sdk";
+import type { Outcome, OwnerKind, Rescue, RescueView } from "@rob-this-vault/sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { about, money, problemText } from "./copy";

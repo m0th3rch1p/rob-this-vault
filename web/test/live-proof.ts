@@ -13,7 +13,7 @@ try {
   assert.equal(await page.getByRole("status").innerText(), "Everything we claim here is on the ledger.");
   await shot(page, "all");
   // The wallet check asks the main network first, and our example with one key is only on testnet.
-  assert.deepEqual(problems.filter((p) => !/404 .*horizon\.stellar\.org\/accounts\/G/.test(p)), []);
+  assert.deepEqual(problems, []);
   console.log("PASS");
 } catch (e) {
   await failed();

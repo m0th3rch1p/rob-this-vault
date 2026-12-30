@@ -1,7 +1,7 @@
 // "Which one is calling for help?" Two recorded payments of one vault, as the public ledger shows them. The page is not
 // told the answer: after the pick it reads both numbers, with the alarm key of this vault.
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { STROOPS_PER_CENT, TESTNET, alarmSight, carriesAlarm, encodeInvocation, fromHex, mapLink, placeIn, placeText, sc, vaultCalls, type Place } from "@maweng/orbit-sdk";
+import { STROOPS_PER_CENT, TESTNET, alarmSight, carriesAlarm, encodeInvocation, fromHex, mapLink, placeIn, placeText, sc, vaultCalls, type Place } from "@rob-this-vault/sdk";
 import { bytesOf, ledger, money } from "./copy";
 import { Button, H1 } from "./parts";
 import { FORCED } from "./watch-link";

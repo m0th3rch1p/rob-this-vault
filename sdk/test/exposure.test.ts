@@ -76,6 +76,10 @@ test("mainnet first, then testnet; no answer is never read as safe", async () =>
   assert.deepEqual(asked, ["horizon.stellar.org"]);
   const trial = await look(404, 200);
   assert.ok("verdict" in trial && trial.network === "testnet");
+  asked.length = 0;
+  const known = await checkWallet(G, { fetch: answering(200, 200), only: "testnet" });
+  assert.ok("verdict" in known && known.network === "testnet");
+  assert.deepEqual(asked, ["horizon-testnet.stellar.org"], "somebody who knows where it is asks only there");
   const none = await look(404, 404);
   assert.ok(!("verdict" in none) && /never been used/.test(none.detail));
   const down = await look(503, 200);

@@ -1,13 +1,13 @@
 // "How much could a thief take from your wallet?" Public data only; this page never asks for a secret.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { amount, explain, type Outcome, type WalletCheck } from "@maweng/orbit-sdk";
+import { amount, explain, type Outcome, type WalletCheck } from "@rob-this-vault/sdk";
 import { ledger, problemText } from "./copy";
 import { EXAMPLES } from "./examples";
 import { Button, H1 } from "./parts";
 import { CHECK, LATCH, ROB } from "./watch-link";
 
 export interface CheckPort {
-  checkWallet: (address: string) => Promise<WalletCheck | Extract<Outcome, { status: "problem" }>>;
+  checkWallet: (address: string, where?: { only: "testnet" }) => Promise<WalletCheck | Extract<Outcome, { status: "problem" }>>;
   looksSecret: (text: string) => boolean;
 }
 
@@ -20,7 +20,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
   const [notice, setNotice] = useState<string | null>(null);
   const turn = useRef(0);
 
-  const check = async (typed: string) => {
+  const check = async (typed: string, where?: { only: "testnet" }) => {
     const mine = ++turn.current;
     setFound(null);
     if (port.looksSecret(typed)) {
@@ -31,7 +31,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
     if (!typed.trim()) return setNotice("Paste a Stellar address first.");
     setNotice(null);
     setBusy(true);
-    const result = await port.checkWallet(typed);
+    const result = await port.checkWallet(typed, where);
     if (mine !== turn.current) return;
     setBusy(false);
     if ("verdict" in result) {
@@ -85,7 +85,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
         <section class="examples" aria-labelledby="examples">
           <h2 id="examples">Or look at one of our test wallets</h2>
           {EXAMPLES.filter((e) => e.address !== found?.address).map((e) => (
-            <Button key={e.address} kind="quiet" onClick={() => { setText(e.address); void check(e.address); }}>{e.name}</Button>
+            <Button key={e.address} kind="quiet" onClick={() => { setText(e.address); void check(e.address, { only: "testnet" }); }}>{e.name}</Button>
           ))}
         </section>
         {found && found.verdict.kind !== "vault" && found.verdict.kind !== "latched" && (

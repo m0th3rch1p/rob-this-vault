@@ -318,6 +318,8 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
   .device.laptop { border-width: 2.5rem 0 1.25rem; border-radius: 1rem 1rem .4rem .4rem; padding: 2rem 2.5rem; }
   /* The phone is a handset in the hand, the desk beside it holds the evidence. */
   .highlights { grid-template-columns: repeat(3, 1fr); }
+  /* Four of them stand two by two: one alone in a row looks forgotten. */
+  .highlights:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); }
   .dare { font-size: clamp(4rem, 6.6vw, 6rem); }
   .result .stamp { font-size: 5.5rem; }
   .result-slot { min-height: 23rem; display: grid; }

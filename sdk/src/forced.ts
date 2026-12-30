@@ -6,10 +6,10 @@
  * carries an alarm that only the owner's helpers can see, and the place where the phone is (hidden-alarm.ts), so neither
  * the phone nor the public ledger gives it away. The alert service freezes the vault before the money can leave.
  *
- * That needs somebody who is watching. The phone asks, with either PIN. When nobody watches, and when the payment
- * that would carry the alarm does not go through, the alarm PIN freezes the vault at once, with a key that needs no
- * fingerprint. The screen stays the same: a large payment "waits", a small one is paid from pocket money, one day's
- * limit kept in an account of its own. But everybody can read a freeze on the ledger.
+ * That needs somebody who is watching. The phone asks, with either PIN. When nobody watches, and when there is no
+ * payment that could carry the alarm because it was refused or the phone turns it away, the alarm PIN freezes the vault
+ * at once, with a key that needs no fingerprint. The screen stays the same: a large payment "waits", a small one is paid
+ * from pocket money, one day's limit kept in an account of its own. But everybody can read a freeze on the ledger.
  *
  * So for any demands, in any order, with any mix of the two PINs, the phone answers as if only the everyday
  * PIN had been used. `pay` returns a receipt with no field for which PIN it was: no screen can give it away.
@@ -96,6 +96,8 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
   /** Neither of these is ever written down: each would show that there was an alarm, or what it takes to see one. */
   let handOver: Uint8Array | null = null;
   const used = new Map<string, number>();
+  /** Until this ledger a payment that carried an alarm can still be stopped, so somebody is called already. */
+  let calledUntil = 0;
 
   let saved: Saved | null = null;
   try {
@@ -150,17 +152,28 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     const { vault } = r;
     const { alarm } = opened;
     const amount = BigInt(cents) * STROOPS_PER_CENT;
+    // This and the watcher are asked with either PIN, or the questions themselves would tell them apart. After the
+    // everyday PIN the place is thrown away.
+    const where = deps.where?.().catch(() => null) ?? Promise.resolve(null);
     const [config, remaining, held, before, thief, pocket, watched, place] = await Promise.all([
       chain.readConfig(vault), chain.readInstantRemaining(vault), chain.dollars(vault), chain.latestLedger(), feeKeyFromSeed(fromHex(r.thiefSeed)), feeKeyFromSeed(opened.pocket),
-      // Both are asked with either PIN, or the questions themselves would tell them apart. After the everyday PIN the
-      // place is thrown away.
-      askWatcher(vault), deps.where?.().catch(() => null) ?? null,
-    ]);
+      askWatcher(vault), where,
+    ]).catch(async (e: unknown) => {
+      // One question without an answer stops the payment. It must not stop the alarm.
+      if (alarm) void where.then((at) => raiseAlarm(vault, alarm, at));
+      throw e;
+    });
     const open = config.freezeKind === "none";
     const hides = open && alarm !== null && watched;
     // While the vault is frozen its real numbers stand still, and the screen goes on from what it showed.
     const shown = open ? centsOf(held) : saved!.shown ?? centsOf(held);
-    if (cents > shown) return problem("not-ready", "That is more than the savings hold.", false);
+    const no = saved!.receipts.filter((x) => x.kind === "waits").length >= MAX_WAITING ? "Five payments are already waiting. Another one has to wait for those."
+      : cents > shown ? "That is more than the savings hold." : null;
+    if (no) {
+      // There is no payment to hide the alarm in, so everybody may see it. Unless an earlier payment has called already.
+      if (alarm && !(open && before < calledUntil)) void raiseAlarm(vault, alarm, place);
+      return problem("not-ready", no, false);
+    }
     const today = saved!.receipts.reduce((sum, x) => sum + (x.kind === "paid" && deps.now() - x.at < DAY_MS ? x.cents : 0), 0);
     // A frozen vault says that nothing is left of the limit. Repeating that would tell the two PINs apart, so the
     // phone goes by what it paid itself.
@@ -177,6 +190,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
       } finally {
         // Nothing carried the alarm, so it is raised where everybody can see it. The answer does not wait for that.
         if (hides && out?.status !== "accepted") void raiseAlarm(vault, alarm, place);
+        else if (hides) calledUntil = before + config.policy.transferDelayLedgers;
       }
     } else {
       // The freeze goes first: it stands even if the fingerprint is refused or the phone is pulled away.
@@ -233,9 +247,6 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     async pay(cents, pin) {
       if (!saved) return problem("not-ready", "Choose your two PINs first.");
       if (busy) return problem("not-ready", "Wait for the payment before this one.");
-      if (saved.receipts.filter((x) => x.kind === "waits").length >= MAX_WAITING) {
-        return problem("not-ready", "Five payments are already waiting. Another one has to wait for those.", false);
-      }
       busy = true;
       try {
         const opened = await openPin(saved.box, pin);
@@ -266,6 +277,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
             return rule;
           });
         if (out.status === "accepted") {
+          calledUntil = 0;
           // A freeze threw away whatever was waiting.
           save({ ...saved!, shown: null, receipts: saved!.receipts.filter((x) => x.kind === "paid") });
           await engine.refresh();
@@ -277,6 +289,7 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     },
     async reset() {
       handOver = null;
+      calledUntil = 0;
       save(null);
       await engine.reset();
     },

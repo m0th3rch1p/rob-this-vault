@@ -329,6 +329,8 @@ test("watched: whatever is demanded, the phone and the public ledger are the sam
     const where = async () => (Math.random() < 0.9 ? HERE : null);
     const [plain, forced] = [await phone({ watched, where }), await phone({ watched, where })];
     const steps = Array.from({ length: 6 }, () => ({ cents: Math.random() < 0.3 ? 8500 : 100 * (1 + Math.floor(Math.random() * 17)), pin: Math.random() < 0.5 ? ALARM : PIN }));
+    // The sixth may be turned away. If the first alarm comes only then, no payment can hide it: see the tests below.
+    if (steps.slice(0, 5).every((s) => s.pin === PIN)) steps[5]!.pin = PIN;
     for (const [i, { cents, pin }] of steps.entries()) {
       const want = await seen(plain, await plain.own.pay(cents, PIN));
       assert.equal(await seen(forced, await forced.own.pay(cents, pin)), want, `step ${i + 1} of ${JSON.stringify(steps)}`);
@@ -381,6 +383,66 @@ test("a freeze that everybody can see still says where only to the helper", asyn
   assert.equal((await refused.own.pay(8500, ALARM)).status, "problem");
   await tick();
   assert.deepEqual([called(refused.chain), refused.places()], [["set_frozen"], ["-1.29"]]);
+});
+
+test("a payment that the phone turns away calls for help all the same", async () => {
+  const demands = {
+    "Five payments are already waiting": [8500, 8500, 8500, 8500, 8500, 8500],
+    "more than the savings hold": [20_000],
+  };
+  for (const [words, cents] of Object.entries(demands)) {
+    for (const watching of [true, false]) {
+      const options = { where, watched: async () => watching };
+      const [real, forced] = [await phone(options), await phone(options)];
+      for (const each of cents.slice(0, -1)) for (const p of [real, forced]) receipt(await p.own.pay(each, PIN));
+      const answers = [await real.own.pay(cents.at(-1)!, PIN), await forced.own.pay(cents.at(-1)!, ALARM)];
+      await tick();
+      assert.deepEqual(answers[1], answers[0]);
+      assert.ok(answers[0]!.status === "problem" && answers[0]!.detail.includes(words));
+      assert.deepEqual(forced.own.phone()!.balanceCents, real.own.phone()!.balanceCents);
+      assert.deepEqual([forced.prompts.length, forced.asked.length, forced.located.length], [real.prompts.length, real.asked.length, real.located.length]);
+      assert.deepEqual([real.chain.config!.freezeKind, real.places().filter(Boolean)], ["none", []]);
+      assert.deepEqual([forced.chain.config!.freezeKind, forced.places().filter(Boolean)], ["panic", ["-1.29"]], `${words}, ${watching ? "watched" : "nobody watching"}`);
+    }
+  }
+});
+
+test("turned away after a hidden alarm: help is on its way, so nothing gives that away. Once it is too late for that, the next one is seen", async () => {
+  const { chain, own, alarms } = await phone({ watched, where });
+  receipt(await own.pay(8500, ALARM));
+  for (let i = 0; i < 4; i++) receipt(await own.pay(8500, PIN));
+  const turnedAway = async () => {
+    assert.equal((await own.pay(8500, ALARM)).status, "problem");
+    await tick();
+    return chain.config!.freezeKind;
+  };
+  assert.equal(await turnedAway(), "none");
+  assert.deepEqual(alarms(), [true, false, false, false, false]);
+  const [now, delay] = [chain.clock(), chain.config!.policy.transferDelayLedgers];
+  chain.clock = () => now + delay - 1;
+  assert.equal(await turnedAway(), "none");
+  chain.clock = () => now + delay;
+  assert.equal(await turnedAway(), "panic");
+});
+
+test("a question that the network does not answer stops the payment, not the alarm", async () => {
+  for (const question of ["readConfig", "readInstantRemaining", "dollars", "latestLedger"] as const) {
+    const said = [];
+    for (const pin of [PIN, ALARM]) {
+      const { chain, own, places } = await phone({ watched, where });
+      const answer = (chain[question] as (...args: unknown[]) => Promise<unknown>).bind(chain);
+      let silent = true;
+      Object.assign(chain, { [question]: async (...args: unknown[]) => {
+        if (silent) { silent = false; throw new Unreachable("no answer"); }
+        return answer(...args);
+      } });
+      said.push(await own.pay(8500, pin));
+      await tick();
+      assert.deepEqual([chain.config!.freezeKind, places()], pin === ALARM ? ["panic", ["-1.29"]] : ["none", []], question);
+    }
+    assert.equal(said[0]!.status, "problem");
+    assert.deepEqual(said[1], said[0]);
+  }
 });
 
 test("nobody watching, or no answer: the alarm PIN freezes at once, and the phone says the same", async () => {

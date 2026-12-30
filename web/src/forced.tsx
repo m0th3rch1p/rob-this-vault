@@ -3,7 +3,7 @@
 // The sister's screen is given what the public network says about the vault, read with the alarm key she was given when
 // the vault was made, and nothing else from this page.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type WatchUpdate, type WatchView } from "@maweng/orbit-sdk";
+import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type WatchUpdate, type WatchView } from "@rob-this-vault/sdk";
 import { about, bytesOf, money, problemText } from "./copy";
 import { Found } from "./found";
 import { helperLink, keyFrom, keyText, type Guard } from "./helper";
@@ -221,6 +221,9 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
   const [view, setView] = useState<WatchView | null>(null);
   const [tried, setTried] = useState({ plain: false, alarm: false });
   const [opening, setOpening] = useState(false);
+  /** The ledger has the payment before the phone answers. The next lesson waits for the phone. */
+  const [paying, setPaying] = useState(false);
+  const lesson = useRef<[title: string, text: string]>(["", ""]);
   /** The key on the sister's phone. null: she only has the public link. */
   const [hers, setHers] = useState<Uint8Array | null>(null);
   const kind = useRef<OwnerKind>("passkey");
@@ -307,11 +310,20 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
     setNotice(null);
   };
 
+  const pay: ForcedPhone["pay"] = async (cents, pin) => {
+    setPaying(true);
+    try {
+      return await phone.pay(cents, pin);
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const helps = !!hers && view?.helper !== false;
   const forced = !!view?.forced;
   const hidden = !!view?.hidden;
   const saw = view?.places.length ? PLACED : "an alarm";
-  const [title, text] = hidden
+  const next: [title: string, text: string] = hidden
     ? [tried.plain ? TWICE : ONCE, `Your sister saw ${saw}.${HIDDEN}`]
     : forced
     ? tried.plain
@@ -320,6 +332,8 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
     : tried.plain
       ? ["“Do it again.”", "Your real PIN made a real payment, and it has to wait. Now send it again with your alarm PIN, and watch both phones."]
       : ["“Send me everything.”", "They are watching your screen. Send the $85 with your real PIN first. Then do it again with the alarm PIN."];
+  if (!paying) lesson.current = next;
+  const [title, text] = lesson.current;
 
   return (
     <>
@@ -352,7 +366,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
                   : <p>You chose two PINs before this page was loaded again. The phone keeps them sealed and cannot show them.</p>}
               </section>
             </div>
-            <PayPhone view={phone.phone()!} pay={phone.pay} onPad={where.warmUp} />
+            <PayPhone view={phone.phone()!} pay={pay} onPad={where.warmUp} />
             <div class="desk">
               <Sister address={address!} view={view} link={helps ? helperLink(address!, hers!) : watchLink(address!)} freeze={helps ? () => freezeAsHelper(address!, hers!) : null} />
               {!!view?.signed.length && <Everyone signed={view.signed} />}

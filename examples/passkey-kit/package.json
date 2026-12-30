@@ -8,7 +8,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "start": "tsx index.ts",
+    "start": "node --disable-warning=ExperimentalWarning --import tsx index.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

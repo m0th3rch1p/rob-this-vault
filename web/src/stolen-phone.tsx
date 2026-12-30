@@ -1,6 +1,6 @@
 // The stolen phone, in your hand. The vault is on Stellar's main network, and so are the answers.
 import { useState } from "preact/hooks";
-import { PHONE_WORDS, type RobAnswer, type RobId } from "@maweng/orbit-sdk";
+import { PHONE_WORDS, type RobAnswer, type RobId } from "@rob-this-vault/sdk";
 import { robOpenVault } from "./engine";
 import { Button } from "./parts";
 

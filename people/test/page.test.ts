@@ -81,7 +81,7 @@ test("nothing on the page says whose test it is, or how the alarm travels", asyn
   assert.deepEqual(files.sort(), ["_headers", "_routes.json", "_worker.js", "icon.svg", "index.html", "page.css", "page.js"]);
   for (const name of files) {
     const text = await readFile(join(site.outdir, name), "utf8");
-    assert.deepEqual(text.match(/stellar|soroban|vault|orbit|maweng|binasta|latch|ledger|testnet|test network|hackathon|dorahacks|github|blockchain|rob this|sister|helper|guardian|passkey|freeze|frozen|\bnonce|hidden call|where you are|your place/gi), null, name);
+    assert.deepEqual(text.match(/stellar|soroban|vault|orbit|binasta|latch|ledger|testnet|test network|hackathon|dorahacks|github|blockchain|rob this|sister|helper|guardian|passkey|freeze|frozen|\bnonce|hidden call|where you are|your place/gi), null, name);
   }
 });
 

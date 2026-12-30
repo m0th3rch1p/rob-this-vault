@@ -78,7 +78,7 @@ case "${1:-}" in
       (async () => {
         for (let i = 0; i < 50; i++) {
           try {
-            const r = await fetch("http://127.0.0.1:" + process.argv[1] + "/");
+            const r = await fetch("http://localhost:" + process.argv[1] + "/");
             if (r.status === 200) return;
           } catch {}
           await new Promise((done) => setTimeout(done, 200));

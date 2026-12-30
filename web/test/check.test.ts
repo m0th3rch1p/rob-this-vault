@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
-import { encodeStrKey } from "@maweng/orbit-sdk";
+import { encodeStrKey } from "@rob-this-vault/sdk";
 import { EXAMPLES } from "../src/examples";
 import { audit } from "./audit";
 import { isOwnFile, skipped, test } from "./browser";
@@ -43,8 +43,10 @@ async function open(hash = "#check", width = 360, height = 740) {
   await context.addInitScript("globalThis.__name = (fn) => fn");
   await context.route(/horizon/, (route) => {
     asked.push(route.request().url());
-    const body = WALLETS[route.request().url().split("/").at(-1)!];
-    return route.fulfill({ status: down ? 503 : body && route.request().url().includes("horizon.stellar.org") ? 200 : 404, json: body ?? {}, headers: { "access-control-allow-origin": "*" } });
+    const address = route.request().url().split("/").at(-1)!;
+    const body = WALLETS[address];
+    const there = route.request().url().includes("horizon.stellar.org") !== (address === EXAMPLES[0].address);
+    return route.fulfill({ status: down ? 503 : body && there ? 200 : 404, json: body ?? {}, headers: { "access-control-allow-origin": "*" } });
   });
   const page = await context.newPage();
   await page.goto(`${site.url}/${hash}`);
@@ -97,6 +99,7 @@ test("somebody without an address can look at one of ours", async () => {
   const page = await open();
   await page.getByRole("button", { name: EXAMPLES[0].name }).click();
   await says(page, "Everything. At once.");
+  assert.deepEqual(asked.map((url) => new URL(url).host), ["horizon-testnet.stellar.org"], "ours are on the test network, so only that is asked");
   assert.equal(await page.getByLabel("Your public Stellar address").inputValue(), EXAMPLES[0].address);
   assert.equal(new URL(page.url()).hash, `#check/${EXAMPLES[0].address}`);
   assert.deepEqual(await page.locator(".examples button").allTextContents(), EXAMPLES.slice(1).map((e) => e.name), "the others stay, to compare");

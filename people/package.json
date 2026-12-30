@@ -1,5 +1,5 @@
 {
-  "name": "@maweng/orbit-people",
+  "name": "@rob-this-vault/people",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@maweng/orbit-sdk": "*",
-    "@maweng/orbit-web": "*",
+    "@rob-this-vault/sdk": "*",
+    "@rob-this-vault/web": "*",
     "preact": "^10.25.0"
   }
 }

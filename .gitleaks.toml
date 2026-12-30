@@ -49,7 +49,7 @@ regexes = ['''^675fca381be6f37da0584f12cd85eaf71c1beb33a4d20cc7a778dd74c3d5e07e$
 [[allowlists]]
 description = "Alarm key of the wallet on the main network"
 condition = "AND"
-paths = ['''^mainnet-alarm\.json$''']
+paths = ['''^mainnet-alarm\.json$''', '''^sdk/src/two-payments\.ts$''']
 regexTarget = "secret"
 regexes = ['''^240600e203fc5077866593ce186181b6630d5e516590349893089cabacd4702d$''']
 
