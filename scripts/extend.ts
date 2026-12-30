@@ -4,17 +4,20 @@
  *   npx tsx scripts/extend.ts                show
  *   npx tsx scripts/extend.ts --days 60      extend what has less than 60 days left
  *
- * Archived entries are not lost: they are restored the next time they are used.
+ * A contract and the code it runs are paid for separately, and it needs both. Archived entries are not lost: they are
+ * restored the next time they are used, and that transaction pays for it.
  */
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
-  LEDGERS_PER_DAY, Rpc, TESTNET, codeLedgerKey, extendEntry, feeKeyFromSeed, fromHex, instanceLedgerKey, liveUntil,
+  LEDGERS_PER_DAY, Rpc, TESTNET, codeLedgerKey, extendEntry, feeKeyFromSeed, fromHex, instanceLedgerKey, liveUntil, toHex,
 } from "../sdk/src/index";
+import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
 
-interface Recorded { contracts?: Record<string, string | { id?: string; wasmHash?: string }>; vaults?: Record<string, string | { id?: string }>; phone?: { vault: string } }
+type Named = Record<string, string | { id?: string; wasmHash?: string }>;
+interface Recorded { contracts?: Named; vaults?: Named; phone?: { vault: string } }
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
@@ -25,15 +28,19 @@ async function main(): Promise<void> {
   const file = new URL("../testnet-deployment.json", import.meta.url);
   if (!existsSync(file)) throw new Error("testnet-deployment.json is not there: nothing has been published");
   const recorded = JSON.parse(readFileSync(file, "utf8")) as Recorded;
-  const targets: Array<{ name: string; key: Uint8Array }> = [];
-  for (const [name, value] of Object.entries({ ...recorded.contracts, ...recorded.vaults })) {
-    const item = typeof value === "string" ? { id: value, wasmHash: undefined } : { wasmHash: undefined, ...value };
-    if (item.id) targets.push({ name, key: instanceLedgerKey(item.id) });
-    if (item.wasmHash) targets.push({ name, key: codeLedgerKey(fromHex(item.wasmHash)) });
-  }
-  if (recorded.phone) targets.push({ name: "phone vault", key: instanceLedgerKey(recorded.phone.vault) });
-
   const rpc = new Rpc(TESTNET.rpcUrl, (url, init) => fetch(url, init));
+  /** By ledger key, because vaults share their code. */
+  const targets = new Map<string, { name: string; key: Uint8Array }>();
+  const add = (name: string, key: Uint8Array) => { if (!targets.has(toHex(key))) targets.set(toHex(key), { name, key }); };
+  const named: Named = { ...recorded.contracts, ...recorded.vaults, "phone vault": { id: recorded.phone?.vault } };
+  for (const [name, value] of Object.entries(named)) {
+    const { id, wasmHash } = typeof value === "string" ? { id: value, wasmHash: undefined } : value;
+    if (id) add(name, instanceLedgerKey(id));
+    const code = wasmHash ?? (id && await rpc.contractCode(id));
+    if (code) add(id ? `${name}, its code` : name, codeLedgerKey(fromHex(code)));
+  }
+  add("code of the wallet in the latch demo", codeLedgerKey(fromHex(DEMO_PROGRAM)));
+
   let payer = null;
   if (days) {
     const dir = join(homedir(), ".config", "orbit-vault");
@@ -45,7 +52,7 @@ async function main(): Promise<void> {
     if (!await rpc.account(payer.address)) await fetch(`${TESTNET.friendbotUrl}?addr=${payer.address}`);
   }
 
-  for (const { name, key } of targets) {
+  for (const { name, key } of targets.values()) {
     const entry = await liveUntil(rpc, key);
     if (!entry) {
       console.log(`${name}: not found`);

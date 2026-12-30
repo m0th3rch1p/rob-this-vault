@@ -10,6 +10,7 @@ import {
   toHex, TestnetChain, type VaultConfig,
 } from "../sdk/src/index";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
+import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
 import { readLatch } from "../sdk/src/smart-account";
 import { EXAMPLES } from "../web/src/examples";
 import type { Robbery } from "./robberies";
@@ -200,9 +201,16 @@ function vaults(): Array<() => Promise<void>> {
   ];
 }
 
-async function code(): Promise<void> {
-  const it = await liveUntil(rpc, codeLedgerKey(fromHex(TESTNET.contracts.vaultWasmHash)));
-  check("The vault code is stored on the network", !!it && it.until > it.latest, it ? `paid for ${((it.until - it.latest) / LEDGERS_PER_DAY).toFixed(0)} more days` : "");
+/** The page needs these contracts and programs. Each is paid for by the day, and a contract separately from the code it runs. */
+async function paid(): Promise<void> {
+  const { p256Verifier, webauthnVerifier, latch: latchAddress, vaultWasmHash } = TESTNET.contracts;
+  const contracts = [p256Verifier, webauthnVerifier, latchAddress];
+  const codes = [vaultWasmHash, DEMO_PROGRAM, ...await Promise.all(contracts.map(async (c) => (await rpc.contractCode(c)) ?? ""))];
+  const left = await Promise.all([...contracts.map(instanceLedgerKey), ...codes.map((c) => codeLedgerKey(fromHex(c)))].map(async (key) => {
+    const it = await liveUntil(rpc, key);
+    return it ? (it.until - it.latest) / LEDGERS_PER_DAY : 0;
+  }));
+  check("Everything the page needs is stored on the network", Math.min(...left) > 0, `paid for at least ${Math.floor(Math.min(...left))} more days`);
 }
 
 async function main(): Promise<void> {
@@ -216,7 +224,7 @@ async function main(): Promise<void> {
     ...story("The payment under threat, with and without the alarm PIN", recorded.forced?.steps),
     ...(recorded.latch ? [() => latch(recorded.latch!)] : []),
     ...story("The dated early uploads", recorded.history),
-    ...vaults(), robberies, demands, code,
+    ...vaults(), robberies, demands, paid,
   ]);
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exitCode = failed ? 1 : 0;

@@ -228,7 +228,7 @@ Wallet: [`CCSMM5CQ6U7D6MF7SEGQECTZED46FFF64CGAO73EBGWLX3CRDA5JTYTZ`](https://ste
 The same 23 steps on the other 4 programs, and on 2 wallets that carried another policy before, are in `testnet-deployment.json`.
 <!-- END:evidence-latch-steps -->
 
-Repeat it with `npx tsx scripts/latch.ts` (about 4 minutes, new wallets).
+Repeat it with `npx tsx scripts/latch.ts` (about 5 minutes, new wallets).
 
 ## Demo and production delays
 

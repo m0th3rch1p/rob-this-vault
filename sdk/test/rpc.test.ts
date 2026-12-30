@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { encodeStrKey, toBase64 } from "../src/bytes";
 import { Rpc, RpcFault, TimedOut, Unreachable, fetchJson, getJson } from "../src/rpc";
+import { XdrWriter } from "../src/xdr";
 
 function busyThenOk(times: number, says = "[-32001] request exceeded processing limit threshold") {
   let calls = 0;
@@ -100,4 +102,16 @@ test("a body that breaks off is a dropped connection, and one that is not JSON i
   await assert.rejects(fetchJson(broken, "http://x.invalid"), (e: Error) => e instanceof Unreachable && !(e instanceof RpcFault));
   const html = async () => ({ ok: false, status: 404, json: async () => JSON.parse("<html>") });
   assert.deepEqual(await fetchJson(html, "http://x.invalid"), { status: 404, body: null });
+});
+
+test("the code of a contract: its hash, nothing for the network's own tokens, null where there is no contract", async () => {
+  const contract = encodeStrKey("contract", new Uint8Array(32).fill(5));
+  const instance = () => new XdrWriter().u32(6).u32(0).u32(1).opaque(new Uint8Array(32).fill(5)).u32(20).u32(1).u32(19);
+  const codeOf = (entry: Uint8Array | null) => new Rpc("http://rpc.invalid", async () => ({
+    ok: true, status: 200, json: async () => ({ result: { latestLedger: 7, entries: entry ? [{ xdr: toBase64(entry) }] : [] } }),
+  })).contractCode(contract);
+  assert.equal(await codeOf(instance().u32(0).opaque(new Uint8Array(32).fill(0xab)).u32(0).bytes()), "ab".repeat(32));
+  // A token contract has storage where the hash would be, and enough of it to be taken for one.
+  assert.equal(await codeOf(instance().u32(1).u32(1).u32(3).opaque(new Uint8Array(60).fill(9)).bytes()), "");
+  assert.equal(await codeOf(null), null);
 });

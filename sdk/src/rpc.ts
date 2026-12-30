@@ -176,13 +176,6 @@ export class Rpc {
     return !!first && (first.liveUntilLedgerSeq === undefined || first.liveUntilLedgerSeq >= r.latestLedger);
   }
 
-  /** Whether a contract and the code it runs are both live, so that it can be used. */
-  async contractAlive(contract: string, wasmHash: Uint8Array): Promise<boolean> {
-    const code = new XdrWriter().u32(7).opaque(wasmHash).bytes();
-    const [instance, wasm] = await Promise.all([this.alive(this.contractDataKey(contract, { t: "instanceKey" }, 1)), this.alive(code)]);
-    return instance && wasm;
-  }
-
   /** null when the account does not exist yet. */
   async account(address: string): Promise<{ sequence: bigint; balance: bigint } | null> {
     // LedgerKey ACCOUNT = 0; an account ScAddress is (0, keyType 0, key).
@@ -232,13 +225,13 @@ export class Rpc {
     return xdr !== null;
   }
 
-  /** Hex hash of the code a contract runs, or null where there is no such contract. */
+  /** Hex hash of the code a contract runs. Empty for the network's own token contracts, which have none; null where there is no such contract. */
   async contractCode(contract: string): Promise<string | null> {
     const { xdr } = await this.entry(this.contractDataKey(contract, { t: "instanceKey" }, 1));
     if (!xdr) return null;
-    // LedgerEntryData (type, ext, contract, key, durability), then the instance: its code hash.
+    // LedgerEntryData (type, ext, contract, key, durability), then the instance: 0 for a contract with code, and the hash of that code.
     const at = 4 + 4 + 36 + 4 + 4 + 4 + 4;
-    return xdr.length >= at + 32 ? toHex(xdr.subarray(at, at + 32)) : null;
+    return xdr.length >= at + 32 && xdr.subarray(at - 4, at).every((b) => b === 0) ? toHex(xdr.subarray(at, at + 32)) : "";
   }
 
   /** Whether an authorization nonce has been consumed. Only meaningful before its expiry ledger. */

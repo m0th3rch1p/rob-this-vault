@@ -136,7 +136,7 @@ Use at least two independent factors.
 - **Fee sponsor.** A sponsor can refuse or delay your transactions. Anyone can submit them with their own fee account.
 - **Deployer.** Whoever creates a vault chooses its keys, verifiers, token, oracle and delays. Read `get_config` before funding.
 - **Web app.** The demo keeps testnet keys in the browser's localStorage. Any script running on the same origin, or anyone with the unlocked browser, can read them. The demo also shows you the panic code on screen; a real user would keep it away from the phone.
-- **Storage archival.** Soroban archives entries whose rent runs out. They must be restored before use, and whoever pays for the next transaction pays for that; `extend_ttl` is open to anyone. We have tested restoring in the contract test host, not its cost on a network.
+- **Storage archival.** Soroban archives entries whose rent runs out. They must be restored before use, and whoever pays for the next transaction pays for that; `extend_ttl` is open to anyone. Our contract tests restore a vault. On testnet, a payment to a contract whose balance had run out long ago brought it back by itself and cost 0.02 XLM (30 December 2026).
 - **The panic code must be a working key.** The contract cannot tell whether a freeze key it is given can sign. This client derives the key from the code itself; another client should test a signature before relying on it.
 - **Phone lock.** Whether the key asks for a fingerprint or PIN is a property of the device and the client, not of the contract. We assume the thief passes it.
 
