@@ -31,7 +31,7 @@ const watchPlace = (page: Page) => page.evaluate(`{
   const look = () => {
     const phone = document.querySelector(".payphone");
     // While it takes a picture, Chrome makes the window one pixel wide.
-    if (phone && innerWidth === width) places.add(Math.round(phone.getBoundingClientRect().top + scrollY));
+    if (phone && innerWidth === width) places.add(phone.getBoundingClientRect().top + scrollY);
     requestAnimationFrame(look);
   };
   look();
@@ -194,7 +194,8 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await sister(page, "Only she can see this.");
       assert.match(await page.locator(".payphone").innerText(), /\$10\s+Paid/);
       const places = await page.evaluate("[...places_]") as number[];
-      assert.equal(places.length, 1, `the phone stood at ${places}`);
+      // Firefox is off by a ten-thousandth of a pixel now and then. Rounding would make a whole one of that.
+      assert.ok(Math.max(...places) - Math.min(...places) < 0.5, `the phone stood at ${places}`);
       await page.context().close();
     });
   }

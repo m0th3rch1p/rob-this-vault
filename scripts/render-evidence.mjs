@@ -6,8 +6,8 @@
  *   node scripts/render-evidence.mjs           rewrite the tables
  *   node scripts/render-evidence.mjs --check   exit 1 if a table is out of date
  *
- * A single link inside a sentence or table cell is written as
- * `<!-- TX:step name -->...<!-- /TX -->`; the step must be in the recorded run and have a transaction.
+ * A single link inside a sentence or table cell is written as `<!-- TX:step name -->...<!-- /TX -->`, or as
+ * `<!-- TX:step name|words -->...<!-- /TX -->` to link these words; the step must be in a recorded run and have a transaction.
  *
  * testnet-deployment.json is written by scripts/testnet.ts, rescue.ts, allowance.ts and forced.ts with --publish, except "phone" and "phoneAlarm": the runs on a
  * physical phone, copied from the network's event log for their vaults. Publishing keeps them.
@@ -111,7 +111,7 @@ const renderers = {
     + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](LATCH.md) is tested on. ` : "")
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
   market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
-  wallets: ({ copies: c }) => (c ? `**No wait and no freeze in your wallet yet?** [The latch](docs/LATCH.md) adds both to a smart wallet that exists already: its owner signs once, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty. It protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
+  wallets: ({ copies: c }) => (c ? `An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: ${c.robbedWithoutAndHeldWithTheLatch} held, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
   "mainnet-one": ({ mainnet: m }) => (m ? `**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. It needs no contract of ours.` : missing("mainnet-one")),
   people: ({ people: p }) => (p ? peopleSaid(p) : missing("people")),
   // In the README it stands behind the evidence from others while it is only a few people, and in front of it later.
@@ -166,10 +166,13 @@ export function render(text, data) {
     out = out.replace(pattern, (_, indent, begin, end) => `${indent}${begin}${body.replace(/^(?=.)/gm, indent)}\n${indent}${end}`);
   }
   if (!data) return out;
-  return out.replace(/(<!-- TX:(.+?) -->).*?(<!-- \/TX -->)/g, (_, begin, name, end) => {
-    const step = (data.steps ?? []).find((s) => s.step === name && s.ok && s.tx);
+  // The main run comes first: some steps have the same name in two.
+  const steps = [data, data.separate, data.phoneAlarm, data.forced, data.allowance].flatMap((run) => run?.steps ?? []);
+  if (data.pictures) steps.push({ step: "The sister freezes the vault in the pictures", tx: data.pictures.freeze });
+  return out.replace(/(<!-- TX:([^|>]+?)(?:\|([^>]+?))? -->).*?(<!-- \/TX -->)/g, (_, begin, name, words, end) => {
+    const step = steps.find((s) => s.step === name && s.ok !== false && s.tx);
     if (!step) throw new Error(`No recorded transaction for "${name}"`);
-    return `${begin}${txLink(step.tx)}${end}`;
+    return `${begin}${words ? `[${words}](${EXPLORER}/tx/${step.tx})` : txLink(step.tx)}${end}`;
   });
 }
 

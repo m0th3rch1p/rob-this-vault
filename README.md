@@ -24,10 +24,10 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 
 ## How it works
 
-1. **The phone alone can send $15 a day.** Anything bigger waits about a day, with either PIN, so a wait gives nothing away. (In the demo it is 10 minutes.)
+1. **The phone alone can send $15 a day.** More at once is <!-- TX:Thief takes $85|refused -->[refused](https://stellar.expert/explorer/testnet/tx/7599f2fad4810dd64d16aa783ed0e4be3fc4673eb9e1db9dc6ef789a93d68199)<!-- /TX -->. It has to be announced and <!-- TX:Thief queues the $85|waits -->[waits](https://stellar.expert/explorer/testnet/tx/01c25557ccb278ed56099d938181016494daaf3131fdc4c9fadf66d0d00e5a5e)<!-- /TX --> about a day, with either PIN, so a wait gives nothing away. (In the demo it is 10 minutes.)
 2. **The alarm is a number that is there anyway.** Every payment by a smart wallet on Stellar carries 64 bits that wallets pick at random. After the alarm PIN, 25 of them are the alarm and 39 are the phone's place, encrypted so that all 64 still look random. Only the key on your sister's phone reads them. The phone sends nothing else, so whoever blocks the alarm blocks the payment too. [The method, with numbers to test against](docs/HIDDEN-ALARM.md).
-3. **Help is called, and the vault freezes.** Your sister sees the alarm on a map and can freeze the vault with one tap. If she does not, our [alert service](push) does it an hour before the money can leave, or with a quarter of the time left if that is shorter. If nobody is watching at all, the alarm PIN freezes the vault at once. A freeze throws away everything that waits.
-4. **You get the vault back.** A recovery key, or 2 of 3 guardians, move it to a new phone. The thief cannot cancel that. [What a thief can try with your unlocked phone](docs/STOLEN-PHONE.md), with a transaction for each.
+3. **Help is called, and the vault freezes.** Your sister sees the alarm on a map and <!-- TX:The sister freezes the vault in the pictures|freezes the vault -->[freezes the vault](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473)<!-- /TX --> with one tap. If she does not, our [alert service](push) <!-- TX:The alert service freezes the vault|does it -->[does it](https://stellar.expert/explorer/testnet/tx/40e609557b91151656b6083c04cc33a5ecb15d7f89f129b31956e6da7cc94902)<!-- /TX --> an hour before the money can leave, or with a quarter of the time left if that is shorter. If nobody is watching at all, the alarm PIN <!-- TX:Alarm PIN: the vault is frozen right after|freezes it at once -->[freezes it at once](https://stellar.expert/explorer/testnet/tx/38f486f598578b9b5cbbda31b69e37a7cc0f13b09ed42d2440b2d67ea22f97c2)<!-- /TX -->. A freeze throws away everything that waits.
+4. **You get the vault back.** A recovery key, or 2 of 3 guardians, <!-- TX:The new key finishes the recovery|move it to a new phone -->[move it to a new phone](https://stellar.expert/explorer/testnet/tx/dcf838015bfe5208bda294d271838b5ca93f99c9ffc18b1a3724dae0d0d1239c)<!-- /TX -->. The thief <!-- TX:The thief cannot veto it|cannot cancel that -->[cannot cancel that](https://stellar.expert/explorer/testnet/tx/753b795bf36d9a3828a9957a9d6d468d7a739429806205d7f8f8c783d0520320)<!-- /TX -->. [What a thief can try with your unlocked phone](docs/STOLEN-PHONE.md), with a transaction for each.
 
 It is a smart account on Stellar **testnet**, built on OpenZeppelin's. **Unaudited. Do not put real money in it.**
 
@@ -39,7 +39,7 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 |---|---|
 | Somebody who watches the phone | The same screens, the same pixels, the same fingerprint prompts and the same question for the place |
 | Anybody who looks the payment up | The same payment. The number in it looks random, as it always does |
-| A program with 780 details of every payment | Right 109 times of 180. With the answers swapped at random it gets 56 to 115, so it found nothing |
+| A program that compares 780 details of every payment | Nothing: it was right 109 times of 180. By pure chance it gets 56 to 115 |
 | Your sister, with her key | Right 180 times of 180, and the right place in every alarm |
 
 `./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared, and seven hard questions about alarm PINs](docs/ALARM-PIN.md).
@@ -76,7 +76,7 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 [The example](examples/smart-account-kit) makes such a wallet on testnet and pays with a robber watching. The kit has no option for that number yet, so [we wrote one](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
 
 <!-- BEGIN:evidence-wallets -->
-**No wait and no freeze in your wallet yet?** [The latch](docs/LATCH.md) adds both to a smart wallet that exists already: its owner signs once, and the money stays where it is. We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty. It protects 127 of them, and the other 3 cannot carry it.
+An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it.
 <!-- END:evidence-wallets -->
 
 ## For the judges
@@ -120,9 +120,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 - The vault and the latch are unaudited and only on testnet. On the main network we have tried nothing but the alarm, with a token that is worth next to nothing.
 - It is new. No wallet uses it yet.
 - Nobody has measured whether alarm PINs make robberies safer. That is why this one changes nothing that a robber can see, and refuses nothing.
-- Once the vault is frozen, everyone can see that, and the money does not come.
 - Somebody has to act on a hidden alarm: your sister, our small alert service, or any computer that runs `npx rob-this-vault watch`. If all of them fail for the whole wait, the money leaves.
-- The place is where the phone is, not where you are.
 - The thief can take the $15, every day, until the vault is frozen.
 
 [All limits we know of](docs/THREAT-MODEL.md#honest-limits), and what each key alone can do.
