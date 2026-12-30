@@ -127,7 +127,7 @@ const renderers = {
     return [`**One key is enough to empty almost every smart wallet on Stellar.** On ${day(c.closed)} the main network had ${count(c.contracts)} contracts, and ${count(c.wallets)} of them were smart wallets: contracts that decide themselves whose signature they accept. We could read the rules of ${count(read)}. **In ${count(c.oneKey)} of those, one key can send everything at once, with no limit and no wait. ${c.several} ask for a second one.**`, "",
       "| The program | Smart wallets | Awake | We could read | One key is enough | More are needed |", "|---|---|---|---|---|---|", ...c.makers.map(row), "",
       "What these numbers do not say:", "",
-      "- That is how wallets work today, and no fault of these programs. All of them can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.",
+      "- That is how wallets work today, and no fault of these programs. The first three can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.",
       `- ${count(c.asleep)} of the wallets are asleep: nobody has paid for their storage lately, so the network has moved them into its archive, with what they hold. Of the ${count(c.awake.wallets)} that are awake we could read ${count(c.awake.wallets - c.awake.notRead)}, and ${c.awake.several} of those ask for more than one key.`,
       `- They hold little so far: together ${count(c.usdc)} USDC and ${count(c.xlm)} XLM. ${count(c.holding)} hold some token.`,
       `- We counted contracts, not people. Some belong to the same owner or service: one key opens ${count(c.keys.mostWalletsWithOne)} of them. In all there are ${count(c.keys.different)} different keys. A few of the others may be no wallets at all.`, "",

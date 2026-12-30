@@ -64,7 +64,7 @@ People do switch such limits on: more than [5 million customers of the Brazilian
 
 What these numbers do not say:
 
-- That is how wallets work today, and no fault of these programs. All of them can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.
+- That is how wallets work today, and no fault of these programs. The first three can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.
 - 10,730 of the wallets are asleep: nobody has paid for their storage lately, so the network has moved them into its archive, with what they hold. Of the 6,550 that are awake we could read 5,915, and 19 of those ask for more than one key.
 - They hold little so far: together 14,387 USDC and 20,039 XLM. 7,125 hold some token.
 - We counted contracts, not people. Some belong to the same owner or service: one key opens 861 of them. In all there are 15,747 different keys. A few of the others may be no wallets at all.
