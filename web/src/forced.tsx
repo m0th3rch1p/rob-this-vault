@@ -11,7 +11,7 @@ import { Button, H1 } from "./parts";
 import { PayPhone } from "./payphone";
 import { SetupSteps } from "./scenes";
 import { FreezeButton, HEADLINE, modeOf } from "./watch";
-import { watchLink } from "./watch-link";
+import { ROB, watchLink } from "./watch-link";
 import { isExample, type Where } from "./where";
 
 export interface ForcedPort {
@@ -370,7 +370,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
       )}
       <footer class="honesty">
         <p>Stellar testnet. Test dollars. Unaudited. Payments over the limit wait 10 minutes here and 24 hours in a real vault.</p>
-        <p><a href="/">Now be the thief: try robbing a vault.</a></p>
+        <p><a href={`/${ROB}`}>Now be the thief: try robbing a vault.</a></p>
         {state.phase !== "empty" && !busy && <p><Button kind="quiet" onClick={() => void startOver()}>Start over with new PINs</Button></p>}
       </footer>
     </>

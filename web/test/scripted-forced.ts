@@ -1,7 +1,6 @@
 // The forced payment on a make-believe ledger. Only the network and the fingerprint prompt are pretended here:
 // the PINs, the phone and the watcher are the SDK's own, so what the tests compare is what people get.
 import { createForcedPhone } from "../../sdk/src/forced";
-import { createRobberTest } from "../../sdk/src/robber-test";
 import type { Place } from "../../sdk/src/place";
 import { RecordStore, type KeyValue } from "../../sdk/src/store";
 import { sendFreeze, signFreeze } from "../../sdk/src/freeze";
@@ -12,7 +11,7 @@ import type { WatchUpdate } from "@maweng/orbit-sdk";
 
 export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledgerMs = 5_000, noPasskeys = false, noGuard = false, where }: { floorMs?: number; ledgerMs?: number; noPasskeys?: boolean; noGuard?: boolean; where?: () => Promise<Place | null> } = {}) {
   const ledger = new Ledger();
-  const control = { ledger, prompts: 0, cancel: false, offset: 0, asked: 0, blocked: false };
+  const control = { ledger, prompts: 0, cancel: false, offset: 0, asked: 0, blocked: false, hold: null as Promise<void> | null };
   ledger.clock = () => 6_400_000 + Math.floor(Date.now() / ledgerMs) + control.offset;
   const passkeys = fakePasskeys();
   const schedule = (run: () => void, ms: number) => {
@@ -31,8 +30,12 @@ export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledge
   const phone = createForcedPhone({
     net: NET, chain: ledger, storage, store: new RecordStore(storage, "scripted.forced.vault"),
     random: (n) => crypto.getRandomValues(new Uint8Array(n)), now: () => Date.now(), schedule,
-    // Pauses between tries are as short as the script's other waits.
-    sleep: (ms) => new Promise((done) => setTimeout(done, Math.min(ms, floorMs))), floorMs, pinRounds: 1_000,
+    // Pauses between tries are as short as the script's other waits. A test can hold the phone's answer back.
+    sleep: async (ms) => {
+      await new Promise((done) => setTimeout(done, Math.min(ms, floorMs)));
+      await control.hold;
+    },
+    floorMs, pinRounds: 1_000,
     watched: async (vault) => {
       control.asked += 1;
       if (control.blocked) throw new Error("no answer");
@@ -74,19 +77,4 @@ export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledge
     stands,
   };
   return { control, phone, watchForced, freezeAsHelper, guard };
-}
-
-/** Every vault of the robber test has a make-believe ledger of its own. */
-export function createScriptedRobbers(storage: Storage, options: { floorMs?: number; ledgerMs?: number } = {}) {
-  const control = { ledgers: [] as Ledger[] };
-  const test = createRobberTest({
-    storage, passkeys: fakePasskeys(), random: (n) => crypto.getRandomValues(new Uint8Array(n)), now: () => Date.now(),
-    sleep: (ms) => new Promise((done) => setTimeout(done, Math.min(ms, 50))),
-    phone: (own) => {
-      const made = createScriptedForced(own, options);
-      control.ledgers.push(made.control.ledger);
-      return made.phone;
-    },
-  });
-  return { control, test };
 }

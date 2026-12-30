@@ -4,7 +4,7 @@ import { amount, explain, type Outcome, type WalletCheck } from "@maweng/orbit-s
 import { problemText } from "./copy";
 import { EXAMPLES } from "./examples";
 import { Button, H1 } from "./parts";
-import { CHECK, LATCH } from "./watch-link";
+import { CHECK, LATCH, ROB } from "./watch-link";
 
 export interface CheckPort {
   checkWallet: (address: string) => Promise<WalletCheck | Extract<Outcome, { status: "problem" }>>;
@@ -100,13 +100,13 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
               <li>Can you stop it without the phone, and get the money back?</li>
             </ol>
             {say?.fix && <p class="lede"><a href={LATCH}>{say.fix} Try it on testnet.</a></p>}
-            <p><a href="/">See a vault that answers yes to all three. Try to rob it.</a></p>
+            <p><a href={`/${ROB}`}>See a vault that answers yes to all three. Try to rob it.</a></p>
           </section>
         )}
       </main>
       <footer class="honesty">
         <p>This page reads public data and gives no financial advice. Our vault is unaudited and runs on testnet only: do not move real money into it.</p>
-        <p><a href="/">What is this? Try robbing a vault.</a></p>
+        <p><a href="/">What is this?</a></p>
       </footer>
     </>
   );

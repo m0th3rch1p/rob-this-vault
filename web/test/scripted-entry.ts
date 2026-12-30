@@ -1,6 +1,6 @@
 // Stands in for src/engine.ts in the `--scripted` build only.
 import { createScriptedEngine, createScriptedWatch, SENTINEL, type Scripted } from "./scripted-engine";
-import { createScriptedForced, createScriptedRobbers } from "./scripted-forced";
+import { createScriptedForced } from "./scripted-forced";
 import { createScriptedLatch } from "./scripted-latch";
 import { createScriptedRescue } from "./scripted-rescue";
 import { openWhere } from "../src/where";
@@ -36,11 +36,6 @@ export function openForced() {
   const forced = createScriptedForced(localStorage, { where: where.now, floorMs: number("actionMs"), ledgerMs: number("ledgerMs"), noPasskeys: query.has("nopasskey"), noGuard: query.has("noguard") });
   (window as unknown as { scriptedForced: typeof forced.control }).scriptedForced = forced.control;
   return { phone: forced.phone, watchVault: forced.watchForced, freezeAsHelper: forced.freezeAsHelper, guard: forced.guard, where };
-}
-export function openRobbers() {
-  const { control, test } = createScriptedRobbers(localStorage, { floorMs: number("actionMs"), ledgerMs: number("ledgerMs") });
-  (window as unknown as { scriptedRobbers: typeof control }).scriptedRobbers = control;
-  return test;
 }
 export function openLatch() {
   return createScriptedLatch({ actionMs: number("actionMs") });

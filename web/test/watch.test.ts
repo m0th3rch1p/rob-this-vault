@@ -163,7 +163,7 @@ test("a helper's link: an alarm that nobody else sees, what to do about it, and 
     await helper.route("https://www.openstreetmap.org/**", (route) => { maps.push(route.request().url()); return route.fulfill({ contentType: "text/html", body: "<title>map</title>" }); });
     await helper.evaluate("scriptedWatch.places = [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }]");
     await helper.getByText("Call the police and give them this place").waitFor();
-    assert.match(await helper.locator(".found").innerText(), /^Their phone was at -1\.2894, 36\.8172[^]* about 2 min ago, within about 100 metres\./);
+    assert.match(await helper.locator(".found").innerText(), /^Their phone was at\s*-1\.2894, 36\.8172[^]* about 2 min ago, within about 100 metres\./);
     await helper.evaluate("scriptedWatch.places = [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }, { lat: -1.3, lon: 36.8, within: 1000, ago: 240 }]");
     await helper.getByText("Before that: ").waitFor();
     assert.equal(await helper.getByRole("link", { name: /^-1\.2894, 36\.8172/ }).getAttribute("href"), "https://www.google.com/maps/search/?api=1&query=-1.2894%2C36.8172");

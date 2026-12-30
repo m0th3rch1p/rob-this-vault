@@ -1,61 +1,121 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import type { ActionId, EngineState, SetupStep } from "@maweng/orbit-sdk";
+import { TESTNET, type ActionId, type EngineState, type SetupStep } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
-import { FORCED, LATCH, SPOT, rescueLink, watchLink } from "./watch-link";
-import { CHOICES, RULES, SETUP, about, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
+import { FORCED, LATCH, ROB, SPOT, rescueLink, watchLink } from "./watch-link";
+import { CHOICES, RULES, SETUP, about, bytesOf, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
 import { Button, Countdown, Evidence, H1, NoticeBox, OtherQueue, ProofLine, Record, Slip, Asking, latest, type Ctx } from "./parts";
 
-const DOORS = [
-  [SPOT, "Which payment calls for help?", "Two payments, one alarm. 20 seconds."],
-  [FORCED, "What if they force you?", "The alarm PIN looks the same to them."],
-  ["#check", "Check your own wallet", "How much could a thief take from it?"],
-  [LATCH, "Protect the wallet you have", "Adds these rules. Your money stays put."],
-] as const;
+/** One payment, as each of them sees it. A drawing: the real screens are on the next page. */
+function TwoPhones() {
+  return (
+    <div class="twophones" aria-hidden="true">
+      <figure>
+        <figcaption>The robber sees</figcaption>
+        <div class="handset">
+          <p class="handset-amount">$85</p>
+          <p class="handset-state">Waiting</p>
+          <p class="handset-note">It leaves in 10 min.</p>
+        </div>
+      </figure>
+      <figure class="hers">
+        <figcaption>Your sister sees</figcaption>
+        <div class="handset">
+          <p class="handset-amount">Help!</p>
+          <p class="handset-state">I am here</p>
+          <svg viewBox="0 0 120 84"><path class="street" d="M-4 30 124 12M-4 66 124 52M28 -4 40 88M84 -4 92 88" /><path class="pin" d="M61 62c-1-9-13-14-13-25a13 13 0 0 1 26 0c0 11-12 16-13 25z" /><circle cx="61" cy="37" r="5" /></svg>
+          <p class="handset-note">-1.2894, 36.8172</p>
+        </div>
+      </figure>
+    </div>
+  );
+}
 
+/** The first page tells one story: the payment that calls for help, what keeps the money there, and your own wallet. */
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
   const starting = ctx.busy === "create";
+  const { spot, latch } = __EVIDENCE__;
+  // Links to the game come from other pages, before this one is drawn.
+  useEffect(() => {
+    if (location.hash !== ROB) return;
+    const game = document.querySelector(ROB)!;
+    game.scrollIntoView();
+    game.querySelector("h2")!.focus({ preventScroll: true });
+  }, []);
   return (
     <div class="opening">
-      <div class="pitch">
-        <H1 class="dare">Rob this vault.</H1>
-        <p class="lede">You have the victim’s unlocked phone. You can sign anything. Try to take the $100.</p>
-        <ol class="arc" aria-label="What you will do">
-          <li>Steal as the thief</li>
-          <li>Freeze as the victim</li>
-          <li>Take the vault back</li>
-        </ol>
-        <div class="start">
-          <Button disabled={!!ctx.busy} onClick={() => void ctx.create(browserOnly ? "browser-key" : "passkey")}>
-            {starting ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}
-          </Button>
-          {browserOnly ? (
-            <p class="small">This browser has no passkey support. A key kept in this browser stands in.</p>
-          ) : (
-            <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
-          )}
-          <p class="small">About five minutes. Test money only.</p>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Rob This Vault. A savings wallet on Stellar’s test network.</p>
+          <H1 class="dare">They make you pay. <span>The payment calls for help.</span></H1>
+          <p class="lede">You type your alarm PIN. The robber sees a normal payment, and so does everyone who looks it up. Your sister’s phone sees an alarm, and where you are. The savings are locked before they can leave.</p>
+          <div class="ways">
+            <a class="btn primary" href={FORCED}>Pay with a robber watching</a>
+            <p class="small">Two minutes. Test money only.</p>
+            {spot && <a class="btn secondary" href={SPOT}>Try to spot the alarm</a>}
+            {spot && <p class="small">Two real payments, 20 seconds.</p>}
+          </div>
         </div>
-        <nav class="doors" aria-label="Other ways in">
-          {DOORS.map(([href, label, hint]) => (href !== SPOT || __EVIDENCE__.spot) && (
-            <a key={href} class="choice" href={href}><span class="choice-label">{label}</span><span class="choice-hint">{hint}</span></a>
-          ))}
+        <TwoPhones />
+      </section>
+      <section class="how trick">
+        <div>
+          <h2>How can a payment call for help?</h2>
+          <p>Every payment by a smart wallet on Stellar carries a random number. After the alarm PIN it only looks random. It says “help” and where the phone is, in a code that only your sister’s key can read.</p>
+          {spot && <p>We made {spot.rounds} payments on the test network, about half of them with the alarm PIN. With the keys, all were told apart. A program without them searched {spot.details} details of each and {spot.right > spot.high ? `was right ${spot.right} times` : "found nothing"}.</p>}
+        </div>
+        {spot && (
+          <dl class="slip reading">
+            <div><dt>What everyone reads</dt><dd class="raw">{bytesOf(spot.example.number)}</dd></div>
+            <div><dt>What the key reads</dt><dd><strong>Help!</strong> I am at {spot.example.place}</dd></div>
+            <div><dt>Where it is</dt><dd><a href={`${TESTNET.explorer}/tx/${spot.example.tx}`} target="_blank" rel="noreferrer">In this test payment</a>, on the public ledger. We had put the phone at {spot.example.name}.</dd></div>
+          </dl>
+        )}
+      </section>
+      <section class="robit" id="rob">
+        <div class="pitch">
+          <h2 class="dare" tabIndex={-1}>Rob this vault.</h2>
+          <p class="lede">An alarm does not hold the money. The vault does. You have the victim’s unlocked phone, and you can sign anything. Try to take the $100.</p>
+          <ol class="arc" aria-label="What you will do">
+            <li>Steal as the thief</li>
+            <li>Freeze as the victim</li>
+            <li>Take the vault back</li>
+          </ol>
+          <div class="start">
+            <Button kind="secondary" disabled={!!ctx.busy} onClick={() => void ctx.create(browserOnly ? "browser-key" : "passkey")}>
+              {starting ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}
+            </Button>
+            {browserOnly ? (
+              <p class="small">This browser has no passkey support. A key kept in this browser stands in.</p>
+            ) : (
+              <Button kind="quiet" disabled={!!ctx.busy} onClick={() => void ctx.create("browser-key")}>No passkey? Use a browser key</Button>
+            )}
+            <p class="small">About five minutes. Test money only.</p>
+          </div>
+          <NoticeBox ctx={ctx}>
+            <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
+          </NoticeBox>
+        </div>
+        <div class="exhibit" aria-hidden="true">
+          <div class="handset">
+            <p class="handset-state">Unlocked</p>
+            <p class="handset-label">Savings vault</p>
+            <p class="handset-amount">$100.00</p>
+            <p class="handset-note">Anyone holding this phone can sign.</p>
+          </div>
+        </div>
+      </section>
+      <section class="yours">
+        <h2>And the wallet you already have?</h2>
+        {latch && <p>In one week we found {latch.wallets} smart wallets on Stellar’s main network. In {latch.oneKey} of them, one key can send everything at once.</p>}
+        <nav class="doors" aria-label="For your own wallet">
+          <a class="choice" href={LATCH}><span class="choice-label">Protect the wallet you have</span><span class="choice-hint">Adds these rules. Your money stays put.</span></a>
+          <a class="choice" href="#check"><span class="choice-label">Check your own wallet</span><span class="choice-hint">How much could a thief take from it?</span></a>
         </nav>
-        <NoticeBox ctx={ctx}>
-          <Button kind="secondary" onClick={() => void ctx.create("browser-key")}>Use a browser key instead</Button>
-        </NoticeBox>
-      </div>
-      <div class="exhibit" aria-hidden="true">
-        <div class="handset">
-          <p class="handset-state">Unlocked</p>
-          <p class="handset-label">Savings vault</p>
-          <p class="handset-amount">$100.00</p>
-          <p class="handset-note">Anyone holding this phone can sign.</p>
-        </div>
-      </div>
+      </section>
       <Evidence />
     </div>
   );
@@ -481,7 +541,7 @@ export function Ending({ ctx }: { ctx: Ctx }) {
       </section>
       {spentByOwner > 0 && <p class="small">Since then your new phone spent {money(spentByOwner)}; {money(vault.balanceCents)} is in the vault.</p>}
       <div class="actions">
-        <Button disabled={!!ctx.busy} onClick={() => void ctx.reset()}>Rob it again</Button>
+        <Button disabled={!!ctx.busy} onClick={() => { history.replaceState(null, "", ROB); void ctx.reset(); }}>Rob it again</Button>
         {!proved && !elsewhere && (
           <Button kind="secondary" disabled={!!ctx.busy} onClick={() => void ctx.act("new-owner-spend")}>
             {ctx.busy === "new-owner-spend" ? "Asking the network…" : "Prove the new key works"}

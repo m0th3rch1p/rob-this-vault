@@ -521,7 +521,7 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
       </main>
       <footer class="honesty">
         <p>Stellar testnet. Test dollars. Unaudited. Demo delays are minutes; a real vault waits 24 hours.</p>
-        <p><a href="/">What is this? Try robbing a vault.</a></p>
+        <p><a href="/">What is this?</a></p>
       </footer>
     </>
   );

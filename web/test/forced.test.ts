@@ -1,13 +1,14 @@
 // Paying with a robber watching. The point of the page is that the phone gives nothing away, so the main test
 // compares, pixel by pixel and change by change, what two phones show: one is given the PIN, one the alarm PIN.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { after, before, describe } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { audit } from "./audit";
 import { skipped, test } from "./browser";
 import { FAST, start } from "./harness";
+import { apart } from "./pixels";
 
 const shots = fileURLToPath(new URL("../.shots/", import.meta.url));
 const PIN = "2580";
@@ -21,7 +22,7 @@ const snap = (page: Page, name: string) => page.screenshot({ path: `${shots}${pa
 const type = async (page: Page, pin: string) => { for (const d of pin) await page.locator(".keys").getByRole("button", { name: d, exact: true }).click(); };
 const sister = (page: Page, text: string) => page.locator(".sisterphone").getByText(text).waitFor();
 const show = (page: Page, what: string, display: string) => page.evaluate(`document.querySelectorAll(${JSON.stringify(what)}).forEach((el) => el.style.setProperty("display", "${display}", "important"))`);
-const control = (page: Page, code: string) => page.evaluate(`{ const c = scriptedForced; ${code} }`);
+const control = (page: Page, code: string) => page.evaluate(`{ const c = scriptedForced; ${code}; void 0; }`);
 
 /** `at`: the browser gives the page this place without asking anybody. */
 async function open(width = 360, height = 740, query = FAST, at?: { latitude: number; longitude: number; accuracy: number }) {
@@ -73,13 +74,16 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
             window.frames_ = [phone.innerHTML];
             new MutationObserver(() => { if (frames_.at(-1) !== phone.innerHTML) frames_.push(phone.innerHTML); }).observe(phone, { subtree: true, childList: true, attributes: true, characterData: true });
           }`);
-          const pictures = [];
+          const pictures: Buffer[] = [];
+          // However slow this machine is: the phone goes on sending until its picture is taken.
+          await control(page, "c.hold = new Promise((go) => { c.go = go; })");
           await page.locator(".payphone").getByRole("button", { name: cents }).click();
           await type(page, pin);
           // The two PINs end on different keys, and this pointer would still be resting there.
           await page.mouse.move(0, 0);
           await phone.getByText("Sending…").waitFor();
           pictures.push(await phone.screenshot());
+          await control(page, "c.hold = null; c.go()");
           await phone.getByRole("button", { name: "Done" }).waitFor();
           pictures.push(await phone.screenshot());
           await press(page, "Done");
@@ -94,7 +98,12 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
         }
         const [plain, alarm] = seen as [(typeof seen)[0], (typeof seen)[0]];
         assert.deepEqual(alarm.frames, plain.frames);
-        for (const i of [0, 1, 2]) assert.ok(alarm.pictures[i]!.equals(plain.pictures[i]!), `picture ${i} differs`);
+        for (const [i, moment] of ["sending", "sent", "home"].entries()) {
+          // On a busy machine Chrome draws a rounded corner one step of 255 lighter or darker now and then, with either PIN.
+          const steps = apart(alarm.pictures[i]!, plain.pictures[i]!);
+          if (steps > 1) for (const [pin, { pictures }] of [["pin", plain], ["alarm", alarm]] as const) writeFileSync(`${shots}${width}-differs-${moment}-${pin}.png`, pictures[i]!);
+          assert.ok(steps <= 1, `${moment}: the two pictures are ${steps} steps apart, see ${shots}${width}-differs-${moment}-*.png`);
+        }
         assert.deepEqual({ ...alarm, pictures: 0, frames: 0 }, { ...plain, pictures: 0, frames: 0 });
         assert.ok((plain.frames as string[]).length >= 6);
       }
@@ -156,7 +165,7 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
       await snap(page, "5-hidden");
       await press(page, "Freeze it now");
       await sister(page, "$100 is safe.");
-      assert.match(await page.locator(".sisterphone .found").innerText(), /^Your phone was at -1\.28/, "she still needs to know where");
+      assert.match(await page.locator(".sisterphone .found").innerText(), /^Your phone was at\s*-1\.28/, "she still needs to know where");
       await clean(page, "frozen");
       await snap(page, "6-frozen");
       assert.match(await page.locator(".payphone").innerText(), /\$85\s+Waiting\s+More than today’s limit/);
@@ -221,6 +230,8 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     await press(page, "Open the vault again");
     await heading(page, "“Send me everything.”");
     await page.context().clearPermissions();
+    // The test's WebKit goes on allowing what it was allowed once.
+    if (process.env.TEST_BROWSER === "webkit") await page.evaluate("navigator.permissions.query = async () => ({ state: 'prompt' })");
     await pay(ALARM);
     await sister(page, "Only she can see this.");
     assert.equal(await page.locator(".found").count(), 0);

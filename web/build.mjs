@@ -52,7 +52,10 @@ export async function readEvidence(root = resolve(here, "..")) {
   };
 }
 
-/** For the page's game: one vault from each place, with one payment by each PIN in the order in which they were made. Which is which stays here. */
+/**
+ * For the page's game: one vault from each place, with one payment by each PIN in the order in which they were made. Which is
+ * which stays here. And one alarm that is in no game, to show what a key reads.
+ */
 function readDemands({ phones, rounds, result }) {
   const one = new Map(Object.entries(phones).map((phone) => [phone[1].name, phone]).reverse());
   const games = [...one.values()].map(([vault, { key, name }]) => {
@@ -60,7 +63,9 @@ function readDemands({ phones, rounds, result }) {
     const two = ["pin", "alarm"].map((pin) => mine.find((r) => r.pin === pin));
     return { vault, key, name, to: two[0].to, payments: mine.filter((r) => two.includes(r)).map(({ tx, at, until, number }) => ({ tx, at, until, number })) };
   });
-  return { rounds: rounds.length, details: result.details, right: result.right, high: result.high, games };
+  const shown = new Set(games.flatMap((game) => game.payments.map((p) => p.tx)));
+  const { vault, number, tx } = rounds.find((r) => r.pin === "alarm" && !shown.has(r.tx));
+  return { rounds: rounds.length, details: result.details, right: result.right, high: result.high, games, example: { number, tx, place: `${phones[vault].lat}, ${phones[vault].lon}`, name: phones[vault].name } };
 }
 
 /**

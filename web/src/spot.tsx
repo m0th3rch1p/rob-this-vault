@@ -98,7 +98,7 @@ export function SpotPage({ spot }: { spot: Spot }) {
       </main>
       <footer class="honesty">
         <p>Stellar testnet. Test dollars. Unaudited.</p>
-        <p><a href="/">What is this? Try robbing a vault.</a></p>
+        <p><a href="/">What is this?</a></p>
       </footer>
     </>
   );

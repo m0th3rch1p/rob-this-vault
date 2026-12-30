@@ -255,7 +255,7 @@ export function Honesty() {
   return (
     <footer class="honesty">
       <p>Stellar testnet. Test dollars. Unaudited. Demo delays are short; in a real vault this takes 48 hours.</p>
-      <p><a href="/">What is this? Try robbing a vault.</a></p>
+      <p><a href="/">What is this?</a></p>
     </footer>
   );
 }

@@ -1,7 +1,7 @@
 // The whole story and its failure states, in a real browser, against the scripted engine.
 import assert from "node:assert/strict";
 import { after, before, describe } from "node:test";
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
 import { skipped, test } from "./browser";
@@ -12,6 +12,7 @@ let app: Awaited<ReturnType<typeof start>>;
 let context: BrowserContext;
 let page: Page;
 const errors: string[] = [];
+const HOME = "They make you pay. The payment calls for help.";
 
 before(async () => {
   if (skipped) return;
@@ -52,7 +53,7 @@ describe("the story", () => {
   test("opening to ending, with an audit at every beat", async () => {
     await fresh();
     await page.goto(app.url + "?stepMs=400&actionMs=60&ledgerMs=600000");
-    await heading("Rob this vault.");
+    await heading(HOME);
     await clean("opening");
     await button("Create the vault with a passkey").click();
     await heading("Building your vault");
@@ -122,7 +123,9 @@ describe("the story", () => {
     await page.locator("#slip .stamp", { hasText: "Paid" }).waitFor();
     assert.match(await page.locator(".score").innerText(), /\$10[\s\S]*\$90/);
     await button("Rob it again").click();
-    await heading("Rob this vault.");
+    await heading(HOME);
+    const again = (await page.getByRole("heading", { level: 2, name: "Rob this vault." }).boundingBox())!;
+    assert.ok(again.y >= 0 && again.y < 200, `the game is at the top of the screen: ${again.y}`);
   });
 
   test("keyboard only, from the first tab to the ending", async () => {
@@ -160,7 +163,8 @@ describe("the story", () => {
     await press(/Finish recovery/);
     await heading("The vault is yours again.");
     await press(/Rob it again/);
-    await heading("Rob this vault.");
+    await heading(HOME);
+    assert.equal(await focused(), "Rob this vault.");
   });
 
   test("a reload lands in the same place", async () => {
@@ -276,7 +280,7 @@ describe("failure states", () => {
     await page.reload();
     await heading("The thief won this round.");
     await page.getByRole("main").getByRole("button", { name: "Start over" }).click();
-    await heading("Rob this vault.");
+    await heading(HOME);
   });
 
   test("freeze first, before the thief collects", async () => {
@@ -406,17 +410,45 @@ describe("layout", () => {
     assert.ok((await top("#slip")) < (await top(".countdown")));
   });
 
-  test("published evidence sits above the fold on a laptop", async () => {
+  test("the story and both ways in are on the first screen, with nothing to scroll", async () => {
+    for (const [width, height] of [[360, 740], [1440, 900]] as const) {
+      await fresh(width, height);
+      await page.goto(app.url);
+      await heading(HOME);
+      const parts = [page.getByRole("link", { name: "Pay with a robber watching" }), page.getByRole("link", { name: "Try to spot the alarm" }), ...(width > 1000 ? [page.locator(".twophones")] : [])];
+      for (const part of parts) {
+        const box = (await part.boundingBox())!;
+        assert.ok(box.y >= 0 && box.y + box.height <= height, `${width}: ends at ${box.y + box.height}`);
+      }
+      await clean(`first page at ${width}`);
+    }
+    await page.getByRole("link", { name: "Pay with a robber watching" }).click();
+    await heading("They make you pay.");
+    await page.getByRole("link", { name: "Now be the thief: try robbing a vault." }).click();
+    await heading(HOME);
+    assert.equal(await focused(), "Rob this vault.");
+  });
+
+  test("the alarm that the first page shows is in the record", async () => {
+    await fresh();
+    await page.goto(app.url);
+    const { phones, rounds } = JSON.parse(await readFile(new URL("../../testnet-demands.json", import.meta.url), "utf8"));
+    const tx = (await page.getByRole("link", { name: "In this test payment" }).getAttribute("href"))!.split("/").at(-1);
+    const round = rounds.find((r: { tx: string }) => r.tx === tx);
+    assert.equal(round.pin, "alarm");
+    const { lat, lon, name } = phones[round.vault];
+    const shown = await page.locator(".reading").innerText();
+    assert.ok(shown.includes(BigInt.asUintN(64, BigInt(round.number)).toString(16).padStart(16, "0").match(/.{4}/g)!.join(" ")), shown);
+    assert.ok(shown.includes(`I am at ${lat}, ${lon}`) && shown.includes(name), shown);
+  });
+
+  test("published evidence is linked from the first page", async () => {
     const root = await evidenceFixture();
     const published = await start({ evidenceRoot: root });
     try {
       const view = await published.browser.newPage({ viewport: { width: 1440, height: 900 } });
       await view.goto(published.url);
-      for (const name of [/A thief’s \$85 drain/, /A panic code wiping the queue/, /A new phone taking over/]) {
-        const box = (await view.getByRole("link", { name }).boundingBox())!;
-        assert.ok(box.y + box.height <= 900, `${name} ends at ${box.y + box.height}`);
-      }
-      await view.getByRole("link", { name: "See one with real delays" }).waitFor();
+      for (const name of [/A thief’s \$85 drain/, /A panic code wiping the queue/, /A new phone taking over/, "See one with real delays"]) await view.getByRole("link", { name }).waitFor();
     } finally {
       await published.stop();
       await rm(root, { recursive: true, force: true });

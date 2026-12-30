@@ -190,7 +190,7 @@ export function LatchPage({ demo }: { demo: LatchDemo }) {
       <footer class="honesty">
         <p>Stellar testnet. Test dollars. Unaudited. {latch && <a href={latch.url} target="_blank" rel="noreferrer">See the latch on the network explorer</a>}</p>
         <p><a href={CHECK.slice(0, -1)}>How much could a thief take from your own wallet?</a></p>
-        <p><a href="/">What is this? Try robbing a vault.</a></p>
+        <p><a href="/">What is this?</a></p>
         {phase !== "empty" && !busy && <p><Button kind="quiet" onClick={() => { demo.reset(); setNotice(null); }}>Start over with a new wallet</Button></p>}
       </footer>
     </>

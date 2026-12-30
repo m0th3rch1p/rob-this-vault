@@ -90,15 +90,15 @@ test("it says how a program did, and leads to the page where you pay", async () 
 test("the home page leads there, but not without the recording", async () => {
   const page = await open();
   await page.goto(`${site.url}/`);
-  await page.getByRole("link", { name: "Which payment calls for help?" }).click();
+  await page.getByRole("link", { name: "Try to spot the alarm" }).click();
   await heading(page).filter({ hasText: "Which one is calling for help?" }).waitFor();
   const root = await evidenceFixture();
   const bare = await start({ evidenceRoot: root });
   try {
     const other = await bare.browser.newPage();
     await other.goto(`${bare.url}/#spot`);
-    await other.getByRole("heading", { level: 1, name: "Rob this vault." }).waitFor();
-    assert.equal(await other.getByRole("link", { name: "Which payment calls for help?" }).count(), 0);
+    await other.getByRole("heading", { level: 1, name: "The payment calls for help." }).waitFor();
+    assert.equal(await other.getByRole("link", { name: "Try to spot the alarm" }).count(), 0);
   } finally {
     await bare.stop();
     await rm(root, { recursive: true, force: true });
