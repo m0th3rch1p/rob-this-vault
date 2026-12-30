@@ -15,7 +15,7 @@ You type the alarm PIN. The payment is made as always, and neither your phone no
 All four are from one run on Stellar testnet. The first two are the same file, byte for byte.
 
 <!-- BEGIN:evidence-mainnet-one -->
-**It has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](https://stellar.expert/explorer/public/tx/80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583) is an ordinary one, and [this one](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819) calls for help from a park in Nairobi. The alarm needs no contract of ours.
+**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](https://stellar.expert/explorer/public/tx/80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583) is an ordinary one, and [this one](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819) calls for help from a park in Nairobi. It needs no contract of ours.
 <!-- END:evidence-mainnet-one -->
 
 ## How it works
