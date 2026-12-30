@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
   LEDGERS_PER_DAY, Rpc, TESTNET, checkWallet, codeLedgerKey, feeKeyFromSeed, fromBase64, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
-  toHex, utf8, TestnetChain, type VaultConfig,
+  toHex, utf8, TestnetChain, type AuthEntry, type VaultConfig,
 } from "../sdk/src/index";
 import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
@@ -36,6 +36,7 @@ interface Recorded {
   allowance?: { vault: string; steps: Step[] };
   forced?: { vaults: Record<"pin" | "alarm", string>; steps: Step[] };
   patchedKit?: { wallet: string; tx: string; alarmKey: string; place: Place };
+  anyWallet?: { alarmKey: string; place: Place; wallets: Array<{ maker: string; program: string; wallet: string; pin: string; alarm: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
 }
@@ -170,6 +171,16 @@ async function demands(): Promise<void> {
   check("Without a key it cannot be told", blind.right <= blind.high, `a program that tries the seconds and every part of each transaction is right ${blind.right} times; with the answers swapped at random, ${blind.low} to ${blind.high} times`);
 }
 
+/** Two payments by one wallet. `at`: where the second one calls for help from, if they ask for the same and the key finds an alarm in that one only. */
+async function twoPayments(wallet: string, pin: string, alarm: string, key: Uint8Array, net: { horizonUrl: string; passphrase: string } = TESTNET): Promise<{ at: string | null; numbers: string[] }> {
+  const pair = await lookUp({ rounds: [{ tx: pin }, { tx: alarm }] }, net.horizonUrl);
+  const signed = pair.map((tx) => signedBy(fromBase64(tx.envelope_xdr), wallet)[0]!);
+  const [first, second] = signed as [AuthEntry, AuthEntry];
+  const at = placeIn(key, net.passphrase, second);
+  const right = pair.every((tx) => tx.successful) && toHex(first.invocation) === toHex(second.invocation) && !carriesAlarm(alarmSight(key), net.passphrase, first);
+  return { at: right && at ? placeText(at) : null, numbers: signed.map((entry) => String(entry.credentials!.nonce)) };
+}
+
 interface Mainnet { program: string; wallet: string; robber: string; alarmKey: string; place: Place; steps: Array<{ step: string; tx: string }>; payments: Record<"pin" | "alarm", string>; numbers: Record<"pin" | "alarm", string> }
 
 /** Two payments on Stellar's main network, from a wallet that runs the program of Stellar's Smart Account Kit. Only one of them calls for help. */
@@ -180,15 +191,9 @@ async function mainnet(): Promise<void> {
   await transactions("The story on Stellar's main network", steps.map((s) => ({ ...s, succeeds: true })), MAINNET_READ.horizonUrl);
   const runs = await new Rpc(MAINNET_READ.rpcUrls[0], (url, init) => fetch(url, init)).contractCode(wallet);
   check("The wallet there runs the program of Stellar's Smart Account Kit", runs === program, runs?.slice(0, 8));
-  const pair = await lookUp({ rounds: [{ tx: payments.pin }, { tx: payments.alarm }] }, MAINNET_READ.horizonUrl);
-  const key = fromHex(alarmKey);
-  const [pin, alarm] = pair.map((tx) => {
-    const entry = signedBy(fromBase64(tx.envelope_xdr), wallet)[0]!;
-    const at = placeIn(key, MAINNET_READ.passphrase, entry);
-    return { asks: toHex(entry.invocation), number: String(entry.credentials!.nonce), help: carriesAlarm(alarmSight(key), MAINNET_READ.passphrase, entry), at: at && placeText(at) };
-  });
+  const { at, numbers: found } = await twoPayments(wallet, payments.pin, payments.alarm, fromHex(alarmKey), MAINNET_READ);
   check("Both payments there ask for the same amount to the same address, and only the one with the alarm PIN calls for help",
-    pin!.asks === alarm!.asks && !pin!.help && alarm!.help && alarm!.at === placeText(place) && pin!.number === numbers.pin && alarm!.number === numbers.alarm, `from ${alarm!.at}, to ${robber.slice(0, 6)}…`);
+    at === placeText(place) && found.join() === [numbers.pin, numbers.alarm].join(), `from ${at}, to ${robber.slice(0, 6)}…`);
 }
 
 interface Robbed {
@@ -211,13 +216,9 @@ async function robbedOnMainnet(): Promise<void> {
   check("Our contracts there run the same programs as on testnet, and the wallet runs that of Stellar's Smart Account Kit",
     run.every((code, i) => code === programs[names[i] === "open" ? "vault" : names[i]!]) && programs.vault === TESTNET.contracts.vaultWasmHash && programs.latch === TESTNET.contracts.latchWasmHash, names.join(", "));
 
-  const demands = ours.steps.filter((s) => s.step.startsWith("0.04 with"));
-  const pair = await lookUp({ rounds: demands.map((s) => ({ tx: s.tx! })) }, net.horizonUrl);
-  const alarmKey = sha256(utf8(ALARM_WORDS));
-  const [pin, alarm] = pair.map((tx) => signedBy(fromBase64(tx.envelope_xdr), contracts.vault!)[0]!);
-  const at = placeIn(alarmKey, net.passphrase, alarm!);
-  check("The two demands for 0.04 KALE there ask for the same, and only the one with the alarm PIN calls for help",
-    toHex(pin!.invocation) === toHex(alarm!.invocation) && !carriesAlarm(alarmSight(alarmKey), net.passphrase, pin!) && !!at && placeText(at) === placeText(place), at ? `from ${placeText(at)}` : "no alarm in it");
+  const [pin, alarm] = ours.steps.filter((s) => s.step.startsWith("0.04 with"));
+  const { at } = await twoPayments(contracts.vault!, pin!.tx!, alarm!.tx!, sha256(utf8(ALARM_WORDS)), net);
+  check("The two demands for 0.04 KALE there ask for the same, and only the one with the alarm PIN calls for help", at === placeText(place), at ? `from ${at}` : "no alarm in it");
 
   const kept = await days(there, [...[contracts.open!, contracts.keys!, contracts.passkeys!].map(instanceLedgerKey), codeLedgerKey(fromHex(programs.vault!)), codeLedgerKey(fromHex(programs.keys!)), balanceLedgerKey(token, contracts.open!)]);
   check("The second vault there, and what is in it, is stored on the network", kept > 0, `paid for at least ${Math.floor(kept)} more days`);
@@ -239,13 +240,18 @@ async function patchedKit({ wallet, tx, alarmKey, place }: NonNullable<Recorded[
 
 /** The run whose screens are the pictures in the README. */
 async function pictures({ vault: address, withPin, withAlarm, freeze, alarmKey }: NonNullable<Recorded["pictures"]>): Promise<void> {
-  const [pair, ...succeeded] = await Promise.all([lookUp({ rounds: [{ tx: withPin }, { tx: withAlarm }] }), ...[withPin, withAlarm, freeze].map((tx) => onLedger(tx, TESTNET.horizonUrl))]);
-  const [pin, alarm] = pair.map((tx) => {
-    const entry = signedBy(fromBase64(tx.envelope_xdr), address)[0]!;
-    return { asks: toHex(entry.invocation), help: carriesAlarm(alarmSight(fromHex(alarmKey)), TESTNET.passphrase, entry), at: placeIn(fromHex(alarmKey), TESTNET.passphrase, entry) };
-  });
-  check("The two payments in the README's pictures ask for the same, only the second calls for help, and then the vault was frozen",
-    succeeded.every((it) => it === true) && pin!.asks === alarm!.asks && !pin!.help && alarm!.help && !!alarm!.at, alarm!.at ? `from ${placeText(alarm!.at)}` : "no alarm in it");
+  const [{ at }, frozen] = await Promise.all([twoPayments(address, withPin, withAlarm, fromHex(alarmKey)), onLedger(freeze, TESTNET.horizonUrl)]);
+  check("The two payments in the README's pictures ask for the same, only the second calls for help, and then the vault was frozen", !!at && frozen === true, at ? `from ${at}` : "no alarm in it");
+}
+
+/** The most common programs of smart wallets on the main network, unchanged, with the alarm in one of two payments: scripts/any-wallet.ts. */
+async function anyWallet({ alarmKey, place, wallets }: NonNullable<Recorded["anyWallet"]>): Promise<void> {
+  const right = await Promise.all(wallets.map(async ({ wallet, program, pin, alarm }) => {
+    const [code, { at }] = await inTurn(() => Promise.all([rpc.contractCode(wallet), twoPayments(wallet, pin, alarm, fromHex(alarmKey))]));
+    return code === program && at === placeText(place);
+  }));
+  check(`The alarm works in the unchanged programs of ${new Set(wallets.map((w) => w.maker)).size} other makers' wallets: of two equal payments, only one calls for help`,
+    right.every(Boolean), `${right.filter(Boolean).length} of ${wallets.length} programs`);
 }
 
 /** The transactions that put our contracts and the two named vaults on testnet. */
@@ -330,6 +336,7 @@ async function main(): Promise<void> {
     ...story("The allowance key and the freeze from the phone alone", recorded.allowance?.steps),
     ...story("The payment under threat, with and without the alarm PIN", recorded.forced?.steps),
     ...(recorded.latch ? [() => latch(recorded.latch!)] : []),
+    ...(recorded.anyWallet ? [() => anyWallet(recorded.anyWallet!)] : []),
     ...(recorded.patchedKit ? [() => patchedKit(recorded.patchedKit!)] : []),
     ...(recorded.pictures ? [() => pictures(recorded.pictures!)] : []),
     ...story("What put our contracts and the two named vaults there", made()),

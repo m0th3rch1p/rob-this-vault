@@ -1547,5 +1547,100 @@
     "withAlarm": "67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa",
     "freeze": "c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473",
     "alarmKey": "675fca381be6f37da0584f12cd85eaf71c1beb33a4d20cc7a778dd74c3d5e07e"
+  },
+  "anyWallet": {
+    "alarmKey": "b0f087a62588277f3c51be0e47d4eb026456460914a841f990088573052945df",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "placeName": "Uhuru Park, Nairobi",
+    "wallets": [
+      {
+        "maker": "Passkey Kit",
+        "program": "ecd990f0b45ca6817149b6175f79b32efb442f35731985a084131e8265c4cd90",
+        "wallet": "CBHQY22UAYKGC57JMBKKIQXL34KRSUKA2FYFTV6PAKCTFPAVCXHIZ6UI",
+        "pin": "223fbf3438677380824409818190bae6ae2c283ef73eebcb66b272a57f930f67",
+        "alarm": "3edd6e281d7b258aa6a73132ab40ba425f32513c88f44c56edb3c85a68ca7471"
+      },
+      {
+        "maker": "Passkey Kit",
+        "program": "0c0a264d4cc0b3e79b8533e2a2e1f0ed21501a5a3f9f2455d2f18c232940b865",
+        "wallet": "CCRAU2L3RHVG3QMXUBBTPAQVFBLVN6WMB3KOKYMR24WIO5URQPXIGVZ3",
+        "pin": "050575d474be37de8f17cab404cfaf61c056dd5169578e25f145350ede597dc9",
+        "alarm": "daae1e5e4687a5c3273cfcbbd40714c20173657d0a282a9cc612aa5c2bd292c8"
+      },
+      {
+        "maker": "Passkey Kit",
+        "program": "b62f62217ff256d557513793e9e44317b25b14401a8a6b6149a04d38d72d6c7c",
+        "wallet": "CBTMZ45KF3SHM2C2ULVBYEJZNGS76AVMUVI7GLVOGDKSYWZLCPBBX4IB",
+        "pin": "f6baaed758ffcd8363bb4fa5f8c6ab3588995863cf7746afeb0095532fe93439",
+        "alarm": "064886064eea72ed5054a73070adea1f23fb18b568c497537acc518df283493f"
+      },
+      {
+        "maker": "OpenZeppelin",
+        "program": "1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a",
+        "wallet": "CCIKNPSI7VFSD7LOTZ5AFC3HCVGXNQ5OLKICLMOYSFWFYRCO3T6KUCMW",
+        "pin": "2dd3eb3d6d19f9b462b8587884bc963815be6e1de5155e5534c2e7960df1e875",
+        "alarm": "19691aa0dc38faf7dc9e6f8d58b51e1c34ace41d9dd7d912e9623fa135524aba"
+      },
+      {
+        "maker": "OpenZeppelin",
+        "program": "5adc5d52c9697e2244f81dc8693aec6d34da4f40a0bc9ec68c91143af97c4772",
+        "wallet": "CBWGYJ6C65RVWIKJOL3RVCY4BL7YOQUMB32LHAX3LRTAVWZNO2FJA7RR",
+        "pin": "8597920fb5ca5dc6a7ebf730a2f43f5fade4ebca45aaf3bb7b351ff63fb3b0e7",
+        "alarm": "d0b5c0b0b59dd375b98edda97c5d5d0298616e3ccabf4905acca4a346b359f06"
+      },
+      {
+        "maker": "OpenZeppelin",
+        "program": "f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783",
+        "wallet": "CAQ2HPKT3GLKOL4JI4MIJEPUC6EGG5REKKIJNWEYJEKKMZHQUXVHS7YV",
+        "pin": "8359d084ac6f274e2936df1816cb28209cb2f7e023bc16cf4ddbb514ec5b1da3",
+        "alarm": "a27ec12e47c2ea1bbd44030892fdb20728510ecab2490c1afc5daf44bda2fcac"
+      },
+      {
+        "maker": "OpenZeppelin",
+        "program": "a12e8fa9621efd20315753bd4007d974390e31fbcb4a7ddc4dd0a0dec728bf2e",
+        "wallet": "CATOISS6KOCCXMO23A2BF4LUTVNMHC6GJNLP4GVFNYC3AZPNZPQT4WZJ",
+        "pin": "ba1b37ae4272c7d3d71b130269e86dcb9a16e5f036dbeef93c89c87d29cb5d75",
+        "alarm": "45e940848326b3bc54a7e4b4b664b8c19141ff16612614cdfd7a77a7d05e64b8"
+      },
+      {
+        "maker": "OpenZeppelin",
+        "program": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+        "wallet": "CC7TA4WRAFUP45MRJWXXQHFIUYH5EQ23HZRW4BVWJQG46RKDD6GPL45P",
+        "pin": "ddea780f6104c138d4e8731d4827cac8f47c4a0c2c5700515542a3e224fe8839",
+        "alarm": "15d0c14a53032b701bfa753dc1bcf961612b9cd3455baf8344b3517abbbdb360"
+      },
+      {
+        "maker": "Crossmint",
+        "program": "bfab576fb405952fdeb0c502e3f662668601f3b63111bcf034c240cea4b6240d",
+        "wallet": "CB6IHMNV3ADCUWXNJ7ZF7QJ6YAKKTWERO6NUNNWBSYAGOJQZFMH2L2JL",
+        "pin": "6f40ca83f89388d402d71586cac655250ff7dfc5a4615b6b1979620fb34c23c8",
+        "alarm": "61ab2a94192ab787eb0627fbd47143ca77dfbe39bdc286652af44543d7bdb312"
+      },
+      {
+        "maker": "Crossmint",
+        "program": "76d2ba826c1b5a7b6cc0aaebe058cc3ffc373c2171f90d63ebb7481a28f577bd",
+        "wallet": "CB7EBMHA2OUFLLKDG4T3OCLP2HH7NFM6V7XKQJ7L6RCDJA47HVWLRTCG",
+        "pin": "63c4fdde431560a2476f6d5f636336619ec048368d86ad41d2dbaca861d153c3",
+        "alarm": "85bfdccc6db802edae772a8307fe2f67fc8458a6147e6646b2ffd89253066596"
+      },
+      {
+        "maker": "Crossmint",
+        "program": "f71b356c480087d2d8cc82eb6750da135844445bcc4df17c9bcdcdba4b1fa1b4",
+        "wallet": "CBHHCTMEO5TEAVHYZSNA6674FTOFVH2LN33O2G5ZWEM2JCA3QPHFL7GU",
+        "pin": "db272482ecae5c18a47008a2aa10f1986d571564123e33700769685a37212862",
+        "alarm": "351e9dc4d9cda6a05125eb498372eafbc82d297edb539a97d834b4198c6d7009"
+      },
+      {
+        "maker": "Meridian Pay",
+        "program": "7ac3713a1df2919fc76d50539bbbadf7fc9758cedb5fe7d322c93dd5d5fb42f2",
+        "wallet": "CA7PVSSJZGUCEDGCDHK5A7SP6X2WNOKYANUN3B7BKGXJ5WSSSMO3ER7X",
+        "pin": "910c72fd598b8a175b799d1cc592663b6a18100c3798315b037ff4b70728d64f",
+        "alarm": "b973e9eee09a0248c6d4408d184416772f1c2e91f593ea01ee89abaa105fb43d"
+      }
+    ]
   }
 }

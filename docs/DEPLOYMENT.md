@@ -242,23 +242,44 @@ Wallet: [`CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S`](https://ste
 
 The alarm key of this wallet is in `mainnet-alarm.json` on purpose, so that everybody can read the alarm: `./demo.sh verify` does. `npx tsx scripts/mainnet.ts` does it all again with new wallets (about 15 minutes).
 
+## The alarm in other wallets
+
+A wallet's program gets the hash of what was signed, and never the number in it. So the alarm should work in every smart wallet on Stellar, whoever made it. We tried that with the most common programs of four makers. The script fetches each of them from the main network by its hash, makes a new wallet with it on testnet, and pays the same person twice, 15 XLM each time: once with the everyday PIN, once with the alarm PIN. Then only the shared key can tell the two payments apart, and it reads the place out of the second.
+
+<!-- BEGIN:evidence-any-wallet -->
+| Whose program | Its hash on the main network | Smart wallets there that run it | With the PIN | With the alarm PIN |
+|---|---|---|---|---|
+| Passkey Kit | `ecd990f0…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CBHQY22UAYKGC57JMBKKIQXL34KRSUKA2FYFTV6PAKCTFPAVCXHIZ6UI) | 4,624 | [223fbf34](https://stellar.expert/explorer/testnet/tx/223fbf3438677380824409818190bae6ae2c283ef73eebcb66b272a57f930f67) | [3edd6e28](https://stellar.expert/explorer/testnet/tx/3edd6e281d7b258aa6a73132ab40ba425f32513c88f44c56edb3c85a68ca7471) |
+| Passkey Kit | `0c0a264d…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCRAU2L3RHVG3QMXUBBTPAQVFBLVN6WMB3KOKYMR24WIO5URQPXIGVZ3) | 809 | [050575d4](https://stellar.expert/explorer/testnet/tx/050575d474be37de8f17cab404cfaf61c056dd5169578e25f145350ede597dc9) | [daae1e5e](https://stellar.expert/explorer/testnet/tx/daae1e5e4687a5c3273cfcbbd40714c20173657d0a282a9cc612aa5c2bd292c8) |
+| Passkey Kit | `b62f6221…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CBTMZ45KF3SHM2C2ULVBYEJZNGS76AVMUVI7GLVOGDKSYWZLCPBBX4IB) | 773 | [f6baaed7](https://stellar.expert/explorer/testnet/tx/f6baaed758ffcd8363bb4fa5f8c6ab3588995863cf7746afeb0095532fe93439) | [06488606](https://stellar.expert/explorer/testnet/tx/064886064eea72ed5054a73070adea1f23fb18b568c497537acc518df283493f) |
+| OpenZeppelin | `1b5f4534…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CCIKNPSI7VFSD7LOTZ5AFC3HCVGXNQ5OLKICLMOYSFWFYRCO3T6KUCMW) | 2,200 | [2dd3eb3d](https://stellar.expert/explorer/testnet/tx/2dd3eb3d6d19f9b462b8587884bc963815be6e1de5155e5534c2e7960df1e875) | [19691aa0](https://stellar.expert/explorer/testnet/tx/19691aa0dc38faf7dc9e6f8d58b51e1c34ace41d9dd7d912e9623fa135524aba) |
+| OpenZeppelin | `5adc5d52…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CBWGYJ6C65RVWIKJOL3RVCY4BL7YOQUMB32LHAX3LRTAVWZNO2FJA7RR) | 1,552 | [8597920f](https://stellar.expert/explorer/testnet/tx/8597920fb5ca5dc6a7ebf730a2f43f5fade4ebca45aaf3bb7b351ff63fb3b0e7) | [d0b5c0b0](https://stellar.expert/explorer/testnet/tx/d0b5c0b0b59dd375b98edda97c5d5d0298616e3ccabf4905acca4a346b359f06) |
+| OpenZeppelin | `f340242d…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CAQ2HPKT3GLKOL4JI4MIJEPUC6EGG5REKKIJNWEYJEKKMZHQUXVHS7YV) | 1,548 | [8359d084](https://stellar.expert/explorer/testnet/tx/8359d084ac6f274e2936df1816cb28209cb2f7e023bc16cf4ddbb514ec5b1da3) | [a27ec12e](https://stellar.expert/explorer/testnet/tx/a27ec12e47c2ea1bbd44030892fdb20728510ecab2490c1afc5daf44bda2fcac) |
+| OpenZeppelin | `a12e8fa9…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CATOISS6KOCCXMO23A2BF4LUTVNMHC6GJNLP4GVFNYC3AZPNZPQT4WZJ) | 249 | [ba1b37ae](https://stellar.expert/explorer/testnet/tx/ba1b37ae4272c7d3d71b130269e86dcb9a16e5f036dbeef93c89c87d29cb5d75) | [45e94084](https://stellar.expert/explorer/testnet/tx/45e940848326b3bc54a7e4b4b664b8c19141ff16612614cdfd7a77a7d05e64b8) |
+| OpenZeppelin | `c514d35e…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CC7TA4WRAFUP45MRJWXXQHFIUYH5EQ23HZRW4BVWJQG46RKDD6GPL45P) | 216 | [ddea780f](https://stellar.expert/explorer/testnet/tx/ddea780f6104c138d4e8731d4827cac8f47c4a0c2c5700515542a3e224fe8839) | [15d0c14a](https://stellar.expert/explorer/testnet/tx/15d0c14a53032b701bfa753dc1bcf961612b9cd3455baf8344b3517abbbdb360) |
+| Crossmint | `bfab576f…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CB6IHMNV3ADCUWXNJ7ZF7QJ6YAKKTWERO6NUNNWBSYAGOJQZFMH2L2JL) | 1,316 | [6f40ca83](https://stellar.expert/explorer/testnet/tx/6f40ca83f89388d402d71586cac655250ff7dfc5a4615b6b1979620fb34c23c8) | [61ab2a94](https://stellar.expert/explorer/testnet/tx/61ab2a94192ab787eb0627fbd47143ca77dfbe39bdc286652af44543d7bdb312) |
+| Crossmint | `76d2ba82…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CB7EBMHA2OUFLLKDG4T3OCLP2HH7NFM6V7XKQJ7L6RCDJA47HVWLRTCG) | 322 | [63c4fdde](https://stellar.expert/explorer/testnet/tx/63c4fdde431560a2476f6d5f636336619ec048368d86ad41d2dbaca861d153c3) | [85bfdccc](https://stellar.expert/explorer/testnet/tx/85bfdccc6db802edae772a8307fe2f67fc8458a6147e6646b2ffd89253066596) |
+| Crossmint | `f71b356c…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CBHHCTMEO5TEAVHYZSNA6674FTOFVH2LN33O2G5ZWEM2JCA3QPHFL7GU) | 282 | [db272482](https://stellar.expert/explorer/testnet/tx/db272482ecae5c18a47008a2aa10f1986d571564123e33700769685a37212862) | [351e9dc4](https://stellar.expert/explorer/testnet/tx/351e9dc4d9cda6a05125eb498372eafbc82d297edb539a97d834b4198c6d7009) |
+| Meridian Pay | `7ac3713a…` in [this wallet](https://stellar.expert/explorer/testnet/contract/CA7PVSSJZGUCEDGCDHK5A7SP6X2WNOKYANUN3B7BKGXJ5WSSSMO3ER7X) | 1,257 | [910c72fd](https://stellar.expert/explorer/testnet/tx/910c72fd598b8a175b799d1cc592663b6a18100c3798315b037ff4b70728d64f) | [b973e9ee](https://stellar.expert/explorer/testnet/tx/b973e9eee09a0248c6d4408d184416772f1c2e91f593ea01ee89abaa105fb43d) |
+
+Together they run in 15,148 of the 17,280 smart wallets on the main network. The alarm key of these twelve is in `testnet-deployment.json` on purpose, and `./demo.sh verify` reads the alarms with it.
+<!-- END:evidence-any-wallet -->
+
+`npx tsx scripts/any-wallet.ts` does it again with new wallets (under a minute). We asked none of these makers, and none of them knows us.
+
 ## Smart wallets on mainnet
 
-Everything here only reads public data from mainnet.
-
-<!-- BEGIN:evidence-survey -->
-Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. Counted again on 2026-12-29, when fewer were left in the servers' week of history: 130 of 135, and 127 of those 130 run a program [the latch](LATCH.md) is tested on. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
-<!-- END:evidence-survey -->
+[How many there are, and what one key can do in them](WHO-NEEDS-THIS.md#and-on-stellar): `npx tsx scripts/census.ts`. The copies below only read public data from mainnet too.
 
 <!-- BEGIN:evidence-copies -->
-**Tried on every such wallet we could find on mainnet.** 135 smart accounts announced their rules there between 22 December 2026 and 29 December 2026, and one key can empty 130 of them. We copied those into Soroban's test host: the same address, program, rules and history, next to the real USDC contract. Two things in a copy are ours: $100, and our key in the place of the owner's. Without the latch, that key took all $100 from 127 copies. With it, the same key got its $15 and the rest had to wait, the paper code stopped it, and two helpers gave the wallet a new key. The other 3 cannot carry the latch, because their programs lack a function it needs. Our code notices that and leaves them alone. The copies also showed us a mistake: 41 of these wallets carry a policy that asks for a signature every time, and nobody signs a rescue. There, attaching the latch now also adds a rule that is only good for a rescue.
+**Tried on copies of real ones.** 135 smart wallets announced their rules on the main network between 22 December 2026 and 29 December 2026, and one key can empty 130 of them. We copied those into Soroban's test host: the same address, program, rules and history, next to the real USDC contract. Two things in a copy are ours: $100, and our key in the place of the owner's. Without the latch, that key took all $100 from 127 copies. With it, the same key got its $15 and the rest had to wait, the paper code stopped it, and two helpers gave the wallet a new key. The other 3 cannot carry the latch, because their programs lack a function it needs. Our code notices that and leaves them alone. The copies also showed us a mistake: 41 of these wallets carry a policy that asks for a signature every time, and nobody signs a rescue. There, attaching the latch now also adds a rule that is only good for a rescue.
 <!-- END:evidence-copies -->
 
 `npx tsx scripts/copies.ts` copies and robs today's wallets again (about 5 minutes, Docker).
 
 ## The latch on programs from mainnet
 
-The smart accounts we found on mainnet with one key run a handful of programs. The script fetches five of them by hash, puts the same bytes on testnet, makes a wallet from each, attaches the latch and then plays thief, owner and helpers.
+The script fetches five programs of wallets that were made with OpenZeppelin's library, by their hash, puts the same bytes on testnet, makes a wallet from each, attaches the latch and then plays thief, owner and helpers.
 
 <!-- BEGIN:evidence-latch -->
 | Program, by the hash it has on mainnet | Before: $30 leaves at once | The latch goes on | The same key: the other $70 | Taking the latch off |

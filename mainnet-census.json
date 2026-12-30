@@ -1,0 +1,122 @@
+{
+  "network": "mainnet",
+  "ledger": 66267967,
+  "closed": "2026-12-30T11:49:07Z",
+  "contracts": 182843,
+  "wallets": 17280,
+  "asleep": 10730,
+  "holding": 7125,
+  "oneKey": 15512,
+  "several": 23,
+  "limited": 0,
+  "notRead": 1745,
+  "usdc": 14387,
+  "xlm": 20040,
+  "awake": {
+    "wallets": 6550,
+    "asleep": 0,
+    "holding": 1973,
+    "oneKey": 5896,
+    "several": 19,
+    "limited": 0,
+    "notRead": 635,
+    "usdc": 11595,
+    "xlm": 11445
+  },
+  "keys": {
+    "different": 15747,
+    "mostWalletsWithOne": 861
+  },
+  "makers": [
+    {
+      "name": "OpenZeppelin",
+      "wallets": 6174,
+      "asleep": 1712,
+      "holding": 2187,
+      "oneKey": 6136,
+      "several": 23,
+      "limited": 0,
+      "notRead": 15,
+      "usdc": 3929,
+      "xlm": 11346,
+      "programs": 30,
+      "mostCommon": {
+        "1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a": 2200,
+        "5adc5d52c9697e2244f81dc8693aec6d34da4f40a0bc9ec68c91143af97c4772": 1552,
+        "f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783": 1548,
+        "a12e8fa9621efd20315753bd4007d974390e31fbcb4a7ddc4dd0a0dec728bf2e": 249,
+        "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1": 216
+      }
+    },
+    {
+      "name": "Passkey Kit",
+      "wallets": 6423,
+      "asleep": 6160,
+      "holding": 3280,
+      "oneKey": 6005,
+      "several": 0,
+      "limited": 0,
+      "notRead": 418,
+      "usdc": 685,
+      "xlm": 66,
+      "programs": 10,
+      "mostCommon": {
+        "ecd990f0b45ca6817149b6175f79b32efb442f35731985a084131e8265c4cd90": 4624,
+        "0c0a264d4cc0b3e79b8533e2a2e1f0ed21501a5a3f9f2455d2f18c232940b865": 809,
+        "b62f62217ff256d557513793e9e44317b25b14401a8a6b6149a04d38d72d6c7c": 773
+      }
+    },
+    {
+      "name": "Crossmint",
+      "wallets": 2114,
+      "asleep": 901,
+      "holding": 764,
+      "oneKey": 2114,
+      "several": 0,
+      "limited": 0,
+      "notRead": 0,
+      "usdc": 9438,
+      "xlm": 74,
+      "programs": 7,
+      "mostCommon": {
+        "bfab576fb405952fdeb0c502e3f662668601f3b63111bcf034c240cea4b6240d": 1316,
+        "76d2ba826c1b5a7b6cc0aaebe058cc3ffc373c2171f90d63ebb7481a28f577bd": 322,
+        "f71b356c480087d2d8cc82eb6750da135844445bcc4df17c9bcdcdba4b1fa1b4": 282,
+        "3d3c0447351c24e4fadaece14088c724d742e8172a587022d9cd65af9ce9089e": 104
+      }
+    },
+    {
+      "name": "Meridian Pay",
+      "wallets": 1257,
+      "asleep": 1257,
+      "holding": 705,
+      "oneKey": 1257,
+      "several": 0,
+      "limited": 0,
+      "notRead": 0,
+      "usdc": 0,
+      "xlm": 7824,
+      "programs": 1,
+      "mostCommon": {
+        "7ac3713a1df2919fc76d50539bbbadf7fc9758cedb5fe7d322c93dd5d5fb42f2": 1257
+      }
+    },
+    {
+      "name": "others",
+      "wallets": 1312,
+      "asleep": 700,
+      "holding": 189,
+      "oneKey": 0,
+      "several": 0,
+      "limited": 0,
+      "notRead": 1312,
+      "usdc": 333,
+      "xlm": 727,
+      "programs": 135,
+      "mostCommon": {
+        "556a300afee794c559573f4d95dd858944e3036e7cea14487830f27bec601df2": 420,
+        "30713fde5d918d02fbaf75cb05a72cc8f922704d73ea86333915c3ba8690fd5b": 206
+      }
+    }
+  ]
+}

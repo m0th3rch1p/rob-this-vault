@@ -1,6 +1,10 @@
 /** The closed-page alert service, or null in a build without one. */
 declare const __PUSH__: { url: string; key: string; bot?: string } | null;
-declare const __EVIDENCE__: { survey: { date: string; readable: number; oneKey: number } | null; latch: { url: string; date: string; wallets: number; oneKey: number; held: number } | null; code: string | null; production: string | null; links: Array<{ label: string; url: string }>;
+declare const __EVIDENCE__: {
+  /** Every smart wallet on the main network. See scripts/census.ts. `alarm`: how many run a program that the alarm was tried in. See scripts/any-wallet.ts. */
+  census: { date: string; wallets: number; readable: number; oneKey: number; alarm: number | null } | null;
+  latch: { url: string; date: string; wallets: number; oneKey: number; held: number } | null;
+  code: string | null; production: string | null; links: Array<{ label: string; url: string }>;
   highlights: Array<{ stamp: string; tone: string; label: string; url: string }>;
   /** A payment on the main network that calls for help, to show what a key reads in it. See scripts/mainnet.ts. */
   alarm: { number: string; url: string; place: string; name: string } | null;

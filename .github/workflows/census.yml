@@ -1,0 +1,24 @@
+name: census
+
+# Counts every smart wallet on Stellar's main network, on GitHub's computer. Only by hand: it reads five gigabytes from the
+# archive of the Stellar Development Foundation.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  census:
+    name: every smart wallet on the main network
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.12.0"
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/census.ts

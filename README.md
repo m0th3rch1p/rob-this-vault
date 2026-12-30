@@ -22,6 +22,10 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 **The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](https://stellar.expert/explorer/public/tx/80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583) is an ordinary one, and [this one](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819) calls for help from a park in Nairobi. It needs no contract of ours.
 <!-- END:evidence-mainnet-one -->
 
+<!-- BEGIN:evidence-any-wallet-one -->
+**It works in the wallets that people have.** We took the twelve programs that 87 of 100 smart wallets on Stellar's main network run, byte for byte, and paid twice with each. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). Nothing in them had to be changed: a wallet's contract never sees the number. Only the app makes one call more.
+<!-- END:evidence-any-wallet-one -->
+
 ## How it works
 
 1. **The phone alone can send $15 a day.** More at once is <!-- TX:Thief takes $85|refused -->[refused](https://stellar.expert/explorer/testnet/tx/7599f2fad4810dd64d16aa783ed0e4be3fc4673eb9e1db9dc6ef789a93d68199)<!-- /TX -->. It has to be announced and <!-- TX:Thief queues the $85|waits -->[waits](https://stellar.expert/explorer/testnet/tx/01c25557ccb278ed56099d938181016494daaf3131fdc4c9fadf66d0d00e5a5e)<!-- /TX --> about a day, with either PIN, so a wait gives nothing away. (In the demo it is 10 minutes.)
@@ -49,6 +53,10 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 <!-- BEGIN:evidence-people-first -->
 
 <!-- END:evidence-people-first -->
+
+<!-- BEGIN:evidence-census-one -->
+**On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
+<!-- END:evidence-census-one -->
 
 - **It has helped people, at that bank.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
 - **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", because then "we will be able to catch the criminal right then". A prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) so in 2023 (our translation). The central bank worried about privacy. Here the place is written only after the alarm PIN, and only the people you chose can read it.
@@ -86,7 +94,7 @@ An alarm only saves money that waits. If a smart wallet sends everything at once
 | Working product | [Pay with a robber watching](https://rob-this-vault.pages.dev/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
 | | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on testnet and on the main network | 20 seconds |
 | Innovation | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.pages.dev/#spot) Then [how it is hidden](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
-| Market fit | [Who needs this](docs/WHO-NEEDS-THIS.md): a bank that has it, police who asked for it, and what we do not know | 2 minutes |
+| Market fit | [Who needs this](docs/WHO-NEEDS-THIS.md): every smart wallet on Stellar, counted, a bank that has it, police who asked for it, and what we do not know | 2 minutes |
 | Code quality | [How it is tested](docs/TESTING.md), and [how to check each claim](AGENTS.md#verify-each-claim) | 2 to 15 minutes |
 | With more time | [Rob the vault yourself](https://rob-this-vault.pages.dev/#rob): you have the unlocked phone, try to take the $100 | 5 minutes |
 
@@ -108,7 +116,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 364 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 386 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |

@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { reach } from "../scripts/render-evidence.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require_ = (await import("node:module")).createRequire(import.meta.url);
@@ -40,8 +41,10 @@ export async function readEvidence(root = resolve(here, "..")) {
   const file = join(root, "testnet-deployment.json");
   let production = null;
   let latchId = null;
+  let tried = null;
   if (existsSync(file)) {
-    const { contracts = {}, vaults = {}, steps = [] } = JSON.parse(await readFile(file, "utf8"));
+    const { contracts = {}, vaults = {}, steps = [], anyWallet = null } = JSON.parse(await readFile(file, "utf8"));
+    tried = anyWallet;
     const contract = (label, id) => /^C[A-Z2-7]{55}$/.test(id ?? "") && links.push({ label, url: `${EXPLORER}/contract/${id}` });
     contract("A vault like yours, with demo delays", vaults.demo);
     if (/^C[A-Z2-7]{55}$/.test(vaults.production ?? "")) production = `${EXPLORER}/contract/${vaults.production}`;
@@ -51,13 +54,13 @@ export async function readEvidence(root = resolve(here, "..")) {
     highlights = pick(HIGHLIGHTS, steps, EXPLORER);
   }
   const read = async (name) => (existsSync(join(root, name)) ? JSON.parse(await readFile(join(root, name), "utf8")) : null);
-  // Written by scripts/survey.ts, copies.ts, demands.ts, robberies.ts, mainnet.ts and mainnet-vault.ts.
-  const [survey, copies, demands, robbed, main, robbery] = await Promise.all(["smart-accounts-survey.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json", "mainnet-alarm.json", "mainnet-robbery.json"].map(read));
+  // Written by scripts/census.ts, copies.ts, demands.ts, robberies.ts, mainnet.ts and mainnet-vault.ts.
+  const [census, copies, demands, robbed, main, robbery] = await Promise.all(["mainnet-census.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json", "mainnet-alarm.json", "mainnet-robbery.json"].map(read));
   return {
     code, production, links, highlights: robbery ? pick(MAIN_HIGHLIGHTS, robbery.vault.steps, MAIN_EXPLORER) : highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
     alarm: main && { number: main.numbers.alarm, url: `${MAIN_EXPLORER}/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
     open: robbery && { url: `${MAIN_EXPLORER}/contract/${robbery.contracts.open}`, coins: Number(robbery.left.open) / 1e7 },
-    survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey },
+    census: census && { date: census.closed, wallets: census.wallets, readable: census.wallets - census.notRead, oneKey: census.oneKey, alarm: tried && reach(census, tried) },
     latch: latchId && copies && { url: `${EXPLORER}/contract/${latchId}`, date: copies.date, wallets: copies.wallets, oneKey: copies.oneKeyCanEmpty, held: copies.robbedWithoutAndHeldWithTheLatch },
   };
 }

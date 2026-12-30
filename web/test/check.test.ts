@@ -65,7 +65,7 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
     await says(page, "Everything. At once.");
     await page.getByText("1,003.15 USDC").waitFor();
     await page.getByText("21.40 XLM").waitFor();
-    await page.getByText(/^You are not alone\. We read \d+ smart accounts/).waitFor();
+    await page.getByText(/^You are not alone\. On .+ we counted all [\d,]+ smart wallets/).waitFor();
     await page.getByText("Read from Stellar mainnet just now.").waitFor();
     await clean(page, "one key");
     await page.screenshot({ path: `${shots}${width}-check.png`, fullPage: true });

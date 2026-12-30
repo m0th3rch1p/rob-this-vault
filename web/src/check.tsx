@@ -1,7 +1,7 @@
 // "How much could a thief take from your wallet?" Public data only; this page never asks for a secret.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { amount, explain, type Outcome, type WalletCheck } from "@maweng/orbit-sdk";
-import { problemText } from "./copy";
+import { ledger, problemText } from "./copy";
 import { EXAMPLES } from "./examples";
 import { Button, H1 } from "./parts";
 import { CHECK, LATCH, ROB } from "./watch-link";
@@ -12,7 +12,7 @@ export interface CheckPort {
 }
 
 const SHOWN = 4;
-const { survey } = __EVIDENCE__;
+const { census } = __EVIDENCE__;
 export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
   const [text, setText] = useState(first);
   const [busy, setBusy] = useState(false);
@@ -90,8 +90,8 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
         </section>
         {found && found.verdict.kind !== "vault" && found.verdict.kind !== "latched" && (
           <section class="three">
-            {say?.bad && survey && (
-              <p class="lede">You are not alone. We read {survey.readable} smart accounts set up on Stellar mainnet in the week before {new Date(survey.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. In {survey.oneKey} of them, one key can send everything at once.</p>
+            {say?.bad && census && (
+              <p class="lede">You are not alone. On {new Date(census.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} we counted all {ledger(census.wallets)} smart wallets on Stellar’s main network, and could read the rules of {ledger(census.readable)}. In all but {census.readable - census.oneKey} of those, one key can send everything at once.</p>
             )}
             <h2>Three questions for any wallet</h2>
             <ol class="steps">

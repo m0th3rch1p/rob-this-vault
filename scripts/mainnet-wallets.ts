@@ -1,7 +1,7 @@
 /**
- * The smart wallets that exist on Stellar mainnet: every contract that announced a rule the way OpenZeppelin's
- * `stellar-accounts` does during the last week, and what it takes to send from it. Reads only. Used by survey.ts, which
- * counts them, and copies.ts, which copies them.
+ * Smart wallets on Stellar mainnet that were in use lately: every contract that announced a rule the way OpenZeppelin's
+ * `stellar-accounts` does during the last week, and what it takes to send from it. Reads only. Used by copies.ts, which
+ * copies them. census.ts counts all that there are.
  */
 import { judge, type HorizonAccount } from "../sdk/src/exposure";
 import { toBase64 } from "../sdk/src/bytes";

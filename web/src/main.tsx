@@ -42,7 +42,13 @@ if (location.hash === FORCED) {
   const port = { watchVault, freezeWithCode, freezeAsHelper, guardPass };
   render(<>{strip}<Watch {...openWatchLink(watched)} port={port} push={__PUSH__} /></>, root);
 }
-// A link pasted into an open tab only changes the fragment.
+// Which page is shown depends on the fragment. A link to another page only changes that, and so do "back" and a link pasted here.
+const kind = () => ["#check", FORCED, ROB, LATCH, SPOT, WATCH, RESCUE, GUARDIAN].find((one) => location.hash.startsWith(one));
+const shown = kind();
+history.replaceState("seen", "");
 addEventListener("hashchange", () => {
-  if (["#check", FORCED, ROB, LATCH, SPOT, WATCH, RESCUE, GUARDIAN].some((kind) => location.hash.startsWith(kind))) location.reload();
+  if (!shown && !kind()) return;
+  // The browser would keep the place on the page. That is right for "back", but a page that was not open yet starts at its top.
+  if (history.state === null) scrollTo(0, 0);
+  location.reload();
 });

@@ -1,7 +1,7 @@
 # The latch: limits for a wallet you already have
 
 <!-- BEGIN:evidence-market -->
-**One key is enough to empty most smart wallets we found.** 135 of them announced their rules on Stellar mainnet between 22 December 2026 and 29 December 2026. In 130, one key can send everything at once, with no limit and no wait. We copied those 130 and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, 127 held. Many of these wallets may be tests.
+**One key is enough to empty almost every smart wallet on Stellar.** In 15,512 of the 15,535 that we could read on the main network, it can send everything at once, with no limit and no wait ([how we counted](WHO-NEEDS-THIS.md#and-on-stellar)). We copied 130 of them and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, 127 held.
 <!-- END:evidence-market -->
 
 The [wallet check](https://rob-this-vault.pages.dev/#check) reads the public ledger, mainnet or testnet, and says whether one key can send everything at once. It needs only a public address, sends nothing, and throws away a secret key pasted by mistake. Where a contract decides in its own way, it says that it cannot tell.

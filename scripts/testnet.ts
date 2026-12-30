@@ -404,6 +404,15 @@ export async function deploy(base: VaultNetwork, wasmDir: string, deployer: FeeK
   return { net: { ...base, contracts }, tx };
 }
 
+/** Puts one of the programs from `programs.mjs` on testnet, under the hash that it has on mainnet. Most are there already. */
+export async function fromMainnet({ deps: { rpc, net } }: TestnetChain, payer: FeeKey, hash: string): Promise<void> {
+  if (await rpc.alive(codeLedgerKey(fromHex(hash)))) return;
+  await import(new URL("./programs.mjs", import.meta.url).href);
+  const wasm = new Uint8Array(readFileSync(new URL(`../.cache/programs/${hash.slice(0, 8)}.wasm`, import.meta.url)));
+  const out = await sendWithFeeKey(rpc, net, payer, { type: "invoke", host: hostUploadWasm(wasm), auth: [] }, Date.now);
+  if (out.status !== "sent" || await waitForTransaction(rpc, out.hash, { attempts: 40, delayMs: 2_000 }) !== "SUCCESS") throw new Error(`the program ${hash.slice(0, 8)} was not uploaded`);
+}
+
 /** A vault with real-money delays. Empty, kept only so that its configuration can be read. */
 async function productionVault(net: VaultNetwork, log: ReturnType<typeof recorder>): Promise<string> {
   const { chain, store } = engineFor({ net });

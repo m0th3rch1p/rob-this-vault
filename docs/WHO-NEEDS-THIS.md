@@ -51,11 +51,31 @@ People do switch such limits on: more than [5 million customers of the Brazilian
 
 ## And on Stellar
 
-<!-- BEGIN:evidence-market -->
-**One key is enough to empty most smart wallets we found.** 135 of them announced their rules on Stellar mainnet between 22 December 2026 and 29 December 2026. In 130, one key can send everything at once, with no limit and no wait. We copied those 130 and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, 127 held. Many of these wallets may be tests.
-<!-- END:evidence-market -->
+<!-- BEGIN:evidence-census -->
+**One key is enough to empty almost every smart wallet on Stellar.** On 30 December 2026 the main network had 182,843 contracts, and 17,280 of them were smart wallets: contracts that decide themselves whose signature they accept. We could read the rules of 15,535. **In 15,512 of those, one key can send everything at once, with no limit and no wait. 23 ask for a second one.**
 
-One signature puts the limits on a smart wallet that exists already: [the latch](LATCH.md).
+| The program | Smart wallets | Awake | We could read | One key is enough | More are needed |
+|---|---|---|---|---|---|
+| Made with OpenZeppelin's library | 6,174 | 4,462 | 6,159 | 6,136 | 23 |
+| Passkey Kit | 6,423 | 263 | 6,005 | 6,005 | 0 |
+| Crossmint | 2,114 | 1,213 | 2,114 | 2,114 | 0 |
+| Meridian Pay | 1,257 | 0 | 1,257 | 1,257 | 0 |
+| Others, whose source we do not have | 1,312 | 612 | 0 | 0 | 0 |
+
+What these numbers do not say:
+
+- That is how wallets work today, and no fault of these programs. All of them can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.
+- 10,730 of the wallets are asleep: nobody has paid for their storage lately, so the network has moved them into its archive, with what they hold. Of the 6,550 that are awake we could read 5,915, and 19 of those ask for more than one key.
+- They hold little so far: together 14,387 USDC and 20,040 XLM. 7,125 hold some token.
+- We counted contracts, not people. Some belong to the same owner or service: one key opens 861 of them. In all there are 15,747 different keys. A few of the others may be no wallets at all.
+
+`npx tsx scripts/census.ts` counts again. It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger 66267967). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.
+<!-- END:evidence-census -->
+
+So two things are missing in the wallets that exist, and both can be added to them:
+
+- **The call for help.** [We tried it in the twelve programs that most of these wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), and it works in all of them as they are.
+- **Money that waits.** One signature puts a daily limit, a wait and a freeze on a wallet made with OpenZeppelin's library: [the latch](LATCH.md).
 
 ## What we do not know
 

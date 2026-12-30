@@ -10,10 +10,10 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import {
-  TESTNET, TestnetChain, WALLET_PROGRAMS, checkWallet, codeLedgerKey, contractIdFor, createWallet, encodePanicCode, feeKeyFromSeed, fromHex, hostUploadWasm,
-  latchCodeSigner, latchOn, p256RandomScalar, randomBytes, sc, sendWithFeeKey, softwareSigner, tokenCalls, waitForTransaction, type LatchSettings, type Outcome,
+  TESTNET, TestnetChain, WALLET_PROGRAMS, checkWallet, contractIdFor, createWallet, encodePanicCode, feeKeyFromSeed, fromHex,
+  latchCodeSigner, latchOn, p256RandomScalar, randomBytes, sc, softwareSigner, tokenCalls, type LatchSettings, type Outcome,
 } from "../sdk/src/index";
-import { deploy, recorder, storedSeed, writeDeployment, type Step } from "./testnet";
+import { deploy, fromMainnet, recorder, storedSeed, writeDeployment, type Step } from "./testnet";
 
 const args = process.argv.slice(2);
 const publishing = args.includes("--publish");
@@ -43,16 +43,10 @@ const POLICIES: Record<string, string> = {
   f340242d143b42e273f628f44ccb907f55f5beb256f3de17de2c005fcdbc9783: "3ab60a613d8d982748c9a3aa8cbfebd5b231938b648eba94b8573dbb38020b2d",
 };
 async function policyOnTestnet(hash: string): Promise<string> {
-  await import(new URL("./programs.mjs", import.meta.url).href);
   const deployer = await feeKeyFromSeed(storedSeed("deployer"));
   const chain = new TestnetChain({ net, fetch: (url, init) => fetch(url, init), feeKey: async () => deployer });
-  const { rpc } = chain.deps;
   const wasmHash = fromHex(hash);
-  if (!await rpc.alive(codeLedgerKey(wasmHash))) {
-    const wasm = new Uint8Array(readFileSync(new URL(`../.cache/programs/${hash.slice(0, 8)}.wasm`, import.meta.url)));
-    const out = await sendWithFeeKey(rpc, net, deployer, { type: "invoke", host: hostUploadWasm(wasm), auth: [] }, Date.now);
-    if (out.status !== "sent" || await waitForTransaction(rpc, out.hash, { attempts: 40, delayMs: 2_000 }) !== "SUCCESS") throw new Error(`the policy ${hash.slice(0, 8)} was not uploaded`);
-  }
+  await fromMainnet(chain, deployer, hash);
   const address = contractIdFor(net.passphrase, deployer.address, wasmHash);
   if (!await chain.contractExists(address)) await chain.create(deployer, wasmHash, hash, [], "Creating the policy");
   return address;

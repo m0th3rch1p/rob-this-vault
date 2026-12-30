@@ -34,6 +34,7 @@
  *     "separate": { "vault", "steps": [{ "step", "expected", "tx" }] }   // scripts/rescue.ts --publish
  *     "allowance": { "vault", "steps": [{ "step", "expected", "code"?, "tx"? }] }   // scripts/allowance.ts --publish
  *     "forced": { "vaults": { "pin", "alarm" }, "seconds": { "pin": [], "alarmPin": [] }, "steps" }   // scripts/forced.ts --publish
+ *     "anyWallet": { "alarmKey", "place", "placeName", "wallets": [{ "maker", "program", "wallet", "pin", "alarm" }] }   // scripts/any-wallet.ts --publish
  *     "latch": { "delayLedgers", "wallets": [{ "program", "wallet", "steps": [{ "step", "expected", "code"?, "tx"? }] }],   // scripts/latch.ts --publish
  *                "besideAPolicy": [{ "program", "policy", "policyCode", "wallet", "steps" }] }   // scripts/latch.ts --beside --publish
  *   }
@@ -45,7 +46,13 @@ import { fileURLToPath } from "node:url";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
-const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "mainnet-latch", "mainnet-contracts", "robbery", "people", "people-first", "people-last"];
+const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "census", "census-one", "any-wallet", "any-wallet-one", "copies", "market", "wallets", "mainnet", "mainnet-one", "mainnet-latch", "mainnet-contracts", "robbery", "people", "people-first", "people-last"];
+
+const count = (n) => n.toLocaleString("en-US");
+const WORDS = { 12: "twelve" };
+const running = (census) => Object.assign({}, ...census.makers.map((m) => m.mostCommon));
+/** How many smart wallets on the main network run a program that scripts/any-wallet.ts tried the alarm in. */
+export const reach = (census, { wallets }) => wallets.reduce((n, { program }) => n + running(census)[program], 0);
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -112,12 +119,26 @@ const renderers = {
     ...p.alerts.map((a) => `| [\`${a.vault.slice(0, 6)}…\`](${EXPLORER}/contract/${a.vault}) | ${cell(a.paid)}, ${txLink(a.tx)} | ${a.seconds.toFixed(1)} s | ${cell(a.frozen)}, ${txLink(a.freeze)} |`)].join("\n") : missing("phoneAlarm")),
   separate: ({ separate }) => scenario("separate", separate),
   allowance: ({ allowance }) => scenario("allowance", allowance),
-  survey: ({ survey: s }) => (s ? [`Between ledgers ${s.ledgers.first} and ${s.ledgers.last}, about a week up to ${cell(s.date)}, ${s.accounts} smart accounts on Stellar mainnet announced their rules. `
-    + `We could read ${s.readable} of them. **In ${s.oneKey}, one key can send everything at once, with no limit and no wait.** `
-    + `They run ${s.programs} different programs, and in ${s.programsWithOneKey} of those at least one account is set up like that. One program alone has ${s.largestProgram} of the accounts, and only ${s.holdingNow} of all of them hold USDC or XLM now, so many may be tests. `
-    + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](LATCH.md) is tested on. ` : "")
-    + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
-  market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
+  census: ({ census: c }) => {
+    if (!c) return missing("census");
+    const read = c.wallets - c.notRead;
+    const NAMES = { OpenZeppelin: "Made with OpenZeppelin's library", others: "Others, whose source we do not have" };
+    const row = (m) => `| ${NAMES[m.name] ?? m.name} | ${count(m.wallets)} | ${count(m.wallets - m.asleep)} | ${count(m.wallets - m.notRead)} | ${count(m.oneKey)} | ${count(m.several)} |`;
+    return [`**One key is enough to empty almost every smart wallet on Stellar.** On ${day(c.closed)} the main network had ${count(c.contracts)} contracts, and ${count(c.wallets)} of them were smart wallets: contracts that decide themselves whose signature they accept. We could read the rules of ${count(read)}. **In ${count(c.oneKey)} of those, one key can send everything at once, with no limit and no wait. ${c.several} ask for a second one.**`, "",
+      "| The program | Smart wallets | Awake | We could read | One key is enough | More are needed |", "|---|---|---|---|---|---|", ...c.makers.map(row), "",
+      "What these numbers do not say:", "",
+      "- That is how wallets work today, and no fault of these programs. All of them can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.",
+      `- ${count(c.asleep)} of the wallets are asleep: nobody has paid for their storage lately, so the network has moved them into its archive, with what they hold. Of the ${count(c.awake.wallets)} that are awake we could read ${count(c.awake.wallets - c.awake.notRead)}, and ${c.awake.several} of those ask for more than one key.`,
+      `- They hold little so far: together ${count(c.usdc)} USDC and ${count(c.xlm)} XLM. ${count(c.holding)} hold some token.`,
+      `- We counted contracts, not people. Some belong to the same owner or service: one key opens ${count(c.keys.mostWalletsWithOne)} of them. In all there are ${count(c.keys.different)} different keys. A few of the others may be no wallets at all.`, "",
+      `\`npx tsx scripts/census.ts\` counts again${c.run ? `, and [GitHub's computer counted these](${c.run})` : ""}. It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger ${c.ledger}). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.`].join("\n");
+  },
+  "census-one": ({ census: c }) => (c ? `**On Stellar, one key is enough.** On ${day(c.closed)} we went through every smart wallet on the main network, ${count(c.wallets)} of them, and could read the rules of ${count(c.wallets - c.notRead)}. ${c.several} ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).` : missing("census-one")),
+  "any-wallet": ({ census: c, anyWallet: a }) => (c && a ? ["| Whose program | Its hash on the main network | Smart wallets there that run it | With the PIN | With the alarm PIN |", "|---|---|---|---|---|",
+    ...a.wallets.map((w) => `| ${w.maker} | \`${w.program.slice(0, 8)}…\` in [this wallet](${EXPLORER}/contract/${w.wallet}) | ${count(running(c)[w.program])} | ${txLink(w.pin)} | ${txLink(w.alarm)} |`), "",
+    `Together they run in ${count(reach(c, a))} of the ${count(c.wallets)} smart wallets on the main network. The alarm key of these twelve is in \`testnet-deployment.json\` on purpose, and \`./demo.sh verify\` reads the alarms with it.`].join("\n") : missing("any-wallet")),
+  "any-wallet-one": ({ census: c, anyWallet: a }) => (c && a ? `**It works in the wallets that people have.** We took the ${WORDS[a.wallets.length]} programs that ${Math.floor((100 * reach(c, a)) / c.wallets)} of 100 smart wallets on Stellar's main network run, byte for byte, and paid twice with each. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). Nothing in them had to be changed: a wallet's contract never sees the number. Only the app makes one call more.` : missing("any-wallet-one")),
+  market: ({ census: s, copies: c }) => (s && c ? `**One key is enough to empty almost every smart wallet on Stellar.** In ${count(s.oneKey)} of the ${count(s.wallets - s.notRead)} that we could read on the main network, it can send everything at once, with no limit and no wait ([how we counted](WHO-NEEDS-THIS.md#and-on-stellar)). We copied ${c.oneKeyCanEmpty} of them and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held.` : missing("market")),
   wallets: ({ copies: c, robbery: r }) => (c ? `An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: ${c.robbedWithoutAndHeldWithTheLatch} held, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.${r ? " It has [run on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) too, on a wallet with the unchanged program of Stellar's Smart Account Kit." : ""}` : missing("wallets")),
   "mainnet-one": ({ mainnet: m, robbery: r }) => {
     if (!m) return missing("mainnet-one");
@@ -162,7 +183,7 @@ const renderers = {
   copies: ({ copies: c }) => {
     if (!c) return missing("copies");
     const without = c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch;
-    return `**Tried on every such wallet we could find on mainnet.** ${c.wallets} smart accounts announced their rules there between ${day(c.since)} and ${day(c.date)}, and one key can empty ${c.oneKeyCanEmpty} of them. `
+    return `**Tried on copies of real ones.** ${c.wallets} smart wallets announced their rules on the main network between ${day(c.since)} and ${day(c.date)}, and one key can empty ${c.oneKeyCanEmpty} of them. `
       + "We copied those into Soroban's test host: the same address, program, rules and history, next to the real USDC contract. Two things in a copy are ours: $100, and our key in the place of the owner's. "
       + `Without the latch, that key took all $100 from ${c.robbedWithoutAndHeldWithTheLatch} copies. With it, the same key got its $15 and the rest had to wait, the paper code stopped it, and two helpers gave the wallet a new key. `
       + (without ? `The other ${without} cannot carry the latch, because their programs lack a function it needs. Our code notices that and leaves them alone. ` : "")
@@ -214,7 +235,7 @@ export function render(text, data) {
 export function run(root, { check = false } = {}) {
   const source = join(root, "testnet-deployment.json");
   const read = (name) => (existsSync(join(root, name)) ? JSON.parse(readFileSync(join(root, name), "utf8")) : null);
-  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json"), robbery: read("mainnet-robbery.json"), people: read("people-answers.json") } : null;
+  const data = existsSync(source) ? { ...read("testnet-deployment.json"), census: read("mainnet-census.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json"), robbery: read("mainnet-robbery.json"), people: read("people-answers.json") } : null;
   const stale = [];
   for (const target of TARGETS) {
     const file = join(root, target);
