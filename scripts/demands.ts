@@ -32,6 +32,8 @@ export interface Shown { at: string; to: string; until: number; number: string }
 /** How often the program was right, how often with swapped answers, and how many things it could look at besides the seconds. */
 export interface Result { details: number; right: number; low: number; high: number }
 export interface Demands {
+  /** For whoever opens the file and sees keys in it. */
+  note?: string;
   network: "testnet"; date: string;
   /** Vault to its alarm key, in hex, and where its phone was. */
   phones: Record<string, { key: string } & Spot>;
@@ -42,6 +44,7 @@ interface Spot { name: string; lat: number; lon: number }
 export interface Public { successful: boolean; envelope_xdr: string; result_xdr: string; fee_charged: string; max_fee: string; created_at: string; ledger: number }
 
 const file = new URL("../testnet-demands.json", import.meta.url);
+const NOTE = "The keys below are published on purpose, so that anybody can check the result: the alarm keys of vaults that were made only for this test. They cannot move money, and the vaults hold play money on testnet.";
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const PINS = { pin: "2580", alarm: "7319" } as const;
 /** Parks and squares on every side of the equator and of Greenwich. */
@@ -201,7 +204,7 @@ async function phone(n: number, each: number, book: Demands): Promise<void> {
 if (process.argv[1]?.endsWith("demands.ts")) {
   const args = process.argv.slice(2);
   const number = (name: string, or: number) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or);
-  const save = (book: Demands) => { if (args.includes("--publish")) writeFileSync(file, `${JSON.stringify(book, null, 1)}\n`); };
+  const save = (book: Demands) => { if (args.includes("--publish")) writeFileSync(file, `${JSON.stringify({ note: NOTE, ...book }, null, 1)}\n`); };
   if (args.includes("--read")) save(await report(JSON.parse(readFileSync(file, "utf8")) as Demands));
   else {
     const before = args.includes("--add") ? JSON.parse(readFileSync(file, "utf8")) as Demands : { phones: {}, rounds: [], unfinished: [] };

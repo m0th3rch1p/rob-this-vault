@@ -1,4 +1,5 @@
 {
+ "note": "The keys below are published on purpose, so that anybody can check the result: the alarm keys of vaults that were made only for this test. They cannot move money, and the vaults hold play money on testnet.",
  "network": "testnet",
  "date": "2026-12-30",
  "phones": {
