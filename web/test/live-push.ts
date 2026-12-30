@@ -60,7 +60,7 @@ assert.equal(created.status, "accepted", JSON.stringify(created));
 const vault = engine.getState().vault!.address;
 say(`vault ${vault}`);
 const seed = alarm === "hidden" ? forced!.alarmSeed()! : null;
-const said = alarm === "hidden" ? { title: "The alarm PIN was used", body: /^Someone may be forcing the owner to pay \$85\. Do not call or message their phone\. Only you can see this\. The vault freezes by itself in \d+ minutes, before money can leave\.$/ }
+const said = alarm === "hidden" ? { title: "The alarm PIN was used", body: /^Someone may be forcing the owner to pay \$85\. Do not call or message their phone\. Only you can see this\. The vault’s page shows where, if their phone knew\. The vault freezes by itself in \d+ minutes, before money can leave\.$/ }
   : alarm ? { title: "The alarm PIN froze the vault", body: /^Someone may be forcing the owner to pay\. Do not call their phone\. The money is safe\.$/ }
     : { title: "Money is leaving the vault", body: /^\$85 is waiting\. It leaves in (9|10) minutes unless someone freezes the vault\.$/ };
 
