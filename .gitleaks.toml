@@ -19,3 +19,12 @@ regexes = ['''^[CG][A-Z2-7]{55}$''']
 description = "Web Push public key"
 regexTarget = "secret"
 regexes = ['''^BGiWt4RqH-EXvJZN4cGgQ4X7ah23GKNcoXW2mR2RPTis2tQgIm8Nvhba5Ytu0TOJc9qtiM5fGsp345Bv5o-klus$''']
+
+# The alarm keys of the 36 vaults that were made for the test in docs/HIDDEN-ALARM.md. They are published on purpose:
+# with them anybody can find the recorded alarms again. Such a key can freeze its vault. It cannot move money.
+[[allowlists]]
+description = "Alarm keys of the recorded test vaults"
+condition = "AND"
+paths = ['''^testnet-demands\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']
