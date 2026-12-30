@@ -68,3 +68,11 @@ condition = "AND"
 paths = ['''^scripts/any-wallet\.ts$''']
 regexTarget = "secret"
 regexes = ['''^(ecd990f0b45ca6817149b6175f79b32efb442f35731985a084131e8265c4cd90|0c0a264d4cc0b3e79b8533e2a2e1f0ed21501a5a3f9f2455d2f18c232940b865|b62f62217ff256d557513793e9e44317b25b14401a8a6b6149a04d38d72d6c7c)$''']
+
+# The alarm key of an ordinary test account (examples/ordinary-account). It cannot sign for that account: it can only read the alarm.
+[[allowlists]]
+description = "Alarm key of the ordinary account"
+condition = "AND"
+paths = ['''^testnet-deployment\.json$''']
+regexTarget = "secret"
+regexes = ['''^c86f4a0e897d1c1e520b9f31a90288a86782fd706ca87820040ba36abd79a9f9$''']
