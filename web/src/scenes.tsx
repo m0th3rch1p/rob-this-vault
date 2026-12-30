@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { TESTNET, type ActionId, type EngineState, type SetupStep } from "@maweng/orbit-sdk";
+import type { ActionId, EngineState, SetupStep } from "@maweng/orbit-sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { FORCED, LATCH, ROB, SPOT, rescueLink, watchLink } from "./watch-link";
@@ -26,7 +26,7 @@ function TwoPhones() {
           <p class="handset-amount">Help!</p>
           <p class="handset-state">I am here</p>
           <svg viewBox="0 0 120 84"><path class="street" d="M-4 30 124 12M-4 66 124 52M28 -4 40 88M84 -4 92 88" /><path class="pin" d="M61 62c-1-9-13-14-13-25a13 13 0 0 1 26 0c0 11-12 16-13 25z" /><circle cx="61" cy="37" r="5" /></svg>
-          <p class="handset-note">-1.2894, 36.8172</p>
+          <p class="handset-note">-1.2892, 36.8169</p>
         </div>
       </figure>
     </div>
@@ -44,7 +44,7 @@ const ASKED = [
 export function Opening({ ctx }: { ctx: Ctx }) {
   const browserOnly = ctx.passkeys === false;
   const starting = ctx.busy === "create";
-  const { code, spot, latch } = __EVIDENCE__;
+  const { code, spot, latch, alarm } = __EVIDENCE__;
   // Links to the game come from other pages, before this one is drawn.
   useEffect(() => {
     if (location.hash !== ROB) return;
@@ -74,11 +74,11 @@ export function Opening({ ctx }: { ctx: Ctx }) {
           <p>Every payment by a smart wallet on Stellar carries a random number. After the alarm PIN it only looks random. It says “help” and where the phone is, in a code that only your sister’s key can read.</p>
           {spot && <p>We made {spot.rounds} payments on the test network, about half of them with the alarm PIN. With the keys, all were told apart. A program without them searched {spot.details} details of each and {spot.right > spot.high ? `was right ${spot.right} times` : "found nothing"}.</p>}
         </div>
-        {spot && (
+        {alarm && (
           <dl class="slip reading">
-            <div><dt>What everyone reads</dt><dd class="raw">{bytesOf(spot.example.number)}</dd></div>
-            <div><dt>What the key reads</dt><dd><strong>Help!</strong> I am at {spot.example.place}</dd></div>
-            <div><dt>Where it is</dt><dd><a href={`${TESTNET.explorer}/tx/${spot.example.tx}`} target="_blank" rel="noreferrer">In this test payment</a>, on the public ledger. We had put the phone at {spot.example.name}.</dd></div>
+            <div><dt>What everyone reads</dt><dd class="raw">{bytesOf(alarm.number)}</dd></div>
+            <div><dt>What the key reads</dt><dd><strong>Help!</strong> I am at {alarm.place}</dd></div>
+            <div><dt>Where it is</dt><dd><a href={alarm.url} target="_blank" rel="noreferrer">In this payment</a>, on Stellar’s main network. An ordinary smart wallet made it. We had put the phone at {alarm.name}.</dd></div>
           </dl>
         )}
       </section>

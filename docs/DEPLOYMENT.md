@@ -192,6 +192,28 @@ Seconds until the phone answered the $85 payment, round by round: 16.1, 13.8, 14
 
 Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
 
+## A hidden alarm on the main network
+
+The alarm is only another number in an ordinary payment, so it works in wallets that we have nothing to do with. This one runs the program that Stellar's Smart Account Kit installs on the main network, as it is. Nothing of ours is there: the vault and the latch are unaudited and stay on testnet.
+
+It cost nothing. OpenZeppelin's [free service](https://docs.openzeppelin.com/relayer/guides/stellar-channels-guide) paid the network fees, and the wallet earned the money it paid with: KALE, a token that anybody can [farm](https://github.com/kalepail/KALE-sc) by looking for numbers.
+
+<!-- BEGIN:evidence-mainnet -->
+Wallet: [`CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S`](https://stellar.expert/explorer/public/contract/CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S), 30 December 2026. It runs program `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`.
+
+| Step | Transaction |
+|---|---|
+| The owner's wallet | [3faa56d9](https://stellar.expert/explorer/public/tx/3faa56d91ae402ccadf2b53ca65ab48a15fa8405561a0994a3440b5e5c2f9fcb) |
+| The robber's wallet | [cc52adfc](https://stellar.expert/explorer/public/tx/cc52adfc52da35119d5650c0fa9da1f4c1b98710ca6c12336545b9a39ad9a597) |
+| The wallet plants | [a6317e47](https://stellar.expert/explorer/public/tx/a6317e47df8c5164b533ed9c7c9010b97bf263cd98524535fcb1b1773d2b8ba9) |
+| The wallet works | [d5f60217](https://stellar.expert/explorer/public/tx/d5f60217e1e166497b0d2bf9c613b1fcc35f9bbfb81af856472b174db098ab33) |
+| The wallet harvests | [d45a81c1](https://stellar.expert/explorer/public/tx/d45a81c19b7aa978db2d10d762a69bf9afc345dad543810e7129be356692bbfb) |
+| Paid with the everyday PIN | [80cc8f58](https://stellar.expert/explorer/public/tx/80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583) |
+| Paid with the alarm PIN | [bfda2ae9](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819) |
+<!-- END:evidence-mainnet -->
+
+The alarm key of this wallet is in `mainnet-alarm.json` on purpose, so that everybody can read the alarm: `./demo.sh verify` does. `npx tsx scripts/mainnet.ts` does it all again with new wallets (about 15 minutes).
+
 ## Smart wallets on mainnet
 
 Everything here only reads public data from mainnet.

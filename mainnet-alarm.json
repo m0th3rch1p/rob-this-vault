@@ -1,0 +1,55 @@
+{
+  "note": "Two real payments on Stellar's main network. The alarm key is published on purpose, so that everybody can check which one calls for help. It belongs to a test wallet, and it cannot move anything.",
+  "network": "mainnet",
+  "date": "2026-12-30",
+  "program": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+  "wallet": "CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S",
+  "robber": "CDMREBXH5DOSWK4LOBZJB4TGL57A2KSMZTBNY3XF6VENYOJYIJUJ4S6Z",
+  "token": "CB23WRDQWGSP6YPMY4UV5C4OW5CBTXKYN3XEATG7KJEZCXMJBYEHOUOV",
+  "amount": "298261",
+  "alarmKey": "240600e203fc5077866593ce186181b6630d5e516590349893089cabacd4702d",
+  "place": {
+    "lat": -1.2892,
+    "lon": 36.8169,
+    "within": 20
+  },
+  "placeName": "Uhuru Park, Nairobi",
+  "numbers": {
+    "pin": "7457740054913365264",
+    "alarm": "-6557706432117519136"
+  },
+  "payments": {
+    "pin": "80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583",
+    "alarm": "bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819"
+  },
+  "steps": [
+    {
+      "step": "The owner's wallet",
+      "tx": "3faa56d91ae402ccadf2b53ca65ab48a15fa8405561a0994a3440b5e5c2f9fcb"
+    },
+    {
+      "step": "The robber's wallet",
+      "tx": "cc52adfc52da35119d5650c0fa9da1f4c1b98710ca6c12336545b9a39ad9a597"
+    },
+    {
+      "step": "The wallet plants",
+      "tx": "a6317e47df8c5164b533ed9c7c9010b97bf263cd98524535fcb1b1773d2b8ba9"
+    },
+    {
+      "step": "The wallet works",
+      "tx": "d5f60217e1e166497b0d2bf9c613b1fcc35f9bbfb81af856472b174db098ab33"
+    },
+    {
+      "step": "The wallet harvests",
+      "tx": "d45a81c19b7aa978db2d10d762a69bf9afc345dad543810e7129be356692bbfb"
+    },
+    {
+      "step": "Paid with the everyday PIN",
+      "tx": "80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583"
+    },
+    {
+      "step": "Paid with the alarm PIN",
+      "tx": "bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819"
+    }
+  ]
+}

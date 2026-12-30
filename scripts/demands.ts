@@ -137,13 +137,13 @@ export const sorted = ({ rounds, phones }: Demands, ledger: Public[]): number =>
 const median = (list: number[]) => { const s = [...list].sort((a, b) => a - b); return (s[Math.floor((s.length - 1) / 2)]! + s[Math.ceil((s.length - 1) / 2)]!) / 2; };
 
 /** Every transaction of the book, in its order. */
-export async function lookUp({ rounds }: Demands): Promise<Public[]> {
+export async function lookUp({ rounds }: { rounds: Array<{ tx: string }> }, horizon = TESTNET.horizonUrl): Promise<Public[]> {
   const found: Public[] = [];
   const rest = rounds.map((r, i) => ({ tx: r.tx, i }));
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let next = rest.shift(); next; next = rest.shift()) {
       for (let tries = 0; !found[next.i]; tries++) {
-        const response = await fetch(`${TESTNET.horizonUrl}/transactions/${next.tx}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+        const response = await fetch(`${horizon}/transactions/${next.tx}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
         if (response?.ok) found[next.i] = await response.json() as Public;
         else if (tries > 4) throw new Error(`Horizon does not have ${next.tx}`);
         else await sleep(1_000 * 2 ** tries);

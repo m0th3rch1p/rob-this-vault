@@ -58,6 +58,7 @@ export const TESTNET: VaultNetwork = {
 
 /** Public servers of the real network. Only ever read from, by the wallet check: nothing here can send. */
 export const MAINNET_READ = {
+  passphrase: "Public Global Stellar Network ; September 2015",
   horizonUrl: "https://horizon.stellar.org",
   /** The second is asked when the first does not answer. */
   rpcUrls: ["https://mainnet.sorobanrpc.com", "https://rpc.lightsail.network"],

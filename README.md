@@ -14,6 +14,10 @@ You type the alarm PIN. The payment is made as always, and neither your phone no
 
 All four are from one run on Stellar testnet. The first two are the same file, byte for byte.
 
+<!-- BEGIN:evidence-mainnet-one -->
+**It has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](https://stellar.expert/explorer/public/tx/80cc8f58fe891a6d6a1a8acdda280a706968c16dd246107c77bf897d75036583) is an ordinary one, and [this one](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819) calls for help from a park in Nairobi. The alarm needs no contract of ours.
+<!-- END:evidence-mainnet-one -->
+
 ## How it works
 
 1. **The phone alone can send $15 a day.** Anything bigger waits about a day, with either PIN, so a wait gives nothing away. (In the demo it is 10 minutes.)
@@ -66,7 +70,7 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 | Criterion | Where to look | Time |
 |---|---|---|
 | Working product | [Pay with a robber watching](https://rob-this-vault.pages.dev/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
-| | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on the ledger, without keys | 20 seconds |
+| | `./demo.sh verify` looks up our recorded transactions, vaults and wallets on testnet and on the main network | 20 seconds |
 | Innovation | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.pages.dev/#spot) Then [how it is hidden](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
 | Market fit | [Who needs this](docs/WHO-NEEDS-THIS.md): a bank that has it, police who asked for it, and what we do not know | 2 minutes |
 | Code quality | [How it is tested](docs/TESTING.md), and [how to check each claim](AGENTS.md#verify-each-claim) | 2 to 15 minutes |
@@ -109,7 +113,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 
 ## Honest limits
 
-- Unaudited, testnet only.
+- The vault and the latch are unaudited and only on testnet. On the main network we have tried nothing but the alarm, with a token that is worth next to nothing.
 - Whether alarm PINs keep people safer is not known. We found no study that shows it, so the alarm changes nothing that a robber can see, and refuses nothing.
 - Once the vault is frozen, everyone can see that, and the money does not come.
 - Somebody has to notice. If nobody watches and our small alert service fails for the whole wait, the money leaves. `npx rob-this-vault watch` does its work on any computer.

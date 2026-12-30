@@ -40,8 +40,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
+const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -85,6 +86,9 @@ const renderers = {
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
   market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
   wallets: ({ copies: c }) => (c ? `**Do you have a smart wallet already?** [The latch](docs/LATCH.md) gives it the same daily limit, wait and freeze, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: it protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
+  "mainnet-one": ({ mainnet: m }) => (m ? `**It has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. The alarm needs no contract of ours.` : missing("mainnet-one")),
+  mainnet: ({ mainnet: m }) => (m ? [`Wallet: [\`${m.wallet}\`](${MAIN}/contract/${m.wallet}), ${day(m.date)}. It runs program \`${m.program}\`.`, "",
+    "| Step | Transaction |", "|---|---|", ...m.steps.map((s) => `| ${cell(s.step)} | [${s.tx.slice(0, 8)}](${MAIN}/tx/${s.tx}) |`)].join("\n") : missing("mainnet")),
   "latch-one": ({ latch }) => {
     if (!latch) return missing("latch-one");
     const tx = (text) => `${EXPLORER}/tx/${latch.wallets[0].steps.find((s) => s.step.endsWith(text)).tx}`;
@@ -142,7 +146,7 @@ export function render(text, data) {
 export function run(root, { check = false } = {}) {
   const source = join(root, "testnet-deployment.json");
   const read = (name) => (existsSync(join(root, name)) ? JSON.parse(readFileSync(join(root, name), "utf8")) : null);
-  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json") } : null;
+  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json") } : null;
   const stale = [];
   for (const target of TARGETS) {
     const file = join(root, target);

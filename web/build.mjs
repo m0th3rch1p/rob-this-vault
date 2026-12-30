@@ -43,10 +43,11 @@ export async function readEvidence(root = resolve(here, "..")) {
     }
   }
   const read = async (name) => (existsSync(join(root, name)) ? JSON.parse(await readFile(join(root, name), "utf8")) : null);
-  // Written by scripts/survey.ts, copies.ts, demands.ts and robberies.ts.
-  const [survey, copies, demands, robbed] = await Promise.all(["smart-accounts-survey.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json"].map(read));
+  // Written by scripts/survey.ts, copies.ts, demands.ts, robberies.ts and mainnet.ts.
+  const [survey, copies, demands, robbed, main] = await Promise.all(["smart-accounts-survey.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json", "mainnet-alarm.json"].map(read));
   return {
     code, production, links, highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
+    alarm: main && { number: main.numbers.alarm, url: `https://stellar.expert/explorer/public/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
     survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey },
     latch: latchId && copies && { url: `${EXPLORER}/contract/${latchId}`, date: copies.date, wallets: copies.wallets, oneKey: copies.oneKeyCanEmpty, held: copies.robbedWithoutAndHeldWithTheLatch },
   };
@@ -54,7 +55,7 @@ export async function readEvidence(root = resolve(here, "..")) {
 
 /**
  * For the page's game: one vault from each place, with one payment by each PIN in the order in which they were made. Which is
- * which stays here. And one alarm that is in no game, to show what a key reads.
+ * which stays here.
  */
 function readDemands({ phones, rounds, result }) {
   const one = new Map(Object.entries(phones).map((phone) => [phone[1].name, phone]).reverse());
@@ -63,9 +64,7 @@ function readDemands({ phones, rounds, result }) {
     const two = ["pin", "alarm"].map((pin) => mine.find((r) => r.pin === pin));
     return { vault, key, name, to: two[0].to, payments: mine.filter((r) => two.includes(r)).map(({ tx, at, until, number }) => ({ tx, at, until, number })) };
   });
-  const shown = new Set(games.flatMap((game) => game.payments.map((p) => p.tx)));
-  const { vault, number, tx } = rounds.find((r) => r.pin === "alarm" && !shown.has(r.tx));
-  return { rounds: rounds.length, details: result.details, right: result.right, high: result.high, games, example: { number, tx, place: `${phones[vault].lat}, ${phones[vault].lon}`, name: phones[vault].name } };
+  return { rounds: rounds.length, details: result.details, right: result.right, high: result.high, games };
 }
 
 /**

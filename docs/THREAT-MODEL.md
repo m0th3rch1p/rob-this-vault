@@ -19,7 +19,7 @@ This describes the version 2 vault in `contracts/smart-vault`. The design is fro
 - Someone has to notice. Alerts depend on one small service, and so does the freeze after a hidden alarm, unless a helper has the page open or runs `npx rob-this-vault watch`. The service can be late or down, and so can the browser's push service. A phone in deep sleep shows an alert only when it wakes up. Alerts last 7 days unless the watch page is opened again.
 - The app believes the server it reads the ledger from. When Stellar's own test server does not answer, a second one takes over, run by somebody else; on 29 December 2026 we played the whole story with both of Stellar's data servers switched off. New vaults still need Stellar's test faucet.
 - Alerts on an iPhone need the page on the Home Screen, which we have not tested.
-- There is no mobile app and no mainnet fee sponsor. The demo is a web page that keeps testnet keys in the browser.
+- There is no mobile app. The demo is a web page that works on testnet only and keeps the keys in the browser.
 
 ## Starting assumption
 

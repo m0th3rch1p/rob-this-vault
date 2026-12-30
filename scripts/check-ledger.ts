@@ -6,11 +6,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readFileSync } from "node:fs";
 import {
-  LEDGERS_PER_DAY, Rpc, TESTNET, checkWallet, codeLedgerKey, feeKeyFromSeed, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
+  LEDGERS_PER_DAY, Rpc, TESTNET, checkWallet, codeLedgerKey, feeKeyFromSeed, fromBase64, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
   toHex, TestnetChain, type VaultConfig,
 } from "../sdk/src/index";
+import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
+import { MAINNET_READ } from "../sdk/src/network";
+import { placeText, type Place } from "../sdk/src/place";
 import { readLatch } from "../sdk/src/smart-account";
 import { EXAMPLES } from "../web/src/examples";
 import type { Robbery } from "./robberies";
@@ -69,10 +72,10 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** Whether the transaction reached the ledger, and whether it succeeded there. */
-async function onLedger(hash: string): Promise<boolean | null> {
+async function onLedger(hash: string, horizon: string): Promise<boolean | null> {
   for (let tries = 0; tries < 5; tries++) {
     try {
-      const response = await fetch(`${TESTNET.horizonUrl}/transactions/${hash}`, { signal: AbortSignal.timeout(15_000) });
+      const response = await fetch(`${horizon}/transactions/${hash}`, { signal: AbortSignal.timeout(15_000) });
       if (response.status === 404) return null;
       if (response.ok) return ((await response.json()) as { successful: boolean }).successful;
     } catch { /* asked again */ }
@@ -85,10 +88,10 @@ const rpc = new Rpc(TESTNET.rpcUrl, (url, init) => fetch(url, init));
 /** Only reads are made with it: the key is thrown away and never funded. */
 const chain = new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)) });
 
-async function transactions(title: string, steps: Array<{ step: string; tx: string; succeeds: boolean }>): Promise<void> {
+async function transactions(title: string, steps: Array<{ step: string; tx: string; succeeds: boolean }>, horizon = TESTNET.horizonUrl): Promise<void> {
   const wrong: string[] = [];
   await Promise.all(steps.map(async ({ step, tx, succeeds }) => {
-    const it = await inTurn(() => onLedger(tx));
+    const it = await inTurn(() => onLedger(tx, horizon));
     if (it !== succeeds) wrong.push(`${step} (${tx.slice(0, 8)}) ${it === null ? "is not on the ledger" : it ? "succeeded" : "failed"}`);
   }));
   const good = steps.filter((s) => s.succeeds).length;
@@ -160,6 +163,27 @@ async function demands(): Promise<void> {
   check("Without a key it cannot be told", blind.right <= blind.high, `a program that tries the seconds and every part of each transaction is right ${blind.right} times; with the answers swapped at random, ${blind.low} to ${blind.high} times`);
 }
 
+interface Mainnet { program: string; wallet: string; robber: string; alarmKey: string; place: Place; steps: Array<{ step: string; tx: string }>; payments: Record<"pin" | "alarm", string>; numbers: Record<"pin" | "alarm", string> }
+
+/** Two payments on Stellar's main network, from a wallet that runs the program of Stellar's Smart Account Kit. Only one of them calls for help. */
+async function mainnet(): Promise<void> {
+  const file = new URL("../mainnet-alarm.json", import.meta.url);
+  if (!existsSync(file)) return;
+  const { program, wallet, robber, alarmKey, place, steps, payments, numbers } = JSON.parse(readFileSync(file, "utf8")) as Mainnet;
+  await transactions("The story on Stellar's main network", steps.map((s) => ({ ...s, succeeds: true })), MAINNET_READ.horizonUrl);
+  const runs = await new Rpc(MAINNET_READ.rpcUrls[0], (url, init) => fetch(url, init)).contractCode(wallet);
+  check("The wallet there runs the program of Stellar's Smart Account Kit", runs === program, runs?.slice(0, 8));
+  const pair = await lookUp({ rounds: [{ tx: payments.pin }, { tx: payments.alarm }] }, MAINNET_READ.horizonUrl);
+  const key = fromHex(alarmKey);
+  const [pin, alarm] = pair.map((tx) => {
+    const entry = signedBy(fromBase64(tx.envelope_xdr), wallet)[0]!;
+    const at = placeIn(key, MAINNET_READ.passphrase, entry);
+    return { asks: toHex(entry.invocation), number: String(entry.credentials!.nonce), help: carriesAlarm(alarmSight(key), MAINNET_READ.passphrase, entry), at: at && placeText(at) };
+  });
+  check("Both payments there ask for the same amount to the same address, and only the one with the alarm PIN calls for help",
+    pin!.asks === alarm!.asks && !pin!.help && alarm!.help && alarm!.at === placeText(place) && pin!.number === numbers.pin && alarm!.number === numbers.alarm, `from ${alarm!.at}, to ${robber.slice(0, 6)}…`);
+}
+
 /** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
 async function latch({ wallets: alone, besideAPolicy: beside = [] }: NonNullable<Recorded["latch"]>): Promise<void> {
   const wallets = [...alone, ...beside];
@@ -224,7 +248,7 @@ async function main(): Promise<void> {
     ...story("The payment under threat, with and without the alarm PIN", recorded.forced?.steps),
     ...(recorded.latch ? [() => latch(recorded.latch!)] : []),
     ...story("The dated early uploads", recorded.history),
-    ...vaults(), robberies, demands, paid,
+    ...vaults(), robberies, demands, mainnet, paid,
   ]);
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exitCode = failed ? 1 : 0;

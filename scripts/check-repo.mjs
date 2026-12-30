@@ -164,7 +164,7 @@ function checkLicences(root, files, problems) {
 export function check(root, { release = false } = {}) {
   const problems = [];
   const files = listFiles(root);
-  const [recorded, demands] = ["testnet-deployment.json", "testnet-demands.json"]
+  const [recorded, demands, mainnet] = ["testnet-deployment.json", "testnet-demands.json", "mainnet-alarm.json"]
     .map((name) => join(root, name))
     .map((path) => (existsSync(path) ? readFileSync(path, "utf8") : ""));
 
@@ -176,7 +176,7 @@ export function check(root, { release = false } = {}) {
     checkImports(root, file, text, problems);
     if (!file.endsWith(".md")) continue;
     checkLinks(root, file, text, problems);
-    checkExplorerLinks(file, text, recorded + demands, problems);
+    checkExplorerLinks(file, text, recorded + demands + mainnet, problems);
     if (release) {
       // Markers written as inline code are documentation about markers.
       for (const [, name] of withoutCode(text).matchAll(/<!-- FILL:([\w-]+) -->/g)) {

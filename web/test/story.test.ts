@@ -432,14 +432,11 @@ describe("layout", () => {
   test("the alarm that the first page shows is in the record", async () => {
     await fresh();
     await page.goto(app.url);
-    const { phones, rounds } = JSON.parse(await readFile(new URL("../../testnet-demands.json", import.meta.url), "utf8"));
-    const tx = (await page.getByRole("link", { name: "In this test payment" }).getAttribute("href"))!.split("/").at(-1);
-    const round = rounds.find((r: { tx: string }) => r.tx === tx);
-    assert.equal(round.pin, "alarm");
-    const { lat, lon, name } = phones[round.vault];
+    const { payments, numbers, place, placeName } = JSON.parse(await readFile(new URL("../../mainnet-alarm.json", import.meta.url), "utf8"));
+    assert.equal(await page.getByRole("link", { name: "In this payment" }).getAttribute("href"), `https://stellar.expert/explorer/public/tx/${payments.alarm}`);
     const shown = await page.locator(".reading").innerText();
-    assert.ok(shown.includes(BigInt.asUintN(64, BigInt(round.number)).toString(16).padStart(16, "0").match(/.{4}/g)!.join(" ")), shown);
-    assert.ok(shown.includes(`I am at ${lat}, ${lon}`) && shown.includes(name), shown);
+    assert.ok(shown.includes(BigInt.asUintN(64, BigInt(numbers.alarm)).toString(16).padStart(16, "0").match(/.{4}/g)!.join(" ")), shown);
+    assert.ok(shown.includes(`I am at ${place.lat}, ${place.lon}`) && shown.includes(placeName), shown);
   });
 
   test("published evidence is linked from the first page", async () => {
