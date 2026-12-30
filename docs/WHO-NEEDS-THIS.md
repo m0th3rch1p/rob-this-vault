@@ -1,0 +1,55 @@
+# Who needs this
+
+People who keep savings on a phone, where a phone is snatched while it is unlocked, or its owner is made to pay. These are the sources we found, what each of them says, and what it does not say. None of these people or companies knows us or has tried this project.
+
+## A bank already gives this to its customers
+
+Since March 2025 [Discovery Bank](https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer) in South Africa has a *panic code* for "when you're being forced to access your banking app against your will":
+
+> If you enter your Panic Code instead of your Security Code, your app behaves as normal. Nothing looks different. But behind the scenes, Discovery Bank's fraud team is immediately alerted and your live location is securely shared with them.
+
+The bank's chief executive [said at the launch](https://techcentral.co.za/discovery-bank-panic-code-app-kidnappings/261422/) that "transactions will continue to be processed as normal". A consumer journalist [reported in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you) that "happily it has apparently helped quite a few Discovery clients". No numbers are published, and it is open to customers who have R5,000 or more with the bank.
+
+**A wallet cannot copy that.** The bank's alarm travels between its app and its own server, where no robber can look. A wallet has no bank behind it, and everything it does stands on a public ledger. If the alarm is a message, somebody can block it. If it is a freeze, everybody can see it at once. That is why [ours is hidden inside the payment](HIDDEN-ALARM.md).
+
+## The police asked for the place
+
+In São Paulo people are taken away and made to pay with Pix, Brazil's instant payments. On 22 November 2023 a public prosecutor, Marcelo Barone, [told an inquiry of the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) what the head of the civil police had answered when he asked what they needed (our translation):
+
+> "We need the location at the moment the person uses Pix. With that location the police, alerted by somebody, can go there and get the kidnapper and the person who is held."
+
+> "Location solves 90 percent, because we will be able to catch the criminal right then."
+
+The central bank's answer, as he told it, was that nobody can be made to give their location, "because that will hurt their privacy". Here the phone's place is written into a payment only after the alarm PIN, encrypted, and only the helpers that the owner chose can read it.
+
+<details><summary>In Portuguese, as in the transcript</summary>
+
+"Nós precisamos da geolocalização na hora que a pessoa usa o pix. Essa geolocalização vai fazer com que a polícia, avisada por alguém, vá até lá e consiga pegar o sequestrador e a pessoa que está sendo mantida em cativeiro." · "Barone, a geolocalização resolve 90%, porque a gente vai poder pegar o criminoso na hora." · "Não, a gente não pode obrigar a pessoa a dar a geolocalização, porque isso vai ferir a privacidade dela."
+</details>
+
+## People ask for it
+
+In February 2026 a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral in Kenya](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/). People also raised [seven doubts, and we built against them](ALARM-PIN.md#good-questions). In Nairobi people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)).
+
+## Wallets are told to add it
+
+CertiK verified [52 violent attacks on people who hold crypto in the first half of 2026](https://www.certik.com/blog/intel3d-wrench-h1-2026), a third more than a year before. It asks wallet makers to "support delayed withdrawals, emergency freezes, spending caps", and families to "establish emergency code words".
+
+## A limit alone can make you a hostage
+
+"They will sometimes hold the victim longer to avoid exceeding the daily limit and try the transactions the next day", says [a 2025 paper on express kidnappings](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). In South Africa people are held "over a number of hours or even a day or two", says the [Institute for Security Studies](https://www.timeslive.co.za/news/south-africa/2026-03-23-hijackers-force-banking-app-transfers-in-rising-crime-trend/). So a wallet that makes money wait should also call for help, and say where from.
+
+People do switch such limits on: more than [5 million customers of the Brazilian bank Nubank](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes) have a mode that caps payments away from a Wi-Fi they trust. There a bank enforces the rule. Here a contract does, whatever the phone says.
+
+## And on Stellar
+
+<!-- BEGIN:evidence-market -->
+**One key is enough to empty most smart wallets we found.** 135 of them announced their rules on Stellar mainnet between 22 December 2026 and 29 December 2026. In 130, one key can send everything at once, with no limit and no wait. We copied those 130 and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, 127 held. Many of these wallets may be tests.
+<!-- END:evidence-market -->
+
+One signature puts the limits on a smart wallet that exists already: [the latch](LATCH.md).
+
+## What we do not know
+
+- Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
+- How many people would use it in a wallet. The bank publishes no numbers, and the tweet was about mobile money, not crypto.

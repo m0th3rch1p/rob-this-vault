@@ -4,6 +4,23 @@
 
 This describes the version 2 vault in `contracts/smart-vault`. The design is frozen in [SPEC.md](SPEC.md).
 
+## Honest limits
+
+- Unaudited, testnet only.
+- We found no study that shows whether alarm PINs keep people safer. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm changes nothing that a robber can see, and refuses nothing.
+- The place is where the phone is, not where you are. Indoors it can be off by more than it says.
+- The thief can still take the daily cap, every day, until the vault is frozen.
+- If nobody notices the theft for the length of the delay, the queued transfer goes through.
+- The owner key plus any one second factor (the recovery key or one guardian) is enough to defeat the vault.
+- Whoever holds the recovery key, or two guardians, can take the vault if you have lost your phone and do not act first.
+- The passkey verifier does not check the website origin on-chain.
+- A guardian who approves without calling you can be tricked by a thief. The app asks for the call; it cannot check that it happened.
+- The demo creates all the cards in one browser and shows them there. A real setup would create each guardian's key on the guardian's own device.
+- Someone has to notice. Alerts depend on one small service, and so does the freeze after a hidden alarm, unless a helper has the page open or runs `npx rob-this-vault watch`. The service can be late or down, and so can the browser's push service. A phone in deep sleep shows an alert only when it wakes up. Alerts last 7 days unless the watch page is opened again.
+- The app believes the server it reads the ledger from. When Stellar's own test server does not answer, a second one takes over, run by somebody else; on 29 December 2026 we played the whole story with both of Stellar's data servers switched off. New vaults still need Stellar's test faucet.
+- Alerts on an iPhone need the page on the Home Screen, which we have not tested.
+- There is no mobile app and no mainnet fee sponsor. The demo is a web page that keeps testnet keys in the browser.
+
 ## Starting assumption
 
 The thief has your unlocked phone and can sign with the owner key. We do not try to stop the signature. We limit what that one signature can do before you have time to react.
@@ -167,7 +184,7 @@ What it does not do:
 - **The wallet needs `add_policy` and `execute`.** Announcing goes through `execute`. Without it, the latch would hold everything over the daily amount for good. Our code checks before it asks for a signature.
 - **The wallet can no longer create contracts in its own name.** The latch always refuses that.
 
-Its money rules are proven for every input: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](../README.md#for-the-wallet-you-already-have).
+Its money rules are proven for every input: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](LATCH.md).
 
 ## Not audited
 

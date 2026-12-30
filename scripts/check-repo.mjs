@@ -106,12 +106,27 @@ function checkImports(root, file, text, problems) {
 
 const withoutCode = (text) => text.replace(/^```[\s\S]*?^```/gm, "").replace(/`[^`\n]*`/g, "``");
 
+/** The names that GitHub gives to the headings of a page, so that a link can point at one. */
+function headings(text) {
+  const seen = new Map();
+  return new Set([...text.replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#{1,6} +(.+?) *$/gm)].map(([, title]) => {
+    const plain = title.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase();
+    const name = plain.replace(/[^\p{L}\p{N}\p{M} _-]/gu, "").replace(/ /g, "-");
+    const before = seen.get(name) ?? 0;
+    seen.set(name, before + 1);
+    return before ? `${name}-${before}` : name;
+  }));
+}
+
 function checkLinks(root, file, text, problems) {
   for (const [, target] of withoutCode(text).matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
-    if (/^([a-z][a-z0-9+.-]*:|#)/i.test(target)) continue;
-    const path = decodeURIComponent(target.split("#")[0]);
-    if (escapes(root, file, path) || !existsSync(resolve(root, dirname(file), path))) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+    const [name, section] = target.split("#").map(decodeURIComponent);
+    const path = resolve(root, dirname(file), name || file.split("/").pop());
+    if ((name && escapes(root, file, name)) || !existsSync(path)) {
       problems.push(`${file}: broken relative link: ${target}`);
+    } else if (section && path.endsWith(".md") && !headings(readFileSync(path, "utf8")).has(section)) {
+      problems.push(`${file}: link to a section that is not there: ${target}`);
     }
   }
 }
@@ -194,6 +209,7 @@ function selfTest() {
     ["copyleft licence text", "a.md", "GNU AFF" + "ERO"],
     ["path leaves the repository", "a.ts", `import x from "${"../".repeat(3)}outside.js";`],
     ["broken relative link", "a.md", "[x](./nope" + ".md)"],
+    ["link to a section that is not there", "a.md", "# One\n\n[x](#two)"],
     ["is not in our evidence files", "a.md", "https://stellar.expert/explorer/testnet/tx/" + "a".repeat(64)],
     ["unfilled fact", "a.md", "<!-- FI" + "LL:live-url -->"],
     ["license is", "package.json", '{ "license": "MIT" }'],

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fills the evidence tables in README.md and docs/DEPLOYMENT.md from testnet-deployment.json,
+ * Fills the evidence tables in the README and in docs/ from testnet-deployment.json,
  * so that no hash or contract id is ever typed by hand.
  *
  *   node scripts/render-evidence.mjs           rewrite the tables
@@ -40,8 +40,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
-const TARGETS = ["README.md", "docs/DEPLOYMENT.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market"];
+const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -81,13 +81,14 @@ const renderers = {
   survey: ({ survey: s }) => (s ? [`Between ledgers ${s.ledgers.first} and ${s.ledgers.last}, about a week up to ${cell(s.date)}, ${s.accounts} smart accounts on Stellar mainnet announced their rules. `
     + `We could read ${s.readable} of them. **In ${s.oneKey}, one key can send everything at once, with no limit and no wait.** `
     + `They run ${s.programs} different programs, and in ${s.programsWithOneKey} of those at least one account is set up like that. One program alone has ${s.largestProgram} of the accounts, and only ${s.holdingNow} of all of them hold USDC or XLM now, so many may be tests. `
-    + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](../README.md#for-the-wallet-you-already-have) is tested on. ` : "")
+    + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](LATCH.md) is tested on. ` : "")
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
-  market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](docs/DEPLOYMENT.md#smart-wallets-on-mainnet). With [our latch](#for-the-wallet-you-already-have) on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
+  market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
+  wallets: ({ copies: c }) => (c ? `**Do you have a smart wallet already?** [The latch](docs/LATCH.md) gives it the same daily limit, wait and freeze, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: it protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
   "latch-one": ({ latch }) => {
     if (!latch) return missing("latch-one");
     const tx = (text) => `${EXPLORER}/tx/${latch.wallets[0].steps.find((s) => s.step.endsWith(text)).tx}`;
-    return `We fetched the programs of real wallets on mainnet by their hash, put the same bytes on testnet, and robbed wallets with them there. On the first of them [$30 leaves at once](${tx("sends $30 at once")}), [the latch goes on with one signature](${tx("with one signature")}), [the same key is refused the other $70](${tx("the other $70")}), and [so is taking the latch off](${tx("takes the latch off")}). [All ${latch.wallets.length + (latch.besideAPolicy ?? []).length} wallets](docs/DEPLOYMENT.md#the-latch-on-programs-from-mainnet), and [copies of the real ones](docs/DEPLOYMENT.md#smart-wallets-on-mainnet).`;
+    return `We fetched the programs of real wallets on mainnet by their hash, put the same bytes on testnet, and robbed wallets with them there. On the first of them [$30 leaves at once](${tx("sends $30 at once")}), [the latch goes on with one signature](${tx("with one signature")}), [the same key is refused the other $70](${tx("the other $70")}), and [so is taking the latch off](${tx("takes the latch off")}). [All ${latch.wallets.length + (latch.besideAPolicy ?? []).length} wallets](DEPLOYMENT.md#the-latch-on-programs-from-mainnet), and [copies of the real ones](DEPLOYMENT.md#smart-wallets-on-mainnet).`;
   },
   copies: ({ copies: c }) => {
     if (!c) return missing("copies");

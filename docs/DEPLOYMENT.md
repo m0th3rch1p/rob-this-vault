@@ -197,7 +197,7 @@ Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
 Everything here only reads public data from mainnet.
 
 <!-- BEGIN:evidence-survey -->
-Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. Counted again on 2026-12-29, when fewer were left in the servers' week of history: 130 of 135, and 127 of those 130 run a program [the latch](../README.md#for-the-wallet-you-already-have) is tested on. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
+Between ledgers 66106492 and 66239492, about a week up to 2026-12-28, 225 smart accounts on Stellar mainnet announced their rules. We could read 223 of them. **In 212, one key can send everything at once, with no limit and no wait.** They run 10 different programs, and in 7 of those at least one account is set up like that. One program alone has 120 of the accounts, and only 15 of all of them hold USDC or XLM now, so many may be tests. Counted again on 2026-12-29, when fewer were left in the servers' week of history: 130 of 135, and 127 of those 130 run a program [the latch](LATCH.md) is tested on. `npx tsx scripts/survey.ts` counts again. It prints no addresses.
 <!-- END:evidence-survey -->
 
 <!-- BEGIN:evidence-copies -->

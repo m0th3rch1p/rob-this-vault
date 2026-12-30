@@ -1,0 +1,33 @@
+# How it fits together
+
+```mermaid
+flowchart LR
+  P["Phone (owner key)"] --> W["web app + sdk"]
+  D["Other device (panic code)"] --> W
+  R["Recovery key or 2 guardians"] --> W
+  V -. "read every 20 s" .-> A["Alert service"] -. "push" .-> D
+  A -. "a freeze signed in advance" .-> N
+  W --> S["Fee sponsor"] --> N["Stellar testnet"]
+  N --> V["Smart vault: __check_auth"]
+  V --> X["Verifier contracts (P-256, passkey, ML-DSA-65)"]
+  V --> T["Test USDC token"]
+```
+
+The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin/stellar-contracts) for signers, context rules and signature verification. Its own `__check_auth` then only narrows what each rule may do; it never allows something OpenZeppelin refused. There is no admin key and no upgrade entry point.
+
+## A quantum computer is just another thief
+
+The vault already assumes that someone else can sign with the phone's key, whether they grabbed the phone or computed the key: they get the daily cap, and the rest waits. That only holds if the keys that take the vault back cannot be computed too. So the recovery key, the guardians and the panic code sign with **ML-DSA-65**, the post-quantum signature that Protocol 30 added. The phone keeps P-256, because that is what passkeys and phone security chips offer today. Stellar's own transactions and validators still use Ed25519.
+
+## What it is built with
+
+| Piece | Where |
+|---|---|
+| `soroban-sdk` 28.0.0 (September 2026) | [Cargo.toml](../Cargo.toml), the vault and the passkey verifier |
+| OpenZeppelin `stellar-accounts` 0.8.0 (October 2026) | [contracts/smart-vault](../contracts/smart-vault) |
+| Smart Account Kit 0.11.1 (December 2026) | [examples/smart-account-kit](../examples/smart-account-kit): the latch and the hidden alarm in a wallet made with the kit |
+| Reflector price feed (SEP-40) | [contracts/smart-vault/src/oracle.rs](../contracts/smart-vault/src/oracle.rs): an allowance key pays only while the dollar token is worth about a dollar. Contract and testnet run only, not in the game |
+| Protocol 30 `ml_dsa_65_verify` through `soroban-sdk` 30.1.0 (December 2026) | [contracts/hybrid-verifier](../contracts/hybrid-verifier) |
+| `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](../scripts/Dockerfile) |
+
+**Why not `soroban-sdk` 30 everywhere?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.

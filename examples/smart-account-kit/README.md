@@ -1,6 +1,6 @@
 # The latch and the hidden alarm in a wallet of the Smart Account Kit
 
-[Smart Account Kit](https://github.com/stellar/smart-account-kit) is Stellar's own client for passkey wallets. This example makes a wallet with it on testnet and robs it, before and after [the latch](../../README.md#for-the-wallet-you-already-have). Then the owner is forced to pay, and the payment carries [a hidden call for help and the place of the phone](../../docs/HIDDEN-ALARM.md).
+[Smart Account Kit](https://github.com/stellar/smart-account-kit) is Stellar's own client for passkey wallets. This example makes a wallet with it on testnet and robs it, before and after [the latch](../../docs/LATCH.md). Then the owner is forced to pay, and the payment carries [a hidden call for help and the place of the phone](../../docs/HIDDEN-ALARM.md).
 
 ```sh
 npm install && npm start

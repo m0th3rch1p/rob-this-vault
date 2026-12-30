@@ -38,7 +38,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `people/` | The test for people: two real payments, and one of them called for help. Which? A small page with a box for the answers, on an address of its own |
 | `examples/smart-account-kit` | The latch and the hidden alarm in a wallet made with Stellar's Smart Account Kit, through the npm package |
 | `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), 180 demands with a hidden alarm and a program that looks for it (`demands.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), smart accounts on mainnet, counted (`survey.ts`) and copied (`copies.ts`), mistakes on purpose (`mutants.sh`), ledger check (`check-ledger.ts`), evidence and repository checks |
-| `docs/` | [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [COMPARISON](docs/COMPARISON.md), [PROVENANCE](docs/PROVENANCE.md) |
+| `docs/` | [WHO-NEEDS-THIS](docs/WHO-NEEDS-THIS.md), [ALARM-PIN](docs/ALARM-PIN.md) (what a robber sees), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md) (the method), [STOLEN-PHONE](docs/STOLEN-PHONE.md), [LATCH](docs/LATCH.md), [TESTING](docs/TESTING.md), [ARCHITECTURE](docs/ARCHITECTURE.md), [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [COMPARISON](docs/COMPARISON.md), [PROVENANCE](docs/PROVENANCE.md) |
 | `testnet-deployment.json` | Machine-readable record of the published testnet run |
 
 ## Verify each claim

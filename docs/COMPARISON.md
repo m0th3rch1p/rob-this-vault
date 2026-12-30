@@ -1,6 +1,26 @@
 # Compared with other work
 
-Many projects in this hackathon ask what happens once somebody else can sign. This is what we read in their READMEs on 29 and 30 December 2026. We did not run them, and they may have changed since. What happens when somebody forces you has [its own table in the README](../README.md#the-same-robbery-in-other-projects).
+Many projects in this hackathon ask what happens once somebody else can sign. This is what we read in their READMEs on 29 and 30 December 2026. We did not run them, and they may have changed since.
+
+## When somebody forces you
+
+Others in this hackathon also think about somebody who forces you. This is what happens after the second PIN or passkey.
+
+| Project | The robber sees | What the public ledger shows |
+|---|---|---|
+| **This vault** | The same payment from the same wallet, as with the real PIN | The same payment. Only the helper's key reads the alarm and the place |
+| [Lifeboat](https://github.com/codemagician1949/lifeboat) | A second, funded wallet that really pays | A freeze of the real wallet at the same moment |
+| [Vaultline](https://github.com/vickman787/vaultline) | A small decoy wallet | A lockdown of the real vault at the same moment |
+| [SafeOrbit](https://github.com/nguyenkhangph/safeorbit) | A "Processing transaction..." screen; nothing is sent | A freeze, and no payment |
+| [DecoyKey](https://github.com/techAlhaji/DecoyKey) | A payment that succeeds | A tiny transfer of the wallet to itself, or one of up to 1 XLM, that locks it |
+| [Bell Wallet](https://github.com/JustinX2016/bell-wallet) | A decoy without real secrets | A freeze, when the duress key is used |
+| [ScorchedEarth](https://github.com/phucpm89/scorched-earth) | A payment of 5% | The same event as with the real passkey. The other 95% is locked. Its README does not say how anybody hears of it |
+
+None of these READMEs mentions a place. A decoy has to look lived in, and a freeze at that moment is public. Here there is nothing to fake, because a big payment always waits.
+
+What is new here: an alarm and a place that travel inside an ordinary payment (we looked for another wallet that does this and found none), a code that can only freeze, and a recovery the stolen phone cannot veto after a panic. The timelock, the guardians, the daily cap and duress PINs are old ideas, and so is hiding a message in a random-looking number.
+
+## When somebody else can sign
 
 | Project | What it does about a thief who can sign | What is different here |
 |---|---|---|
