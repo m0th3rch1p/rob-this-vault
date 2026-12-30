@@ -25,7 +25,7 @@ export function Found({ view, whose = "Their" }: { view: WatchView; whose?: "The
   const link = (place: Place) => <a href={mapLink(place)} target="_blank" rel="noreferrer">{placeText(place)}<span class="sr"> on a map, in a new tab</span></a>;
   return (
     <div class="found">
-      <p>{whose} phone was at <strong class="spotted">{link(last)}</strong> {ago(last)}, within about {distanceText(last)}.</p>
+      <p>{whose} phone was at <strong class="spotted">{link(last)}</strong> <span class="ago">{ago(last)}</span>, within about {distanceText(last)}.</p>
       {map && <iframe key={placeText(last)} class="map" src={mapOf(last)} title={`Map with a mark at ${placeText(last)}`} sandbox="allow-scripts allow-same-origin allow-popups" />}
       <div class="foundbuttons">
         <button type="button" class="btn secondary" aria-expanded={map} onClick={() => setMap(!map)}>{map ? "Hide the map" : "Show the map"}</button>

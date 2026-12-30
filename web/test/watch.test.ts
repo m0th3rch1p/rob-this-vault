@@ -205,6 +205,23 @@ test("a helper's link: an alarm that nobody else sees, what to do about it, and 
   await clean(sister, "misfit");
 });
 
+test("a helper who looks at the map keeps it open while the vault freezes", async () => {
+  const { address } = await watching();
+  const helper = await context.newPage();
+  helper.on("pageerror", (e) => errors.push(e.message));
+  let maps = 0;
+  await helper.route("https://www.openstreetmap.org/**", (route) => { maps += 1; return route.fulfill({ contentType: "text/html", body: "<title>map</title>" }); });
+  await helper.goto(`${app.url}${FAST}#watch/${address}/${"A".repeat(43)}`);
+  await heading(helper, "Nothing is leaving.");
+  await helper.evaluate("Object.assign(scriptedWatch, { hidden: 87, forced: true, places: [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }] })");
+  await helper.getByRole("button", { name: "Show the map" }).click();
+  await helper.frameLocator("iframe.map").locator("title").waitFor({ state: "attached" });
+  await helper.getByRole("button", { name: "Freeze the vault" }).click();
+  await helper.getByText("The money is safe: the vault is frozen and nothing can leave.").waitFor();
+  await helper.getByRole("button", { name: "Hide the map" }).waitFor();
+  assert.equal(maps, 1, "it is the same map, not loaded again");
+});
+
 test("the service is late with the freeze: a helper's open page does it, and a stranger's does not", async () => {
   const { sister: stranger, address } = await watching();
   const helper = await context.newPage();

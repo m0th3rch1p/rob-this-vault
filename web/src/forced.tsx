@@ -45,18 +45,13 @@ function Sister({ address, view, link, freeze }: { address: string; view: WatchV
       <h2 id="sister" role="status">{mode ? HEADLINE[mode] : "Checking the vault…"}</h2>
       {mode === "calm" && <p>{money(view!.balanceCents)} in the vault.</p>}
       {mode === "leaving" && <p>{money(view!.queue.reduce((sum, item) => sum + (item.usdCents ?? 0), 0))} is waiting to leave. She can stop it{freeze ? "." : " with the panic code."}</p>}
-      {hidden && (
+      {/* One piece for both, so that a map which is open stays open when the vault freezes. */}
+      {(hidden || mode === "forced") && (
         <>
-          <p>Someone may be forcing you to pay. She is told to get help, and not to call your phone.</p>
+          <p>Someone may be forcing you to pay. She is told to get help, and not to call your phone.{hidden ? "" : ` ${money(view!.balanceCents)} is safe.`}</p>
           {found}
-          <p>Only she can see this. The vault freezes by itself {left > 0 ? <>in <strong>{about(left, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.</p>
-          {freeze && <FreezeButton send={freeze} onFrozen={() => {}} label="Freeze it now" kind="secondary" />}
-        </>
-      )}
-      {mode === "forced" && (
-        <>
-          <p>Someone may be forcing you to pay. She is told to get help, and not to call your phone. {money(view!.balanceCents)} is safe.</p>
-          {found}
+          {hidden && <p>Only she can see this. The vault freezes by itself {left > 0 ? <>in <strong>{about(left, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.</p>}
+          {hidden && freeze && <FreezeButton send={freeze} onFrozen={() => {}} label="Freeze it now" kind="secondary" />}
         </>
       )}
       {mode === "frozen" && <p>{money(view!.balanceCents)} is safe.</p>}

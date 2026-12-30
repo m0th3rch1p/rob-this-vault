@@ -468,26 +468,19 @@ export function Watch({ address, port, push = null, helper = null }: { address: 
                 <p>If this was not you, freeze what is left.</p>
               </section>
             )}
-            {mode === "hidden" && (
+            {/* One section for both, so that a map which is open stays open when the vault freezes. */}
+            {(mode === "hidden" || mode === "forced") && (
               <section class="leaving">
-                <p class="ask">Someone may be forcing the owner to pay{view.hidden!.usdCents === null ? "" : ` ${money(view.hidden!.usdCents)}`}.</p>
+                <p class="ask">Someone may be forcing the owner to pay{mode === "forced" || view.hidden!.usdCents === null ? "" : ` ${money(view.hidden!.usdCents)}`}.</p>
                 <ol class="advice">
                   <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
                   {police}
-                  <li>
-                    The vault freezes by itself {view.hidden!.freezesAtLedger > view.latestLedger ? <>in <strong>{about(view.hidden!.freezesAtLedger - view.latestLedger, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.
-                    Everyone can see a freeze. Until then, only you can see this alarm.
-                  </li>
-                </ol>
-              </section>
-            )}
-            {mode === "forced" && (
-              <section class="leaving">
-                <p class="ask">Someone may be forcing the owner to pay.</p>
-                <ol class="advice">
-                  <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
-                  {police}
-                  <li>The money is safe: the vault is frozen and nothing can leave.</li>
+                  {mode === "forced" ? <li>The money is safe: the vault is frozen and nothing can leave.</li> : (
+                    <li>
+                      The vault freezes by itself {view.hidden!.freezesAtLedger > view.latestLedger ? <>in <strong>{about(view.hidden!.freezesAtLedger - view.latestLedger, view.secondsPerLedger)}</strong></> : "any moment now"}, before the money can leave.
+                      Everyone can see a freeze. Until then, only you can see this alarm.
+                    </li>
+                  )}
                 </ol>
               </section>
             )}

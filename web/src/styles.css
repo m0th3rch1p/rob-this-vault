@@ -431,6 +431,7 @@ main.forced .how p + h2 { margin-top: 1rem; }
 /* Where the phone was, for a helper */
 .found { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; margin-block: .4rem; }
 .found .spotted a { display: inline-block; padding-block: .2rem; font-size: 1.25em; }
+.found .ago { white-space: nowrap; }
 .found .map { width: 100%; height: 16rem; border: 2px solid var(--ink); border-radius: .25rem; background: #fff; }
 .foundbuttons { display: flex; flex-wrap: wrap; gap: .6rem; }
 .wherechoice { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; border-top: 1px solid var(--line); padding-top: .75rem; }

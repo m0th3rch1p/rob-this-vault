@@ -226,7 +226,11 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     const kept = await page.evaluate("JSON.stringify([localStorage, sessionStorage])") as string;
     assert.doesNotMatch(kept, /6\.45|3\.39/, "the place is not kept on the phone");
     // The robber switches the phone's location off: no question on the screen, and the alarm comes all the same.
+    await page.route("https://www.openstreetmap.org/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>map</title>" }));
+    await press(page, "Show the map");
     await press(page, "Freeze it now");
+    await sister(page, "is safe.");
+    assert.equal(await page.locator(".sisterphone iframe.map").count(), 1, "the map stays open");
     await press(page, "Open the vault again");
     await heading(page, "“Send me everything.”");
     await page.context().clearPermissions();
