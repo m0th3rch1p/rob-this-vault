@@ -1,0 +1,21 @@
+{
+  "test": "https://two-payments.pages.dev",
+  "count": "https://two-payments.pages.dev/api/tally",
+  "date": "2026-12-30",
+  "people": 1,
+  "right": 0,
+  "would": {
+    "yes": 1,
+    "maybe": 0,
+    "no": 0
+  },
+  "words": [
+    {
+      "words": "A duress pin would really help in case of robbery or kidnapping, this is a great idea."
+    }
+  ],
+  "quotes": [
+    0,
+    1
+  ]
+}

@@ -42,7 +42,7 @@ import { fileURLToPath } from "node:url";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md"];
-const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one"];
+const SECTIONS = ["contracts", "steps", "phone", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "survey", "copies", "market", "wallets", "mainnet", "mainnet-one", "people"];
 
 const cell = (value) => String(value ?? "").replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|");
 
@@ -85,8 +85,19 @@ const renderers = {
     + (s.latch ? `Counted again on ${cell(s.latch.date)}, when fewer were left in the servers' week of history: ${s.latch.oneKey} of ${s.latch.readable}, and ${s.latch.onTestedPrograms} of those ${s.latch.oneKey} run a program [the latch](LATCH.md) is tested on. ` : "")
     + "`npx tsx scripts/survey.ts` counts again. It prints no addresses."].join("") : missing("survey")),
   market: ({ copies: c }) => (c ? `**One key is enough to empty most smart wallets we found.** ${c.wallets} of them announced their rules on Stellar mainnet between ${day(c.since)} and ${day(c.date)}. In ${c.oneKeyCanEmpty}, one key can send everything at once, with no limit and no wait. We copied those ${c.oneKeyCanEmpty} and [robbed the copies](DEPLOYMENT.md#smart-wallets-on-mainnet). With the latch on them, ${c.robbedWithoutAndHeldWithTheLatch} held. Many of these wallets may be tests.` : missing("market")),
-  wallets: ({ copies: c }) => (c ? `**Do you have a smart wallet already?** [The latch](docs/LATCH.md) gives it the same daily limit, wait and freeze, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: it protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
+  wallets: ({ copies: c }) => (c ? `An alarm brings help, but it does not keep the money in. For that a wallet needs the wait and the freeze too. **[The latch](docs/LATCH.md)** adds them to a smart wallet that you have already: its owner signs once, and the money stays where it is. We tried it on copies of ${c.oneKeyCanEmpty} real wallets from Stellar mainnet that one key can empty: it protects ${c.robbedWithoutAndHeldWithTheLatch} of them, and the other ${c.oneKeyCanEmpty - c.robbedWithoutAndHeldWithTheLatch} cannot carry it.` : missing("wallets")),
   "mainnet-one": ({ mainnet: m }) => (m ? `**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. It needs no contract of ours.` : missing("mainnet-one")),
+  // Everybody who answered is counted.
+  people: ({ people: p }) => {
+    if (!p) return missing("people");
+    const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)})` : ""}`).join(" Another: ");
+    if (p.people === 1) {
+      return `**One person outside this project has tried it so far.** They saw two of these payments and took the ${p.right ? "right" : "wrong"} one for the call for help. `
+        + `${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
+    }
+    return `**${p.people} people outside this project have tried it so far.** They saw two of these payments, and ${p.right} of them picked the one that calls for help; guessing gives half. `
+      + `${p.would.yes} would want an alarm PIN in their own money app, ${p.would.maybe} maybe, ${p.would.no} not.${words ? ` One wrote: ${words}` : ""}`;
+  },
   mainnet: ({ mainnet: m }) => (m ? [`Wallet: [\`${m.wallet}\`](${MAIN}/contract/${m.wallet}), ${day(m.date)}. It runs program \`${m.program}\`.`, "",
     "| Step | Transaction |", "|---|---|", ...m.steps.map((s) => `| ${cell(s.step)} | [${s.tx.slice(0, 8)}](${MAIN}/tx/${s.tx}) |`)].join("\n") : missing("mainnet")),
   "latch-one": ({ latch }) => {
@@ -146,7 +157,7 @@ export function render(text, data) {
 export function run(root, { check = false } = {}) {
   const source = join(root, "testnet-deployment.json");
   const read = (name) => (existsSync(join(root, name)) ? JSON.parse(readFileSync(join(root, name), "utf8")) : null);
-  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json") } : null;
+  const data = existsSync(source) ? { ...read("testnet-deployment.json"), survey: read("smart-accounts-survey.json"), copies: read("mainnet-copies.json"), mainnet: read("mainnet-alarm.json"), people: read("people-answers.json") } : null;
   const stale = [];
   for (const target of TARGETS) {
     const file = join(root, target);

@@ -22,7 +22,7 @@ All four are from one run on Stellar testnet. The first two are the same file, b
 
 1. **The phone alone can send $15 a day.** Anything bigger waits about a day, with either PIN, so a wait gives nothing away. (In the demo it is 10 minutes.)
 2. **The alarm is a number that is there anyway.** Every payment by a smart wallet on Stellar carries 64 bits that wallets pick at random. After the alarm PIN, 25 of them are the alarm and 39 are the phone's place, encrypted so that all 64 still look random. Only the key on your sister's phone reads them. The phone sends nothing else, so whoever blocks the alarm blocks the payment too. [The method, with numbers to test against](docs/HIDDEN-ALARM.md).
-3. **Help is called, and the vault freezes.** Your sister sees the alarm on a map and can freeze the vault with one tap. If nobody has, our [alert service](push) does it an hour before the money can leave, or with a quarter of the time left if that is shorter. A freeze throws away everything that waits.
+3. **Help is called, and the vault freezes.** Your sister sees the alarm on a map and can freeze the vault with one tap. If she does not, our [alert service](push) does it an hour before the money can leave, or with a quarter of the time left if that is shorter. If nobody is watching at all, the alarm PIN freezes the vault at once. A freeze throws away everything that waits.
 4. **You get the vault back.** A recovery key, or 2 of 3 guardians, move it to a new phone. The thief cannot cancel that. [What a thief can try with your unlocked phone](docs/STOLEN-PHONE.md), with a transaction for each.
 
 It is a smart account on Stellar **testnet**, built on OpenZeppelin's. **Unaudited. Do not put real money in it.**
@@ -40,13 +40,19 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 `./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared, and seven hard questions about alarm PINs](docs/ALARM-PIN.md).
 
-## Who needs this
+## Who needs this, and how it reaches them
+
+<!-- BEGIN:evidence-people -->
+**One person outside this project has tried it so far.** They saw two of these payments and took the wrong one for the call for help. They would want an alarm PIN in their own money app, and wrote: "A duress pin would really help in case of robbery or kidnapping, this is a great idea."
+<!-- END:evidence-people -->
 
 - **It has helped people, at that bank.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
 - **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", because then "we will be able to catch the criminal right then". A prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) so in 2023 (our translation). The central bank worried about privacy. Here the place is written only after the alarm PIN, and only the people you chose can read it.
 - **People ask for it.** In February 2026 a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral in Kenya](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/).
 - **Wallets are told to add it.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before. It asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 - **A limit alone can make you a hostage.** Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). So a wallet that makes money wait should also call for help.
+
+**First** come people who keep dollars on their phone in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**: for its makers it is one call before a payment is signed, with no contract to deploy. No wallet has it yet.
 
 [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
@@ -62,7 +68,7 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 [The example](examples/smart-account-kit) makes such a wallet on testnet and pays with a robber watching.
 
 <!-- BEGIN:evidence-wallets -->
-**Do you have a smart wallet already?** [The latch](docs/LATCH.md) gives it the same daily limit, wait and freeze, and the money stays where it is. We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: it protects 127 of them, and the other 3 cannot carry it.
+An alarm brings help, but it does not keep the money in. For that a wallet needs the wait and the freeze too. **[The latch](docs/LATCH.md)** adds them to a smart wallet that you have already: its owner signs once, and the money stays where it is. We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: it protects 127 of them, and the other 3 cannot carry it.
 <!-- END:evidence-wallets -->
 
 ## For the judges
@@ -88,12 +94,28 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 
 ## How it is tested
 
-- **Proofs.** Seven statements about the money rules of [the latch](docs/LATCH.md) hold for every possible input, checked with Kani. One of them: no 24 hours ever add up to more than the limit.
-- **Mistakes on purpose.** We changed the five contracts in 611 small ways. 540 of the changes compile, the tests notice 538, and the last two make no difference.
-- **100 robberies on testnet**, in random order. Each thief got $10, each vault kept $90. GitHub robs a new vault every morning.
-- **Real browsers.** The pages are played in Chrome, Firefox and Safari's engine, with refusals and lost connections.
+[![ci](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/ci.yml) [![robbed today](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml/badge.svg)](https://github.com/m0th3rch1p/rob-this-vault/actions/workflows/daily.yml)
 
-[The details, and how to repeat each](docs/TESTING.md). All of it is by us. Nobody else has reviewed the contracts.
+| | How | Result |
+|---|---|---|
+| The five contracts | 172 tests | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
+| The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
+| App, library and alert service | 362 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| All of it, on testnet | 100 robberies in random order | Each thief got $10, each vault kept $90 |
+| Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
+
+[The details, and how to repeat each](docs/TESTING.md). All of it is by us. Nobody else has reviewed the contracts. The contracts are in [`contracts/`](contracts), the library and the command in [`sdk/`](sdk), the page in [`web/`](web), and the alert service in [`push/`](push).
+
+## Honest limits
+
+- The vault and the latch are unaudited and only on testnet. On the main network we have tried nothing but the alarm, with a token that is worth next to nothing.
+- Nobody has measured whether alarm PINs make robberies safer. That is why this one changes nothing that a robber can see, and refuses nothing.
+- Once the vault is frozen, everyone can see that, and the money does not come.
+- A hidden alarm needs somebody who acts on it. If your sister does nothing and our small alert service breaks down for the whole wait, the money leaves. `npx rob-this-vault watch` does its work on any computer.
+- The place is where the phone is, not where you are.
+- The thief can take the $15, every day, until the vault is frozen.
+
+[All limits we know of](docs/THREAT-MODEL.md#honest-limits), and what each key alone can do.
 
 ## Contracts on testnet
 
@@ -110,17 +132,6 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 <!-- END:evidence-contracts -->
 
 [Every recorded step, with its transaction](docs/DEPLOYMENT.md). These tables are filled from `testnet-deployment.json` by a script; nothing in them is typed by hand.
-
-## Honest limits
-
-- The vault and the latch are unaudited and only on testnet. On the main network we have tried nothing but the alarm, with a token that is worth next to nothing.
-- Whether alarm PINs keep people safer is not known. We found no study that shows it, so the alarm changes nothing that a robber can see, and refuses nothing.
-- Once the vault is frozen, everyone can see that, and the money does not come.
-- Somebody has to notice. If nobody watches and our small alert service fails for the whole wait, the money leaves. `npx rob-this-vault watch` does its work on any computer.
-- The place is where the phone is, not where you are.
-- The thief can take the $15, every day, until the vault is frozen.
-
-[All limits we know of](docs/THREAT-MODEL.md#honest-limits), and what each key alone can do.
 
 ## More
 

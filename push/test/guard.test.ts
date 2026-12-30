@@ -36,8 +36,8 @@ test("the helper hears at once, nobody else does, and the vault is frozen before
   w.rpc.pay(VAULT, { at: sent + 120, alarm: true });
   const first = await w.tick();
   assert.deepEqual(first.filter((m) => m.to === STRANGER).map((m) => m.kind), ["transfer-queued"]);
-  const [queued, alarm] = first.filter((m) => m.to === HELPER) as unknown as Array<{ kind: string; amount: number; at: number }>;
-  assert.deepEqual([queued!.kind, alarm!.kind, alarm!.amount], ["transfer-queued", "hidden-alarm", 8500]);
+  const [alarm, ...more] = first.filter((m) => m.to === HELPER) as unknown as Array<{ kind: string; amount: number; at: number }>;
+  assert.deepEqual([alarm!.kind, alarm!.amount, more], ["hidden-alarm", 8500, []], "one alert that says it all: a second one could take its place on a phone");
   // Three quarters of the wait after the payment: 90 of 120 ledgers. This round is 4 ledgers after it.
   assert.equal(alarm!.at, w.clock.now + 86 * 5_000);
 
@@ -273,7 +273,7 @@ test("it does not matter who comes first, the helper or the guard", async () => 
   await w.subscribe(VAULT, "helper", SEED);
   await w.give(VAULT, SEED);
   w.rpc.pay(VAULT, { at: w.rpc.ledger + 120, alarm: true });
-  assert.deepEqual((await w.tick()).map((m) => m.kind), ["transfer-queued", "hidden-alarm"]);
+  assert.deepEqual((await w.tick()).map((m) => m.kind), ["hidden-alarm"]);
 });
 
 test("a helper who joins late hears of an alarm that is still hidden, and a stranger does not", async () => {
@@ -283,9 +283,9 @@ test("a helper who joins late hears of an alarm that is still hidden, and a stra
   await w.subscribe(VAULT, "late-helper", SEED);
   await w.subscribe(VAULT, "late-stranger");
   const heard = await w.tick();
-  const [queued, alarm] = heard.filter((m) => m.to === endpointOf("late-helper")) as unknown as Array<{ kind: string; at: number }>;
-  assert.deepEqual([queued!.kind, alarm!.kind], ["transfer-queued", "hidden-alarm"]);
-  assert.ok(alarm!.at < w.clock.now + 50 * 5_000 && queued!.at < w.clock.now + 80 * 5_000, "counted from now, not from when it began");
+  const [alarm, ...more] = heard.filter((m) => m.to === endpointOf("late-helper")) as unknown as Array<{ kind: string; at: number }>;
+  assert.deepEqual([alarm!.kind, more], ["hidden-alarm", []]);
+  assert.ok(alarm!.at < w.clock.now + 50 * 5_000, "counted from now, not from when it began");
   assert.deepEqual(heard.filter((m) => m.to === endpointOf("late-stranger")).map((m) => m.kind), ["transfer-queued"]);
 });
 
@@ -296,7 +296,7 @@ test("a guard that was lost is put back by the helper's page, and finds the alar
   w.rpc.ledger += 40;
   await w.give(VAULT, SEED);
   await w.subscribe(VAULT, "helper", SEED);
-  assert.deepEqual((await w.rounds(1)).helper, ["transfer-queued", "hidden-alarm"]);
+  assert.deepEqual((await w.rounds(1)).helper, ["hidden-alarm"]);
 });
 
 test("a helper on Telegram: a link that works once, a ring that only they get, and a button that freezes the vault", async () => {
@@ -316,6 +316,7 @@ test("a helper on Telegram: a link that works once, a ring that only they get, a
   await w.rounds(2);
   const told = (chat: number) => w.chats.filter((c) => c.chat === chat && c.text.startsWith("The alarm PIN was used"));
   assert.equal(told(1).length, 2, "it rings every round");
+  assert.equal(w.chats.filter((c) => c.chat === 1 && c.text.startsWith("Money is leaving")).length, 0, "and nothing rings beside it");
   assert.deepEqual(told(1)[0]!.buttons, ["Freeze the vault now", "I’ve seen it", "Open the vault’s page"]);
   assert.match(told(1)[0]!.text, /\$85.*Do not call or message their phone.*freezes by itself in 7 minutes/s);
   assert.equal(told(2).length, 0);

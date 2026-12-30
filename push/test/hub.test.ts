@@ -153,8 +153,41 @@ test("an alert the push service did not take is sent again, a delivered one is n
 
 test("a message survives a restart of the object", async () => {
   const w = await watched({ transfers: [theft] });
+  w.clock.now += LIMITS.apartMs;
   await new Hub(w.deps).alarm();
   assert.deepEqual((await w.opened()).map((m) => m.kind), ["watching", "transfer-queued"]);
+});
+
+test("a browser gets one message at a time, the call for help first, because a phone can lose one of two that come together", async () => {
+  const w = await world();
+  const [payments, forced] = [vaultAddress(1), vaultAddress(2)];
+  w.rpc.vaults.set(payments, calm());
+  w.rpc.vaults.set(forced, calm({ alarmPin: true }));
+  for (const vault of [payments, forced]) assert.equal((await w.subscribe(vault)).status, 200);
+  assert.equal((await w.type(7, `/start ${payments}`)).status, 200);
+  Object.assign(w.rpc.vaults.get(payments)!, { transfers: [theft, { ...theft, id: 4 }], changes: [1] });
+  Object.assign(w.rpc.vaults.get(forced)!, { freeze: 2, frozenBy: ["alarm"] });
+  const rounds: string[][] = [];
+  for (let i = 0; i < 5; i++) rounds.push(await w.kinds());
+  assert.deepEqual(rounds, [["forced"], ["transfer-queued"], ["transfer-queued"], ["change-queued"], []]);
+  assert.equal(w.chats.filter((c) => c.text.startsWith("Money is leaving")).length, 2 * 5, "a chat loses nothing, and gets everything at once");
+
+  // The first message comes with the subscription, so the next one waits too.
+  const late = await watched({ transfers: [theft] });
+  assert.equal(late.store.alarmAt, late.clock.now + LIMITS.apartMs);
+  await late.hub.alarm();
+  assert.deepEqual((await late.opened()).map((m) => m.kind), ["watching"]);
+  assert.deepEqual(await late.kinds(LIMITS.apartMs), ["transfer-queued"]);
+});
+
+test("a call for help does not wait behind news that could not be sent", async () => {
+  const w = await watched({ alarmPin: true });
+  w.answers.set(endpointOf(1), 500);
+  w.vault.changes = [7];
+  for (let i = 0; i < 4; i++) await w.tick();
+  w.answers.delete(endpointOf(1));
+  Object.assign(w.vault, { freeze: 2, frozenBy: ["alarm"] });
+  assert.deepEqual(await w.kinds(), ["forced"], "the other one is still backing off");
 });
 
 test("someone joining does not swallow news for those already watching", async () => {

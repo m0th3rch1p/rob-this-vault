@@ -1,6 +1,14 @@
 # Who needs this
 
-People who keep savings on a phone, where a phone is snatched while it is unlocked, or its owner is made to pay. These are the sources we found, what each of them says, and what it does not say. None of these people or companies knows us or has tried this project.
+People who keep savings on a phone, where a phone is snatched while it is unlocked, or its owner is made to pay. These are the sources we found, what each of them says, and what it does not say. None of the companies and authors quoted here knows us or has tried this project.
+
+## People who tried it
+
+<!-- BEGIN:evidence-people -->
+**One person outside this project has tried it so far.** They saw two of these payments and took the wrong one for the call for help. They would want an alarm PIN in their own money app, and wrote: "A duress pin would really help in case of robbery or kidnapping, this is a great idea."
+<!-- END:evidence-people -->
+
+We asked them ourselves, so this is no survey. The two payments come from [the 180 that we recorded](../testnet-demands.json). [The count as it is now](https://two-payments.pages.dev/api/tally), [all words that we may publish](../people-answers.json), and [the test itself](../people).
 
 ## A bank already gives this to its customers
 

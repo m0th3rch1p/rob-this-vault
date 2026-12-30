@@ -40,6 +40,8 @@ export const LIMITS = {
   /** An undelivered alert older than this is no longer news. */
   messageMs: 24 * 3600_000,
   outbox: 30,
+  /** From a browser's first message to its next: see `flush`. A slow phone needed 4 seconds for one. */
+  apartMs: 8_000,
   /** How often a chat rings again without an answer: once a round, for 10 minutes. */
   rings: 30,
 } as const;
@@ -72,6 +74,8 @@ export interface VaultRecord { state: VaultState; subscribers: Subscriber[]; gua
 const helps = (record: VaultRecord, { sight }: Subscriber): boolean => sight !== undefined && sight === record.guard?.sight;
 
 interface Due { vault: string; at: number }
+/** What one browser or chat can be told about one vault now. */
+interface Errand { vault: string; to: Subscriber; items: Message[] }
 
 export interface HubDeps {
   store: Store;
@@ -111,6 +115,15 @@ function messages({ left, ...alert }: Alert, now: number, ledgerSeconds: number,
 }
 const stillTrue = (m: Message, { state, guard }: Pick<VaultRecord, "state" | "guard">): boolean =>
   !m.again || (m.kind === "forced" ? state.forced : m.kind === "hidden-alarm" ? !!guard?.alarm : state.transfers.some((t) => t.id === m.item));
+/** A call for help goes before everything else. */
+const urgent = ({ kind }: Message): boolean => kind === "forced" || kind === "hidden-alarm";
+
+/** What can go out now. News keeps its order behind one that has to be tried again. A reminder for later holds nothing up, and nothing holds up a call for help. */
+function ready(outbox: Message[], now: number): Message[] {
+  const stuck = outbox.findIndex((m) => m.notBefore > now && !m.again && !urgent(m));
+  const news = stuck < 0 ? outbox : outbox.slice(0, stuck);
+  return [...outbox.filter(urgent), ...news.filter((m) => !urgent(m))].filter((m) => m.notBefore <= now);
+}
 
 export class Hub {
   private turn: Promise<unknown> = Promise.resolve();
@@ -160,7 +173,9 @@ export class Hub {
   private queue(to: Subscriber, alerts: Alert[], record: VaultRecord): void {
     const now = this.deps.now();
     const chat = chatOf(to.endpoint) !== null;
-    to.outbox = [...to.outbox.filter((m) => stillTrue(m, record)), ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chat))].slice(-LIMITS.outbox);
+    const all = [...to.outbox.filter((m) => stillTrue(m, record)), ...alerts.flatMap((a) => messages(a, now, this.deps.net.ledgerSeconds, chat))];
+    // The alarm also says how much is leaving and when it is stopped, so whoever hears it does not need the plain news.
+    to.outbox = (alerts.some((a) => a.kind === "hidden-alarm") ? all.filter((m) => m.kind !== "transfer-queued") : all).slice(-LIMITS.outbox);
   }
 
   /** Moves a record to a newer state and queues what that means for everyone already on it. A guard does not outlive its epoch. */
@@ -431,10 +446,12 @@ export class Hub {
         const added: Subscriber = { ...subscription, expiresAt, outbox: [], ...(sight ? { sight } : {}) };
         // From before, only this is still worth an alert: money already waiting to leave, and somebody who called for help.
         this.queue(added, [...queuedTransfers(record.state), ...(helps(record, added) ? hiddenAlarm(record.guard, record.state.ledger) : [])], record);
+        // A browser has just been sent its first message.
+        if (chatOf(added.endpoint) === null) for (const m of added.outbox) m.notBefore = Math.max(m.notBefore, now + LIMITS.apartMs);
         record.subscribers.push(added);
       }
       await this.save(key, record);
-      await this.wake(record.subscribers.some((s) => s.outbox.length) ? now : now + LIMITS.pollMs);
+      await this.wake(now + (record.subscribers.some((s) => s.outbox.length) ? LIMITS.apartMs : LIMITS.pollMs));
       return expiresAt;
     });
   }
@@ -527,7 +544,7 @@ export class Hub {
 
   /**
    * Alarms hidden in what the owners of guarded vaults have signed since the last look. Only a vault that has changed is
-   * searched. This comes after the public news, so that both reach a helper in the order they happened.
+   * searched. This comes after the public news, which goes out alone if the network does not answer here.
    */
   private async lookForHidden(found: Map<string, VaultState | null>): Promise<void> {
     const rpc = new Rpc(this.deps.net.rpcUrl, this.roundFetch);
@@ -578,23 +595,31 @@ export class Hub {
     }));
   }
 
+  /**
+   * A browser gets one message a round, whatever vault it is about. Chrome on Android handles every push in the same
+   * job: one that comes while the phone still wakes up for another takes its place, and only one of them is ever shown.
+   * On a real phone that was the alarm.
+   */
   private async flush(): Promise<void> {
     const vapid = await this.keys();
     const now = this.deps.now();
-    const due: Array<{ vault: string; subscriber: Subscriber }> = [];
+    const due: Errand[] = [];
     for (const [key, record] of await this.records()) {
-      for (const subscriber of this.live(record)) {
-        const reachable = chatOf(subscriber.endpoint) !== null ? !!this.deps.secrets.telegram : vapid !== null;
-        if (reachable && subscriber.outbox.some((m) => m.notBefore <= now)) due.push({ vault: key.slice(PREFIX.length), subscriber });
+      for (const to of this.live(record)) {
+        const reachable = chatOf(to.endpoint) !== null ? !!this.deps.secrets.telegram : vapid !== null;
+        const items = reachable ? ready(to.outbox, now) : [];
+        if (items.length) due.push({ vault: key.slice(PREFIX.length), to, items });
       }
     }
-    const since = (s: Subscriber) => Math.min(...s.outbox.map((m) => m.notBefore));
-    // Longest waiting first, so a failing service cannot keep the others out.
-    due.sort((a, b) => since(a.subscriber) - since(b.subscriber));
+    const since = ({ items }: Errand) => Math.min(...items.map((m) => m.notBefore));
+    // After the calls for help the longest waiting, so a failing service cannot keep the others out.
+    due.sort((a, b) => Number(urgent(b.items[0]!)) - Number(urgent(a.items[0]!)) || since(a) - since(b));
+    const told = new Set<string>();
+    const turns = due.filter(({ to }) => chatOf(to.endpoint) !== null || (!told.has(to.endpoint) && told.add(to.endpoint)));
     let budget: number = Math.max(LIMITS.requestsPerRound - this.spent, LIMITS.sendsPerRound);
-    while (due.length && budget > 0) {
+    while (turns.length && budget > 0) {
       // Six at a time is what a worker may hold open.
-      const batch = due.splice(0, Math.min(6, budget));
+      const batch = turns.splice(0, Math.min(6, budget));
       budget -= await this.sendBatch(vapid, batch, budget);
     }
   }
@@ -607,22 +632,17 @@ export class Hub {
       : deliver(this.deps.pushFetch, vapid!, to as Subscription, { kind, amount, at, item: item.item, vault }, now);
   }
 
-  private async sendBatch(vapid: Vapid | null, batch: Array<{ vault: string; subscriber: Subscriber }>, budget: number): Promise<number> {
+  private async sendBatch(vapid: Vapid | null, batch: Errand[], budget: number): Promise<number> {
     let used = 0;
-    await Promise.all(batch.map(async ({ vault, subscriber }) => {
-      for (const item of subscriber.outbox) {
+    await Promise.all(batch.map(async ({ vault, to, items }) => {
+      for (const item of items) {
         const now = this.deps.now();
-        // News keeps its order behind one that has to be tried again. A reminder for later holds nothing up.
-        if (item.notBefore > now) {
-          if (item.again) continue;
-          return;
-        }
         const stale = now - item.createdAt > LIMITS.messageMs;
         if (!stale && used >= budget) return;
         if (!stale) used += 1;
-        const result = stale ? "drop" : await this.hand(vapid, subscriber, item, vault, now);
-        await this.settle(vault, subscriber.endpoint, item.id, result);
-        if (result === "gone" || result === "retry") return;
+        const result = stale ? "drop" : await this.hand(vapid, to, item, vault, now);
+        await this.settle(vault, to.endpoint, item.id, result);
+        if (result === "gone" || result === "retry" || (!stale && chatOf(to.endpoint) === null)) return;
       }
     }));
     // At least one, so that a batch of stale messages cannot loop for ever.
