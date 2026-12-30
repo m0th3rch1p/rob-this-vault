@@ -28,3 +28,11 @@ condition = "AND"
 paths = ['''^testnet-demands\.json$''']
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{64}$''']
+
+# The alarm key of the wallet on the main network, published for the same reason. It is no signer of that wallet: it can only read the alarm.
+[[allowlists]]
+description = "Alarm key of the wallet on the main network"
+condition = "AND"
+paths = ['''^mainnet-alarm\.json$''']
+regexTarget = "secret"
+regexes = ['''^240600e203fc5077866593ce186181b6630d5e516590349893089cabacd4702d$''']
