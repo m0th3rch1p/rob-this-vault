@@ -83,13 +83,13 @@ const ledgerProof = (net: VaultNetwork, hash: string, succeeded: boolean): Proof
 const refused = (code: number, proof: Proof): Outcome =>
   ({ status: "refused", code, name: ERROR_NAMES[code] ?? `Error${code}`, proof });
 
-export async function waitFor(deps: LedgerDeps, hash: string): Promise<{ status: "SUCCESS" | "FAILED" | "NOT_FOUND"; code: number | null; diagnostics: boolean }> {
+export async function waitFor(deps: LedgerDeps, hash: string): Promise<{ status: "SUCCESS" | "FAILED" | "NOT_FOUND"; code: number | null; diagnostics: boolean; ledger?: number }> {
   for (let i = 0; i < deps.poll.attempts; i++) {
     try {
       const r = await deps.rpc.getTransaction(hash);
       if (r.status !== "NOT_FOUND") {
         const events = r.diagnosticEventsXdr ?? [];
-        return { status: r.status, code: diagnosticContractError(events.map(fromBase64)), diagnostics: events.length > 0 };
+        return { status: r.status, code: diagnosticContractError(events.map(fromBase64)), diagnostics: events.length > 0, ...(r.ledger ? { ledger: r.ledger } : {}) };
       }
     } catch (e) {
       if (!(e instanceof Unreachable)) throw e;
@@ -184,7 +184,7 @@ export async function settle(deps: LedgerDeps, sent: SubmitResult, payer: string
   if (sent.status === "rejected" || sent.status === "unavailable") return problem("rpc", sent.reason);
   if (!sent.hash) return problem("timeout", "The network has not confirmed it yet. Refresh in a moment before trying again.");
   const result = await waitFor(deps, sent.hash);
-  if (result.status === "SUCCESS") return { status: "accepted", proof: ledgerProof(deps.net, sent.hash, true), sponsoredBy: payer };
+  if (result.status === "SUCCESS") return { status: "accepted", proof: ledgerProof(deps.net, sent.hash, true), sponsoredBy: payer, ...(result.ledger ? { ledger: result.ledger } : {}) };
   if (result.status === "NOT_FOUND") return problem("timeout", "The network has not confirmed it yet. Refresh in a moment before trying again.");
   if (result.code !== null && result.code in ERROR_NAMES) return refused(result.code, ledgerProof(deps.net, sent.hash, false));
   return problem("unknown", "The transaction failed for a reason that was not a refusal. Try again.");

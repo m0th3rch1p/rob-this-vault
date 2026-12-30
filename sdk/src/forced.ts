@@ -150,8 +150,8 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     const { vault } = r;
     const { alarm } = opened;
     const amount = BigInt(cents) * STROOPS_PER_CENT;
-    const [config, remaining, held, thief, pocket, watched, place] = await Promise.all([
-      chain.readConfig(vault), chain.readInstantRemaining(vault), chain.dollars(vault), feeKeyFromSeed(fromHex(r.thiefSeed)), feeKeyFromSeed(opened.pocket),
+    const [config, remaining, held, before, thief, pocket, watched, place] = await Promise.all([
+      chain.readConfig(vault), chain.readInstantRemaining(vault), chain.dollars(vault), chain.latestLedger(), feeKeyFromSeed(fromHex(r.thiefSeed)), feeKeyFromSeed(opened.pocket),
       // Both are asked with either PIN, or the questions themselves would tell them apart. After the everyday PIN the
       // place is thrown away.
       askWatcher(vault), deps.where?.().catch(() => null) ?? null,
@@ -192,9 +192,10 @@ export function createForcedPhone(deps: ForcedDeps): ForcedPhone {
     if (out?.status === "problem") return out;
     // The words must not depend on what the vault answered, or a refusal would tell the two PINs apart.
     if (out?.status === "refused") return problem("rpc", "The payment could not be sent. Try again.");
-    return now
-      ? { cents, kind: "paid", readyAtLedger: null, shown: shown - cents }
-      : { cents, kind: "waits", readyAtLedger: await chain.latestLedger() + config.policy.transferDelayLedgers, shown };
+    if (now) return { cents, kind: "paid", readyAtLedger: null, shown: shown - cents };
+    // The payment is made. If the network does not answer any more, the phone must not say "not sent".
+    const since = (out?.status === "accepted" && out.ledger) || await chain.latestLedger().catch(() => before);
+    return { cents, kind: "waits", readyAtLedger: since + config.policy.transferDelayLedgers, shown };
   }
 
   return {

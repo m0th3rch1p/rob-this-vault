@@ -7,8 +7,13 @@ import { isNoise, launchBrowser, passkeys } from "./browser";
 
 export const site = process.argv[2] ?? "https://rob-this-vault.pages.dev";
 export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
-/** SERVICE=http://localhost:8787: the pages talk to an alert service that runs here (`npx wrangler dev` in push/) instead of the deployed one. */
+/**
+ * SERVICE=http://localhost:8787: the pages talk to an alert service that runs here (`npx wrangler dev` in push/) instead of the deployed one.
+ * COOKIE=name=value: for a page that is not open to everybody yet.
+ */
 export async function useService(context: BrowserContext, instead = process.env.SERVICE): Promise<void> {
+  const [name, value] = process.env.COOKIE?.split("=") ?? [];
+  if (name && value) await context.addCookies([{ name, value, url: site }]);
   if (!instead) return;
   await context.route(`${push.ORBIT_PUSH_URL}/**`, async (route) => {
     try {

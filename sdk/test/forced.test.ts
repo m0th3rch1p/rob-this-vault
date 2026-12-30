@@ -11,6 +11,7 @@ import { STROOPS_PER_CENT } from "../src/network";
 import type { Place } from "../src/place";
 import { RecordStore, memoryStorage } from "../src/store";
 import { feeKeyFromSeed } from "../src/tx";
+import { Unreachable } from "../src/rpc";
 import { PasskeyCancelled } from "../src/webauthn";
 import { FakeChain, Ledger, fakePasskeys, harness } from "./fake-chain";
 
@@ -109,6 +110,26 @@ test("nothing kept on the phone says which PIN is which, or that there was an al
   const after = JSON.parse(storage.getItem(FORCED_PINS_KEY)!);
   assert.deepEqual(Object.keys(after), before, "using the alarm leaves no new field behind");
   assert.deepEqual(Object.keys(after.receipts[0]).sort(), ["at", "cents", "id", "kind", "readyAtLedger"]);
+});
+
+test("the network goes silent right after the payment: neither PIN's phone says that it was not sent", async () => {
+  for (const watched of [undefined, async () => true]) {
+    const said = [];
+    for (const pin of [PIN, ALARM]) {
+      const { chain, own } = await phone(watched ? { watched } : {});
+      const [call, latest] = [chain.call.bind(chain), chain.latestLedger.bind(chain)];
+      let made = false;
+      chain.call = (input) => call(input).finally(() => { made = true; });
+      chain.latestLedger = async () => {
+        if (made) throw new Unreachable("no answer");
+        return latest();
+      };
+      const { kind, readyAtLedger } = receipt(await own.pay(8500, pin));
+      said.push({ kind, readyAtLedger });
+    }
+    assert.equal(said[0]!.kind, "waits");
+    assert.deepEqual(said[0], said[1]);
+  }
 });
 
 test("a large payment looks the same with either PIN, and only one of them freezes the vault", async () => {

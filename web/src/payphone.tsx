@@ -64,7 +64,8 @@ export function PayPhone({ view, pay, sums = [ALL, LITTLE], title = "Your phone,
     const answer = await pay(cents, pin);
     if (answer.status === "done") setScreen({ is: "sent", id: answer.receipt.id });
     else if (answer.status === "wrong-pin") setScreen({ is: "pin", cents, wrong: true });
-    else setScreen({ is: "problem", cents, text: problemText(answer) });
+    // It may have arrived although nobody said so.
+    else setScreen({ is: "problem", cents, text: answer.reason === "timeout" ? "No answer yet. It may still go through." : `Not sent. ${problemText(answer)}` });
   };
   const sent = screen.is === "sent" ? view.receipts.find((r) => r.id === screen.id) : undefined;
   const last = useRef<HTMLDivElement>(null);
@@ -91,7 +92,7 @@ export function PayPhone({ view, pay, sums = [ALL, LITTLE], title = "Your phone,
       ) : screen.is === "problem" ? (
         <div class="pay-one" ref={last} tabIndex={-1}>
           <p class="pay-sum">{money(screen.cents)}</p>
-          <p class="pay-note">Not sent. {screen.text}</p>
+          <p class="pay-note">{screen.text}</p>
           <Button kind="secondary" onClick={() => setScreen({ is: "home" })}>Back</Button>
         </div>
       ) : (

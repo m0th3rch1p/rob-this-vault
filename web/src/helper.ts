@@ -11,7 +11,8 @@ import { WATCH } from "./watch-link";
 const PREFIX = "orbit-helper:";
 /** The phone waits for this answer before it pays, so a slow one counts as a no. */
 const ASK_MS = 3_000;
-const GIVE_MS = 10_000;
+/** The service asks the network twice before it says yes, and that can be slow. Nobody waits for this one. */
+const GIVE_MS = 40_000;
 
 export const keyText = toBase64Url;
 export const sightText = (seed: Uint8Array): string => toBase64Url(alarmSight(seed));

@@ -15,7 +15,8 @@ export type Proof =
   | { kind: "simulation"; ledger: number };
 
 export type Outcome =
-  | { status: "accepted"; proof: Proof; sponsoredBy: string }
+  /** `ledger`: the one it is in, where the network said so. */
+  | { status: "accepted"; proof: Proof; sponsoredBy: string; ledger?: number }
   /** The contract said no. This is the product working. */
   | { status: "refused"; code: number; name: string; proof: Proof }
   /** The app or network failed. Never shown as a refusal. */
