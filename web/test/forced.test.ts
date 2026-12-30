@@ -27,9 +27,11 @@ const control = (page: Page, code: string) => page.evaluate(`{ const c = scripte
 /** Notes where the phone stands on the page, in every frame from now on. If it jumped when the alarm arrives, that would give it away. */
 const watchPlace = (page: Page) => page.evaluate(`{
   const places = globalThis.places_ = new Set();
+  const width = innerWidth;
   const look = () => {
     const phone = document.querySelector(".payphone");
-    if (phone) places.add(Math.round(phone.getBoundingClientRect().top + scrollY));
+    // While it takes a picture, Chrome makes the window one pixel wide.
+    if (phone && innerWidth === width) places.add(Math.round(phone.getBoundingClientRect().top + scrollY));
     requestAnimationFrame(look);
   };
   look();
