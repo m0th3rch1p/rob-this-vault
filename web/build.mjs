@@ -20,7 +20,7 @@ const HIGHLIGHTS = [
 ];
 /** The same, once a vault has been robbed on the main network. */
 const MAIN_HIGHLIGHTS = [
-  ["$40 with the alarm PIN: it waits for a day", "Calls for help", "refused", "$40 with the alarm PIN. It has to wait"],
+  ["0.04 with the alarm PIN: it waits for a day", "Calls for help", "refused", "A payment with the alarm PIN. It has to wait"],
   ["The freeze, signed beforehand, is sent", "Frozen", "frozen", "One freeze throws out both payments"],
   ["Two of the three guardians move the vault to a new phone", "Recovered", "waiting", "A new phone taking over"],
 ];
@@ -56,7 +56,7 @@ export async function readEvidence(root = resolve(here, "..")) {
   return {
     code, production, links, highlights: robbery ? pick(MAIN_HIGHLIGHTS, robbery.vault.steps, MAIN_EXPLORER) : highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
     alarm: main && { number: main.numbers.alarm, url: `${MAIN_EXPLORER}/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
-    open: robbery && { url: `${MAIN_EXPLORER}/contract/${robbery.contracts.open}`, dollars: robbery.inTheOpenVault, coins: (robbery.inTheOpenVault * Number(robbery.dollar)) / 1e7 },
+    open: robbery && { url: `${MAIN_EXPLORER}/contract/${robbery.contracts.open}`, coins: Number(robbery.left.open) / 1e7 },
     survey: survey && { date: survey.date, readable: survey.readable, oneKey: survey.oneKey },
     latch: latchId && copies && { url: `${EXPLORER}/contract/${latchId}`, date: copies.date, wallets: copies.wallets, oneKey: copies.oneKeyCanEmpty, held: copies.robbedWithoutAndHeldWithTheLatch },
   };

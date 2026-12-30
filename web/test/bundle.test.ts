@@ -66,9 +66,9 @@ test("evidence links come from the published deployment file, and only from it",
     assert.equal((await readEvidence(root)).latch, null, "without the count there is nothing to say about it");
     await writeFile(join(root, "smart-accounts-survey.json"), JSON.stringify({ date: "2026-12-28", readable: 9, oneKey: 8 }));
     await writeFile(join(root, "mainnet-copies.json"), JSON.stringify({ date: "2026-12-29", wallets: 7, oneKeyCanEmpty: 6, robbedWithoutAndHeldWithTheLatch: 5 }));
-    await writeFile(join(root, "mainnet-robbery.json"), JSON.stringify({ dollar: "10000", inTheOpenVault: 50, contracts: { open: id("F") }, vault: { steps: [{ step: "The freeze, signed beforehand, is sent", tx: "c".repeat(64) }] } }));
+    await writeFile(join(root, "mainnet-robbery.json"), JSON.stringify({ left: { open: "500000" }, contracts: { open: id("F") }, vault: { steps: [{ step: "The freeze, signed beforehand, is sent", tx: "c".repeat(64) }] } }));
     const onMain = await readEvidence(root);
-    assert.deepEqual([onMain.open.url, onMain.open.dollars, onMain.open.coins], [`https://stellar.expert/explorer/public/contract/${id("F")}`, 50, 0.05]);
+    assert.deepEqual(onMain.open, { url: `https://stellar.expert/explorer/public/contract/${id("F")}`, coins: 0.05 });
     assert.deepEqual(onMain.highlights.map((h: { stamp: string; url: string }) => [h.stamp, h.url]), [["Frozen", `https://stellar.expert/explorer/public/tx/${"c".repeat(64)}`]], "the main network's own steps, and only those that are there");
     await rm(join(root, "mainnet-robbery.json"));
     const { production, links, highlights, latch, survey } = await readEvidence(root);

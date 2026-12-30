@@ -14,8 +14,8 @@ export async function evidenceFixture({ robbedOnMain = true } = {}): Promise<str
     steps: [step("Thief takes $85", "1"), step("Victim enters the panic code", "2"), step("Recovery finishes", "3")],
   }));
   if (robbedOnMain) await writeFile(join(root, "mainnet-robbery.json"), JSON.stringify({
-    dollar: "10000", inTheOpenVault: 50, contracts: { open: id("E") },
-    vault: { steps: [step("$40 with the alarm PIN: it waits for a day", "4"), step("The freeze, signed beforehand, is sent", "5"), step("Two of the three guardians move the vault to a new phone", "6")] },
+    left: { open: "500000" }, contracts: { open: id("E") },
+    vault: { steps: [step("0.04 with the alarm PIN: it waits for a day", "4"), step("The freeze, signed beforehand, is sent", "5"), step("Two of the three guardians move the vault to a new phone", "6")] },
   }));
   return root;
 }

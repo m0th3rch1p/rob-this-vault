@@ -442,7 +442,7 @@ describe("layout", () => {
 
   for (const [where, robbedOnMain, names] of [
     ["the test network", false, [/A thief’s \$85 drain/, /A panic code wiping the queue/, /A new phone taking over/]],
-    ["Stellar’s main network", true, [/\$40 with the alarm PIN/, /One freeze throws out both payments/, /A new phone taking over/, "See the vault"]],
+    ["Stellar’s main network", true, [/A payment with the alarm PIN/, /One freeze throws out both payments/, /A new phone taking over/, "See the vault"]],
   ] as const) test(`published evidence is linked from the first page: ${where}`, async () => {
     const root = await evidenceFixture({ robbedOnMain });
     const published = await start({ evidenceRoot: root });

@@ -25,11 +25,11 @@ export interface OpenVault {
   address: string;
   /** Where the money would go. */
   robber: string;
-  /** What stands for one dollar, in the smallest unit of the vault's token. */
-  dollar: bigint;
+  /** What the first attempt asks for, in the smallest unit of the vault's token: 0.01, which its limit would allow. */
+  some: bigint;
 }
-/** KALE is a coin that anybody can farm, and it is worth next to nothing. A tenth of one stands for $100. */
-export const OPEN_VAULT: OpenVault = { address: "CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2", robber: "CDMREBXH5DOSWK4LOBZJB4TGL57A2KSMZTBNY3XF6VENYOJYIJUJ4S6Z", dollar: 10_000n };
+/** There are 0.05 KALE in it, a coin that anybody can farm and that is worth next to nothing. */
+export const OPEN_VAULT: OpenVault = { address: "CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2", robber: "CDMREBXH5DOSWK4LOBZJB4TGL57A2KSMZTBNY3XF6VENYOJYIJUJ4S6Z", some: 100_000n };
 
 export type RobId = "send" | "all" | "thaw" | "helpers";
 export interface RobAnswer {
@@ -42,7 +42,7 @@ export type AskedNetwork = Pick<typeof TESTNET, "passphrase" | "rpcUrl" | "spare
 const MAINNET: AskedNetwork = { passphrase: MAINNET_READ.passphrase, rpcUrl: MAINNET_READ.rpcUrls[0], spareRpcUrl: MAINNET_READ.rpcUrls[1] };
 
 /** Tries everything the stolen phone can sign, one after the other, and says what is in the vault. */
-export async function tryToRob(fetchFn: FetchLike, onAnswer: (answer: RobAnswer) => void, { address, robber, dollar } = OPEN_VAULT, net = MAINNET): Promise<{ left: bigint }> {
+export async function tryToRob(fetchFn: FetchLike, onAnswer: (answer: RobAnswer) => void, { address, robber, some } = OPEN_VAULT, net = MAINNET): Promise<{ left: bigint }> {
   const chain = new TestnetChain({
     net: { ...TESTNET, ...net }, fetch: fetchFn, sponsors: [],
     // Only a name to ask in. Its owner is not asked for anything.
@@ -55,7 +55,7 @@ export async function tryToRob(fetchFn: FetchLike, onAnswer: (answer: RobAnswer)
   const calls = vaultCalls(address);
   // Each under the rule that allows such a thing. The one for thawing asks for a second key.
   const tries: Array<[RobId, Rule["role"], InvokeContract]> = [
-    ["send", "Owner", tokenCalls(policy.token).transfer(address, robber, 10n * dollar)],
+    ["send", "Owner", tokenCalls(policy.token).transfer(address, robber, some)],
     ["all", "Owner", calls.queueTransfer(policy.token, robber, left)],
     ["thaw", "Unfreeze", calls.setFrozen(false)],
     ["helpers", "Owner", calls.queueChange({ type: "SetGuardians", keys: guardians.slice(0, 2) })],

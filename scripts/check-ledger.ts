@@ -14,7 +14,7 @@ import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-a
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
 import { MAINNET_READ } from "../sdk/src/network";
-import { ALARM_WORDS, tryToRob, type RobAnswer } from "../sdk/src/open-vault";
+import { ALARM_WORDS, OPEN_VAULT, tryToRob, type RobAnswer } from "../sdk/src/open-vault";
 import { placeText, type Place } from "../sdk/src/place";
 import { withSpare } from "../sdk/src/spare";
 import { readLatch } from "../sdk/src/smart-account";
@@ -192,7 +192,7 @@ async function mainnet(): Promise<void> {
 }
 
 interface Robbed {
-  network: "mainnet" | "testnet"; token: string; dollar: string; robber: string; inTheOpenVault: number; programs: Record<string, string>; contracts: Record<string, string>;
+  network: "mainnet" | "testnet"; token: string; robber: string; /** What is in the two vaults since the run, in the smallest unit of the token. */ left: Record<"vault" | "open", string>; programs: Record<string, string>; contracts: Record<string, string>;
   place: Place; vault: { steps: Step[] }; latch: { steps: Step[] };
 }
 const REFUSED = { send: 107, all: 107, thaw: 3002, helpers: 107 } as const;
@@ -202,7 +202,7 @@ async function robbedOnMainnet(): Promise<void> {
   // ROBBERY: the file of a rehearsal, from scripts/mainnet-vault.ts.
   const file = process.env.ROBBERY ?? new URL("../mainnet-robbery.json", import.meta.url);
   if (!process.env.ROBBERY && !existsSync(file)) return;
-  const { network, token, dollar, robber, inTheOpenVault, programs, contracts, place, vault: ours, latch: theirs } = JSON.parse(readFileSync(file, "utf8")) as Robbed;
+  const { network, token, robber, left: atTheEnd, programs, contracts, place, vault: ours, latch: theirs } = JSON.parse(readFileSync(file, "utf8")) as Robbed;
   const net = network === "mainnet" ? { ...MAINNET_READ, rpcUrl: MAINNET_READ.rpcUrls[0], spareRpcUrl: MAINNET_READ.rpcUrls[1] } : TESTNET;
   await transactions("The two robberies on Stellar's main network", withTx([...ours.steps, ...theirs.steps]), net.horizonUrl);
   const there = new Rpc(net.rpcUrl, withSpare((url, init) => fetch(url, init), net));
@@ -211,22 +211,22 @@ async function robbedOnMainnet(): Promise<void> {
   check("Our contracts there run the same programs as on testnet, and the wallet runs that of Stellar's Smart Account Kit",
     run.every((code, i) => code === programs[names[i] === "open" ? "vault" : names[i]!]) && programs.vault === TESTNET.contracts.vaultWasmHash && programs.latch === TESTNET.contracts.latchWasmHash, names.join(", "));
 
-  const demands = ours.steps.filter((s) => s.step.startsWith("$40 with"));
+  const demands = ours.steps.filter((s) => s.step.startsWith("0.04 with"));
   const pair = await lookUp({ rounds: demands.map((s) => ({ tx: s.tx! })) }, net.horizonUrl);
   const alarmKey = sha256(utf8(ALARM_WORDS));
   const [pin, alarm] = pair.map((tx) => signedBy(fromBase64(tx.envelope_xdr), contracts.vault!)[0]!);
   const at = placeIn(alarmKey, net.passphrase, alarm!);
-  check("The two demands for $40 there ask for the same, and only the one with the alarm PIN calls for help",
+  check("The two demands for 0.04 KALE there ask for the same, and only the one with the alarm PIN calls for help",
     toHex(pin!.invocation) === toHex(alarm!.invocation) && !carriesAlarm(alarmSight(alarmKey), net.passphrase, pin!) && !!at && placeText(at) === placeText(place), at ? `from ${placeText(at)}` : "no alarm in it");
 
-  const left = await days(there, [...[contracts.open!, contracts.keys!, contracts.passkeys!].map(instanceLedgerKey), codeLedgerKey(fromHex(programs.vault!)), codeLedgerKey(fromHex(programs.keys!)), balanceLedgerKey(token, contracts.open!)]);
-  check("The second vault there, and what is in it, is stored on the network", left > 0, `paid for at least ${Math.floor(left)} more days`);
+  const kept = await days(there, [...[contracts.open!, contracts.keys!, contracts.passkeys!].map(instanceLedgerKey), codeLedgerKey(fromHex(programs.vault!)), codeLedgerKey(fromHex(programs.keys!)), balanceLedgerKey(token, contracts.open!)]);
+  check("The second vault there, and what is in it, is stored on the network", kept > 0, `paid for at least ${Math.floor(kept)} more days`);
 
-  for (const [name, dollars, why] of [["open", inTheOpenVault, REFUSED], ["vault", 85, { send: 3002, all: 3002, thaw: 3002, helpers: 3002 }]] as const) {
+  for (const [name, why] of [["open", REFUSED], ["vault", { send: 3002, all: 3002, thaw: 3002, helpers: 3002 }]] as const) {
     const answers: RobAnswer[] = [];
-    const { left } = await tryToRob((url, init) => fetch(url, init), (answer) => answers.push(answer), { address: contracts[name]!, robber, dollar: BigInt(dollar) }, net);
+    const { left } = await tryToRob((url, init) => fetch(url, init), (answer) => answers.push(answer), { ...OPEN_VAULT, address: contracts[name]!, robber }, net);
     check(name === "open" ? "You have the phone of the second vault there, and its key still owns it. We signed everything a robber could, just now, and the network refused it" : "The first vault there has moved to a new phone. The key of the stolen one is worth nothing now",
-      answers.length === 4 && answers.every(({ id, refused }) => refused?.code === why[id]) && left >= BigInt(dollars) * BigInt(dollar), `${answers.map(({ id, refused }) => `${id} #${refused?.code}`).join(", ")}; $${left / BigInt(dollar)} in it`);
+      answers.length === 4 && answers.every(({ id, refused }) => refused?.code === why[id]) && left >= BigInt(atTheEnd[name]), `${answers.map(({ id, refused }) => `${id} #${refused?.code}`).join(", ")}; ${Number(left) / 1e7} KALE in it`);
   }
 }
 

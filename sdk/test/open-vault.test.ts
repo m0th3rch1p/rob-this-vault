@@ -16,7 +16,7 @@ import { encodeScVal, sc, toNative, type ScVal } from "../src/xdr";
 const key = (n: number): VaultKey => ({ kind: "p256", publicKey: backupKey(new Uint8Array(32).fill(n)) });
 const phone: VaultKey = { kind: "p256", publicKey: softwareSigner(sha256(utf8(PHONE_WORDS))).publicKey };
 const TOKEN = TESTNET.dollar.contract;
-const HOLDS = 50n * OPEN_VAULT.dollar;
+const HOLDS = 500_000n;
 const [owner, verifiers, oracle, policy, protection] = constructorArgs({
   owner: phone, verifiers: { p256: TESTNET.contracts.p256Verifier, webauthn: TESTNET.contracts.webauthnVerifier },
   oracle: { oracle: TESTNET.oracle.contract, asset: TESTNET.oracle.asset, decimals: 14 },
@@ -92,6 +92,6 @@ test("a second server answers when the first is down", async () => {
 });
 
 test("it is the vault in the record of the robbery", { skip: !existsSync(new URL("../../mainnet-robbery.json", import.meta.url)) }, () => {
-  const { contracts, robber, dollar } = JSON.parse(readFileSync(new URL("../../mainnet-robbery.json", import.meta.url), "utf8"));
-  assert.deepEqual(OPEN_VAULT, { address: contracts.open, robber, dollar: BigInt(dollar) });
+  const { contracts, robber } = JSON.parse(readFileSync(new URL("../../mainnet-robbery.json", import.meta.url), "utf8"));
+  assert.deepEqual(OPEN_VAULT, { address: contracts.open, robber, some: 100_000n });
 });

@@ -4,7 +4,7 @@ import { createScriptedForced } from "./scripted-forced";
 import { createScriptedLatch } from "./scripted-latch";
 import { createScriptedRescue } from "./scripted-rescue";
 import { openWhere } from "../src/where";
-import { ERROR_NAMES, OPEN_VAULT, type RobAnswer } from "@maweng/orbit-sdk";
+import { ERROR_NAMES, type RobAnswer } from "@maweng/orbit-sdk";
 
 const query = new URLSearchParams(location.search);
 const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
@@ -49,7 +49,7 @@ export async function robOpenVault(onAnswer: (answer: RobAnswer) => void) {
     if (query.has("down") && id === "thaw") throw new Error("no answer");
     onAnswer({ id, refused: query.get("holes") === id ? null : { code: codes[id], name: ERROR_NAMES[codes[id]]! } });
   }
-  return { left: 50n * OPEN_VAULT.dollar };
+  return { left: 500_000n };
 }
 // The wallet check is the real one: its test answers for the public servers.
 export { checkWallet, looksSecret } from "@maweng/orbit-sdk";

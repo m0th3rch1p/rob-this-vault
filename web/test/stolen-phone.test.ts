@@ -44,9 +44,9 @@ for (const [width, height] of [[320, 640], [360, 740], [1440, 900]] as const) {
     assert.deepEqual(await audit(page, true), [], "before");
     await page.locator("#rob").screenshot({ path: `${shots}${width}-stolen-1-before.png` });
     await take(page);
-    await says(page, "You signed all four with the owner’s key, and the main network refused them. $50 are still there.");
+    await says(page, "You signed all four with the owner’s key, and the main network refused them. The money is still there.");
     assert.deepEqual((await page.locator(".tries li").allInnerTexts()).map((text) => text.replace(/\s+/g, " ")), [
-      "Send $10 to yourself REFUSED Frozen, #107", "Ask for all of it, for later REFUSED Frozen, #107",
+      "Send 0.01 to yourself REFUSED Frozen, #107", "Ask for all of it, for later REFUSED Frozen, #107",
       "Lift the freeze REFUSED It takes a second key, #3002", "Put your friends in charge REFUSED Frozen, #107",
     ]);
     assert.deepEqual(await audit(page, true), [], "after");
@@ -54,7 +54,7 @@ for (const [width, height] of [[320, 640], [360, 740], [1440, 900]] as const) {
     assert.equal(await page.getByRole("link", { name: "See the vault" }).getAttribute("href"), `https://stellar.expert/explorer/public/contract/C${"E".repeat(55)}`);
     await page.getByRole("button", { name: "Try again" }).click();
     await page.waitForFunction(() => document.querySelectorAll(".tries li").length < 4);
-    await says(page, "$50 are still there.");
+    await says(page, "The money is still there.");
   });
 }
 

@@ -1,5 +1,5 @@
 /**
- * Robbed on Stellar's main network, twice, and nothing lost but the pocket money.
+ * Robbed on Stellar's main network, twice, and nothing lost but the day's limit.
  *
  * First a vault of ours: the robber has the phone and its key, and makes the owner pay. One payment is made with the alarm
  * PIN. The sister's phone finds it on the public ledger, and a freeze that was signed beforehand stops everything. Two
@@ -50,11 +50,13 @@ const LATCH = TESTNET.contracts.latchWasmHash;
 const PHONE = sha256(utf8(PHONE_WORDS));
 const ALARM = sha256(utf8(ALARM_WORDS));
 
-/** Hundredths of the token. There is a tenth of a coin in the vault, so read them as dollars: $10 is 0.01. */
-const units = (n: number): bigint => BigInt(n * 10_000);
+/** KALE; in a rehearsal, XLM of testnet. */
+const coins = (n: number): bigint => BigInt(Math.round(n * 10_000_000));
 /** A day, for payments. The two that somebody has to wait for here take a minute: a real vault would have two days. */
 const DAY = 17_280;
 const MINUTE = 12;
+/** What is in the two vaults at the end: all but what the robber got and the new phone paid, and all. */
+const LEFT = { vault: coins(0.085), open: coins(0.05) };
 
 const rehearsal = process.argv.includes("--rehearse");
 const token = rehearsal ? TESTNET_NATIVE_CONTRACT : KALE;
@@ -112,7 +114,7 @@ const recovery = backupSigner(fromHex(robbery.recovery));
 const guardians = robbery.guardians.map((seed) => backupSigner(fromHex(seed)));
 const keyOf = (publicKey: Uint8Array): VaultKey => ({ kind: "p256", publicKey });
 const alarmKey = keyOf(backupKey(ALARM));
-const policy = { token, instantDailyCap: units(15), transferDelayLedgers: DAY, recoveryDelayLedgers: MINUTE };
+const policy = { token, instantDailyCap: coins(0.015), transferDelayLedgers: DAY, recoveryDelayLedgers: MINUTE };
 const plan = constructorArgs({
   owner: keyOf(phone.publicKey), verifiers, policy,
   oracle: { oracle: net.oracle.contract, asset: net.oracle.asset, decimals: net.oracle.decimals },
@@ -123,13 +125,13 @@ if (DRY) process.exit();
 console.log(`Vault: ${vault}\nWallet: ${owner.wallet.address}\nRobber: ${robber.wallet.address}`);
 
 const calls = vaultCalls(vault);
-const pay = (amount: bigint): InvokeContract => tokenCalls(token).transfer(vault, robber.wallet.address, amount);
+const pay = (amount: bigint, to = robber.wallet.address): InvokeContract => tokenCalls(token).transfer(vault, to, amount);
 const byVault = (on: TestnetChain, call: InvokeContract, signers = [phone], pick: ((rules: Rule[]) => Rule) | null = (rules) => ruleOf(rules, "Owner"), nonce?: (it: ToSign) => bigint): Promise<Outcome> =>
   callWithRule(on, { vault, call, signers, verifiers, ...(nonce ? { nonce } : {}) }, pick);
 
 // ---- the vault is robbed ----------------------------------------------------
 
-if (!done("$100 goes in")) {
+if (!done("0.1 KALE goes into the vault")) {
   const [config, code] = await Promise.all([chain.readConfig(vault), chain.codeHash(vault)]);
   check("the vault runs the published program, belongs to the phone, and has the limit and the waits that were asked for",
     code === VAULT && toHex(config.owner.publicKey) === toHex(phone.publicKey) && config.freezeKeys.length === 2 && config.guardians.length === 3 && config.freezeKind === "none"
@@ -137,40 +139,40 @@ if (!done("$100 goes in")) {
   if (rehearsal) {
     const bank = await feeKeyFromSeed(fromHex(newSecret()));
     await getJson((url, init) => fetch(url, init), `${TESTNET.friendbotUrl}?addr=${bank.address}`, 45_000);
-    await new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: async () => bank }).callAs(bank, tokenCalls(token).transfer(bank.address, owner.wallet.address, units(300)));
-  } else await earn(bench, units(200));
+    await new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: async () => bank }).callAs(bank, tokenCalls(token).transfer(bank.address, owner.wallet.address, coins(0.3)));
+  } else await earn(bench, coins(0.2));
 }
-await act("$100 goes in", () => chain.call(signed(tokenCalls(token).transfer(owner.wallet.address, vault, units(100)))));
+await act("0.1 KALE goes into the vault", () => chain.call(signed(tokenCalls(token).transfer(owner.wallet.address, vault, coins(0.1)))));
 if (!robbery.freeze) {
   // What the sister's phone or the alert service is given: one freeze, and no key.
   robbery.freeze = toBase64(encodeAuthEntry((await signFreeze(chain, net, vault, ALARM))!));
   keep();
 }
 
-await act("The robber makes the owner pay $10: it goes at once", () => byVault(chain, pay(units(10))));
-await refused("The other $90 at once", [134], () => byVault(question, pay(units(90))));
-await refused("Somebody else may take it later", [135], async () => byVault(question, tokenCalls(token).approve(vault, robber.wallet.address, units(90), await chain.latestLedger() + DAY)));
-const demand = calls.queueTransfer(token, robber.wallet.address, units(40));
-await act("$40 with the everyday PIN: it waits for a day", () => byVault(chain, demand));
-await act("$40 with the alarm PIN: it waits for a day", () => byVault(chain, demand, undefined, undefined, (it) => alarmNumber(ALARM, net.passphrase, it, PLACE)));
+await act("The robber makes the owner pay 0.01: it goes at once", () => byVault(chain, pay(coins(0.01))));
+await refused("The other 0.09 at once", [134], () => byVault(question, pay(coins(0.09))));
+await refused("Somebody else may take it later", [135], async () => byVault(question, tokenCalls(token).approve(vault, robber.wallet.address, coins(0.09), await chain.latestLedger() + DAY)));
+const demand = calls.queueTransfer(token, robber.wallet.address, coins(0.04));
+await act("0.04 with the everyday PIN: it waits for a day", () => byVault(chain, demand));
+await act("0.04 with the alarm PIN: it waits for a day", () => byVault(chain, demand, undefined, undefined, (it) => alarmNumber(ALARM, net.passphrase, it, PLACE)));
 
 if (!done("The freeze, signed beforehand, is sent")) {
   const { transfers } = await chain.readQueue(vault);
-  check("two payments of $40 wait in the vault", transfers.length === 2);
-  await refused("The robber takes the first $40 now", [114], () => byVault(question, calls.executeTransfer(transfers[0]!.id), [], null));
+  check("two payments of 0.04 wait in the vault", transfers.length === 2);
+  await refused("The robber takes the first 0.04 now", [114], () => byVault(question, calls.executeTransfer(transfers[0]!.id), [], null));
   // On the sister's phone: only the public ledger and the shared key.
-  const { ledger } = await rpc.getTransaction(done("The robber makes the owner pay $10: it goes at once")!);
+  const { ledger } = await rpc.getTransaction(done("The robber makes the owner pay 0.01: it goes at once")!);
   const seen = await chain.signedSince(vault, ledger!, await chain.latestLedger());
   const help = seen.payments.filter(({ entry }) => carriesAlarm(alarmSight(ALARM), net.passphrase, entry));
   const place = help[0] && placeIn(ALARM, net.passphrase, help[0].entry);
   check(`of ${seen.payments.length} payments, ${help.map((p) => last4(p.txHash)).join(", ")} calls for help from ${place ? placeText(place) : "somewhere"}`,
-    help.length === 1 && help[0]!.txHash === done("$40 with the alarm PIN: it waits for a day"));
+    help.length === 1 && help[0]!.txHash === done("0.04 with the alarm PIN: it waits for a day"));
 }
 await act("The freeze, signed beforehand, is sent", () => sendFreeze(chain, vault, decodeAuthEntry(fromBase64(robbery.freeze!))));
 if (!done("Two of the three guardians move the vault to a new phone")) {
   const [queue, config] = await Promise.all([chain.readQueue(vault), chain.readConfig(vault)]);
   check("nothing waits any more, and the vault is frozen", queue.transfers.length === 0 && config.freezeKind === "panic");
-  await refused("$1 while it is frozen", [107], () => byVault(question, pay(units(1))));
+  await refused("0.001 while the vault is frozen", [107], () => byVault(question, pay(coins(0.001))));
 }
 
 const newOwner: VaultKey = { kind: "webauthn", publicKey: newPhone.publicKey };
@@ -184,26 +186,25 @@ if (!done("After the wait, anybody finishes that")) {
   await until(pending!.executableAtLedger);
 }
 await act("After the wait, anybody finishes that", () => byVault(chain, calls.finalizeRecovery(), [], null));
-await refused("The stolen phone asks for $1", [106, 3000, 3002, 3003, 3016], () => byVault(question, pay(units(1))));
-await act("The new phone pays $5", () => byVault(chain, pay(units(5)), [newPhone]));
+await refused("The stolen phone asks for 0.001", [106, 3000, 3002, 3003, 3016], () => byVault(question, pay(coins(0.001))));
+await act("The new phone pays 0.005", () => byVault(chain, pay(coins(0.005), owner.wallet.address), [newPhone]));
 await act("The new phone and the recovery card throw out the alarm key of the stolen one", () => byVault(chain, calls.removeFreezeKey(alarmKey), [newPhone, recovery],
   (rules) => rules.find((r) => r.role === "Unfreeze" && toHex(r.args[0] as Uint8Array) === toHex(recovery.publicKey))!));
 const inVault = await balance(token, vault);
-check(`$85 of the $100 are still there: ${kale(inVault)}`, inVault === units(85));
+check(`what the robber did not get is still there: ${kale(inVault)}`, inVault === LEFT.vault);
 
 // ---- a vault that everybody may rob -----------------------------------------
 
 // With the same keys. Its phone is still in the robber's hands, so it stays frozen.
-const IN_THE_OPEN_VAULT = 50;
 const open = await create("A second vault, for everybody to rob", owner, salts.open!, VAULT, plan);
-if (!done("$50 goes in there") && !rehearsal) await earn(bench, units(120));
-await act("$50 goes in there", () => chain.call(signed(tokenCalls(token).transfer(owner.wallet.address, open, units(IN_THE_OPEN_VAULT)))));
+if (!done("0.05 KALE goes in there") && !rehearsal) await earn(bench, coins(0.12));
+await act("0.05 KALE goes in there", () => chain.call(signed(tokenCalls(token).transfer(owner.wallet.address, open, LEFT.open))));
 if (!done("Its freeze is sent, and it stays frozen")) {
   const freeze = (await signFreeze(chain, net, open, ALARM))!;
   await act("Its freeze is sent, and it stays frozen", () => sendFreeze(chain, open, freeze));
 }
-const { left } = await tryToRob((url, init) => fetch(url, init), ({ id, refused }) => check(`${id}: refused, #${refused?.code} ${refused?.name}`, refused !== null), { address: open, robber: robber.wallet.address, dollar: units(1) }, net);
-check(`the $${IN_THE_OPEN_VAULT} are still there: ${kale(left)}`, left === units(IN_THE_OPEN_VAULT));
+const { left } = await tryToRob((url, init) => fetch(url, init), ({ id, refused }) => check(`${id}: refused, #${refused?.code} ${refused?.name}`, refused !== null), { address: open, robber: robber.wallet.address, some: coins(0.01) }, net);
+check(`the money is still there: ${kale(left)}`, left === LEFT.open);
 if (!rehearsal && open !== OPEN_VAULT.address) throw new Error(`Put this address into sdk/src/open-vault.ts: ${open}`);
 
 // ---- a wallet of another make is robbed -------------------------------------
@@ -219,25 +220,25 @@ check(`the wallet runs the program of the Smart Account Kit, and the latch is ${
 const wallet = latchOn(chain, latch, owner.wallet);
 const asked = latchOn(question, latch, owner.wallet);
 const settings: LatchSettings = {
-  token, daily: units(15), delayLedgers: MINUTE, helpers: [sister.wallet.address, brother.wallet.address],
+  token, daily: coins(0.015), delayLedgers: MINUTE, helpers: [sister.wallet.address, brother.wallet.address],
   codes: [latchCodeSigner(fromHex(robbery.paper)).publicKey, latchCodeSigner(fromHex(robbery.otherPaper)).publicKey],
 };
-await act("Without the latch, the wallet's key sends $30 at once", () => wallet.pay(owner.key, token, robber.wallet.address, units(30)));
+await act("Without the latch, the wallet's key sends 0.03 at once", () => wallet.pay(owner.key, token, robber.wallet.address, coins(0.03)));
 await act("The owner puts the latch on, with one signature", () => wallet.attach(owner.key, settings));
 const MUST_WAIT = [7705];
-await refused("The same key asks for $60", MUST_WAIT, () => asked.pay(owner.key, token, robber.wallet.address, units(60)));
+await refused("The same key asks for 0.06", MUST_WAIT, () => asked.pay(owner.key, token, robber.wallet.address, coins(0.06)));
 await refused("The robber takes the latch off", MUST_WAIT, () => asked.sign(owner.key, asked.calls.removePolicy(0, latch)));
 await refused("The robber adds a key", MUST_WAIT, () => asked.sign(owner.key, asked.calls.addSigner(0, robber.key)));
 await refused("The robber replaces the wallet's program", MUST_WAIT, () => asked.sign(owner.key, asked.calls.upgrade(fromHex(PROGRAM), owner.wallet.address)));
-await act("$10 goes at once: it is under the day's limit", () => wallet.pay(owner.key, token, robber.wallet.address, units(10)));
-await act("The robber announces $50: it waits", () => wallet.announce(owner.key, tokenCalls(token).transfer(owner.wallet.address, robber.wallet.address, units(50))));
+await act("0.01 goes at once: it is under the day's limit", () => wallet.pay(owner.key, token, robber.wallet.address, coins(0.01)));
+await act("The robber announces 0.05: it waits", () => wallet.announce(owner.key, tokenCalls(token).transfer(owner.wallet.address, robber.wallet.address, coins(0.05))));
 await act("Somebody types the code from the paper on another phone", () => wallet.freeze(encodePanicCode(fromHex(robbery.paper))));
 const fresh = passkey(robbery.newKey);
 const rescue = [wallet.calls.addSigner(0, fresh), wallet.calls.removeSigner(0, owner.key)] as const;
 if (!done("The sister votes for a new key")) {
   const state = await wallet.state();
   check("nothing waits any more, and the wallet is frozen by the code", state?.frozenBy === 0 && state.waiting.length === 0);
-  await refused("$1 while the wallet is frozen", [7704], () => asked.pay(owner.key, token, robber.wallet.address, units(1)));
+  await refused("0.001 while the wallet is frozen", [7704], () => asked.pay(owner.key, token, robber.wallet.address, coins(0.001)));
 }
 const vote = (by: typeof sister) => () => chain.call(walletCall(net.passphrase, by.wallet, wallet.ballot(by.wallet.address, { rescue: [...rescue] }), [by.key]));
 await act("The sister votes for a new key", vote(sister));
@@ -245,8 +246,8 @@ await act("The brother votes for the same", vote(brother));
 if (!done("After the wait, anybody puts the new key in")) await until((await wallet.state())!.rescue!.readyAtLedger);
 await act("After the wait, anybody puts the new key in", () => wallet.finish(rescue[0]));
 await act("And takes the stolen one out", () => wallet.finish(rescue[1]));
-await act("The new key pays $5", () => wallet.pay(fresh, token, robber.wallet.address, units(5)));
-await refused("The stolen key asks for $1", [3000, 3002, 3003, 3016, 7705], () => asked.pay(owner.key, token, robber.wallet.address, units(1)));
+await act("The new key pays 0.005", () => wallet.pay(fresh, token, sister.wallet.address, coins(0.005)));
+await refused("The stolen key asks for 0.001", [3000, 3002, 3003, 3016, 7705], () => asked.pay(owner.key, token, robber.wallet.address, coins(0.001)));
 console.log(`The wallet has ${kale(await balance(token, owner.wallet.address))}, the vault ${kale(await balance(token, vault))}, the robber ${kale(await balance(token, robber.wallet.address))}`);
 
 if (process.argv.includes("--publish")) {
@@ -255,10 +256,10 @@ if (process.argv.includes("--publish")) {
   const [first, second] = [start("The program of the vault", "The contract that checks keys"), start("The program of the latch", "The latch")];
   const file = rehearsal ? ".cache/rehearsal-robbery.json" : "mainnet-robbery.json";
   writeFileSync(new URL(`../${file}`, import.meta.url), `${JSON.stringify({
-    note: "A robbery of our vault on Stellar's main network, and one of a wallet of another make with our latch on it. The money is KALE, which is worth next to nothing: a tenth of a coin stands for $100. The stolen phone's two keys are no secret: each is the SHA-256 of the words here. The second vault still belongs to that phone, so everybody can try to rob it.",
-    network: rehearsal ? "testnet" : "mainnet", date: new Date().toISOString().slice(0, 10), token, dollar: String(units(1)), robber: robber.wallet.address,
+    note: "A robbery of our vault on Stellar's main network, and one of a wallet of another make with our latch on it. The money is KALE, a coin worth next to nothing. The stolen phone's two keys are no secret: each is the SHA-256 of the words here. The second vault still belongs to that phone, so everybody can try to rob it.",
+    network: rehearsal ? "testnet" : "mainnet", date: new Date().toISOString().slice(0, 10), token, robber: robber.wallet.address,
     programs: { vault: VAULT, keys: SOFTWARE_VERIFIER, passkeys: PHONE_VERIFIER, latch: LATCH, wallet: PROGRAM }, contracts: { vault, open, keys: verifiers.p256, passkeys: verifiers.webauthn, latch, wallet: owner.wallet.address },
-    phoneWords: PHONE_WORDS, alarmWords: ALARM_WORDS, inTheOpenVault: IN_THE_OPEN_VAULT, place: PLACE, placeName: PLACE_NAME,
+    phoneWords: PHONE_WORDS, alarmWords: ALARM_WORDS, left: { vault: String(LEFT.vault), open: String(LEFT.open) }, place: PLACE, placeName: PLACE_NAME,
     vault: { waits: DAY, steps: saved.steps.slice(first, second) }, latch: { waits: MINUTE, steps: saved.steps.slice(second) },
   }, null, 2)}\n`);
   console.log(`Written: ${file}`);
