@@ -174,6 +174,28 @@ test("collecting runs the thief's queued transfer with no signature", async () =
   assert.equal(engine.getState().attempts.at(-1)!.actor, "thief");
 });
 
+test("the answer to a payment and the new balance are published together, before the vault is read again", async () => {
+  const { engine, chain } = harness();
+  await engine.create("browser-key");
+  const seen: Array<[action: string, status: string, balance: number, atOnce: number]> = [];
+  engine.subscribe(({ attempts, vault }) => {
+    const last = attempts.at(-1);
+    if (last && !seen.some(([action]) => action === last.action)) seen.push([last.action, last.outcome.status, vault!.balanceCents, vault!.instantRemainingCents]);
+  });
+  const before = engine.getState().vault!;
+  assert.deepEqual([before.balanceCents, before.instantRemainingCents], [10_000, 1_500]);
+  await engine.attempt("buy-coffee");
+  assert.equal(engine.getState().vault!.balanceCents, 10_000, "what the network says counts: this test's network moves nothing");
+  chain.queuedForThief = true;
+  await engine.attempt("queue-drain");
+  await engine.attempt("collect-drain");
+  chain.answer = () => ({ status: "refused", code: 134, name: "ExceedsInstantCap", proof: { kind: "simulation", ledger: 1 } });
+  await engine.attempt("drain-now");
+  assert.deepEqual(seen, [
+    ["buy-coffee", "accepted", 9_000, 500], ["queue-drain", "accepted", 10_000, 1_500], ["collect-drain", "accepted", 1_500, 1_500], ["drain-now", "refused", 10_000, 1_500],
+  ]);
+});
+
 test("the new owner cannot spend before the recovery is finished", async () => {
   const { engine, chain } = harness();
   await engine.create("browser-key");

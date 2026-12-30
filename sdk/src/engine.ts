@@ -47,6 +47,11 @@ const ACTORS: Record<ActionId, Actor> = {
   "thief-veto": "thief", "thief-spend-frozen": "thief", "finalize-recovery": "anyone", "new-owner-spend": "victim",
 };
 
+/** What leaves the vault when one of these is accepted. */
+const PAYS: Partial<Record<ActionId, bigint>> = {
+  "buy-coffee": DEMO.coffee, "drain-now": DEMO.drain, "collect-drain": DEMO.drain, "thief-spend-frozen": DEMO.smallSpend, "new-owner-spend": DEMO.smallSpend,
+};
+
 export interface EngineDeps {
   net: VaultNetwork;
   store: RecordStore;
@@ -451,8 +456,13 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     }
     if (generation !== mine) return outcome;
     const at = deps.now();
-    patch({ attempts: [...store.get()!.attempts, { id: `${at}-${hex(4)}`, action, actor: ACTORS[action], at, outcome }].slice(-MAX_ATTEMPTS) });
-    // The answer is known now; re-reading the vault takes seconds more and must not hide it.
+    const { attempts, view } = store.get()!;
+    const paid = outcome.status === "accepted" ? cents(PAYS[action] ?? 0n) : 0;
+    // The answer is known now, and so is what it took. Reading the vault again takes seconds more and must not hide it.
+    patch({
+      attempts: [...attempts, { id: `${at}-${hex(4)}`, action, actor: ACTORS[action], at, outcome }].slice(-MAX_ATTEMPTS),
+      ...(view && paid ? { view: { ...view, balanceCents: view.balanceCents - paid, instantRemainingCents: view.instantRemainingCents - (action === "collect-drain" ? 0 : paid) } } : {}),
+    });
     emit();
     if (outcome.status === "problem" && outcome.reason === "offline") connection = "offline";
     // A mistyped code sent nothing, so there is nothing new to read.
