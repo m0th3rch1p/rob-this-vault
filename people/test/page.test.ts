@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { after, before } from "node:test";
 import type { Browser, Page } from "playwright-core";
 import { audit } from "../../web/test/audit";
@@ -49,7 +51,7 @@ test("one person's minute: two payments, a guess, an opinion, thank you", async 
   await page.getByRole("heading", { name: "Payment 2 of 2" }).waitFor();
   await tap(page, "I have seen both");
   await tap(page, "The second one");
-  await page.getByText("Would you set this up on your own phone?").waitFor();
+  await page.getByText("Would you want an alarm PIN in your own money app?").waitFor();
   const [[id, guess]] = [...site.kept].filter(([key]) => key.startsWith("guess:")) as [[string, Guess]];
   const said = await page.getByRole("heading", { level: 1 }).innerText();
   assert.equal(guess.picked, 2);
@@ -74,6 +76,15 @@ test("one person's minute: two payments, a guess, an opinion, thank you", async 
   await page.close();
 });
 
+test("nothing on the page says whose test it is, or how the alarm travels", async () => {
+  const files = (await readdir(site.outdir)).filter((name) => !name.endsWith(".png"));
+  assert.deepEqual(files.sort(), ["_headers", "_routes.json", "_worker.js", "icon.svg", "index.html", "page.css", "page.js"]);
+  for (const name of files) {
+    const text = await readFile(join(site.outdir, name), "utf8");
+    assert.deepEqual(text.match(/stellar|soroban|vault|orbit|maweng|binasta|latch|ledger|testnet|test network|hackathon|dorahacks|github|blockchain|rob this|sister|helper|guardian|passkey|freeze|frozen|\bnonce|hidden call|where you are|your place/gi), null, name);
+  }
+});
+
 test("the phone shows the same screens for both payments", async () => {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
   await watchPhone(page);
@@ -89,7 +100,7 @@ test("the phone shows the same screens for both payments", async () => {
 
 test("who has played before can watch again, and is not counted again", async () => {
   const { page } = await open("?try=30");
-  await page.evaluate(() => localStorage.setItem("spot.played", "1"));
+  await page.evaluate(() => localStorage.setItem("played", "1"));
   await page.goto(site.url);
   await page.getByText("is not counted").waitFor();
   await page.close();

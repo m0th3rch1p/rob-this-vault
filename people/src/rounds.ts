@@ -1,7 +1,7 @@
-/** The recorded payments that people watch: real ones on the test network, with the seconds each took (scripts/demands.ts). */
+/** The recorded payments that people watch: which PIN it was, and how many seconds the phone needed (scripts/demands.ts). */
 import { rounds } from "../../testnet-demands.json";
 
-export interface Round { pin: "pin" | "alarm"; seconds: number; tx: string }
+export interface Round { pin: "pin" | "alarm"; seconds: number }
 export const ROUNDS = rounds as Round[];
 
 /** One of each kind, in a random order. Places in the list, as the box counts them. */

@@ -1,18 +1,12 @@
-/** The Cloudflare shell around `Box`: the page, one Durable Object and its storage. */
+/** The Cloudflare shell around `Box`: one Durable Object with its storage. Only the page's own worker (pages.ts) reaches it. */
 import { Box, type Store } from "./box";
 import { ROUNDS } from "./rounds";
-
-interface Env {
-  ASSETS: { fetch(request: Request): Promise<Response> };
-  BOX: { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
-  /** Reads the box. Set with `wrangler secret put OWNER_TOKEN`. */
-  OWNER_TOKEN?: string;
-}
 
 export class AnswerBox {
   private readonly box: Box;
 
-  constructor(state: { storage: Store }, env: Env) {
+  /** `OWNER_TOKEN` reads the box. Set with `wrangler secret put OWNER_TOKEN`. */
+  constructor(state: { storage: Store }, env: { OWNER_TOKEN?: string }) {
     this.box = new Box({ store: state.storage, rounds: ROUNDS, now: () => Date.now(), ownerToken: env.OWNER_TOKEN?.trim() });
   }
 
@@ -21,11 +15,4 @@ export class AnswerBox {
   }
 }
 
-export default {
-  fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    // `?try` answers into a box of its own, so that our own checks are never counted.
-    return env.BOX.get(env.BOX.idFromName(url.searchParams.has("try") ? "try" : "people")).fetch(request);
-  },
-};
+export default { fetch: () => new Response("Not found", { status: 404 }) };

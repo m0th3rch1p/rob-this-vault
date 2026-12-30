@@ -23,7 +23,7 @@ export function memoryStore(): { store: Store; kept: Map<string, unknown> } {
   };
 }
 
-export async function servePeople(port = 0): Promise<{ url: string; kept: Map<string, unknown>; close(): Promise<void> }> {
+export async function servePeople(port = 0): Promise<{ url: string; outdir: string; kept: Map<string, unknown>; close(): Promise<void> }> {
   const { outdir } = await buildPeople();
   const { store, kept } = memoryStore();
   const box = new Box({ store, rounds: ROUNDS, now: () => Date.now(), ownerToken: "test" });
@@ -45,5 +45,5 @@ export async function servePeople(port = 0): Promise<{ url: string; kept: Map<st
     }
   });
   await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
-  return { url: `http://localhost:${(server.address() as { port: number }).port}`, kept, close: () => new Promise((done) => server.close(() => done())) };
+  return { url: `http://localhost:${(server.address() as { port: number }).port}`, outdir, kept, close: () => new Promise((done) => server.close(() => done())) };
 }

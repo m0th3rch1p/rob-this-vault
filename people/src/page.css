@@ -1,16 +1,57 @@
-/* Only what the test adds to the app's own styles. */
-.watched { display: contents; }
-.watched .device { grid-area: device; }
-.watched button.pressed { background: var(--fg); color: var(--bg); }
-.watched .choice.pressed .choice-hint { color: inherit; }
-.stage .desk .btn { width: 100%; }
-.ask { border: 0; margin: 0; padding: 0; width: 100%; }
-.ask legend, .q { font-weight: 700; }
+/* A plain look of its own, so that nobody who takes part knows the app beforehand. */
+:root { --ink: #10233f; --quiet: #4b5b72; --line: #b9c6d8; --blue: #1b49c4; --soft: #eef3fb; color-scheme: light; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--ink); font: 400 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1, h2, p, ul, fieldset { margin: 0; padding: 0; }
+main { display: flex; flex-direction: column; gap: 1rem; max-width: 30rem; min-height: 100vh; margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
+main > *, .desk > *, .head > * { max-width: 100%; }
+h1 { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+h1:focus { outline: none; }
+:focus-visible { outline: 3px solid #e08600; outline-offset: 3px; }
+.eyebrow { color: var(--blue); font-weight: 700; }
+.lede { font-size: 1.1875rem; }
+.small { font-size: .9375rem; color: var(--quiet); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.btn { width: 100%; min-height: 3.25rem; padding: .75rem 1.25rem; border: 2px solid var(--blue); border-radius: 1.75rem; background: var(--blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.btn.secondary { background: #fff; color: var(--blue); }
+.btn.quiet { min-height: 2.75rem; border-color: transparent; background: none; color: var(--blue); text-decoration: underline; }
+.btn[aria-disabled="true"] { border-color: var(--line); background: #fff; color: var(--quiet); cursor: default; }
+.stage, .desk { display: flex; flex-direction: column; gap: 1.25rem; }
+/* The phone */
+.device { width: 100%; max-width: 21rem; min-height: 25rem; margin: 0 auto; padding: .9rem; display: flex; flex-direction: column; gap: .75rem; border: 9px solid var(--ink); border-radius: 2.2rem; background: #fff; }
+.device-top { padding-bottom: .6rem; border-bottom: 1px solid var(--line); text-align: center; font-size: .875rem; font-weight: 700; color: var(--quiet); }
+.pay-home, .pay-one, .pinpad { text-align: center; }
+.pay-home { padding-block: 1rem; }
+.pay-one { margin-block: auto; display: flex; flex-direction: column; gap: .6rem; }
+.pay-one .btn { margin-top: 1rem; }
+.pay-sum { font-size: 2.25rem; font-weight: 800; line-height: 1.2; }
+.pinpad .pay-sum { font-size: 1.375rem; }
+.pay-state { font-size: 1.375rem; font-weight: 700; }
+.pay-note { color: var(--quiet); }
+.choices { display: grid; gap: .6rem; }
+.choice { width: 100%; padding: .8rem 1rem; display: grid; border: 2px solid var(--line); border-radius: .9rem; background: var(--soft); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.choice-label { font-weight: 700; font-size: 1.125rem; }
+.choice-hint { font-size: .875rem; color: var(--quiet); }
+.dots { display: flex; justify-content: center; gap: .9rem; margin-block: .8rem; }
+.dots span { width: .9rem; height: .9rem; border: 2px solid var(--ink); border-radius: 50%; }
+.dots .on { background: var(--ink); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+.keys button { min-height: 2.9rem; border: 0; border-radius: 1.5rem; background: var(--soft); color: var(--ink); font: inherit; font-size: 1.25rem; font-weight: 700; }
+.keys .word { font-size: .9375rem; }
+.pay-list { padding: 0; list-style: none; }
+.pay-list li { display: flex; justify-content: space-between; padding: .6rem 0; border-top: 1px solid var(--line); }
+.watched button.pressed { background: var(--blue); color: #fff; }
+.watched .pressed .choice-hint { color: inherit; }
+/* The questions */
+form { display: flex; flex-direction: column; gap: 1rem; }
+.ask { border: 0; }
+.ask legend, .q, label[for] { font-weight: 700; }
 .ask legend { padding: 0; margin-bottom: .4rem; }
 .ask div { display: flex; gap: .5rem; }
-.ask label { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; border: 2px solid var(--line); border-radius: .4rem; font-weight: 700; cursor: pointer; }
-.ask label:has(:checked) { border-color: var(--fg); background: var(--surface); }
-.ask label:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.ask input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ink); }
-.forced form { margin-top: .5rem; }
-.forced form .btn { width: 100%; }
+.ask label { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; border: 2px solid var(--line); border-radius: .9rem; font-weight: 700; cursor: pointer; }
+.ask label:has(:checked) { border-color: var(--blue); background: var(--soft); }
+.ask label:has(:focus-visible) { outline: 3px solid #e08600; outline-offset: 2px; }
+.ask input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--blue); }
+textarea, .line { width: 100%; padding: .6rem .8rem; border: 2px solid var(--quiet); border-radius: .9rem; background: #fff; color: var(--ink); font: inherit; }
+.stuck { padding: 1.5rem; opacity: 0; animation: stuck 0s 5s forwards; }
+@keyframes stuck { to { opacity: 1; } }

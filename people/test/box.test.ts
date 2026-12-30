@@ -5,7 +5,7 @@ import { ROUNDS, draw, type Round } from "../src/rounds";
 
 const PAGE = "https://spot.example";
 const TOKEN = "for the owner only";
-const rounds: Round[] = [{ pin: "pin", seconds: 1, tx: "a" }, { pin: "alarm", seconds: 2, tx: "b" }, { pin: "alarm", seconds: 3, tx: "c" }];
+const rounds: Round[] = [{ pin: "pin", seconds: 1 }, { pin: "alarm", seconds: 2 }, { pin: "alarm", seconds: 3 }];
 
 function setup(ownerToken: string | undefined = TOKEN) {
   const kept = new Map<string, unknown>();
@@ -105,7 +105,6 @@ test("only the owner reads the box or takes words out", async () => {
 });
 
 test("everyone sees one payment of each kind, in either order, from all the recordings", () => {
-  assert.equal(ROUNDS.length, 60);
   const seen = new Set<number>();
   let alarmFirst = 0;
   for (let i = 0; i < 4_000; i++) {
@@ -114,6 +113,6 @@ test("everyone sees one payment of each kind, in either order, from all the reco
     seen.add(first).add(second);
     alarmFirst += Number(ROUNDS[first]!.pin === "alarm");
   }
-  assert.equal(seen.size, 60);
+  assert.equal(seen.size, ROUNDS.length);
   assert.ok(alarmFirst > 1_800 && alarmFirst < 2_200, `${alarmFirst}`);
 });

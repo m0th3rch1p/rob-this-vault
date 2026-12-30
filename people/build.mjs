@@ -1,25 +1,33 @@
-// The page of the robber test by link: the app's own phone screen and styles, nothing else of the app.
+// The page of the robber test by link: the app's own phone screen in a plain look, and nothing else of the app. It
+// went online before the app did, so the people who take part, and everybody else, learn only what the test needs.
 import { build } from "esbuild";
-import { cp, rm } from "node:fs/promises";
+import { cp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
+/** Of the recorded payments only what is played: which PIN, and the seconds. */
+const played = {
+  name: "played",
+  setup: (b) => b.onLoad({ filter: /testnet-demands\.json$/ }, async ({ path }) => ({
+    loader: "json", contents: JSON.stringify({ rounds: JSON.parse(await readFile(path, "utf8")).rounds.map(({ pin, seconds }) => ({ pin, seconds })) }),
+  })),
+};
+
+/** The words of the phone's screen. Its other texts belong to the app, and this page never has a problem to show. */
+const words = {
+  name: "words",
+  setup: (b) => b.onResolve({ filter: /^\.\/copy$/ }, ({ importer }) => (importer.endsWith("payphone.tsx") ? { path: join(here, "src/words.ts") } : undefined)),
+};
+
 export async function buildPeople(outdir = join(here, "dist")) {
   await rm(outdir, { recursive: true, force: true });
   const { metafile } = await build({
-    absWorkingDir: here, entryPoints: { page: "src/page.tsx" }, outdir, bundle: true, minify: true, format: "esm", target: "es2022",
-    platform: "browser", jsx: "automatic", jsxImportSource: "preact", metafile: true, legalComments: "none", logLevel: "warning", external: ["/fonts/*"],
+    absWorkingDir: here, entryPoints: { page: "src/page.tsx", _worker: "src/pages.ts" }, outdir, bundle: true, minify: true, format: "esm", target: "es2022",
+    platform: "browser", jsx: "automatic", jsxImportSource: "preact", metafile: true, legalComments: "none", logLevel: "warning", plugins: [played, words], mangleProps: /Ledger$/,
   });
   await cp(join(here, "public"), outdir, { recursive: true });
-  await cp(join(here, "../web/public/favicon.svg"), join(outdir, "favicon.svg"));
-  const fonts = [
-    ["@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2", "archivo.woff2"],
-    ["@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2", "courier.woff2"],
-    ["@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2", "courier-bold.woff2"],
-  ];
-  for (const [file, as] of fonts) await cp(fileURLToPath(import.meta.resolve(file)), join(outdir, "fonts", as));
   return { outdir, metafile };
 }
 

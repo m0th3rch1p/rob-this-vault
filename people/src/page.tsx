@@ -5,14 +5,13 @@ import { randomPins } from "../../sdk/src/alarm-pin";
 import type { PhoneView, Receipt } from "../../sdk/src/forced";
 import { Button, H1 } from "../../web/src/parts";
 import { PayPhone } from "../../web/src/payphone";
-import "../../web/src/styles.css";
 import type { Would } from "./box";
 import "./page.css";
 import { ROUNDS, draw, type Round } from "./rounds";
 
 const SUM = 8500;
 const NAMES = ["first", "second"] as const;
-const PLAYED = "spot.played";
+const PLAYED = "played";
 /** Ours: `?try` is answered into another box and can be played again and again. */
 const TRY = new URLSearchParams(location.search).has("try");
 /** For tests: the same steps, this many times faster. */
@@ -33,8 +32,8 @@ async function send<T>(path: string, body: unknown): Promise<T | null> {
 }
 
 /**
- * The app's own phone screen, with the same taps in the same rhythm each time. Only the seconds after the PIN
- * differ: they are those of the real payment. It is not told which kind of payment it plays.
+ * The app's own phone screen in other colours, with the same taps in the same rhythm each time. Only the seconds after
+ * the PIN differ: they are those of the real payment. It is not told which kind of payment it plays.
  */
 function Replay({ seconds, pin, onEnd }: { seconds: number; pin: string; onEnd: () => void }) {
   const phone = useRef<HTMLDivElement>(null);
@@ -85,7 +84,7 @@ function Start({ onStart }: { onStart: () => void }) {
       <p class="lede"><strong>You are the robber.</strong> You make me pay $85, twice. One of the two times, I call for help.</p>
       <Button onClick={onStart}>Watch me pay</Button>
       {played() && <p class="small" role="status">You have played before, so this time is only for fun and is not counted.</p>}
-      <p class="small">You see the app’s own screen. How long each payment takes comes from a real one on the Stellar test network. It is play money.</p>
+      <p class="small">You see what the app shows. The seconds you wait are real too: they come from test payments with play money.</p>
     </main>
   );
 }
@@ -117,7 +116,7 @@ function Opinion({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <form noValidate onSubmit={(e) => e.preventDefault()}>
       {pick("happened", "Has a thief ever taken your phone, or made you pay?", [[true, "Yes"], [false, "No"]], happened, setHappened)}
-      {pick("would", "Would you set this up on your own phone?", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]], would, setWould)}
+      {pick("would", "Would you want an alarm PIN in your own money app?", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]], would, setWould)}
       <label for="words" class="q">Why, or why not?</label>
       <textarea id="words" rows={3} maxLength={280} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
       {words.trim() !== "" && (
@@ -157,7 +156,7 @@ function Thanks() {
       <p class="lede">Can your friends spot it? The more people try, the more the result means.</p>
       <Button onClick={() => void share()}>Send it to a friend</Button>
       {note && <p class="small" role="status">{note}</p>}
-      <p class="small">This is a test for Rob This Vault, a savings vault on the Stellar test network. It is a hackathon project: nobody can put real money in it.</p>
+      <p class="small">This is a test for a savings app that is not public yet. It is play money. We will publish the numbers in January.</p>
     </main>
   );
 }
@@ -228,9 +227,8 @@ function Page() {
   return (
     <main class="watch forced">
       <H1>{picked === alarm ? `Yes, the ${NAMES[alarm - 1]} one.` : `No. It was the ${NAMES[alarm - 1]} one.`}</H1>
-      <p class="lede">That payment carried a hidden call for help. My family’s phones can see it, and the savings are locked before the $85 can leave.</p>
-      <p>Both payments are on the public ledger: {rounds.map((round, i) => <>{i > 0 && " and "}<a href={`https://stellar.expert/explorer/testnet/tx/${round.tx}`} target="_blank" rel="noreferrer">the {NAMES[i]}</a></>)}. Without my family’s key, you cannot tell them apart there either.</p>
-      {box && box.people > 1 && <p class="small" role="status">So far {box.rightPeople} of {box.people} people picked the right one. Guessing gets about half.</p>}
+      <p class="lede">That time I used the alarm PIN. My family’s phones ring, and the money never leaves.</p>
+      {box && box.people > 1 && <p class="small" role="status">So far {box.rightPeople} of {box.people} people picked the right one. A coin gets about half of them.</p>}
       {box ? <Opinion id={box.id} onDone={() => setStep({ is: "thanks" })} /> : !game.counted ? <Button onClick={() => setStep({ is: "thanks" })}>Done</Button> : <p class="small" role="status">Counting your answer…</p>}
     </main>
   );

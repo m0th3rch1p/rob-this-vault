@@ -1,0 +1,12 @@
+// The box for the answers. It has no address: only the page's own worker can reach it. Deploy it first.
+{
+  "name": "two-payments-box",
+  "main": "../src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Off on purpose: request logs would say who answered.
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "AnswerBox" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AnswerBox"] }]
+}
