@@ -83,7 +83,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
         <div>
           <p class="eyebrow"><strong class="name">Rob This Vault</strong> A savings wallet with a second PIN, on Stellar{open ? ". Unaudited." : "’s test network."}</p>
           <H1 class="dare">They make you pay. <span>The payment calls for help.</span></H1>
-          <p class="lede">You type your alarm PIN. The robber sees a normal payment, and so does everyone who looks it up. Your sister’s phone sees an alarm, and where you are. The savings are locked before they can leave.</p>
+          <p class="lede">You type your alarm PIN. The robber sees a normal payment, and so does everyone who looks it up. Your sister’s phone sees an alarm, and where you are. The savings wait for a day. In that time she locks them, or our alert service does.</p>
           <div class="ways">
             <a class="btn primary" href={FORCED}>Pay with a robber watching</a>
             <p class="small">Two minutes. Test money only.</p>
