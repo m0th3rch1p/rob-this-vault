@@ -203,6 +203,8 @@ npm ci && npm test      # the 483 tests of the app, the library and the alert se
 
 ## Contracts
 
+**The code on the ledger is this source.** On every push, GitHub builds our four programs from this repository, the vault, the latch and the two that check keys, and compares them with the hashes on the main network: [the script](scripts/verify.sh).
+
 <!-- BEGIN:evidence-mainnet-contracts -->
 On the main network:
 
