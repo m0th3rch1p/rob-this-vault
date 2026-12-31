@@ -168,8 +168,9 @@ are better than one.
 
 - 20 subscriptions per vault, 500 in all, 200 guarded vaults, 30 requests a minute per address, 4 KB per request (12 KB for a signed freeze).
 - One round freezes one vault, or searches at most 3 for hidden alarms. What does not fit is done 20 seconds later.
-- Other wallets: 60 at most, with 20 helpers each. A round asks the network 15 times at most and reads up to 4 payments of each smart wallet, so with many of them
-  a wallet's turn comes later than after 20 seconds. Only calls that come after the alerts were turned on are told.
+- Other wallets: 60 at most, with 20 helpers each. A round asks the network about them 30 times at most, and Horizon 15 times. A wallet
+  that has sent nothing takes one of those, so with all 60 places taken each still has its turn within a minute and a half, and with up
+  to 15 taken every 20 seconds. Only calls that come after the alerts were turned on are told.
 - Only the push services of Google, Mozilla, Apple and Microsoft are accepted as endpoints.
 - Calls from a page are accepted from the live demo and from `http://localhost`.
 - One alarm sends at most 40 messages; the rest follow 20 seconds later.
@@ -182,4 +183,4 @@ are better than one.
 - A collected payment is recognised by the queue entry going and the balance falling. A deposit in the same 20 seconds
   can hide it. Tokens other than the test dollar are announced when queued, not when collected.
 - Delivery depends on the browser and its push service. A phone may delay or drop it.
-- 20-second checks of hundreds of vaults would exceed Cloudflare's free plan.
+- With every place taken it still fits Cloudflare's free plan, because a round asks at most 45 times. More places mean more rounds or a bigger plan.

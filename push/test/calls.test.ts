@@ -170,16 +170,29 @@ test("every wallet has its turn, within the share of requests that one round has
   w.ledger.send(ACCOUNT, { alarm: null });
   w.ledger.send(WALLET, { alarm: null });
   const told = new Set<string>();
-  let most = 0;
   let rounds = 0;
   for (; told.size < 3 && rounds < 40; rounds++) {
     const from = w.ledger.asked.length;
     for (const m of await w.tick()) told.add(m.to);
-    most = Math.max(most, w.ledger.asked.length - from);
+    const asked = w.ledger.asked.slice(from);
+    assert.ok(asked.length <= CALL_LIMITS.requestsPerRound, `${asked.length} requests in one round`);
+    assert.ok(asked.filter((url) => url.startsWith("https://horizon")).length <= CALL_LIMITS.horizonPerRound);
   }
   assert.equal(told.size, 3, `after ${rounds} rounds`);
-  assert.ok(rounds <= 16, `${rounds} rounds`);
-  assert.ok(most <= CALL_LIMITS.requestsPerRound + 3, `${most} requests in one round`);
+  assert.ok(rounds <= 3, `${rounds} rounds`);
+});
+
+test("with every place taken by a quiet smart wallet, each still has its turn about once a minute", async () => {
+  const w = await world();
+  await w.subscribe(WALLET);
+  for (let i = 1; i < CALL_LIMITS.wallets; i++) w.store.data.set(`wallet:${encodeStrKey("contract", new Uint8Array(32).fill(100 + i))}`, structuredClone(w.record(WALLET)!));
+  await w.tick();
+  for (let i = 0; i < 5; i++) {
+    w.ledger.send(WALLET, { alarm: null });
+    let rounds = 1;
+    while (!(await w.tick()).length) rounds += 1;
+    assert.ok(rounds * LIMITS.pollMs <= 60_000, `${rounds} rounds`);
+  }
 });
 
 test("places are limited, and the state says whether it listens", async () => {

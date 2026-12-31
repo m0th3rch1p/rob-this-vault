@@ -7,7 +7,7 @@
  * It has its own storage, its own rounds and its own share of requests, so that nothing here can hold up the guard of a vault.
  */
 import { decodeStrKey, fromBase64Url } from "../../sdk/src/bytes";
-import { callsForHelp, fromNowOn, isAccount, lookAt, whereIs, type Where } from "../../sdk/src/calls";
+import { callsForHelp, fromNowOn, isAccount, lookAt, whereIs, type Looked, type Where } from "../../sdk/src/calls";
 import type { FetchLike } from "../../sdk/src/rpc";
 import { Rates, inTurn, readLimited, replyTo, within, type Store } from "./front";
 import { parseSight } from "./guard";
@@ -17,8 +17,10 @@ import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from ".
 
 export const CALL_LIMITS = {
   wallets: 60,
-  /** What one round may ask the network. Horizon takes 3,600 requests an hour, and a worker of the smallest plan 50 at a time. */
-  requestsPerRound: 15,
+  /** What one round may ask the network. A worker of the smallest plan may ask 50 times in all, and the alerts need their share. */
+  requestsPerRound: 30,
+  /** So many of them may go to Horizon, which takes 3,600 an hour. */
+  horizonPerRound: 15,
   /** A smart wallet's payments are read one by one. What does not fit goes next time. */
   paymentsPerLook: 4,
   /** How far a wallet has been read is only written down now and then, as long as nothing was found: writing is what costs. */
@@ -31,6 +33,8 @@ export const CALL_LIMITS = {
 interface Listener extends Subscription { sight: string; expiresAt: number; call?: { heardAt: number; nextAt: number; failed: number } }
 export interface WalletRecord { where: Where; position: string; writtenAt: number; listeners: Listener[] }
 
+interface Turn { wallet: string; where: Where; position: string }
+
 export interface CallsDeps {
   store: Store;
   fetch: FetchLike;
@@ -41,6 +45,8 @@ export interface CallsDeps {
 
 const PREFIX = "wallet:";
 const LOOK_MS = 8_000;
+/** After this no new look begins in a round. */
+const LOOKING_MS = 8_000;
 const isWallet = (value: unknown): value is string => {
   try {
     return typeof value === "string" && ["contract", "account"].includes(decodeStrKey(value).kind);
@@ -182,16 +188,17 @@ export class Calls {
   async alarm(): Promise<void> {
     // First, so that nothing that goes wrong below can end the chain.
     await this.deps.store.setAlarm(this.deps.now() + LIMITS.pollMs);
-    await this.listen().catch(() => {});
-    await this.flush().catch(() => {});
+    const asked = await this.listen().catch(() => CALL_LIMITS.requestsPerRound);
+    await this.flush(LIMITS.requestsPerRound - asked).catch(() => {});
     await this.locked(async () => {
       if (!(await this.records()).size) await this.deps.store.deleteAlarm();
     });
   }
 
-  private async listen(): Promise<void> {
-    const wallets = await this.locked(async () => {
-      const list: Array<{ wallet: string; where: Where; position: string }> = [];
+  /** Says how many requests it took. */
+  private async listen(): Promise<number> {
+    const waiting = await this.locked(async () => {
+      const list: Turn[] = [];
       for (const [key, record] of await this.records()) {
         const wallet = key.slice(PREFIX.length);
         const listeners = this.live(record);
@@ -200,39 +207,62 @@ export class Calls {
       }
       return list;
     });
-    const last = ({ wallet }: { wallet: string }) => this.read.get(wallet)?.at ?? 0;
+    const last = ({ wallet }: Turn) => this.read.get(wallet)?.at ?? 0;
+    waiting.sort((a, b) => last(a) - last(b));
+    const most = ({ wallet }: Turn) => (isAccount(wallet) ? 1 : 1 + CALL_LIMITS.paymentsPerLook);
     let left: number = CALL_LIMITS.requestsPerRound;
-    const turns = wallets.sort((a, b) => last(a) - last(b)).filter(({ wallet }) => {
-      left -= isAccount(wallet) ? 1 : 1 + CALL_LIMITS.paymentsPerLook;
-      return left >= 0;
+    let horizon: number = CALL_LIMITS.horizonPerRound;
+    let more = false;
+    const end = this.deps.now() + LOOKING_MS;
+    // One wallet after the other, several at a time. What a look did not need is there for the next one: a wallet that has sent nothing takes one request.
+    const lane = async () => {
+      while (this.deps.now() < end) {
+        const i = waiting.findIndex((turn) => most(turn) <= left && (horizon > 0 || !isAccount(turn.wallet)));
+        if (i < 0) return;
+        const turn = waiting.splice(i, 1)[0]!;
+        left -= most(turn);
+        if (isAccount(turn.wallet)) horizon -= 1;
+        let asked = 0;
+        const looked = await this.look(turn, (...request) => {
+          asked += 1;
+          return this.deps.fetch(...request);
+        });
+        // Without an answer it may still be asking.
+        if (looked) left += most(turn) - asked;
+        more ||= !!looked?.more;
+      }
+    };
+    await Promise.all(Array.from({ length: CALL_LIMITS.horizonPerRound }, lane));
+    if (more) await this.wake(this.deps.now() + LIMITS.apartMs);
+    return CALL_LIMITS.requestsPerRound - left;
+  }
+
+  /** What one wallet has sent since the last time, and whom to tell. null: the network did not answer. */
+  private async look({ wallet, where, position }: Turn, fetch: FetchLike): Promise<Looked | null> {
+    const looked = await within(LOOK_MS, lookAt(fetch, where, wallet, position, isAccount(wallet) ? undefined : CALL_LIMITS.paymentsPerLook));
+    // Without an answer its turn is over all the same, or it would keep the others out.
+    this.read.set(wallet, { position: looked?.position ?? position, at: this.deps.now() });
+    if (!looked) return null;
+    this.lastCheck = this.deps.now();
+    await this.locked(async () => {
+      const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
+      if (!record) return void this.read.delete(wallet);
+      const now = this.deps.now();
+      let called = false;
+      for (const listener of record.listeners) {
+        const sight = fromBase64Url(listener.sight);
+        if (!looked.paid.some((paid) => callsForHelp(where, sight, paid))) continue;
+        called = true;
+        listener.call = { heardAt: now, nextAt: now, failed: 0 };
+      }
+      // The call and how far this has read are one write: none is lost, none is told twice.
+      if (called || now - record.writtenAt > CALL_LIMITS.writeMs) await this.save(wallet, { ...record, position: looked.position, writtenAt: now });
     });
-    const found = await Promise.all(turns.map(async ({ wallet, where, position }) => {
-      const looked = await within(LOOK_MS, lookAt(this.deps.fetch, where, wallet, position, isAccount(wallet) ? undefined : CALL_LIMITS.paymentsPerLook));
-      // Without an answer its turn is over all the same, or it would keep the others out.
-      this.read.set(wallet, { position: looked?.position ?? position, at: this.deps.now() });
-      if (!looked) return false;
-      this.lastCheck = this.deps.now();
-      await this.locked(async () => {
-        const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
-        if (!record) return void this.read.delete(wallet);
-        const now = this.deps.now();
-        let called = false;
-        for (const listener of record.listeners) {
-          const sight = fromBase64Url(listener.sight);
-          if (!looked.paid.some((paid) => callsForHelp(where, sight, paid))) continue;
-          called = true;
-          listener.call = { heardAt: now, nextAt: now, failed: 0 };
-        }
-        // The call and how far this has read are one write: none is lost, none is told twice.
-        if (called || now - record.writtenAt > CALL_LIMITS.writeMs) await this.save(wallet, { ...record, position: looked.position, writtenAt: now });
-      });
-      return looked.more;
-    }));
-    if (found.some(Boolean)) await this.wake(this.deps.now() + LIMITS.apartMs);
+    return looked;
   }
 
   /** A browser gets one message a round, whichever wallet it is about: a phone that wakes up for two may show only one of them. */
-  private async flush(): Promise<void> {
+  private async flush(most: number): Promise<void> {
     const vapid = await this.keys();
     if (!vapid) return;
     const now = this.deps.now();
@@ -242,7 +272,7 @@ export class Calls {
     }
     const told = new Set<string>();
     const turns = due.sort((a, b) => a.nextAt - b.nextAt).filter(({ to }) => !told.has(to.endpoint) && told.add(to.endpoint));
-    await Promise.all(turns.slice(0, LIMITS.requestsPerRound - CALL_LIMITS.requestsPerRound).map(async ({ wallet, to }) =>
+    await Promise.all(turns.slice(0, most).map(async ({ wallet, to }) =>
       this.settle(wallet, to.endpoint, await deliver(this.deps.pushFetch, vapid, to, { kind: "call", amount: null, vault: wallet }, now, to.expiresAt - LIMITS.lifetimeMs))));
   }
 
