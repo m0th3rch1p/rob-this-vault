@@ -93,6 +93,7 @@ test("the answer in words, for the page and for the command", () => {
   const say = (verdict: WalletVerdict, units = 1n) => explain({ address: "", network: "testnet", explorerUrl: "", verdict, holdings: units ? [{ code: "USDC", issuer: null, units }] : [], smart: false, latchSignatures: null, poolShares: false });
   const latched = (atOnceCents: number, delaySeconds: number, frozen = false): WalletVerdict => ({ kind: "latched", atOnceCents, delaySeconds, frozen });
   assert.deepEqual([say(latched(1500, 86_400)).title, say(latched(1500, 86_400)).text], ["At most $15 at once.", "This wallet has a latch. Anything else waits 24 hours, and a paper code stops it."]);
+  assert.equal(say({ kind: "latched", atOnceCents: 1, delaySeconds: 60, frozen: false, code: "KALE" }).title, "At most 0.01 KALE at once.");
   assert.match(say(latched(1500, 60)).text, /waits about a minute,/);
   assert.equal(say(latched(0, 600)).title, "Nothing more today.");
   assert.equal(say(latched(0, 600), 0n).title, "Nothing. It is empty.");

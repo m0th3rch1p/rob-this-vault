@@ -5,9 +5,11 @@ import { test } from "node:test";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { softwareSigner } from "../src/auth";
 import { backupKey } from "../src/backup";
-import { fromBase64, toBase64, toHex, utf8 } from "../src/bytes";
+import { concat, fromBase64, fromHex, toBase64, toHex, utf8 } from "../src/bytes";
 import { constructorArgs, type VaultKey } from "../src/contract";
 import { signedBy } from "../src/signed";
+import { checkWallet, explain } from "../src/exposure";
+import { balanceLedgerKey } from "../src/instance";
 import { MAINNET_READ, TESTNET } from "../src/network";
 import { OPEN_VAULT, PHONE_WORDS, tryToRob, type RobAnswer } from "../src/open-vault";
 import type { FetchLike } from "../src/rpc";
@@ -63,7 +65,7 @@ async function rob(net: ReturnType<typeof network>): Promise<[RobAnswer[], bigin
 }
 const no = (code: number) => `HostError: Error(Contract, #${code})`;
 
-test("everything the phone can sign is asked of the main network, and nothing is ever sent", async () => {
+test("four ways to the money are asked of the main network, and nothing is ever sent", async () => {
   const net = network((what) => no(what === "set_frozen" ? 3002 : 107));
   const [answers, left] = await rob(net);
   assert.deepEqual(answers, [
@@ -94,4 +96,30 @@ test("a second server answers when the first is down", async () => {
 test("it is the vault in the record of the robbery", { skip: !existsSync(new URL("../../mainnet-robbery.json", import.meta.url)) }, () => {
   const { contracts, robber } = JSON.parse(readFileSync(new URL("../../mainnet-robbery.json", import.meta.url), "utf8"));
   assert.deepEqual(OPEN_VAULT, { address: contracts.open, robber, some: 100_000n });
+});
+
+test("the wallet check knows our vault on the main network, and names the coin of its limit", async () => {
+  const [KALE] = MAINNET_READ.others.filter((c) => c.code === "KALE");
+  const look = async (token: string, freeze: number, holds = 800_000n) => {
+    const config = sc.struct({ owner, verifiers, oracle, policy: sc.struct({ token: sc.address(token), instant_daily_cap: sc.i128(150_000n), transfer_delay_ledgers: sc.u32(17_280), recovery_delay_ledgers: sc.u32(12) }), ...kept, freeze_kind: sc.u32(freeze), lockdown_until_ledger: sc.u32(0), production_delays: sc.bool(false) });
+    const asked = new Set<string>();
+    const fetch: FetchLike = async (url, init) => {
+      asked.add(url);
+      const { method, params } = JSON.parse(init!.body!) as { method: string; params: { keys: string[] } };
+      const balance = balanceLedgerKey(KALE!.contract, OPEN_VAULT.address);
+      // An instance names its code 60 bytes in. A balance stands behind its key.
+      const entries = params.keys?.length === 1 ? [{ key: params.keys[0], xdr: toBase64(concat(new Uint8Array(60), fromHex(MAINNET_READ.contracts.vaultWasmHash))) }]
+        : [{ key: toBase64(balance), xdr: toBase64(concat(balance.slice(0, 4), new Uint8Array(4), balance.slice(4), encodeScVal(sc.struct({ amount: sc.i128(holds) })))) }];
+      const result = method === "getLedgerEntries" ? { latestLedger: 100, entries } : { latestLedger: 100, results: [{ auth: [], xdr: toBase64(encodeScVal(config)) }] };
+      return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result }) };
+    };
+    const found = await checkWallet(OPEN_VAULT.address, { fetch });
+    assert.ok("verdict" in found && found.network === "mainnet");
+    assert.deepEqual([...asked], [MAINNET_READ.rpcUrls[0]]);
+    return [found.verdict.kind, explain(found).title];
+  };
+  assert.deepEqual(await look(KALE!.contract, 0), ["vault", "At most 0.01 KALE at once."]);
+  assert.deepEqual(await look(KALE!.contract, 0, 0n), ["vault", "Nothing. It is empty."]);
+  assert.deepEqual(await look(KALE!.contract, 2), ["vault", "Nothing. It is frozen."]);
+  assert.equal((await look(TOKEN, 0))[0], "own-rules", "a limit on a coin that is not looked at is not put into words");
 });
