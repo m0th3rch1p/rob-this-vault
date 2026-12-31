@@ -60,9 +60,9 @@ Where it was built, the second PIN opens another wallet or wipes this one. That 
 
 In February 2026 a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral in Kenya](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/). People also raised [seven doubts, and we built against them](ALARM-PIN.md#good-questions). In Nairobi people are mugged for their smartphones every 10 minutes, according to Kenya's Directorate of Criminal Investigations ([Institute for Security Studies, May 2024](https://issafrica.org/enactafrica/enact-observer/cellphones-for-a-steal-kenyans-robbed-to-supply-east-africa)).
 
-## Wallets are told to add it
+## Wallets are told to hold money back
 
-CertiK verified [52 violent attacks on people who hold crypto in the first half of 2026](https://www.certik.com/blog/intel3d-wrench-h1-2026), a third more than a year before. It asks wallet makers to "support delayed withdrawals, emergency freezes, spending caps", and families to "establish emergency code words".
+CertiK verified [52 violent attacks on people who hold crypto in the first half of 2026](https://www.certik.com/blog/intel3d-wrench-h1-2026), a third more than a year before. It asks wallet makers to "support delayed withdrawals, emergency freezes, spending caps", and families to "establish emergency code words". It does not name an alarm PIN.
 
 ## A limit alone can make you a hostage
 
@@ -98,7 +98,7 @@ What these numbers do not say:
 **With people who keep dollars in an app for money from abroad.** MoneyGram's app gives people in Colombia and El Salvador a dollar balance on Stellar ([The Paypers, April 2026](https://thepaypers.com/crypto-web3-and-cbdc/news/moneygram-stellar-extend-partnership-to-scale-stablecoin-utility-in-latam)). Its wallets are made by Crossmint ([Crossmint](https://crossmint.com/case-study/powering-moneygrams-stablecoin-app)), and it is meant for people who ["hold their savings in a dollar-backed stablecoin"](https://thefintechtimes.com/moneygram-partners-with-crossmint-to-launch-stablecoin-powered-cross-border-payments/). Three things meet there:
 
 - **The robbery exists, and has a name.** In the *paseo millonario* somebody gets into a taxi, is held for hours, driven around the city and made to empty their accounts. In Bogotá 40 cases were reported in 2025, after 8 the year before. "No todas las víctimas denuncian", not all victims report it, says the same article ([Vanguardia, March 2026](https://www.vanguardia.com/colombia/2026/03/01/victimas-retenidas-y-cuentas-vaciadas-el-paseo-millonario-vuelve-a-atemorizar-a-los-colombianos/)).
-- **The dollars are there.** In our count above, Crossmint's wallets are 12 of 100, and hold 66 of 100 USDC in smart wallets.
+- **Dollars are there, but few so far.** In our count above, Crossmint's 2,114 wallets are 12 of 100 smart wallets, and hold 66 of 100 USDC in them. That is 9,438 USDC in all, less than five for each wallet.
 - **One company can switch it on.** The alarm works in [the three programs that nine of ten of its wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), as they are. What is missing is one call in the app, a second PIN, and [the alert service](../push/README.md#wallets-that-are-not-our-vaults). The wait and the freeze would need a change of the wallet: [the latch](LATCH.md) fits OpenZeppelin's programs only.
 
 We have not talked to either company, and none of them knows us. We cannot see which of Crossmint's wallets belong to MoneyGram's customers, and 40 reports in a year are few for a city of that size.

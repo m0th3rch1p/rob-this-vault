@@ -37,7 +37,7 @@ function Start({ apps, where, busy, notice, onStart }: { apps: WalletApps; where
       <div role="alert">{notice && <div class="problem"><p>{notice}</p></div>}</div>
       {installed
         ? <p class="small">If your wallet is set to Main Net, the payments are real. Set it to Test Net to try this with test money.</p>
-        : <p class="small">No wallet answers in this browser, so the page plays one, with test money. With <a href="https://varialwallet.com/" target="_blank" rel="noreferrer">Varial</a> (formerly Freighter) installed, it uses that.</p>}
+        : <p class="small">No wallet answers in this browser, so the page plays one, with test money. With <a href="https://varialwallet.com/" target="_blank" rel="noreferrer">Varial</a> (formerly Freighter) in a browser on a computer, it uses that.</p>}
     </>
   );
 }
