@@ -93,3 +93,12 @@ condition = "AND"
 paths = ['''^(testnet-deployment\.json|examples/varial/README\.md)$''']
 regexTarget = "secret"
 regexes = ['''^(e4eaa0b6477f6ba333b595c65b586d4fc2f2b45a43bfa4a3d2a0388e8cdf0b8b|d94cac12978cd95557c81b1ed22e3a6506ca9db20d925f5a8b1abd31acaf5d58)$''']
+
+# The alarm keys of the two test wallets in examples/varial/unchanged.ts: an ordinary account, and the savings that it opens. The first
+# can only read the alarm. The second can also freeze those savings, which are frozen already. Neither can move money.
+[[allowlists]]
+description = "Alarm keys of the unchanged browser wallet"
+condition = "AND"
+paths = ['''^testnet-deployment\.json$''']
+regexTarget = "secret"
+regexes = ['''^(08951cc03a0bfe987850e1a5e505a12cdb3083e1b1d05487143c1d07a91b29c3|74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604)$''']
