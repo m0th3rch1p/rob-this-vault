@@ -19,7 +19,7 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 <!-- END:evidence-pictures -->
 
 <!-- BEGIN:evidence-mainnet-one -->
-**Robbed on Stellar's main network too.** With play money, and [a script of ours](scripts/mainnet-vault.ts) in every role. [Our vault](https://stellar.expert/explorer/public/contract/CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY) held 0.1 KALE, a coin worth next to nothing. The robber had the phone, and [0.01 left at once](https://stellar.expert/explorer/public/tx/7dd8459b941f5c83a850f0f20923c13dca5dcac74ce7698763d7d2ce862a6b0e). Then the owner had to pay 0.04 twice, [once with the PIN](https://stellar.expert/explorer/public/tx/1abb6a8f20d292ed1aa42b7a52b620035f9dc0854eb593205d7429ad297376b5) and [once with the alarm PIN](https://stellar.expert/explorer/public/tx/17334a05db99ee1cbde0f185b4a49da7184a4ea8c745d989441853bec4a8fe0e). Both had to wait for a day, and only the alarm key shows which one calls for help. [We published that key](docs/DEPLOYMENT.md#robbed-on-the-main-network), so look. [One freeze](https://stellar.expert/explorer/public/tx/22dee0b825aeaa5ea66031756aabafab39e103b9b60cc9769326403f429d0e34), signed beforehand, threw out both, and [two guardians](https://stellar.expert/explorer/public/tx/ff1cba3ea6e812e2ec2fc93ba8eec7582e151ccf08bdcb2ad5a31c92c1ba600a) moved the vault to a new phone. That took a minute there, and takes two days in a real vault. The robber got 0.01.
+**Robbed on Stellar's main network too.** With play money, and [a script of ours](scripts/mainnet-vault.ts) in every role. [Our vault](https://stellar.expert/explorer/public/contract/CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY) held 0.1 KALE, a coin worth next to nothing. The robber had the phone, and [0.01 left at once](https://stellar.expert/explorer/public/tx/7dd8459b941f5c83a850f0f20923c13dca5dcac74ce7698763d7d2ce862a6b0e). Then the owner had to pay 0.04 twice, [once with the PIN](https://stellar.expert/explorer/public/tx/1abb6a8f20d292ed1aa42b7a52b620035f9dc0854eb593205d7429ad297376b5) and [once with the alarm PIN](https://stellar.expert/explorer/public/tx/17334a05db99ee1cbde0f185b4a49da7184a4ea8c745d989441853bec4a8fe0e). Both had to wait for a day, and only the alarm key shows which one calls for help. [We published that key](docs/DEPLOYMENT.md#robbed-on-the-main-network), so look. [One freeze](https://stellar.expert/explorer/public/tx/22dee0b825aeaa5ea66031756aabafab39e103b9b60cc9769326403f429d0e34), signed beforehand, threw out both, and [two guardians](https://stellar.expert/explorer/public/tx/ff1cba3ea6e812e2ec2fc93ba8eec7582e151ccf08bdcb2ad5a31c92c1ba600a) moved the vault to a new phone. The robber got 0.01. (Payments wait a real day in that vault. Only the move to a new phone was set to one minute; in a real vault it takes two days.)
 
 **Now it is your turn.** [A second vault](https://stellar.expert/explorer/public/contract/CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2) there is frozen, and its phone is still in the robber's hands. You have the key of that phone too: it is the SHA-256 of `rob this vault: the key of the stolen phone`. [Take the money](https://rob-this-vault.pages.dev/#rob), or run `npx rob-this-vault`. [Every step](docs/DEPLOYMENT.md#robbed-on-the-main-network).
 <!-- END:evidence-mainnet-one -->
@@ -101,21 +101,27 @@ Why they would use it:
 `npm install rob-this-vault`. The alarm is one change between making a payment and signing it:
 
 ```ts
-import { hideAlarm } from "rob-this-vault";
+import { hideAlarm, listenForCalls } from "rob-this-vault";
 
-// entry: what your library wants signed. expiration: the last ledger in which the signature will count, for example the latest one + 100.
-// place: { lat, lon, within } from the phone, or null. Ask for it with either PIN, or the question gives the alarm away.
+// Once, when the owner chooses an alarm PIN: 32 random bytes. The phone keeps them, and the helper gets them.
+const alarmKey = crypto.getRandomValues(new Uint8Array(32));
+
+// For each payment. entry: what Stellar's SDK (17) wants signed. expiration: the last ledger in which the signature counts, for example the latest + 100.
+// place: { lat, lon, within: metres }, or null. Ask the phone for it with either PIN, or the question gives the alarm away.
 if (alarmPin) entry = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place));
-// Then sign and send it as always, up to the same ledger.
+// Then sign and send it as always, up to that ledger.
+
+// On the helper's phone. Or give them the link below, and write nothing.
+listenForCalls(address, alarmKey, (heard) => { if (heard.status === "ok") for (const call of heard.fresh) console.log(new Date(call.at), call.place); });
 ```
 
 <!-- BEGIN:evidence-any-wallet-one -->
-**It can go into the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. [The alarm worked in all of them](docs/DEPLOYMENT.md#the-alarm-in-other-wallets), as they are: a wallet's contract never sees the number. Its app makes one call more.
+**The wallets that people have can carry it.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. [The alarm worked in all of them](docs/DEPLOYMENT.md#the-alarm-in-other-wallets), on testnet and as they are: a wallet's contract never sees the number. Its app has to make one call more, and we know of no app that does yet.
 
 **It can go into ordinary accounts too, without any contract,** and most accounts on Stellar are of that kind: [how](docs/HIDDEN-ALARM.md#in-an-ordinary-account), and [an example](examples/ordinary-account) of 20 seconds. We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it made [this payment](https://stellar.expert/explorer/testnet/tx/4bbff1fbdd0f10de35c139c086aeb997e70f529988f899dcdbe65503caa60fa6) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/fc2a84f898c18b0e5ad02b92f37a9ac5526ca133575d55f1ef5afbd9713fce21), which calls for help, after an alarm password. The wallet's own 4,598 tests pass with it.
 <!-- END:evidence-any-wallet-one -->
 
-**With either of Stellar's own kits it works today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in one to two minutes. On 31 December 2026 [we asked the makers of the first](https://github.com/stellar/smart-account-kit/issues/54) for [an option that makes it one line](examples/smart-account-kit#the-option-that-the-kit-lacks).
+**With either of Stellar's own kits it works today:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). The kits stay as they are, but they do not ask the app for the number, so the app changes it between building a payment and signing it. Each example makes a wallet on testnet and pays with a robber watching, in one to two minutes. On 31 December 2026 [we asked the makers of the first](https://github.com/stellar/smart-account-kit/issues/54) for [an option that makes it one line](examples/smart-account-kit#the-option-that-the-kit-lacks).
 
 **You do not have to build the helper's side.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed: on testnet within 20 seconds of the payment, nine times of nine. Our service is a small one, for 60 such wallets, on Cloudflare's free plan. Yours runs [the same code](push/README.md#wallets-that-are-not-our-vaults) for as many as it has.
 
@@ -157,14 +163,14 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani. Six hold for every possible input | No payment takes a day over the limit, and nothing leaves a frozen wallet. The seventh tries any three payments in a row |
-| App, library and alert service | 444 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 455 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | [On Stellar's main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) | The vault, and a wallet of another make with the latch, each robbed there with a coin that is worth next to nothing | The robber got 0.01 of 0.1 KALE, which is under the limit. Everybody has the key of a second vault, and can try |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
 
 ```sh
-npm ci && npm test      # the 444 tests of the app, the library and the alert service: about 4 minutes
+npm ci && npm test      # the 455 tests of the app, the library and the alert service: about 4 minutes
 ./demo.sh contracts     # the 172 tests of the contracts, in Docker: 10 minutes or more the first time
 ./demo.sh prove         # the 7 proofs, in Docker: about 8 minutes the first time
 ```
