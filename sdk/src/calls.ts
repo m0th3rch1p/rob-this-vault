@@ -2,7 +2,8 @@
  * The helper's side for every wallet that hides the alarm as docs/HIDDEN-ALARM.md says and is no vault of ours: what it
  * has sent, and which of its payments call for help. All of it stands on the public ledger, on the main network or on
  * testnet, wherever the wallet is. An ordinary account's transactions are in Horizon. A smart wallet has none of its
- * own: its payments show in the events of the tokens that it sends, whatever tokens those are.
+ * own: its payments show in the events of the tokens that it sends, whatever tokens those are, and a payment that has to
+ * wait in the event of the latch that announces it.
  */
 import { decodeStrKey, fromBase64, toBase64 } from "./bytes";
 import { alarmSight, carriesAlarm, placeIn } from "./hidden-alarm";
@@ -106,11 +107,12 @@ const ledgerOf = (position: string): number => Number(BigInt(position.split("-")
 async function fromEvents(fetchFn: FetchLike, net: Ledger, address: string, position: string | null, most = PAGE): Promise<Looked> {
   const rpc = new Rpc(net.rpcUrl, withSpare(fetchFn, net));
   const cursor = position ?? before(await rpc.latestLedger() - LOOK_BACK);
-  const start = [topic(sc.symbol("transfer")), topic(sc.address(address))];
+  const wallet = topic(sc.address(address));
+  const start = [topic(sc.symbol("transfer")), wallet];
   let answer: { events?: Array<{ id: string; ledger: number; ledgerClosedAt: string; txHash: string }>; cursor: string; latestLedger: number };
   try {
-    // The network's own tokens name the asset too, in a fourth topic.
-    answer = await rpc.call("getEvents", { filters: [{ type: "contract", topics: [[...start, "*"], [...start, "*", "*"]] }], pagination: { cursor, limit: 100 } });
+    // The network's own tokens name the asset too, in a fourth topic. The last one is of the latch: no money moves yet.
+    answer = await rpc.call("getEvents", { filters: [{ type: "contract", topics: [[...start, "*"], [...start, "*", "*"], [topic(sc.symbol("announced")), wallet]] }], pagination: { cursor, limit: 100 } });
   } catch (e) {
     const range = e instanceof RpcFault ? /ledger range: (\d+) - (\d+)/.exec(e.message) : null;
     if (!range) throw e;

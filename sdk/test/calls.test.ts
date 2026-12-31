@@ -33,6 +33,18 @@ function listener(ledger: FakeWallets, address: string, key = KEY) {
 }
 const found = (heard: Heard) => (heard.status === "ok" ? { calls: heard.calls.map((c) => c.hash), fresh: heard.fresh.map((c) => c.hash) } : assert.fail(heard.detail));
 
+test("a wallet with the latch: a payment that has to wait calls for help when it is announced, not a day later when it leaves", async () => {
+  const ledger = new FakeWallets();
+  ledger.send(WALLET);
+  const { look } = listener(ledger, WALLET);
+  await look();
+  ledger.send(WALLET, { waits: true });
+  const forced = ledger.send(WALLET, { waits: true, alarm: PARK });
+  const heard = await look();
+  assert.deepEqual(found(heard), { calls: [forced], fresh: [forced] });
+  assert.ok(heard.status === "ok" && heard.calls[0]!.place);
+});
+
 for (const [what, address] of BOTH) {
   test(`${what}: only the payments that call for help are heard, once each, with the place if there is one`, async () => {
     const ledger = new FakeWallets();

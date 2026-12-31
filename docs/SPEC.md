@@ -2,7 +2,7 @@
 
 One sentence: **a thief has your unlocked phone and can sign; your savings still don't move.**
 The vault does three things: (1) capped instant spending with a timelock queue, (2) a panic code that freezes and wipes
-the queue, (3) recovery a thief cannot veto. Stellar testnet, unaudited, Apache-2.0.
+the queue, (3) recovery that a thief cannot veto after a panic freeze. Stellar testnet, unaudited, Apache-2.0.
 This file is the contract between the people and agents who build it. Do not change an interface here without saying so.
 
 What came later has its own document: the alarm PIN and the call for help inside a payment in [HIDDEN-ALARM.md](HIDDEN-ALARM.md),

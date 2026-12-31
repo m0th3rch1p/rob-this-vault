@@ -24,6 +24,17 @@ jobs:
       # using the Docker daemon that the runner already has.
       - run: scripts/verify.sh
 
+  proofs:
+    name: proofs (Kani, the latch's money rules)
+    runs-on: ubuntu-24.04
+    # Under a minute, after a setup of about 8.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: scripts/prove.sh
+
   app:
     name: sdk and web (typecheck, test, build, smoke)
     runs-on: ubuntu-24.04

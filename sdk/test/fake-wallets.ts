@@ -6,21 +6,21 @@ import { alarmNumber, fromAccount, hideAlarm } from "../src/hidden-alarm";
 import type { Place } from "../src/place";
 import type { FetchLike } from "../src/rpc";
 import { hostInvoke, unsignedEnvelope } from "../src/tx";
-import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal } from "../src/xdr";
+import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type InvokeContract, type ScVal } from "../src/xdr";
 
 export const KEY = new Uint8Array(32).fill(4);
 export const PARK: Place = { lat: -1.2892, lon: 36.8169, within: 20 };
 export const ACCOUNT = encodeStrKey("account", new Uint8Array(32).fill(5));
 export const WALLET = encodeStrKey("contract", new Uint8Array(32).fill(5));
-const [TOKEN, ROBBER] = [encodeStrKey("contract", new Uint8Array(32).fill(6)), encodeStrKey("account", new Uint8Array(32).fill(7))];
+const [TOKEN, ROBBER, LATCH] = [encodeStrKey("contract", new Uint8Array(32).fill(6)), encodeStrKey("account", new Uint8Array(32).fill(7)), encodeStrKey("contract", new Uint8Array(32).fill(8))];
 /** What the server looks through for one question. */
 const SPAN = 10_000;
-const FROM_WALLET = toBase64(writeScVal(new XdrWriter(), sc.address(WALLET)).bytes());
+const xdr = (value: ScVal): string => toBase64(writeScVal(new XdrWriter(), value).bytes());
 
 const DUST = toBase64(unsignedEnvelope({ source: ROBBER, sequence: 1n, fee: 100, validUntil: 0, operation: { type: "merge", into: ACCOUNT } }));
 
 interface Asked { keys?: string[]; hash?: string; filters?: Array<{ topics: string[][] }>; pagination?: { cursor: string; limit: number } }
-interface Sent { hash: string; from: string; /** Who else has it in the list of their transactions. */ to?: string; ledger: number; at: string; envelope: string }
+interface Sent { hash: string; from: string; /** Who else has it in the list of their transactions. */ to?: string; ledger: number; at: string; envelope: string; /** What the network says of it, if a smart wallet sent it. */ topics?: string[] }
 
 export class FakeWallets {
   ledger = 6_500_000;
@@ -35,13 +35,14 @@ export class FakeWallets {
   private readonly sent: Sent[] = [];
   constructor(readonly where: Where = "testnet") {}
 
-  /** One ledger later there is a payment more. `alarm`: null calls for help without a place; without it the payment is an ordinary one. */
-  send(from: string, { alarm, key = KEY, where = this.where, ago = 0 }: { alarm?: Place | null; key?: Uint8Array; where?: Where; /** ledgers */ ago?: number } = {}): string {
+  /** One ledger later there is a payment more. `alarm`: null calls for help without a place; without it the payment is an ordinary one. `waits`: a smart wallet with the latch only announces it, and no money moves yet. */
+  send(from: string, { alarm, key = KEY, where = this.where, ago = 0, waits = false }: { alarm?: Place | null; key?: Uint8Array; where?: Where; /** ledgers */ ago?: number; waits?: boolean } = {}): string {
     this.pass(1);
     const n = this.sent.length + 1;
     const random = createHash("sha256").update(`${n}`).digest().readBigInt64BE();
     const { passphrase } = LEDGERS[where];
-    const call = { contract: TOKEN, fn: "transfer", args: [sc.address(from), sc.address(ROBBER), sc.i128(85n)] };
+    const payment: InvokeContract = { contract: TOKEN, fn: "transfer", args: [sc.address(from), sc.address(ROBBER), sc.i128(85n)] };
+    const call: InvokeContract = waits ? { contract: from, fn: "execute", args: [sc.address(LATCH), sc.symbol("announce"), sc.vec(payment.args)] } : payment;
     let envelope: Uint8Array;
     if (from === ACCOUNT) {
       const sequence = BigInt(n);
@@ -55,7 +56,8 @@ export class FakeWallets {
       envelope = unsignedEnvelope({ source: encodeStrKey("account", new Uint8Array(32).fill(1)), sequence: BigInt(n), fee: 100, validUntil: 0, operation: { type: "invoke", host: hostInvoke(call), auth } });
     }
     const hash = toHex(new Uint8Array(createHash("sha256").update(envelope).digest()));
-    this.sent.push({ hash, from, ledger: this.ledger - ago, at: new Date(this.now - ago * 5_000).toISOString(), envelope: toBase64(envelope) });
+    this.sent.push({ hash, from, ledger: this.ledger - ago, at: new Date(this.now - ago * 5_000).toISOString(), envelope: toBase64(envelope),
+      topics: (waits ? [sc.symbol("announced"), sc.address(from)] : [sc.symbol("transfer"), sc.address(from), sc.address(ROBBER)]).map(xdr) });
     return hash;
   }
 
@@ -119,7 +121,7 @@ export class FakeWallets {
     const from = Number(BigInt(cursor.split("-")[0]!) >> 32n);
     if (from < this.oldest || from > this.ledger) return { fault: `startLedger must be within the ledger range: ${this.oldest} - ${this.ledger}` };
     const to = Math.min(this.ledger, from + SPAN);
-    const events = this.sent.filter((tx) => tx.from === WALLET && filters.some(({ topics }) => topics.some((t) => t[1] === FROM_WALLET)))
+    const events = this.sent.filter((tx) => tx.from === WALLET && filters.some(({ topics }) => topics.some((t) => t.length === tx.topics!.length && t.every((part, i) => part === "*" || part === tx.topics![i]))))
       // Each payment has two events, as with a fee in the same token.
       .flatMap((tx) => [0, 1].map((i) => ({ id: `${String((BigInt(tx.ledger) << 32n) + BigInt(4096 + i)).padStart(19, "0")}-0000000000`, ledger: tx.ledger, ledgerClosedAt: tx.at, txHash: tx.hash })))
       .filter(({ id, ledger }) => id > cursor && ledger <= to).slice(0, limit);
