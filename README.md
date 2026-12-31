@@ -15,11 +15,11 @@ You type the alarm PIN. The payment is made as always, and neither your phone no
 | <img src="docs/images/robber-pin.png" width="170" alt="The phone says $85, waiting"> | <img src="docs/images/robber-alarm.png" width="170" alt="The phone says $85, waiting"> | <img src="docs/images/sister-alarm.png" width="230" alt="Her page says: the alarm PIN was used, where the phone was, do not call or message their phone, the vault freezes by itself in about 7 minutes"> | <img src="docs/images/anybody.png" width="190" alt="A stranger's page says: money is leaving, $85 and $85, with no word about an alarm"> |
 
 <!-- BEGIN:evidence-pictures -->
-All four are from one run on Stellar testnet: [the $85 with the PIN](https://stellar.expert/explorer/testnet/tx/04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0), [the $85 with the alarm PIN](https://stellar.expert/explorer/testnet/tx/67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa), and [the freeze by the sister](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473) before either could leave. The first two pictures are the same file, byte for byte. The first payment cost more, [as it does with either PIN](docs/ALARM-PIN.md#why-the-first-of-two-payments-costs-more).
+All four are from one run on Stellar testnet: [the $85 with the PIN](https://stellar.expert/explorer/testnet/tx/04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0), [the $85 with the alarm PIN](https://stellar.expert/explorer/testnet/tx/67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa), and [the freeze by the sister](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473) before either could leave. The first two pictures are the same file, byte for byte.
 <!-- END:evidence-pictures -->
 
 <!-- BEGIN:evidence-mainnet-one -->
-**Robbed on Stellar's main network too.** With play money, and [a script of ours](scripts/mainnet-vault.ts) in every role: [our vault](https://stellar.expert/explorer/public/contract/CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY) held 0.1 KALE, a coin worth next to nothing. The robber had the phone. [0.01 left at once](https://stellar.expert/explorer/public/tx/7dd8459b941f5c83a850f0f20923c13dca5dcac74ce7698763d7d2ce862a6b0e), because small payments do. 0.04 [with the PIN](https://stellar.expert/explorer/public/tx/1abb6a8f20d292ed1aa42b7a52b620035f9dc0854eb593205d7429ad297376b5) and 0.04 [with the alarm PIN](https://stellar.expert/explorer/public/tx/17334a05db99ee1cbde0f185b4a49da7184a4ea8c745d989441853bec4a8fe0e) had to wait for a day, and only the sister's phone saw which one called for help, and from where. [One freeze](https://stellar.expert/explorer/public/tx/22dee0b825aeaa5ea66031756aabafab39e103b9b60cc9769326403f429d0e34) threw out both. [Two guardians](https://stellar.expert/explorer/public/tx/ff1cba3ea6e812e2ec2fc93ba8eec7582e151ccf08bdcb2ad5a31c92c1ba600a) moved the vault to a new phone, and [that one pays again](https://stellar.expert/explorer/public/tx/9e87d65aa4a6c78ccecbad8a177bf4c60a5ce5924b9cdc0498a7d7f7faaa0a5b). The robber got 0.01.
+**Robbed on Stellar's main network too.** With play money, and [a script of ours](scripts/mainnet-vault.ts) in every role. [Our vault](https://stellar.expert/explorer/public/contract/CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY) held 0.1 KALE, a coin worth next to nothing. The robber had the phone, and [0.01 left at once](https://stellar.expert/explorer/public/tx/7dd8459b941f5c83a850f0f20923c13dca5dcac74ce7698763d7d2ce862a6b0e). Then the owner had to pay 0.04 twice, [once with the PIN](https://stellar.expert/explorer/public/tx/1abb6a8f20d292ed1aa42b7a52b620035f9dc0854eb593205d7429ad297376b5) and [once with the alarm PIN](https://stellar.expert/explorer/public/tx/17334a05db99ee1cbde0f185b4a49da7184a4ea8c745d989441853bec4a8fe0e). Both had to wait for a day, and only the alarm key shows which one calls for help. [We published that key](docs/DEPLOYMENT.md#robbed-on-the-main-network), so look. [One freeze](https://stellar.expert/explorer/public/tx/22dee0b825aeaa5ea66031756aabafab39e103b9b60cc9769326403f429d0e34), signed beforehand, threw out both, and [two guardians](https://stellar.expert/explorer/public/tx/ff1cba3ea6e812e2ec2fc93ba8eec7582e151ccf08bdcb2ad5a31c92c1ba600a) moved the vault to a new phone. That took a minute there, and takes two days in a real vault. The robber got 0.01.
 
 **Now it is your turn.** [A second vault](https://stellar.expert/explorer/public/contract/CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2) there is frozen, and its phone is still in the robber's hands. You have the key of that phone too: it is the SHA-256 of `rob this vault: the key of the stolen phone`. [Take the money](https://rob-this-vault.pages.dev/#rob), or run `npx rob-this-vault`. [Every step](docs/DEPLOYMENT.md#robbed-on-the-main-network).
 <!-- END:evidence-mainnet-one -->
@@ -52,10 +52,12 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 |---|---|
 | Somebody who watches the phone | The same screens, the same pixels, the same fingerprint prompts and the same question for the place |
 | Anybody who looks the payment up | The same payment. The number in it looks random, as it always does |
-| A program that compares 780 things about every payment, from its fee to its last byte | Nothing: it was right 109 times of 180. By pure chance it gets 56 to 115 |
+| A program that compares 780 things about every payment, from its fee to its last byte | Nothing: it was right 109 times of 180. With the PINs shuffled at random, so that there is nothing to find, it gets 56 to 115 |
 | Your sister, with her key | Right 180 times of 180, and the right place in every alarm |
 
-`./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared](docs/ALARM-PIN.md).
+The first of two payments costs a little more, [with either PIN](docs/ALARM-PIN.md#why-the-first-of-two-payments-costs-more). `./demo.sh verify` works all of this out again from the public ledger.
+
+Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared](docs/ALARM-PIN.md).
 
 ## Who it is for, and why they would use it
 
@@ -99,8 +101,12 @@ Why they would use it:
 `npm install rob-this-vault`. The alarm is one change between making a payment and signing it:
 
 ```ts
-// After the alarm PIN: the same payment, with another number in it.
-const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place);
+import { hideAlarm } from "rob-this-vault";
+
+// entry: what your library wants signed. expiration: the last ledger in which the signature will count, for example the latest one + 100.
+// place: { lat, lon, within } from the phone, or null. Ask for it with either PIN, or the question gives the alarm away.
+if (alarmPin) entry = xdr.SorobanAuthorizationEntry.fromXdr(hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place));
+// Then sign and send it as always, up to the same ledger.
 ```
 
 <!-- BEGIN:evidence-any-wallet-one -->
@@ -150,15 +156,15 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 | | How | Result |
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
-| The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 442 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani. Six hold for every possible input | No payment takes a day over the limit, and nothing leaves a frozen wallet. The seventh tries any three payments in a row |
+| App, library and alert service | 444 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | [On Stellar's main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) | The vault, and a wallet of another make with the latch, each robbed there with a coin that is worth next to nothing | The robber got 0.01 of 0.1 KALE, which is under the limit. Everybody has the key of a second vault, and can try |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
 
 ```sh
-npm ci && npm test      # the 442 tests of the app, the library and the alert service: about 4 minutes
+npm ci && npm test      # the 444 tests of the app, the library and the alert service: about 4 minutes
 ./demo.sh contracts     # the 172 tests of the contracts, in Docker: 10 minutes or more the first time
 ./demo.sh prove         # the 7 proofs, in Docker: about 8 minutes the first time
 ```

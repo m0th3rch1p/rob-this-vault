@@ -186,7 +186,7 @@ What it does not do:
 - **The wallet needs `add_policy` and `execute`.** Announcing goes through `execute`. Without it, the latch would hold everything over the daily amount for good. Our code checks before it asks for a signature.
 - **The wallet can no longer create contracts in its own name.** The latch always refuses that.
 
-Its money rules are proven for every input: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](LATCH.md).
+Its money rules are proven: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). Six of them hold for every possible input. The seventh, the whole sum over any 24 hours, is tried for any three payments; that it holds for more follows from the first three. The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](LATCH.md).
 
 ## Not audited
 

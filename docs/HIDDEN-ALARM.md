@@ -132,7 +132,7 @@ We tried it on testnet with an ordinary account, with the page closed. After the
 
 - **Nobody can stop the payment from there.** Such a wallet does not make money wait. What the helper gets is the call, and the place.
 - **Try it once together, with a very small payment.** Our vault publishes the public half of its alarm key, so a wrong link is noticed. Other wallets publish nothing of the kind, and with a wrong key everything stays silent.
-- **Only payments.** A smart wallet's calls to contracts that move no token are not looked at.
+- **Only payments that went through.** A payment of a smart wallet that fails on the ledger leaves no event, so the helper does not hear its call. That takes money that is gone, or a limit that was reached, between the wallet's own check and the ledger. For an ordinary account the failed ones are heard too. A smart wallet's calls to contracts that move no token are not looked at.
 
 ## Where the phone is
 

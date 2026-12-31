@@ -206,7 +206,7 @@ async function robbedOnMainnet(check: Check, { network, token, robber, left: atT
   for (const [name, why] of [["open", REFUSED], ["vault", { send: 3002, all: 3002, thaw: 3002, helpers: 3002 }]] as const) {
     const answers: RobAnswer[] = [];
     const { left } = await tryToRob((url, init) => fetch(url, init), (answer) => answers.push(answer), { ...OPEN_VAULT, address: contracts[name]!, robber }, net);
-    check(name === "open" ? "The phone of the second vault there is stolen, and its key still owns the vault. We tried everything a robber could sign, just now, and the network refused it" : "The first vault there has moved to a new phone. The key of the stolen one is worth nothing now",
+    check(name === "open" ? "The phone of the second vault there is stolen, and its key still owns the vault. We signed four ways to the money with it, just now, and the network refused each" : "The first vault there has moved to a new phone. The key of the stolen one is worth nothing now",
       answers.length === 4 && answers.every(({ id, refused }) => refused?.code === why[id]) && left >= BigInt(atTheEnd[name]), `${answers.map(({ id, refused }) => `${id} #${refused?.code}`).join(", ")}; ${Number(left) / 1e7} KALE in it`, contractAt(contracts[name]!, net));
   }
 }
