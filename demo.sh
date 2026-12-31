@@ -3,7 +3,7 @@
 #   ./demo.sh              start the web app at http://localhost:8788
 #   ./demo.sh rob          rob a wallet on testnet, protect it, try again: `npx rob-this-vault`, from this folder
 #   ./demo.sh check G…     how much could a thief take from this wallet? Public data only
-#   ./demo.sh watch        guard somebody's vault from this computer
+#   ./demo.sh watch        guard somebody's vault from this computer, or hear when their ordinary account calls for help
 #   ./demo.sh testnet      run the whole story headless against Stellar testnet
 #   ./demo.sh verify       check the published evidence against the ledger (no keys, about 20 seconds)
 #   ./demo.sh contracts    format, lint, test and size checks for the contracts (Docker)

@@ -4,3 +4,6 @@ node_modules
 dist
 target
 contracts/*/test_snapshots
+
+# What examples/varial/try.ts photographs.
+examples/varial/.pictures/

@@ -43,7 +43,10 @@ test("a link from the app, a stranger's link and an address are understood, and 
   const key = toBase64Url(KEY);
   for (const text of [`https://vault.example/#watch/${VAULT}/${key}`, `  http://localhost:8788/#watch/${VAULT}/${key}\n`, `${VAULT}/${key}`]) assert.deepEqual(readLink(text), { address: VAULT, key: KEY }, text);
   for (const text of [`https://vault.example/#watch/${VAULT}`, VAULT]) assert.deepEqual(readLink(text), { address: VAULT, key: null }, text);
-  for (const text of ["", "hello", `G${VAULT.slice(1)}`, VAULT.slice(1), `https://vault.example/${VAULT}`, `${VAULT}/${key}x`, `${VAULT}/${key.slice(1)}`, `${VAULT}/`]) assert.equal(readLink(text), null, text);
+  const account = `G${VAULT.slice(1)}`;
+  for (const text of [`${account}/${key}`, `${account} ${key}`, `${account}  ${"ff".repeat(32)}\n`, `${account} ${"FF".repeat(32)}`]) assert.deepEqual(readLink(text), { address: account, key: KEY }, text);
+  assert.deepEqual(readLink(account), { address: account, key: null });
+  for (const text of ["", "hello", `${account} hello`, `${account} ${"ff".repeat(31)}`, `S${VAULT.slice(1)}`, VAULT.slice(1), `https://vault.example/${VAULT}`, `${VAULT}/${key}x`, `${VAULT}/${key.slice(1)}`, `${VAULT}/`]) assert.equal(readLink(text), null, text);
 });
 
 test("it says each thing once, and that all is well again", async () => {

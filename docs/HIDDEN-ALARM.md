@@ -110,7 +110,9 @@ For the alarm key above, the account `GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAU
 - **The money is gone.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place.
 - **Not in contract calls.** There [the network refuses an M address](https://developers.stellar.org/docs/build/guides/transactions/pooled-accounts-muxed-accounts-memos) as the sender. They have the number of the authorization.
 
-[The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK.
+[The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK. With [our patch](../examples/varial), Stellar's own browser wallet has an alarm password that does the same.
+
+The helper runs `./demo.sh watch` in this repository, on any computer that stays on, and gives it the address and the alarm key. It looks at every new payment of the account and says at once when one of them calls for help ([watch-account.ts](../sdk/src/watch-account.ts)).
 
 ## Where the phone is
 
@@ -129,7 +131,7 @@ An alarm that nobody reads is worse than one that everybody sees. So the phone h
 3. Before every payment, with either PIN, the phone asks the service whether it is watching this vault. The answer says nothing about alarms.
 4. **Yes:** the payment is made as always, and after the alarm PIN its number carries the alarm. **No:** the alarm PIN freezes the vault at once, where everyone can see it, and the phone shows the same screen as before. The number of that freeze carries the place, which still only a helper can read.
 5. **No answer in three seconds:** a yes from the last day still counts. Otherwise a robber could put the phone on a network that blocks the service, and look for the freeze. Keeping the phone from asking does not keep the service from seeing the alarm, because the service reads the ledger and not the phone. The day is counted in ledgers, as a robber can also change the phone's clock.
-6. If the payment does not go through, for example because the fingerprint was refused, nothing carried the alarm, so the phone freezes the vault then.
+6. If the payment does not go through, for example because the fingerprint was refused, nothing carried the alarm, so the phone freezes the vault then. It is the same when the phone turns the payment away: five are waiting already, it is more than the savings, or the network does not answer.
 7. The service looks at a guarded vault about every 20 seconds. When it finds an alarm it tells the people who have shown it the sight, and nobody else.
 8. It freezes the vault as late as is safe: an hour before the first waiting payment can leave, or a quarter of the time that is left, if that is shorter. If nothing waits, it freezes before the daily limit starts again. Freezing throws away everything that waits.
 

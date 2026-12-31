@@ -10,6 +10,7 @@ import {
   LEDGERS_PER_DAY, Rpc, TESTNET, TestnetChain, checkWallet, codeLedgerKey, feeKeyFromSeed, fromBase64, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
   toBase64, toHex, utf8, type AuthEntry, type VaultConfig,
 } from "../sdk/src/index";
+import { concat } from "../sdk/src/bytes";
 import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
@@ -40,6 +41,7 @@ interface Recorded {
   patchedKit?: Omit<Pair, "pin" | "alarm"> & { tx: string };
   passkeyKit?: Pair;
   ordinary?: Pair;
+  varial?: Omit<Pair, "place"> & { version: string };
   anyWallet?: Pick<Pair, "alarmKey" | "place"> & { wallets: Array<Pick<Pair, "wallet" | "pin" | "alarm"> & { maker: string; program: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
@@ -111,25 +113,36 @@ async function transactions(check: Check, claim: string, steps: Step[], horizon 
   check(claim, sent.length > 0 && !wrong.length, wrong.length ? wrong.join("; ") : `${sent.length} transactions, all on the ledger as recorded${outcome}`);
 }
 
-/** Two payments by one wallet. `at`: where the second one calls for help from, if they ask for the same and the key finds an alarm in that one only. */
-async function twoPayments(wallet: string, pin: string, alarm: string, key: Uint8Array, net: { horizonUrl: string; passphrase: string } = TESTNET): Promise<{ at: string | null; numbers: string[] }> {
-  const pair = await lookUp({ rounds: [{ tx: pin }, { tx: alarm }] }, net.horizonUrl);
-  const signed = pair.map((tx) => signedBy(fromBase64(tx.envelope_xdr), wallet)[0]!);
-  const [first, second] = signed as [AuthEntry, AuthEntry];
-  // An ordinary account signs the whole transaction. What it asks for stands between the sequence number and its one signature.
-  const [one, other] = wallet.startsWith("G") ? pair.map((tx) => fromBase64(tx.envelope_xdr).slice(60, -76)) : signed.map((entry) => entry.invocation);
-  const at = placeIn(key, net.passphrase, second);
-  const right = pair.every((tx) => tx.successful) && toHex(one!) === toHex(other!) && !carriesAlarm(alarmSight(key), net.passphrase, first);
-  return { at: right && at ? placeText(at) : null, numbers: signed.map((entry) => String(entry.credentials!.nonce)) };
+/** What an ordinary account asks for: the fee, the memo and the payment. The rest belongs to each transaction: the numbers, the time limit, the signature. */
+function asked(envelope: Uint8Array): Uint8Array {
+  const limited = envelope[63] === 1; // a time limit takes 16 bytes
+  return concat(envelope.slice(48, 52), envelope.slice(limited ? 80 : 64, -76));
 }
-const from = (at: string | null) => (at ? `it calls from ${at}` : "there is no alarm in it");
+
+interface Pairing { /** They ask for the same, and the key finds an alarm in the second one only. */ calls: boolean; /** Where that one calls from, if it says so. */ at: string | null; says: string; numbers: string[] }
+
+/** Two payments by one wallet, with the PIN and with the alarm PIN. */
+async function twoPayments(wallet: string, pin: string, alarm: string, key: Uint8Array, net: { horizonUrl: string; passphrase: string } = TESTNET): Promise<Pairing> {
+  const pair = await lookUp({ rounds: [{ tx: pin }, { tx: alarm }] }, net.horizonUrl);
+  const signed = pair.flatMap((tx) => signedBy(fromBase64(tx.envelope_xdr), wallet).slice(0, 1));
+  const [one, other] = wallet.startsWith("G") ? pair.map((tx) => asked(fromBase64(tx.envelope_xdr))) : signed.map((entry) => entry.invocation);
+  const [inFirst, inSecond] = signed.map((entry) => carriesAlarm(alarmSight(key), net.passphrase, entry));
+  const wrong = signed.length < 2 ? "one of them carries no number of this wallet"
+    : !pair.every((tx) => tx.successful) ? "one of them was rejected"
+    : toHex(one!) !== toHex(other!) ? "they do not ask for the same"
+    : inFirst ? "the first one calls for help"
+    : !inSecond ? "there is no alarm in the second one" : null;
+  const place = wrong ? null : placeIn(key, net.passphrase, signed[1]!);
+  const at = place && placeText(place);
+  return { calls: !wrong, at, says: wrong ?? (at ? `it calls from ${at}` : "it calls for help"), numbers: signed.map((entry) => String(entry.credentials!.nonce)) };
+}
 
 // The call for help.
 
 /** The run whose screens are the pictures in the README. */
 async function pictures(check: Check, { vault: address, withPin, withAlarm, freeze, alarmKey }: NonNullable<Recorded["pictures"]>): Promise<void> {
-  const [{ at }, frozen] = await Promise.all([twoPayments(address, withPin, withAlarm, fromHex(alarmKey)), onLedger(freeze, TESTNET.horizonUrl)]);
-  check("The two payments in the README's pictures ask for the same. Only the second calls for help, and then the vault was frozen", !!at && frozen === true, from(at), txAt(withAlarm));
+  const [{ at, says }, frozen] = await Promise.all([twoPayments(address, withPin, withAlarm, fromHex(alarmKey)), onLedger(freeze, TESTNET.horizonUrl)]);
+  check("The two payments in the README's pictures ask for the same. Only the second calls for help, and then the vault was frozen", !!at && frozen === true, says, txAt(withAlarm));
 }
 
 /** The robber with a stopwatch and a copy of the ledger, who guesses again here; and whoever has the key, who does not have to guess. */
@@ -160,9 +173,9 @@ async function mainnet(check: Check, { program, wallet, robber, alarmKey, place,
   await transactions(check, "Two payments there by a wallet that is not of our making", steps, MAINNET_READ.horizonUrl);
   const runs = await new Rpc(MAINNET_READ.rpcUrls[0], (url, init) => fetch(url, init)).contractCode(wallet);
   check("That wallet runs the program of Stellar's Smart Account Kit", runs === program, runs?.slice(0, 8), contractAt(wallet, MAINNET_READ));
-  const { at, numbers: found } = await twoPayments(wallet, payments.pin, payments.alarm, fromHex(alarmKey), MAINNET_READ);
+  const { at, says, numbers: found } = await twoPayments(wallet, payments.pin, payments.alarm, fromHex(alarmKey), MAINNET_READ);
   check("Both payments ask for the same amount to the same address, and only the one with the alarm PIN calls for help",
-    at === placeText(place) && found.join() === [numbers.pin, numbers.alarm].join(), `${from(at)}, to ${robber.slice(0, 6)}…`, txAt(payments.alarm, MAINNET_READ));
+    at === placeText(place) && found.join() === [numbers.pin, numbers.alarm].join(), `${says}, to ${robber.slice(0, 6)}…`, txAt(payments.alarm, MAINNET_READ));
 }
 
 const REFUSED = { send: 107, all: 107, thaw: 3002, helpers: 107 } as const;
@@ -178,8 +191,8 @@ async function robbedOnMainnet(check: Check, { network, token, robber, left: atT
     run.every((code, i) => code === programs[names[i] === "open" ? "vault" : names[i]!]) && programs.vault === TESTNET.contracts.vaultWasmHash && programs.latch === TESTNET.contracts.latchWasmHash, names.join(", "));
 
   const [pin, alarm] = ours.steps.filter((s) => s.step.startsWith("0.04 with"));
-  const { at } = await twoPayments(contracts.vault!, pin!.tx!, alarm!.tx!, sha256(utf8(ALARM_WORDS)), net);
-  check("The two demands for 0.04 KALE there ask for the same, and only the one with the alarm PIN calls for help", at === placeText(place), from(at), txAt(alarm!.tx!, net));
+  const { at, says } = await twoPayments(contracts.vault!, pin!.tx!, alarm!.tx!, sha256(utf8(ALARM_WORDS)), net);
+  check("The two demands for 0.04 KALE there ask for the same, and only the one with the alarm PIN calls for help", at === placeText(place), says, txAt(alarm!.tx!, net));
 
   const kept = await days(there, [...[contracts.open!, contracts.keys!, contracts.passkeys!].map(instanceLedgerKey), codeLedgerKey(fromHex(programs.vault!)), codeLedgerKey(fromHex(programs.keys!)), balanceLedgerKey(token, contracts.open!)]);
   check("The second vault there, and what is in it, is stored on the network", kept > 0, `paid for at least ${Math.floor(kept)} more days`, contractAt(contracts.open!, net));
@@ -206,21 +219,27 @@ async function anyWallet(check: Check, { alarmKey, place, wallets }: NonNullable
 
 /** Two payments that Passkey Kit made and signed, as the kit is: examples/passkey-kit. */
 async function passkeyKit(check: Check, { wallet, pin, alarm, alarmKey, place }: NonNullable<Recorded["passkeyKit"]>): Promise<void> {
-  const { at } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
-  check("A wallet made with Passkey Kit, as the kit is, made two equal payments, and only one calls for help", at === placeText(place), from(at), txAt(alarm));
+  const { at, says } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
+  check("A wallet made with Passkey Kit, as the kit is, made two equal payments, and only one calls for help", at === placeText(place), says, txAt(alarm));
 }
 
 /** Two payments by an ordinary account, made with Stellar's own SDK: examples/ordinary-account. */
 async function ordinary(check: Check, { wallet, pin, alarm, alarmKey, place }: NonNullable<Recorded["ordinary"]>): Promise<void> {
-  const { at } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
-  check("An ordinary account, without any contract, made two equal payments, and only one calls for help", at === placeText(place), from(at), txAt(alarm));
+  const { at, says } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
+  check("An ordinary account, without any contract, made two equal payments, and only one calls for help", at === placeText(place), says, txAt(alarm));
+}
+
+/** Two payments by the browser wallet of the Stellar Development Foundation, with our patch: examples/varial. It gives no place. */
+async function varial(check: Check, { wallet, pin, alarm, alarmKey }: NonNullable<Recorded["varial"]>): Promise<void> {
+  const { calls, says } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
+  check("Stellar's own browser wallet, with our patch, made two equal payments, and only the one after the alarm password calls for help", calls, says, txAt(alarm));
 }
 
 /** One payment that Stellar's Smart Account Kit made with our patch: examples/smart-account-kit. */
 async function patchedKit(check: Check, { wallet, tx, alarmKey, place }: NonNullable<Recorded["patchedKit"]>): Promise<void> {
   const [[made], succeeded] = await Promise.all([lookUp({ rounds: [{ tx }] }), onLedger(tx, TESTNET.horizonUrl)]);
   const at = placeIn(fromHex(alarmKey), TESTNET.passphrase, signedBy(fromBase64(made!.envelope_xdr), wallet)[0]!);
-  check("The payment made by the Smart Account Kit with our patch calls for help", succeeded === true && !!at && placeText(at) === placeText(place), from(at && placeText(at)), txAt(tx));
+  check("The payment made by the Smart Account Kit with our patch calls for help", succeeded === true && !!at && placeText(at) === placeText(place), at ? `it calls from ${placeText(at)}` : "there is no alarm in it", txAt(tx));
 }
 
 /** The latch has the published code, and each wallet it was tried on really runs the program it is said to run. */
@@ -328,7 +347,7 @@ export function checksOf({ deployment: recorded, ...rest }: Records): Part[] {
         ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
       ]))),
     ...parts("On Stellar's main network", of(rest.robbery, robbedOnMainnet), of(rest.alarm, mainnet)),
-    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
+    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.varial, varial), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
     ...parts("The vault",
       story("A whole robbery, and the recovery of the vault", recorded.steps),
       story("A recovery between separate people", separate?.steps),

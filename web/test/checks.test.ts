@@ -79,17 +79,27 @@ test("of two payments, exactly the second has to call for help, and they have to
 
 test("an ordinary account's payments are told apart by the number in its address", async () => {
   const owner = await feeKeyFromSeed(new Uint8Array(32).fill(3));
-  const sent = async ({ alarm = false, to = encodeStrKey("account", new Uint8Array(32).fill(7)) } = {}) => {
+  const sent = async ({ alarm = false, to = encodeStrKey("account", new Uint8Array(32).fill(7)), at = PARK as typeof PARK | null, fee = 100, validUntil = 0, plain = false } = {}) => {
     const sequence = BigInt(++made);
-    const { envelope } = await signedEnvelope(TESTNET.passphrase, { source: owner.address, sequence, fee: 100, validUntil: 0, operation: { type: "merge", into: to } }, owner);
-    const number = alarm ? alarmNumber(KEY, TESTNET.passphrase, fromAccount(owner.address, sequence), PARK) : createHash("sha256").update(`${sequence}`).digest().readBigInt64BE();
+    const { envelope } = await signedEnvelope(TESTNET.passphrase, { source: owner.address, sequence, fee, validUntil, operation: { type: "merge", into: to } }, owner);
+    if (plain) return written(envelope);
+    const number = alarm ? alarmNumber(KEY, TESTNET.passphrase, fromAccount(owner.address, sequence), at) : createHash("sha256").update(`${sequence}`).digest().readBigInt64BE();
     return written(concat(envelope.slice(0, 4), new XdrWriter().u32(0x100).u64(number).bytes(), envelope.slice(8)));
   };
   const pair = async (pin: string, alarm: string) => (await first({ ordinary: { wallet: owner.address, pin, alarm, alarmKey: toHex(KEY), place: PARK } }))[0]!;
-  assert.deepEqual(await pair(await sent(), await sent({ alarm: true })), [true, "it calls from -1.2892, 36.8169"]);
-  assert.equal((await pair(await sent(), await sent()))[0], false, "no alarm in either");
-  assert.equal((await pair(await sent({ alarm: true }), await sent({ alarm: true })))[0], false, "an alarm in both");
-  assert.equal((await pair(await sent({ to: encodeStrKey("account", new Uint8Array(32).fill(8)) }), await sent({ alarm: true })))[0], false, "to somebody else");
+  const calls = [true, "it calls from -1.2892, 36.8169"];
+  assert.deepEqual(await pair(await sent(), await sent({ alarm: true })), calls);
+  assert.deepEqual(await pair(await sent({ validUntil: 1_798_675_683 }), await sent({ alarm: true, validUntil: 1_798_675_695 })), calls, "each has its own time limit");
+  assert.deepEqual(await pair(await sent(), await sent()), [false, "there is no alarm in the second one"]);
+  assert.deepEqual(await pair(await sent({ alarm: true }), await sent({ alarm: true })), [false, "the first one calls for help"]);
+  for (const other of [{ to: encodeStrKey("account", new Uint8Array(32).fill(8)) }, { fee: 101 }]) assert.deepEqual(await pair(await sent(other), await sent({ alarm: true })), [false, "they do not ask for the same"]);
+  assert.deepEqual(await pair(await sent({ plain: true }), await sent({ alarm: true })), [false, "one of them carries no number of this wallet"]);
+
+  // A wallet that does not know where it is.
+  const nowhere = async (pin: string, alarm: string) => (await first({ varial: { wallet: owner.address, pin, alarm, alarmKey: toHex(KEY), version: "1" } }))[0]!;
+  assert.deepEqual(await nowhere(await sent(), await sent({ alarm: true, at: null })), [true, "it calls for help"]);
+  assert.deepEqual(await nowhere(await sent(), await sent()), [false, "there is no alarm in the second one"]);
+  assert.equal((await nowhere(await sent({ alarm: true, at: null }), await sent({ alarm: true, at: null })))[0], false, "an alarm in both");
 });
 
 /** Two demands with each PIN from every vault. `slower`: what the alarm PIN takes longer, in seconds. `small`: ordinary payments count up instead of carrying a random number. */

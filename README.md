@@ -25,7 +25,7 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 <!-- BEGIN:evidence-any-wallet-one -->
 **It works in the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
 
-**And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. [This payment](https://stellar.expert/explorer/testnet/tx/1e3f118e4a6fd3be23e0466abcb5de324f046ef8a962992554367f187f4683a6) is an ordinary one, and [this one](https://stellar.expert/explorer/testnet/tx/d2347babe04985b99745ec8f084eb290d961ad1893a17e309e9c56747010ef28) calls for help: the number stands in [the address that it comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account).
+**And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. There the number stands in [the address that a payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account). We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it has an alarm password: it made [this payment](https://stellar.expert/explorer/testnet/tx/3ecc14542797d3a832d4c9c6f34b6d0c00d50b65099784ffd73ccd0164526b53) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/f80df5a3b751de9e112ecce9e47ac8f4269551b5ab63379a7875db85a7a9647b), which calls for help, after the alarm password. The wallet's own 4,598 tests pass with it.
 
 There the alarm brings help. It saves money only where a payment also has to wait: in our vault, or in a smart wallet with [the latch](docs/LATCH.md).
 <!-- END:evidence-any-wallet-one -->
@@ -54,7 +54,7 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 ## Who it is for, and why they would use it
 
-**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**. For its makers it is one call before a payment is signed, with no contract to deploy.
+**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**. For its makers it is one call before a payment is signed, with no contract to deploy. We tried that in [Stellar's own browser wallet](examples/varial), as a patch.
 
 <!-- BEGIN:evidence-people-first -->
 
@@ -87,7 +87,7 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 
 **A wallet made with either of Stellar's own kits can do that today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in about a minute. For the first kit we also wrote [an option that makes it shorter](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
 
-**An ordinary account needs only Stellar's own SDK:** [the example](examples/ordinary-account) takes 20 seconds. Its money leaves at once, but help is called.
+**An ordinary account needs only Stellar's own SDK:** [the example](examples/ordinary-account) takes 20 seconds. Its money leaves at once, but help is called. [Our patch for Varial](examples/varial) shows it in a whole wallet, with the page where you set the alarm password.
 
 <!-- BEGIN:evidence-wallets -->
 An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it.

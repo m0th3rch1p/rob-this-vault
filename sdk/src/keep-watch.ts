@@ -2,22 +2,30 @@
  * `npx rob-this-vault watch`: the work of our alert service, on any computer that stays on, and without us. It says what
  * happens in a vault and, with a helper's link, freezes it in time after a hidden alarm.
  */
-import { fromBase64Url } from "./bytes";
+import { fromBase64Url, fromHex } from "./bytes";
 import type { Outcome, WatchUpdate } from "./engine-types";
 import { money } from "./exposure";
 import { notice } from "./notices";
 import { distanceText, mapLink, placeText } from "./place";
 
-export interface VaultLink {
+export interface WatchLink {
   address: string;
-  /** The vault's alarm key, if it is a helper's link. */
+  /** The alarm key, if it is a helper's link. */
   key: Uint8Array | null;
 }
 
-/** A watch link as the app gives it, or only the address of a vault. */
-export function readLink(text: string): VaultLink | null {
-  const found = text.trim().match(/(?:^|#watch\/)(C[A-Z2-7]{55})(?:\/([A-Za-z0-9_-]{43}))?$/);
-  return found && { address: found[1]!, key: found[2] ? fromBase64Url(found[2]) : null };
+/** An alarm key as our app writes it, or in hex as other wallets do. */
+export function readKey(text: string): Uint8Array | null {
+  const key = text.trim();
+  return /^[0-9a-f]{64}$/i.test(key) ? fromHex(key.toLowerCase()) : /^[A-Za-z0-9_-]{43}$/.test(key) ? fromBase64Url(key) : null;
+}
+
+/** A watch link as the app gives it, or only the address of a vault or of an ordinary account. The key may stand beside it. */
+export function readLink(text: string): WatchLink | null {
+  const found = text.trim().match(/(?:^|#watch\/)([CG][A-Z2-7]{55})(?:[/\s]+(\S+))?$/);
+  if (!found) return null;
+  const key = found[2] === undefined ? null : readKey(found[2]);
+  return found[2] !== undefined && !key ? null : { address: found[1]!, key };
 }
 
 export interface KeepWatchDeps {

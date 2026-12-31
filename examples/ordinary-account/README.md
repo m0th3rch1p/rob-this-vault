@@ -20,6 +20,8 @@ const payment = new TransactionBuilder(sender, { fee, networkPassphrase }).addOp
 
 It is an ordinary payment at the ordinary fee, 0.00001 XLM. [These two](https://stellar.expert/explorer/testnet/account/GCHX42AZYISIYK6V5TFLWNUS73RLUCG4E5LFEQ4I7F5Z2INZHPDXJG57) were made that way, and `./demo.sh verify` finds the one that calls for help.
 
+The helper runs `./demo.sh watch` at the top of this repository and gives it the address and the alarm key. It says at once when a payment calls for help.
+
 **The money is gone in either case.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place. Savings belong into something that makes them wait, like [our vault](../../README.md).
 
 **It shows which app you use, not which PIN you typed.** Hardly anybody sends from such an address today, so a robber who knows this page also knows that the wallet may have an alarm PIN.

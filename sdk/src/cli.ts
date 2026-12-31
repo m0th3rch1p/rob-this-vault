@@ -2,16 +2,17 @@
 /**
  *   npx rob-this-vault                     two payments, one of them calls for help; then rob a wallet on Stellar testnet, before the latch and after
  *   npx rob-this-vault check <address>     how much could a thief take from this wallet? Mainnet or testnet, public data only
- *   npx rob-this-vault watch               guard a vault from this computer: it asks for the watch link
+ *   npx rob-this-vault watch               guard a vault from this computer, or hear when an ordinary account calls for help: it asks for the link
  */
 import { createInterface } from "node:readline/promises";
 import type { Outcome } from "./engine-types";
 import { amount, checkWallet, explain, looksSecret, money } from "./exposure";
-import { keepWatch, readLink } from "./keep-watch";
+import { keepWatch, readKey, readLink } from "./keep-watch";
 import { createLatchDemo, type LatchAction } from "./latch-demo";
 import { placeText } from "./place";
 import { TWO_PAYMENTS, readPair } from "./two-payments";
 import { freezeAsHelper, watchVault } from "./watch";
+import { watchAccount } from "./watch-account";
 
 const bold = (text: string) => (process.stdout.isTTY ? `\x1b[1m${text}\x1b[0m` : text);
 const say = (text = "") => console.log(text);
@@ -21,7 +22,8 @@ const HELP = `How much could a thief with your unlocked phone take from your Ste
   npx rob-this-vault check <address>   read a wallet's rules from the public ledger (G… or C…, mainnet or testnet)
   npx rob-this-vault                   see two payments on the main network, one of which calls for help; then rob a wallet
                                        on testnet, and that wallet again with a latch on it (about 90 seconds)
-  npx rob-this-vault watch             guard somebody's vault from this computer; it asks for the link they gave you
+  npx rob-this-vault watch             guard somebody's vault from this computer, or hear when their ordinary account calls for
+                                       help; it asks for what they gave you
 
 It never asks for a secret key. Unaudited; the latch runs on testnet only.
 https://github.com/m0th3rch1p/rob-this-vault`;
@@ -103,26 +105,41 @@ async function rob(): Promise<number> {
   return odd || !told ? 1 : 0;
 }
 
+/** With the time, and what is urgent with a sound. */
+const withTime = (line: string, loud?: boolean) => say(`${loud && process.stdout.isTTY ? "\x07" : ""}${new Date().toTimeString().slice(0, 5)}  ${loud ? bold(line) : line}`);
+
+async function ask(question: string): Promise<string> {
+  const input = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await input.question(question);
+  input.close();
+  return answer;
+}
+
 /** A helper's link holds a key. On the command line it would stay in the shell's history, so it is asked for. */
 async function guard(given?: string): Promise<number> {
-  let text = given;
-  if (text === undefined) {
-    const input = createInterface({ input: process.stdin, output: process.stdout });
-    text = await input.question("The watch link, or the address of a vault: ");
-    input.close();
-  }
-  const link = readLink(text);
+  const link = readLink(given || await ask("The watch link, or the address of a vault or an account: "));
   if (!link) {
-    say("That is not a watch link. One ends with #watch/ and an address that starts with C, and a helper's link has a key after it.");
+    say("That is not a watch link. One ends with #watch/ and an address that starts with C, and a helper's link has a key after it.\nFor an ordinary account it is the address, which starts with G, and the alarm key beside it.");
     return 2;
   }
-  const { address, key } = link;
-  if (given && key) say("Your shell may keep that link, with its key, in its history: delete it there. Without a link, this command asks for it.");
+  const { address } = link;
+  let { key } = link;
+  if (given && key) say("Your shell may keep that key in its history: delete it there. Without a link, this command asks for it.");
+  if (address.startsWith("G")) {
+    key ??= readKey(await ask("The alarm key that their wallet showed: "));
+    if (!key) {
+      say("That is not an alarm key. It has 64 characters, or 43. Without it nobody can see a call for help.");
+      return 2;
+    }
+    say(`Watching ${address}. It is an ordinary account: this computer can hear a call for help, but not stop a payment. Leave it running. Ctrl+C stops it.\n`);
+    await watchAccount(address, key, { fetch: (url, init) => fetch(url, init), sleep: (ms) => new Promise((done) => setTimeout(done, ms)), say: withTime });
+    return 2;
+  }
   say(`Watching ${address} on Stellar testnet. ${key ? "A hidden alarm shows here, and this computer freezes the vault in time." : "Only a helper's link shows hidden alarms, and can freeze the vault."} Leave it running. Ctrl+C stops it.\n`);
   await keepWatch({
     watch: (onUpdate) => watchVault(address, onUpdate, { alarmSeed: key }),
     freeze: () => freezeAsHelper(address, key!),
-    say: (line, loud) => say(`${loud && process.stdout.isTTY ? "\x07" : ""}${new Date().toTimeString().slice(0, 5)}  ${loud ? bold(line) : line}`),
+    say: withTime,
   }, !!key);
   return 2;
 }

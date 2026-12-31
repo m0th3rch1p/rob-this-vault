@@ -8,7 +8,7 @@ wallet that exists already, and see how much a thief with the unlocked phone cou
 ```sh
 npx rob-this-vault check <address>   # how much could a thief take? G… or C…, mainnet or testnet; public data only
 npx rob-this-vault                   # rob a wallet on testnet, put a latch on it, try again (about 90 seconds)
-npx rob-this-vault watch             # guard somebody's vault from this computer; it asks for the link they gave you
+npx rob-this-vault watch             # guard somebody's vault from this computer, or hear when their ordinary account calls for help
 ```
 
 **Unaudited. Do not trust it with real money.** This version uses the vault and the latch on Stellar testnet. The code, the proofs
@@ -21,7 +21,8 @@ PIN that number can carry a call for help and the place of the phone. Without th
 everybody who reads the ledger. [This payment](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819)
 on Stellar's main network has one, from a wallet made with the Smart Account Kit. And it works in the
 [twelve programs](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/DEPLOYMENT.md#the-alarm-in-other-wallets) that most smart wallets there run, by OpenZeppelin, Passkey Kit, Crossmint and Meridian Pay, as they are.
-An ordinary account needs no contract for it: [this example](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/ordinary-account) uses Stellar's SDK and `alarmNumber`.
+An ordinary account needs no contract for it: [this example](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/ordinary-account) uses Stellar's SDK and `alarmNumber`,
+and [our patch](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/varial) gives Stellar's own browser wallet an alarm password.
 
 ```ts
 import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
