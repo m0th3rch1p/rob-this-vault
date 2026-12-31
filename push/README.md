@@ -57,8 +57,9 @@ tells each helper what the sight that they gave shows: "A payment calls for help
 - Such a wallet does not publish which alarm key it has. So nobody can tell here that a sight is wrong, and with a wrong one nothing is ever heard.
 - It is a second Durable Object, with its own storage and its own share of requests, so that nothing here can hold up the guard of a vault ([calls.ts](src/calls.ts)).
 
-`npm run build && npm run test:calls -w web`, from the repository root, tries it with a new account on testnet, in about two minutes. On 31 December 2026,
-with this service online and the helper's page closed, the payment after the everyday PIN brought nothing, and the alert for the other one came after 0, 4, 7 and 11 seconds, in four tries.
+`npm run build && npm run test:calls -w web`, from the repository root, tries it with a new account on testnet, in about two minutes. With `SMART=1` it is a smart wallet.
+On 31 December 2026, with this service online and the helper's page closed, the payment after the everyday PIN brought nothing. The alert for the other one came after
+0, 4, 7, 11 and 16 seconds for an ordinary account, and after 2, 9, 18 and 19 seconds for a smart wallet.
 
 ## Ringing on Telegram
 

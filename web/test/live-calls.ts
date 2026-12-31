@@ -3,6 +3,7 @@
  * alert service, the browser vendor's real push servers, and an ordinary account that pays on testnet. About two minutes.
  *
  *   npm run build && npm run test:calls -w web
+ *   SMART=1 npm run test:calls -w web      with a smart wallet
  *   PUSH_PAGE=https://rob-this-vault.pages.dev npm run test:calls -w web      with the page that is online
  */
 import assert from "node:assert/strict";
@@ -11,9 +12,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { TESTNET, concat, decodeStrKey, mapLink, networkId, randomBytes, toBase64, toBase64Url } from "../../sdk/src/index";
+import {
+  TESTNET, TESTNET_NATIVE_CONTRACT, TestnetChain, concat, decodeStrKey, mapLink, networkId, p256RandomScalar, randomBytes, sc, softwareSigner, toBase64, toBase64Url, tokenCalls, type Outcome,
+} from "../../sdk/src/index";
 import { ed25519Sign } from "../../sdk/src/ed25519";
-import { alarmNumber, fromAccount } from "../../sdk/src/hidden-alarm";
+import { alarmNumber, fromAccount, type ToSign } from "../../sdk/src/hidden-alarm";
+import { DEMO_PROGRAM } from "../../sdk/src/latch-demo";
+import { WALLET_PROGRAMS, walletCall } from "../../sdk/src/oz-account";
 import { feeKeyFromSeed, unsignedEnvelope } from "../../sdk/src/tx";
 import { XdrWriter } from "../../sdk/src/xdr";
 import { launchOptions } from "./browser";
@@ -27,26 +32,59 @@ const at = process.env.PUSH_PAGE ?? `http://localhost:${port}`;
 const say = (text: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${text}`);
 const ask = async (path: string, init?: RequestInit) => (await fetch(`${TESTNET.horizonUrl}${path}`, init)).json() as Promise<Record<string, any>>;
 
-const owner = await feeKeyFromSeed(randomBytes(32));
-await fetch(`https://friendbot.stellar.org/?addr=${owner.address}`);
-let sequence = BigInt((await ask(`/accounts/${owner.address}`)).sequence);
 const alarmKey = randomBytes(32);
 const PLACE = { lat: -1.2892, lon: 36.8169, within: 20 };
-say(`an ordinary account: ${TESTNET.explorer}/account/${owner.address}`);
+interface Payer { address: string; what: string; /** 85 XLM. Its number is random, or it calls for help. */ pay(alarm: boolean): Promise<string> }
 
-/** 85 XLM to an address that is new. The number in the sender's address is random, or it calls for help. */
-async function pay(alarm: boolean): Promise<string> {
-  sequence += 1n;
-  const to = (await feeKeyFromSeed(randomBytes(32))).address;
-  const plain = unsignedEnvelope({ source: owner.address, sequence, fee: 100, validUntil: Math.floor(Date.now() / 1000) + 120, operation: { type: "batch", steps: [{ op: { type: "create", address: to, xlm: 850_000_000n } }] } });
-  const number = alarm ? alarmNumber(alarmKey, TESTNET.passphrase, fromAccount(owner.address, sequence), PLACE) : new DataView(randomBytes(8).buffer).getBigInt64(0);
-  const body = concat(new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8, -4));
-  const hash = new Uint8Array(createHash("sha256").update(concat(networkId(TESTNET.passphrase), Uint8Array.of(0, 0, 0, 2), body)).digest());
-  const signed = new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner.address).payload.slice(28)).varOpaque(await ed25519Sign(hash, owner.seed)).bytes();
-  const answer = await ask("/transactions", { method: "POST", body: new URLSearchParams({ tx: toBase64(signed) }) });
-  assert.equal(answer.successful, true, JSON.stringify(answer.extras ?? answer));
-  return answer.hash;
+/** The number stands in the sender's own address. */
+async function ordinaryAccount(): Promise<Payer> {
+  const owner = await feeKeyFromSeed(randomBytes(32));
+  await fetch(`https://friendbot.stellar.org/?addr=${owner.address}`);
+  let sequence = BigInt((await ask(`/accounts/${owner.address}`)).sequence);
+  return {
+    address: owner.address, what: "an ordinary account",
+    async pay(alarm) {
+      sequence += 1n;
+      const to = (await feeKeyFromSeed(randomBytes(32))).address;
+      const plain = unsignedEnvelope({ source: owner.address, sequence, fee: 100, validUntil: Math.floor(Date.now() / 1000) + 120, operation: { type: "batch", steps: [{ op: { type: "create", address: to, xlm: 850_000_000n } }] } });
+      const number = alarm ? alarmNumber(alarmKey, TESTNET.passphrase, fromAccount(owner.address, sequence), PLACE) : new DataView(randomBytes(8).buffer).getBigInt64(0);
+      const body = concat(new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8, -4));
+      const hash = new Uint8Array(createHash("sha256").update(concat(networkId(TESTNET.passphrase), Uint8Array.of(0, 0, 0, 2), body)).digest());
+      const signed = new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner.address).payload.slice(28)).varOpaque(await ed25519Sign(hash, owner.seed)).bytes();
+      const answer = await ask("/transactions", { method: "POST", body: new URLSearchParams({ tx: toBase64(signed) }) });
+      assert.equal(answer.successful, true, JSON.stringify(answer.extras ?? answer));
+      return answer.hash;
+    },
+  };
 }
+
+/** The unchanged program of Stellar's Smart Account Kit. The number stands in what the wallet's key signs. */
+async function smartWallet(): Promise<Payer> {
+  const payer = await feeKeyFromSeed(randomBytes(32));
+  const chain = new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: async () => payer });
+  await chain.ensureAccount(payer);
+  const key = softwareSigner(p256RandomScalar(randomBytes));
+  const verifiers = { p256: TESTNET.contracts.p256Verifier, webauthn: TESTNET.contracts.webauthnVerifier };
+  const signers = sc.vec([sc.vec([sc.symbol("External"), sc.address(verifiers.p256), sc.bytes(key.publicKey)])]);
+  const { address } = await chain.create(payer, randomBytes(32), DEMO_PROGRAM, [signers, { t: "map", v: [] }], "Creating the wallet");
+  const xlm = tokenCalls(TESTNET_NATIVE_CONTRACT);
+  const sent = (out: Outcome) => {
+    assert.ok(out.status === "accepted" && out.proof.kind === "ledger", JSON.stringify(out));
+    return out.proof.hash;
+  };
+  sent(await chain.callAs(payer, xlm.transfer(payer.address, address, 2_000_000_000n)));
+  const wallet = { address, library: WALLET_PROGRAMS[DEMO_PROGRAM]!, verifiers };
+  return {
+    address, what: "a smart wallet",
+    pay: async (alarm) => sent(await chain.call({
+      ...walletCall(TESTNET.passphrase, wallet, xlm.transfer(address, payer.address, 850_000_000n), [key]),
+      ...(alarm && { nonce: (it: ToSign) => alarmNumber(alarmKey, TESTNET.passphrase, it, PLACE) }),
+    })),
+  };
+}
+
+const owner = await (process.env.SMART === "1" ? smartWallet() : ordinaryAccount());
+say(`${owner.what}: ${TESTNET.explorer}/${owner.address.startsWith("C") ? "contract" : "account"}/${owner.address}`);
 
 const server = process.env.PUSH_PAGE ? null : await serve({ port }) as import("node:http").Server;
 const profile = mkdtempSync(join(tmpdir(), "orbit-calls-"));
@@ -68,10 +106,10 @@ try {
   await page.close();
   say("first message arrived, and the helper's page is closed");
 
-  say(`85 XLM with the everyday PIN: ${TESTNET.explorer}/tx/${await pay(false)}`);
+  say(`85 XLM with the everyday PIN: ${TESTNET.explorer}/tx/${await owner.pay(false)}`);
   await new Promise((done) => setTimeout(done, 45_000));
   assert.deepEqual((await shown(context, at)).map((n) => n.title), ["Alerts are on"], "an ordinary payment is no news");
-  const hash = await pay(true);
+  const hash = await owner.pay(true);
   const from = Date.now();
   say(`85 XLM with the alarm PIN: ${TESTNET.explorer}/tx/${hash}`);
   const alert = await until(context, at, "A payment calls for help", 90);
