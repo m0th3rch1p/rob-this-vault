@@ -102,6 +102,7 @@ export function keepListening(listen: (onUpdate: (u: Heard) => void) => () => vo
           : `CALL FOR HELP, ${when(call.at)}. Someone may be forcing the owner to pay. Do not call or message their phone. ${whereAt(call)} The payment: ${call.url}`, !over);
         last = "";
       }
+      if (heard.behind) return still("This wallet has many payments. Reading them takes a moment.");
       still(`Looking at every payment of this wallet on ${heard.where === "mainnet" ? "Stellar's main network" : "testnet"}.`);
     });
   });

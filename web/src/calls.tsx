@@ -31,7 +31,7 @@ export function Calls({ address, port, push = null, helper }: { address: string;
       setHeard(update);
       // What was there before is on this page. Only what comes now is news.
       if (!first) for (const { hash } of update.fresh) alerts.show(hash, "call");
-      first = false;
+      first &&= update.behind;
     });
   }, []);
   useEffect(() => {
@@ -43,8 +43,8 @@ export function Calls({ address, port, push = null, helper }: { address: string;
   const [open, past] = [true, false].map((isOpen) => heard?.calls.filter(({ at }) => now - at < CALL_IS_OPEN_MS === isOpen) ?? []) as [Call[], Call[]];
   const stale = !!heard && (!!problem || now - heard.checkedAt > STALE_MS);
   const headline = !helper ? "This link has no key." : nobody ? "Nobody has used this address." : open.length ? "A payment calls for help."
-    : heard && !stale ? (past.length ? "No new call for help." : "No call for help.") : heard || problem ? "Cannot check right now." : "Checking the wallet…";
-  const tone = open.length ? "alarm" : heard && !stale ? "calm" : "unknown";
+    : heard?.behind && !stale ? "Checking the wallet…" : heard && !stale ? (past.length ? "No new call for help." : "No call for help.") : heard || problem ? "Cannot check right now." : "Checking the wallet…";
+  const tone = open.length ? "alarm" : heard && !heard.behind && !stale ? "calm" : "unknown";
   useEffect(() => {
     document.documentElement.dataset.time = "day";
     document.documentElement.dataset.scene = "watch";
@@ -69,6 +69,7 @@ export function Calls({ address, port, push = null, helper }: { address: string;
         {nobody && <p class="lede">Ask the person who sent it to copy the link again.</p>}
         {problem && !nobody && !heard && <p class="lede">{problem.reason === "offline" ? "You are offline." : "The network did not answer."} This page keeps trying.</p>}
         {stale && <p class="stale">Not checked since {new Date(heard.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. What is below may be old. This page keeps trying.</p>}
+        {heard?.behind && !stale && <p class="lede">A lot of payments went to or from this wallet. This page is still reading them.</p>}
         {open.length > 0 && (
           <section class="leaving">
             <p class="ask">Someone may be forcing the owner to pay.</p>
@@ -88,6 +89,7 @@ export function Calls({ address, port, push = null, helper }: { address: string;
             <dl class="facts">
               <div><dt>The wallet is on</dt><dd>{play ? "Testnet" : "Stellar’s main network"}</dd></div>
               <div><dt>Checked</dt><dd>Every 10 seconds</dd></div>
+              <div><dt>Looks back</dt><dd>Three days</dd></div>
             </dl>
             <Notifications {...alerts} button="Notify me when it calls for help" />
             {past.length > 0 && <section><h2>Older calls</h2>{list(past)}</section>}

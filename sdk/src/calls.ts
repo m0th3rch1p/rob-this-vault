@@ -22,10 +22,12 @@ export const LEDGERS: Record<Where, Ledger> = {
 
 /** An older call is history: help has come, or it is over. */
 export const CALL_IS_OPEN_MS = 24 * 3600_000;
-/** A smart wallet's payments are looked for this far back at first, about a day. An ordinary account's: the last 50. */
-const LOOK_BACK = 17_280;
+/** In ledgers, about three days: what is looked at first, for a helper who was away. */
+const LOOK_BACK = 51_840;
+/** Each payment of a smart wallet is a question of its own. Horizon gives an ordinary account's with everything in them, up to 200 at a time. */
 const PAGE = 50;
-/** So many looks in one go. A wallet that has sent more than that meanwhile goes on next time. */
+const HORIZON_PAGE = 200;
+/** So many looks in one go. What is left then comes next time, and nobody is told before that nothing was found. */
 const IN_ONE_GO = 40;
 /** An event's transaction can be missing on another server for a moment. After so many ledgers it will not come any more. */
 const LATE = 12;
@@ -53,27 +55,46 @@ export async function whereIs(fetchFn: FetchLike, address: string): Promise<Wher
 }
 
 /** What the wallet has sent since `position`, oldest first. `most`: how many payments to read in one look. */
-export const lookAt = (fetchFn: FetchLike, where: Where, address: string, position: string | null, most = PAGE): Promise<Looked> =>
-  (isAccount(address) ? fromHorizon : fromEvents)(fetchFn, LEDGERS[where], address, position, most);
+export const lookAt = (fetchFn: FetchLike, where: Where, address: string, position: string | null, most?: number): Promise<Looked> =>
+  isAccount(address) ? fromHorizon(fetchFn, LEDGERS[where], address, position, most) : fromEvents(fetchFn, LEDGERS[where], address, position, most);
 
 /** The position to begin with for what comes from now on. */
 export async function fromNowOn(fetchFn: FetchLike, where: Where, address: string): Promise<string> {
   const net = LEDGERS[where];
-  if (isAccount(address)) return (await fromHorizon(fetchFn, net, address, null, 1)).position;
+  if (isAccount(address)) return fromLedger((await kept(fetchFn, net)).latest + 1);
   return before(await new Rpc(net.rpcUrl, withSpare(fetchFn, net)).latestLedger());
 }
 
-async function fromHorizon(fetchFn: FetchLike, net: Ledger, address: string, position: string | null, most: number): Promise<Looked> {
+/** The ledgers that this Horizon has. */
+async function kept(fetchFn: FetchLike, net: Ledger): Promise<{ latest: number; oldest: number }> {
+  const { status, body } = await getJson(fetchFn, `${net.horizonUrl}/`);
+  if (status !== 200) throw new Unreachable(`network answered ${status}`);
+  const { history_latest_ledger: latest, history_elder_ledger: oldest } = body as { history_latest_ledger: number; history_elder_ledger: number };
+  return { latest, oldest };
+}
+/** Just before the first transaction of a ledger, as Horizon counts them. */
+const fromLedger = (ledger: number): string => String((BigInt(ledger) << 32n) - 1n);
+
+/**
+ * Everybody can send something to an account, and that stands in the same list. So the list is read to its end, however
+ * long it is: whoever sends a thousand tiny payments after a call for help only makes this slower.
+ */
+async function fromHorizon(fetchFn: FetchLike, net: Ledger, address: string, position: string | null, most = HORIZON_PAGE): Promise<Looked> {
+  const begin = async () => {
+    const { latest, oldest } = await kept(fetchFn, net);
+    return fromLedger(Math.max(oldest, latest - LOOK_BACK));
+  };
+  const cursor = position ?? await begin();
   // A payment that failed calls for help all the same.
-  const query = `include_failed=true&${position === null ? "order=desc" : `order=asc&cursor=${position}`}`;
-  const { status, body } = await getJson(fetchFn, `${net.horizonUrl}/accounts/${address}/transactions?limit=${most}&${query}`);
+  const { status, body } = await getJson(fetchFn, `${net.horizonUrl}/accounts/${address}/transactions?limit=${most}&include_failed=true&order=asc&cursor=${cursor}`);
+  // Nobody has listened for so long that Horizon has forgotten the ledger.
+  if (status === 410 && position !== null) return { paid: [], position: await begin(), more: true };
   if (status !== 200) throw new Unreachable(`network answered ${status}`);
   const { records } = (body as { _embedded: { records: Array<{ hash: string; created_at: string; paging_token: string; envelope_xdr: string }> } })._embedded;
-  if (position === null) records.reverse();
   return {
-    paid: records.map((tx) => ({ hash: tx.hash, at: Date.parse(tx.created_at), entries: signedBy(fromBase64(tx.envelope_xdr), address) })),
-    position: records.at(-1)?.paging_token ?? position ?? "0",
-    more: position !== null && records.length === most,
+    paid: records.map((tx) => ({ hash: tx.hash, at: Date.parse(tx.created_at), entries: signedBy(fromBase64(tx.envelope_xdr), address) })).filter(({ entries }) => entries.length),
+    position: records.at(-1)?.paging_token ?? cursor,
+    more: records.length === most,
   };
 }
 
@@ -82,7 +103,7 @@ const topic = (value: ScVal): string => toBase64(writeScVal(new XdrWriter(), val
 const before = (ledger: number): string => `${String((BigInt(ledger) << 32n) - 1n).padStart(19, "0")}-4294967295`;
 const ledgerOf = (position: string): number => Number(BigInt(position.split("-")[0]!) >> 32n);
 
-async function fromEvents(fetchFn: FetchLike, net: Ledger, address: string, position: string | null, most: number): Promise<Looked> {
+async function fromEvents(fetchFn: FetchLike, net: Ledger, address: string, position: string | null, most = PAGE): Promise<Looked> {
   const rpc = new Rpc(net.rpcUrl, withSpare(fetchFn, net));
   const cursor = position ?? before(await rpc.latestLedger() - LOOK_BACK);
   const start = [topic(sc.symbol("transfer")), topic(sc.address(address))];
@@ -115,8 +136,8 @@ export const callsForHelp = (where: Where, sight: Uint8Array, { entries }: Paid)
 
 export interface Call { hash: string; url: string; /** Unix ms. */ at: number; /** null: the wallet did not say. */ place: Place | null }
 export type Heard =
-  /** `calls`: all that were found, newest first. `fresh`: those that were not there last time. */
-  | { status: "ok"; where: Where; explorerUrl: string; calls: Call[]; fresh: Call[]; checkedAt: number }
+  /** `calls`: all that were found, newest first. `fresh`: those that were not there last time. `behind`: there is more to read, so do not say yet that nobody calls. */
+  | { status: "ok"; where: Where; explorerUrl: string; calls: Call[]; fresh: Call[]; behind: boolean; checkedAt: number }
   | { status: "problem"; reason: "no-wallet" | "offline" | "rpc"; detail: string };
 
 export interface ListenDeps {
@@ -126,6 +147,7 @@ export interface ListenDeps {
 }
 
 const EVERY_MS = 10_000;
+const BEHIND_MS = 1_000;
 const MAX_WAIT_MS = 60_000;
 
 /** Looks again and again, until it is stopped. */
@@ -140,14 +162,23 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
   /** Found, and not told yet: the network can stop answering between two looks. */
   let fresh: Call[] = [];
 
+  function tell(network: Where, behind: boolean): void {
+    const told = fresh;
+    fresh = [];
+    calls = [...told, ...calls];
+    onUpdate({ status: "ok", where: network, explorerUrl: `${LEDGERS[network].explorer}/${isAccount(address) ? "account" : "contract"}/${address}`, calls, fresh: told, behind, checkedAt: now() });
+  }
+
   async function listen(): Promise<void> {
+    let behind = false;
     try {
       where ??= await whereIs(fetch, address);
       if (stopped) return;
       // Nothing will change that soon, so there is no next look.
       if (!where) return onUpdate({ status: "problem", reason: "no-wallet", detail: "Nobody has ever used this address, on the main network or on testnet." });
       const { passphrase, explorer } = LEDGERS[where];
-      for (let more = true, looks = 0; more && looks < IN_ONE_GO; looks++) {
+      behind = true;
+      for (let looks = 0; behind && looks < IN_ONE_GO; looks++) {
         const looked: Looked = await lookAt(fetch, where, address, position);
         if (stopped) return;
         for (const paid of looked.paid) {
@@ -155,20 +186,21 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
           const place = paid.entries.map((entry) => placeIn(alarmKey, passphrase, entry)).find(Boolean) ?? null;
           fresh.unshift({ hash: paid.hash, url: `${explorer}/tx/${paid.hash}`, at: paid.at, place });
         }
-        ({ position, more } = looked);
+        ({ position, more: behind } = looked);
+        // A call does not wait until everything else has been read.
+        if (behind && fresh.length) tell(where, true);
+        if (stopped) return;
       }
       failures = 0;
-      const told = fresh;
-      fresh = [];
-      calls = [...told, ...calls];
-      onUpdate({ status: "ok", where, explorerUrl: `${explorer}/${isAccount(address) ? "account" : "contract"}/${address}`, calls, fresh: told, checkedAt: now() });
+      tell(where, behind);
     } catch (e) {
       if (stopped) return;
+      behind = false;
       failures += 1;
       const offline = typeof navigator !== "undefined" && navigator.onLine === false;
       onUpdate({ status: "problem", reason: offline ? "offline" : "rpc", detail: e instanceof Unreachable ? "The network did not answer." : String(e) });
     }
-    if (!stopped) cancel = schedule(() => void listen(), Math.min(EVERY_MS * 2 ** failures, MAX_WAIT_MS));
+    if (!stopped) cancel = schedule(() => void listen(), behind ? BEHIND_MS : Math.min(EVERY_MS * 2 ** failures, MAX_WAIT_MS));
   }
 
   void listen();

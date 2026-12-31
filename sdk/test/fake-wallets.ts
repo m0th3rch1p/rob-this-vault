@@ -17,8 +17,10 @@ const [TOKEN, ROBBER] = [encodeStrKey("contract", new Uint8Array(32).fill(6)), e
 const SPAN = 10_000;
 const FROM_WALLET = toBase64(writeScVal(new XdrWriter(), sc.address(WALLET)).bytes());
 
+const DUST = toBase64(unsignedEnvelope({ source: ROBBER, sequence: 1n, fee: 100, validUntil: 0, operation: { type: "merge", into: ACCOUNT } }));
+
 interface Asked { keys?: string[]; hash?: string; filters?: Array<{ topics: string[][] }>; pagination?: { cursor: string; limit: number } }
-interface Sent { hash: string; from: string; ledger: number; at: string; envelope: string }
+interface Sent { hash: string; from: string; /** Who else has it in the list of their transactions. */ to?: string; ledger: number; at: string; envelope: string }
 
 export class FakeWallets {
   ledger = 6_500_000;
@@ -57,6 +59,12 @@ export class FakeWallets {
     return hash;
   }
 
+  /** So many tiny payments from somebody else, all in one ledger. */
+  dust(to: string, payments: number): void {
+    this.pass(1);
+    for (let i = 0; i < payments; i++) this.sent.push({ hash: `dust ${this.ledger} ${i}`, from: ROBBER, to, ledger: this.ledger, at: new Date(this.now).toISOString(), envelope: DUST });
+  }
+
   /** The same ledger, with a first payment by this wallet. */
   with(from: string): this {
     this.send(from);
@@ -86,12 +94,16 @@ export class FakeWallets {
 
   private horizon(url: URL | null): ReturnType<FetchLike> {
     const [, , address, transactions] = url?.pathname.split("/") ?? [];
+    if (url?.pathname === "/") return answer(200, { history_latest_ledger: this.ledger, history_elder_ledger: this.oldest });
     if (address !== ACCOUNT) return answer(404, {});
     if (!transactions) return answer(200, { id: address });
     const ask = url!.searchParams;
-    const records = this.sent.filter((tx) => tx.from === address).map((tx, i) => ({ hash: tx.hash, created_at: tx.at, paging_token: String(i + 1), envelope_xdr: tx.envelope }));
-    const chosen = ask.get("order") === "desc" ? records.reverse() : records.filter((tx) => Number(tx.paging_token) > Number(ask.get("cursor")));
-    return answer(200, { _embedded: { records: chosen.slice(0, Number(ask.get("limit"))) } });
+    const cursor = BigInt(ask.get("cursor")!);
+    if (ask.get("order") !== "asc" || Number(ask.get("limit")) > 200) return answer(400, {});
+    if (cursor >> 32n < BigInt(this.oldest) - 1n) return answer(410, {});
+    const records = this.sent.map((tx, i) => ({ ...tx, id: (BigInt(tx.ledger) << 32n) + (BigInt(i) << 12n) })).filter((tx) => [tx.from, tx.to].includes(address) && tx.id > cursor).sort((a, b) => Number(a.id - b.id))
+      .map((tx) => ({ hash: tx.hash, created_at: tx.at, paging_token: String(tx.id), envelope_xdr: tx.envelope }));
+    return answer(200, { _embedded: { records: records.slice(0, Number(ask.get("limit"))) } });
   }
 
   private rpc(method: string, { keys: [key] = [], hash = "", filters = [], pagination: { cursor, limit } = { cursor: "0", limit: 0 } }: Asked = {}): object {

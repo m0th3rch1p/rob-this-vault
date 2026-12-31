@@ -1,7 +1,7 @@
 // The helper's side for a wallet that is no vault of ours: what is found on the ledger, that nothing is missed, and what the terminal says.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callsForHelp, listenWith, lookAt, whereIs, type Heard, type Paid } from "../src/calls";
+import { callsForHelp, fromNowOn, listenWith, lookAt, whereIs, type Heard, type Paid } from "../src/calls";
 import { alarmSight } from "../src/hidden-alarm";
 import { keepListening } from "../src/keep-watch";
 import { ACCOUNT, FakeWallets, KEY, PARK, WALLET } from "./fake-wallets";
@@ -20,7 +20,10 @@ function listener(ledger: FakeWallets, address: string, key = KEY) {
   const look = async (): Promise<Heard> => {
     if (heard.length === looked) {
       const more = new Promise<void>((done) => { told = done; });
-      next?.run();
+      const begin = next;
+      // One that is still reading has nothing to begin.
+      next = null;
+      begin?.run();
       await more;
     }
     return heard[looked++]!;
@@ -56,27 +59,73 @@ for (const [what, address] of BOTH) {
     ledger.send(address);
     const { look, waits } = listener(ledger, address);
     await look();
-    const calls = [];
-    for (let i = 0; i < 130; i++) {
-      const hash = ledger.send(address, i === 0 || i === 70 || i === 129 ? { alarm: null } : {});
-      if (i === 0 || i === 70 || i === 129) calls.unshift(hash);
+    // More than one page of either kind.
+    const [calls, forced] = [[] as string[], [0, 210, 249]];
+    for (let i = 0; i < 250; i++) {
+      const hash = ledger.send(address, forced.includes(i) ? { alarm: null } : {});
+      if (forced.includes(i)) calls.unshift(hash);
     }
     ledger.silent = 100;
     assert.equal((await look()).status, "problem");
-    // It answers the first questions and then stops: what was found until then must not be forgotten.
+    // It answers the first questions and then stops: what was found until then is told, and the rest comes later.
     [ledger.silent, ledger.answers] = [0, address === ACCOUNT ? 1 : 60];
+    assert.deepEqual(found(await look()).fresh, [calls[2]]);
     assert.equal((await look()).status, "problem");
     ledger.answers = Infinity;
-    assert.deepEqual(found(await look()).fresh, calls);
+    const rest: string[] = [];
+    for (let behind = true; behind;) {
+      const heard = await look();
+      rest.unshift(...found(heard).fresh);
+      behind = heard.status === "ok" && heard.behind;
+    }
+    assert.deepEqual(rest, calls.slice(0, 2));
     assert.ok(waits[1]! > waits[0]! && waits.at(-1) === waits[0], `it waits longer while nobody answers: ${waits.join(", ")}`);
   });
 }
 
-test("a smart wallet's payments are looked for a whole day back, in as many questions as that takes", async () => {
+for (const [what, address] of BOTH) {
+  test(`${what}: payments are looked for three days back, in as many questions as that takes`, async () => {
+    const ledger = new FakeWallets();
+    const early = ledger.send(address, { alarm: null, ago: 51_000 });
+    ledger.send(address, { alarm: null, ago: 53_000 });
+    assert.deepEqual(found(await listener(ledger, address).look()).calls, [early]);
+  });
+}
+
+test("whoever sends an account many tiny payments cannot push its call for help out of sight", async () => {
   const ledger = new FakeWallets();
-  const morning = ledger.send(WALLET, { alarm: null, ago: 17_000 });
-  ledger.send(WALLET, { alarm: null, ago: 20_000 });
-  assert.deepEqual(found(await listener(ledger, WALLET).look()).calls, [morning]);
+  const call = ledger.send(ACCOUNT, { alarm: PARK });
+  ledger.dust(ACCOUNT, 1_000);
+  assert.deepEqual(found(await listener(ledger, ACCOUNT).look()).calls, [call], "sent after the call");
+
+  // Before the call, and more than one go can read: nobody is told that all is well until everything is read.
+  const flooded = new FakeWallets();
+  flooded.dust(ACCOUNT, 8_100);
+  const late = flooded.send(ACCOUNT, { alarm: PARK });
+  const { look, waits } = listener(flooded, ACCOUNT);
+  const first = await look();
+  assert.ok(first.status === "ok" && first.behind && !first.calls.length);
+  const second = await look();
+  assert.ok(second.status === "ok" && !second.behind);
+  assert.deepEqual([found(second).calls, waits], [[late], [1_000, 10_000]]);
+});
+
+test("a call is told at once, before the rest is read", async () => {
+  const ledger = new FakeWallets();
+  const call = ledger.send(ACCOUNT, { alarm: PARK });
+  ledger.dust(ACCOUNT, 500);
+  const { look } = listener(ledger, ACCOUNT);
+  const [first, second] = [await look(), await look()];
+  assert.deepEqual([first, second].map((h) => h.status === "ok" && [h.behind, h.fresh.map((c) => c.hash)]), [[true, [call]], [false, []]]);
+});
+
+test("Horizon has forgotten the ledger where the last look ended: it begins again", async () => {
+  const ledger = new FakeWallets();
+  const { look } = listener(ledger.with(ACCOUNT), ACCOUNT);
+  await look();
+  ledger.pass(200_000);
+  const next = ledger.send(ACCOUNT, { alarm: null });
+  assert.deepEqual(found(await look()).fresh, [next]);
 });
 
 test("a server that is behind, one that has forgotten, and a transaction that comes later: the next look goes on from there", async () => {
@@ -114,7 +163,7 @@ test("the wallet is found on the network where it is, and an address that nobody
 
 test("the sight alone tells our service that there is a call, a few payments at a time", async () => {
   const ledger = new FakeWallets();
-  const { position } = await lookAt(ledger.fetch, "testnet", WALLET, null);
+  const position = await fromNowOn(ledger.fetch, "testnet", WALLET);
   for (let i = 0; i < 6; i++) ledger.send(WALLET, i === 4 ? { alarm: PARK } : {});
   const calls = (paid: Paid[]) => paid.map((p) => callsForHelp("testnet", alarmSight(KEY), p));
   const first = await lookAt(ledger.fetch, "testnet", WALLET, position, 4);
@@ -128,7 +177,7 @@ test("the terminal says a call for help loudly and once, and an old one as histo
   let tell: (u: Heard) => void = () => {};
   const over = keepListening((onUpdate) => { tell = onUpdate; return () => {}; }, (line, loud = false) => void said.push([line, loud]), () => Date.parse("2026-12-31T00:00:00Z"));
   const call = (at: string, place: typeof PARK | null = null) => ({ hash: at, url: `https://explorer/${at}`, at: Date.parse(at), place });
-  const ok = (...fresh: ReturnType<typeof call>[]): Heard => ({ status: "ok", where: "testnet", explorerUrl: "", calls: fresh, fresh, checkedAt: 0 });
+  const ok = (...fresh: ReturnType<typeof call>[]): Heard => ({ status: "ok", where: "testnet", explorerUrl: "", calls: fresh, fresh, behind: false, checkedAt: 0 });
   tell(ok(call("2026-12-30T23:53:00Z", PARK), call("2026-12-20T10:00:00Z")));
   assert.deepEqual(said.map(([, loud]) => loud), [false, true, false]);
   assert.match(said[0]![0], /^It called for help on 2026-12-20 10:00 UTC\. That is history now/);
