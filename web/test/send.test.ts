@@ -200,6 +200,9 @@ describe("paying from the wallet you have", { concurrency: 2, timeout: 90_000 },
         await typePin(page, pin);
         await asks.getByRole("heading", { name: "Confirm in your wallet app" }).waitFor();
         while (asked.length === before) await page.waitForTimeout(20);
+        // The pointer still lies on the last digit, which may be under a button of this window. And Firefox scrolls by half pixels.
+        await page.mouse.move(0, 0);
+        await page.evaluate(() => scrollTo(0, 0));
         const picture = await asks.screenshot({ animations: "disabled" });
         assert.equal(await asks.getByRole("link", { name: "Open Varial" }).count(), device === "phone" ? 1 : 0);
         return picture;
@@ -223,7 +226,9 @@ describe("paying from the wallet you have", { concurrency: 2, timeout: 90_000 },
         await press(page, "Done");
       }
       assert.equal(seen[0]!.words, seen[1]!.words);
-      assert.ok(apart(seen[0]!.windows, seen[1]!.windows) <= 16);
+      const far = apart(seen[0]!.windows, seen[1]!.windows);
+      if (far > 16) for (const k of [0, 1]) writeFileSync(`${shots}send-app-differs-${k}.png`, seen[k]!.windows);
+      assert.ok(far <= 16, `the window: ${far}`);
       const sight = alarmSight(readKey(alarmKey!)!);
       assert.deepEqual(posted.map((xdr) => signedBy(xdr, owner!).filter((entry) => carriesAlarm(sight, TESTNET.passphrase, entry)).length), [0, 1]);
       assert.deepEqual(posted.map((xdr) => readPayment(xdr)), Array(2).fill({ from: owner, to: FRIEND, amount: "12.5", coin: "XLM" }));

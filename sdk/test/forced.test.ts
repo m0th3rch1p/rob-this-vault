@@ -328,7 +328,8 @@ test("watched: whatever is demanded, the phone and the public ledger are the sam
   for (let round = 0; round < 60; round++) {
     const where = async () => (Math.random() < 0.9 ? HERE : null);
     const [plain, forced] = [await phone({ watched, where }), await phone({ watched, where })];
-    const steps = Array.from({ length: 6 }, () => ({ cents: Math.random() < 0.3 ? 8500 : 100 * (1 + Math.floor(Math.random() * 17)), pin: Math.random() < 0.5 ? ALARM : PIN }));
+    // The first round is what chance brings only once in 2,500: the same large sum each time, with the alarm PIN.
+    const steps = round === 0 ? Array.from({ length: 6 }, () => ({ cents: 8500, pin: ALARM })) : Array.from({ length: 6 }, () => ({ cents: Math.random() < 0.3 ? 8500 : 100 * (1 + Math.floor(Math.random() * 17)), pin: Math.random() < 0.5 ? ALARM : PIN }));
     // The sixth may be turned away. If the first alarm comes only then, no payment can hide it: see the tests below.
     if (steps.slice(0, 5).every((s) => s.pin === PIN)) steps[5]!.pin = PIN;
     for (const [i, { cents, pin }] of steps.entries()) {
@@ -338,7 +339,11 @@ test("watched: whatever is demanded, the phone and the public ledger are the sam
     assert.equal(plain.alarms().filter(Boolean).length, 0);
     const raised = forced.alarms();
     // One per alarm PIN that was followed by a payment. The sixth large one is turned away before anything is sent.
-    for (const [i, carries] of raised.entries()) assert.equal(carries, steps[i]!.pin === ALARM);
+    // The fifth equal one within a ledger may be without: four have called by then. The next test is about that.
+    for (const [i, carries] of raised.entries()) {
+      const [step, equal] = [steps[i]!, steps.slice(0, i).filter((before, k) => raised[k] && before.cents === steps[i]!.cents).length];
+      if (step.pin === PIN || equal < 4) assert.equal(carries, step.pin === ALARM, `payment ${i + 1} of ${JSON.stringify(steps)}`);
+    }
     hidden += raised.filter(Boolean).length;
   }
   assert.ok(hidden > 100, `${hidden}`);
