@@ -11,11 +11,11 @@ import { softwareSigner, type VaultSigner } from "./auth";
 import type { TestnetChain } from "./chain";
 import { tokenCalls } from "./contract";
 import type { Outcome } from "./engine-types";
-import { walletCall, type SmartWallet } from "./oz-account";
+import { walletKeyScVal, walletCall, type SmartWallet, type WalletKey } from "./oz-account";
 import { P256_N } from "./p256";
 import { decodePanicCode } from "./panic";
 import { attachPlan, hasExecute, readAccountRules, wayOut, type AttachPlan } from "./smart-account";
-import { problem } from "./submit";
+import { problem, type SignedCall } from "./submit";
 import type { FeeKey } from "./tx";
 import { encodeScVal, sc, toNative, type InvokeContract, type Native, type ScVal } from "./xdr";
 
@@ -81,14 +81,14 @@ export function decodeLatch(value: Native): LatchState | null {
 /** Calls of the wallet's own contract. They are the same in every wallet program that can carry a latch. */
 export const walletCalls = (wallet: SmartWallet) => {
   const call = (fn: string, ...args: ScVal[]): InvokeContract => ({ contract: wallet.address, fn, args });
-  const signer = (key: VaultSigner) => sc.vec([sc.symbol("External"), sc.address(wallet.verifiers[key.kind]), sc.bytes(key.publicKey)]);
+  const signer = (key: WalletKey) => walletKeyScVal(wallet, key);
   return {
     execute: (c: InvokeContract) => call("execute", sc.address(c.contract), sc.symbol(c.fn), sc.vec(c.args)),
     addPolicy: (rule: number, policy: string, settings: ScVal) => call("add_policy", sc.u32(rule), sc.address(policy), settings),
     /** `place`: of the policy in the rule. The oldest wallets want its address instead. */
     removePolicy: (rule: number, policy: string, place = 0) => call("remove_policy", sc.u32(rule), wallet.library === 5 ? sc.address(policy) : sc.u32(place)),
-    addSigner: (rule: number, key: VaultSigner) => call("add_signer", sc.u32(rule), signer(key)),
-    removeSigner: (rule: number, key: VaultSigner, id = 0) => call("remove_signer", sc.u32(rule), wallet.library === 5 ? signer(key) : sc.u32(id)),
+    addSigner: (rule: number, key: WalletKey) => call("add_signer", sc.u32(rule), signer(key)),
+    removeSigner: (rule: number, key: WalletKey, id = 0) => call("remove_signer", sc.u32(rule), wallet.library === 5 ? signer(key) : sc.u32(id)),
     upgrade: (wasmHash: Uint8Array, by: string) => call("upgrade", sc.bytes(wasmHash), sc.address(by)),
     /** A rule for calls to the wallet itself that no key signs: its only policy decides. */
     addRuleWithoutKeys: (name: string, policy: string, settings: ScVal) => call(
@@ -110,11 +110,11 @@ export function latchOn(chain: TestnetChain, latch: string, wallet: SmartWallet)
   const calls = walletCalls(wallet);
   const at = (fn: string, ...args: ScVal[]): InvokeContract => ({ contract: latch, fn, args });
   const me = sc.address(wallet.address);
-  const sign = (call: InvokeContract, signers: VaultSigner[], twins?: InvokeContract[], rule?: number): Promise<Outcome> =>
-    chain.call(walletCall(net.passphrase, wallet, call, signers, twins, rule));
+  const sign = (call: InvokeContract, keys: WalletKey[], twins?: InvokeContract[], rule?: number, nonce?: SignedCall["nonce"]): Promise<Outcome> =>
+    chain.call(walletCall(net.passphrase, wallet, call, keys, twins, rule, nonce));
   const rules = () => readAccountRules(chain.deps.rpc, wallet.address, latch);
   /** The latch cannot be entered from outside while it is being asked, so the wallet calls it itself. */
-  const own = (key: VaultSigner, fn: string, ...args: ScVal[]) => sign(calls.execute(at(fn, me, ...args)), [key]);
+  const own = (key: WalletKey, fn: string, args: ScVal[], nonce?: SignedCall["nonce"]) => sign(calls.execute(at(fn, me, ...args)), [key], undefined, undefined, nonce);
   const state = async () => decodeLatch(toNative(await chain.view(latch, "get", [me])));
   /** A helper's vote, for the helper to sign: with an ordinary account, or with a smart wallet. */
   const ballot = (helper: string, vote: HelperVote): InvokeContract => at("vote", sc.address(helper), me,
@@ -126,7 +126,7 @@ export function latchOn(chain: TestnetChain, latch: string, wallet: SmartWallet)
     /** What the key can send at once now. */
     left: async (): Promise<bigint> => BigInt(toNative(await chain.view(latch, "left", [me])) as bigint),
     /** Puts the latch on every rule that can send. One signature for a wallet with one rule and no other policy. */
-    attach: async (key: VaultSigner, settings: LatchSettings): Promise<Outcome> => {
+    attach: async (key: WalletKey, settings: LatchSettings): Promise<Outcome> => {
       const [now, executes] = await Promise.all([rules(), hasExecute(chain.deps.rpc, wallet.address)]);
       if (!now || !executes) return problem("not-ready", "This wallet cannot carry the latch: it has no way to announce a payment.", false);
       const plan = attachPlan(now, wallet.address);
@@ -138,15 +138,17 @@ export function latchOn(chain: TestnetChain, latch: string, wallet: SmartWallet)
       return last;
     },
     /** Any call signed with the wallet's key. `twins`: calls that would pass, to size a refusal from. */
-    sign: (key: VaultSigner, call: InvokeContract, twins?: InvokeContract[]) => sign(call, [key], twins),
-    pay: (key: VaultSigner, token: string, to: string, amount: bigint, twins?: InvokeContract[]) => sign(tokenCalls(token).transfer(wallet.address, to, amount), [key], twins),
-    announce: async (key: VaultSigner, call: InvokeContract): Promise<Outcome> => {
+    sign: (key: WalletKey, call: InvokeContract, twins?: InvokeContract[]) => sign(call, [key], twins),
+    /** `nonce`: the payment's number, for one that calls for help. `alarmNumbers` picks it. */
+    pay: (key: WalletKey, token: string, to: string, amount: bigint, twins?: InvokeContract[], nonce?: SignedCall["nonce"]) =>
+      sign(tokenCalls(token).transfer(wallet.address, to, amount), [key], twins, undefined, nonce),
+    announce: async (key: WalletKey, call: InvokeContract, nonce?: SignedCall["nonce"]): Promise<Outcome> => {
       const now = await state();
-      return now ? own(key, "announce", sc.bytes(now.stamp), callScVal(call)) : problem("not-ready", "This wallet has no latch.", false);
+      return now ? own(key, "announce", [sc.bytes(now.stamp), callScVal(call)], nonce) : problem("not-ready", "This wallet has no latch.", false);
     },
-    cancel: (key: VaultSigner, id: number) => own(key, "cancel", sc.u32(id)),
-    change: (key: VaultSigner, settings: LatchSettings) => own(key, "change", settingsScVal(settings)),
-    stopRescue: (key: VaultSigner) => own(key, "stop_rescue"),
+    cancel: (key: WalletKey, id: number) => own(key, "cancel", [sc.u32(id)]),
+    change: (key: WalletKey, settings: LatchSettings) => own(key, "change", [settingsScVal(settings)]),
+    stopRescue: (key: WalletKey) => own(key, "stop_rescue", []),
     /** From any device, with the code alone. */
     freeze: async (code: string | VaultSigner): Promise<Outcome> => {
       let key: VaultSigner;
@@ -170,11 +172,13 @@ export function latchOn(chain: TestnetChain, latch: string, wallet: SmartWallet)
 }
 export type LatchOn = ReturnType<typeof latchOn>;
 
+/** The latch for a wallet that is made with it, so that there is no moment without a limit. */
+export const latchPolicy = (latch: string, settings: LatchSettings): [string, ScVal] => [latch, settingsScVal(settings)];
+
 /** Creates a wallet that runs one of the programs from mainnet, with one key and one rule. */
 export async function createWallet(
-  chain: TestnetChain, payer: FeeKey, salt: Uint8Array, program: string, wallet: Omit<SmartWallet, "address">, key: VaultSigner, policies: Array<[string, ScVal]> = [],
+  chain: TestnetChain, payer: FeeKey, salt: Uint8Array, program: string, wallet: Omit<SmartWallet, "address">, key: WalletKey, policies: Array<[string, ScVal]> = [],
 ): Promise<{ wallet: SmartWallet; hash: string }> {
-  const signers = sc.vec([sc.vec([sc.symbol("External"), sc.address(wallet.verifiers[key.kind]), sc.bytes(key.publicKey)])]);
-  const { address, hash } = await chain.create(payer, salt, program, [signers, { t: "map", v: policies.map(([policy, settings]) => [sc.address(policy), settings]) }], "Creating the wallet");
+  const { address, hash } = await chain.create(payer, salt, program, [sc.vec([walletKeyScVal(wallet, key)]), { t: "map", v: policies.map(([policy, settings]) => [sc.address(policy), settings]) }], "Creating the wallet");
   return { wallet: { ...wallet, address }, hash };
 }

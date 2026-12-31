@@ -82,7 +82,7 @@ function Ring({ push, address, helper, ready }: { push: Push; address: string; h
 }
 
 /** One freeze at a time, and in words what came of it. */
-function useFreeze(onFrozen: () => void, refused: string) {
+function useFreeze(onFrozen: () => void, refused: string, what = "vault") {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ title: string; text: string } | null>(null);
   const inflight = useRef(false);
@@ -100,7 +100,7 @@ function useFreeze(onFrozen: () => void, refused: string) {
     inflight.current = false;
     setBusy(false);
     if (outcome.status === "accepted") onFrozen();
-    else if (outcome.status === "refused") setNotice({ title: "Not frozen", text: `The vault did not accept the freeze. ${refused}` });
+    else if (outcome.status === "refused") setNotice({ title: "Not frozen", text: `The ${what} did not accept the freeze. ${refused}` });
     else if (outcome.reason === "wrong-code") setNotice({ title: "Not frozen", text: /^[A-Z].{8,200}\.$/.test(outcome.detail) ? outcome.detail : problemText(outcome) });
     else setNotice({ title: "App problem. Not frozen yet.", text: problemText(outcome) });
   };
@@ -114,23 +114,24 @@ function useFreeze(onFrozen: () => void, refused: string) {
 }
 
 /** For a helper: their link holds a key, so there is no code to type. */
-export function FreezeButton({ send, onFrozen, label = "Freeze the vault", kind = "primary" }: { send: () => Promise<Outcome>; onFrozen: () => void; label?: string; kind?: "primary" | "secondary" }) {
-  const { busy, freeze, said } = useFreeze(onFrozen, "Look again in a moment.");
+export function FreezeButton({ send, onFrozen, label = "Freeze the vault", kind = "primary", what = "vault" }: { send: () => Promise<Outcome>; onFrozen: () => void; label?: string; kind?: "primary" | "secondary"; what?: string }) {
+  const { busy, freeze, said } = useFreeze(onFrozen, "Look again in a moment.", what);
   return (
     <div class="freezebutton">
-      <button type="button" class={`btn ${kind}`} aria-disabled={busy || undefined} onClick={() => void freeze(send)}>{busy ? "Freezing the vault…" : label}</button>
+      <button type="button" class={`btn ${kind}`} aria-disabled={busy || undefined} onClick={() => void freeze(send)}>{busy ? `Freezing the ${what}…` : label}</button>
       {said}
     </div>
   );
 }
 
-function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchPort; onFrozen: () => void }) {
+/** For whoever has the paper with the code. */
+export function FreezeForm({ freeze: send, onFrozen, what = "vault" }: { freeze: (code: string) => Promise<Outcome>; onFrozen: () => void; what?: string }) {
   const [code, setCode] = useState("");
   const [missing, setMissing] = useState(false);
-  const { busy, freeze, said } = useFreeze(onFrozen, "Check the code against the card.");
+  const { busy, freeze, said } = useFreeze(onFrozen, "Check the code against the card.", what);
   const submit = (event: Event) => {
     event.preventDefault();
-    if (code.trim()) return void freeze(() => port.freezeWithCode(address, code.trim()));
+    if (code.trim()) return void freeze(() => send(code.trim()));
     setMissing(true);
     document.getElementById("panic")?.focus();
   };
@@ -138,7 +139,7 @@ function FreezeForm({ address, port, onFrozen }: { address: string; port: WatchP
     <form class="slip" onSubmit={submit} noValidate>
       <CodeField value={code} onChange={(v) => { setCode(v); setMissing(false); }} missing={missing} onEnter={submit} />
       {missing && <p id="panic-error" class="field-error">Type the code from the paper card.</p>}
-      <button type="submit" class="btn primary" aria-disabled={busy || undefined}>{busy ? "Freezing the vault…" : "Freeze the vault"}</button>
+      <button type="submit" class="btn primary" aria-disabled={busy || undefined}>{busy ? `Freezing the ${what}…` : `Freeze the ${what}`}</button>
       <p class="small">Freezing only stops money. It cannot move any.</p>
       {said}
     </form>
@@ -245,7 +246,7 @@ export function Watch({ address, port, push = null, helper = null, noVault }: {
   ) : (
     <li>Think where the owner could be. Call the police, or someone who is near.</li>
   );
-  const freezing = helps ? <FreezeButton send={() => port.freezeAsHelper(address, helper)} onFrozen={onFrozen} /> : <FreezeForm address={address} port={port} onFrozen={onFrozen} />;
+  const freezing = helps ? <FreezeButton send={() => port.freezeAsHelper(address, helper)} onFrozen={onFrozen} /> : <FreezeForm freeze={(code) => port.freezeWithCode(address, code)} onFrozen={onFrozen} />;
   return (
     <>
       <main class={`watch is-${tone}`}>

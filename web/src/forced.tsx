@@ -3,12 +3,13 @@
 // The sister's screen is given what the public network says about the vault, read with the alarm key she was given when
 // the vault was made, and nothing else from this page.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type Receipt, type WatchUpdate, type WatchView } from "@rob-this-vault/sdk";
+import type { EngineState, ForcedPhone, Outcome, OwnerKind, Receipt, WatchUpdate, WatchView } from "@rob-this-vault/sdk";
 import { about, bytesOf, money, problemText } from "./copy";
 import { Found, placesOf } from "./found";
 import { helperLink, keyFrom, keyText, type Guard } from "./helper";
 import { Button, Eyebrow, H1 } from "./parts";
 import { PayPhone } from "./payphone";
+import { PinForm } from "./pins";
 import { SetupSteps } from "./scenes";
 import { FreezeButton, HEADLINE, modeOf } from "./watch";
 import { ROB, watchLink } from "./watch-link";
@@ -98,70 +99,22 @@ const PLACED = "an alarm, and where you are";
 /** Two payments of one sum that ended alike on the phone. One that got no answer from the network has no receipt. */
 const sameTwice = (receipts: Receipt[]): boolean => receipts.some((one, i) => receipts.slice(i + 1).some((other) => other.kind === one.kind && other.cents === one.cents));
 
-/** Which place the alarm names. The browser asks for it here, on a normal day, and never in front of a robber. */
-function WhereChoice({ where }: { where: Where }) {
-  const [real, setReal] = useState(where.real());
-  const [asking, setAsking] = useState(false);
-  const [refused, setRefused] = useState(false);
-  const change = async () => {
-    if (asking) return;
-    setRefused(false);
-    if (real) {
-      where.useExample();
-      return setReal(false);
-    }
-    setAsking(true);
-    const found = await where.useReal();
-    setAsking(false);
-    setReal(found);
-    setRefused(!found);
-  };
-  return (
-    <div class="wherechoice">
-      <p><strong>The alarm also says where you are.</strong> {real ? "It will name the place of this phone. Only your sister’s key can read it." : "In this demo it names a park in Nairobi."}</p>
-      <Button kind="quiet" onClick={() => void change()}>{asking ? "Asking your browser…" : real ? "Name the park instead" : "Use my real place"}</Button>
-      <div role="status">{refused && <p class="small">Your browser did not give a place. The alarm will name the park.</p>}</div>
-    </div>
-  );
-}
-
 function Pins({ ready, browserOnly, busy, notice, where, onStart }: {
   ready: boolean; browserOnly: boolean; busy: boolean; notice: string | null; where: Where; onStart: (kind: OwnerKind, pin: string, alarm: string) => void;
 }) {
-  const [pin, setPin] = useState("");
-  const [alarm, setAlarm] = useState("");
-  const [trouble, setTrouble] = useState<string | null>(null);
-  const start = (kind: OwnerKind) => {
-    if (busy || !ready) return;
-    const wrong = pinTrouble(pin, alarm);
-    setTrouble(wrong);
-    if (wrong) return document.getElementById(/^\d{4}$/.test(pin) ? "alarm-pin" : "pin")?.focus();
-    onStart(kind, pin, alarm);
-  };
-  const field = (id: string, label: string, hint: string, value: string, set: (v: string) => void) => (
-    <div class="pinfield">
-      <label for={id}>{label}</label>
-      <input id={id} type="text" inputMode="numeric" autocomplete="off" maxLength={4} value={value} aria-describedby={`${id}-hint`} aria-invalid={!!trouble || undefined}
-        onInput={(e) => { set(e.currentTarget.value.replace(/\D/g, "")); setTrouble(null); }} />
-      <p id={`${id}-hint`} class="small">{hint}</p>
-    </div>
-  );
   return (
     <main class="watch forced">
       <Eyebrow>A robber stands next to you. Your phone is in your hand.</Eyebrow>
       <H1>They make you pay.</H1>
       <p class="lede">Most of your money waits before it leaves, so they cannot take it now. But you may need help. So your phone has two PINs.</p>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); start(browserOnly ? "browser-key" : "passkey"); }}>
-        <div class="pinfields">
-          {field("pin", "Your PIN", "For every normal day.", pin, setPin)}
-          {field("alarm-pin", "Your alarm PIN", "Looks the same to them. Calls for help in secret.", alarm, setAlarm)}
-        </div>
-        <div role="alert">{trouble && <p class="field-error">{trouble}</p>}</div>
-        <Button kind="quiet" onClick={() => { const two = randomPins(randomBytes); setPin(two.pin); setAlarm(two.alarm); setTrouble(null); }}>Pick two for me</Button>
-        <WhereChoice where={where} />
-        <button type="submit" class="btn primary" aria-disabled={busy || !ready || undefined}>{busy ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}</button>
-        {!browserOnly && <Button kind="quiet" onClick={() => start("browser-key")}>No passkey? Use a browser key</Button>}
-      </form>
+      <PinForm<OwnerKind> where={where} enter={browserOnly ? "browser-key" : "passkey"} ready={ready && !busy} onStart={onStart}>
+        {(start) => (
+          <>
+            <button type="submit" class="btn primary" aria-disabled={busy || !ready || undefined}>{busy ? "Starting…" : browserOnly ? "Create the vault with a browser key" : "Create the vault with a passkey"}</button>
+            {!browserOnly && <Button kind="quiet" onClick={() => start("browser-key")}>No passkey? Use a browser key</Button>}
+          </>
+        )}
+      </PinForm>
       {notice && <div class="problem"><p>{notice}</p></div>}
       <p class="small">Test money only. Do not use a PIN you use elsewhere.</p>
     </main>

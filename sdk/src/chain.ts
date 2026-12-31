@@ -29,7 +29,7 @@ export interface Outfit { key: FeeKey; dollars: bigint }
 export interface ChainPort {
   latestLedger(): Promise<number>;
   /** Friendbot, unless the account already exists. */
-  ensureAccount(key: FeeKey): Promise<void>;
+  ensureAccount(key: Pick<FeeKey, "address">): Promise<void>;
   /**
    * One transaction, paid by `bank`, after which every account wanted exists, can hold dollars and has at least
    * `dollars` of them. `bank` must exist. What is already there is left out, so it is safe to repeat.
@@ -146,7 +146,7 @@ export class TestnetChain implements ChainPort {
   }
 
   /** Asked for twice at once, an account is still requested once. */
-  ensureAccount(key: FeeKey): Promise<void> {
+  ensureAccount(key: Pick<FeeKey, "address">): Promise<void> {
     let opening = this.opening.get(key.address);
     if (!opening) {
       opening = this.openAccount(key.address).finally(() => this.opening.delete(key.address));

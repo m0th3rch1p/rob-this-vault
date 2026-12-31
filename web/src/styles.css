@@ -523,3 +523,13 @@ main.forced .how p + h2 { margin-top: 1rem; }
 .tries .no { color: var(--red); }
 .tries .yes { color: var(--frost); }
 .latch .how p + h2 { margin-top: 1rem; }
+/* A wallet that the page plays, for whoever has none */
+.practicewallet { width: min(24rem, calc(100vw - 2rem)); margin: auto; padding: 1.1rem 1.2rem 1.2rem; border: 0; border-radius: 1rem; background: #1b1f2a; color: #f4f4f6; --fg: #f4f4f6; --quiet: #b9bdc9; --line: #434959; --btn-bg: #f4f4f6; --btn-fg: #1b1f2a; --focus: #ffd54a; }
+.practicewallet[open] { display: flex; flex-direction: column; gap: .8rem; }
+.practicewallet::backdrop { background: rgb(0 0 0 / .6); }
+.practicewallet h2 { font-size: 1.375rem; font-weight: 800; }
+.practicewallet dl { margin: 0; }
+.practicewallet dl div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); padding-block: .4rem; }
+.practicewallet dt { color: var(--quiet); }
+.practicewallet dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; text-align: right; }
+.practicewallet .foundbuttons .btn { flex: 1; }

@@ -5,7 +5,7 @@
  *  - problem: anything else. A problem is never shown as a refusal.
  */
 import { fromBase64, toHex } from "./bytes";
-import { buildAndSignSorobanAuth, type VaultSigner } from "./auth";
+import { SignerDeclined, buildAndSignSorobanAuth, type VaultSigner } from "./auth";
 import type { Verifiers } from "./contract";
 import type { Outcome, Proof } from "./engine-types";
 import { ERROR_NAMES, contractErrorCode } from "./errors";
@@ -68,6 +68,7 @@ export const problem = (reason: Problem["reason"], detail: string, retryable = t
 /** Turns a thrown error into a plain-language problem. */
 export function problemFrom(e: unknown): Problem {
   if (e instanceof PasskeyCancelled) return problem("cancelled", "The passkey request was cancelled or ran out of time. Nothing was sent.");
+  if (e instanceof SignerDeclined) return problem("not-ready", e.message);
   if (e instanceof RpcFault) return problem("rpc", `The Stellar test network answered with an error. Try again. (${e.message.slice(0, 160)})`);
   if (e instanceof Unreachable) {
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;

@@ -26,6 +26,9 @@ export interface VaultSigner {
   sign(digest: Uint8Array): Promise<Uint8Array>;
 }
 
+/** Whoever holds the key said no, or it signed something else. The message is for the person. */
+export class SignerDeclined extends Error {}
+
 export function softwareSigner(scalar: Uint8Array): VaultSigner {
   return { kind: "p256", publicKey: p256PublicKey(scalar), sign: async (digest) => p256Sign(digest, scalar) };
 }
@@ -47,22 +50,27 @@ export function boundPayload(epoch: Uint8Array, payload: Uint8Array): Uint8Array
   return sha256(Uint8Array.from([...epoch, ...payload]));
 }
 
-export function authDigest(account: string, payload: Uint8Array, contextRuleIds: number[]): Uint8Array {
-  return sha256(encodeScVal(sc.struct({
-    account: sc.address(account),
-    context_rule_ids: sc.vec(contextRuleIds.map(sc.u32)),
-    signature_payload: sc.bytes(payload),
-  })));
-}
+/** What a key of a smart account stands for, before it is hashed. An account that is a key is asked for exactly this. */
+export const digestPreimage = (account: string, payload: Uint8Array, contextRuleIds: number[]): ScVal => sc.struct({
+  account: sc.address(account),
+  context_rule_ids: sc.vec(contextRuleIds.map(sc.u32)),
+  signature_payload: sc.bytes(payload),
+});
+
+export const authDigest = (account: string, payload: Uint8Array, contextRuleIds: number[]): Uint8Array =>
+  sha256(encodeScVal(digestPreimage(account, payload, contextRuleIds)));
 
 export interface ExternalSignature { verifier: string; publicKey: Uint8Array; signature: Uint8Array }
 
-/** The `AuthPayload` value the vault's `__check_auth` receives. */
-export function authPayloadScVal(signatures: ExternalSignature[], contextRuleIds: number[]): ScVal {
-  const entries: Array<[ScVal, ScVal]> = signatures.map((s) => [
-    sc.vec([sc.symbol("External"), sc.address(s.verifier), sc.bytes(s.publicKey)]),
-    sc.bytes(s.signature),
-  ]);
+/** An ordinary account that is a key of a smart account, as OpenZeppelin's library writes it. */
+export const delegated = (account: string): ScVal => sc.vec([sc.symbol("Delegated"), sc.address(account)]);
+
+/** The `AuthPayload` value the vault's `__check_auth` receives. `accounts` sign an entry of their own, so nothing of theirs is in it. */
+export function authPayloadScVal(signatures: ExternalSignature[], contextRuleIds: number[], accounts: string[] = []): ScVal {
+  const entries: Array<[ScVal, ScVal]> = [
+    ...signatures.map((s): [ScVal, ScVal] => [sc.vec([sc.symbol("External"), sc.address(s.verifier), sc.bytes(s.publicKey)]), sc.bytes(s.signature)]),
+    ...accounts.map((account): [ScVal, ScVal] => [delegated(account), sc.bytes(new Uint8Array(0))]),
+  ];
   entries.sort(([a], [b]) => compareScVal(a, b));
   return sc.struct({ context_rule_ids: sc.vec(contextRuleIds.map(sc.u32)), signers: { t: "map", v: entries } });
 }

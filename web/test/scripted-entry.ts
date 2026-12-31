@@ -3,6 +3,7 @@ import { createScriptedEngine, createScriptedWatch, SENTINEL, type Scripted } fr
 import { createScriptedForced } from "./scripted-forced";
 import { createScriptedLatch } from "./scripted-latch";
 import { createScriptedRescue } from "./scripted-rescue";
+import { createScriptedSavings } from "./scripted-savings";
 import { openWhere } from "../src/where";
 import { ERROR_NAMES, type RobAnswer } from "@rob-this-vault/sdk";
 
@@ -38,6 +39,9 @@ export function openForced() {
   (window as unknown as { scriptedForced: typeof forced.control }).scriptedForced = forced.control;
   return { phone: forced.phone, watchVault: forced.watchForced, freezeAsHelper: forced.freezeAsHelper, guard: forced.guard, where };
 }
+const savings = createScriptedSavings({ actionMs: number("actionMs"), wallet: query.has("wallet"), waits: query.has("waits") });
+(window as unknown as { scriptedSavings: typeof savings.control }).scriptedSavings = savings.control;
+export const { openSavings, readHeld, freezeHeld } = savings;
 export function openLatch() {
   return createScriptedLatch({ actionMs: number("actionMs") });
 }

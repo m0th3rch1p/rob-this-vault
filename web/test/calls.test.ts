@@ -39,7 +39,7 @@ const SPY = `
 `;
 
 /** Opens the page with a clock of the test's own. `next`: the page's next look at the ledger. */
-async function helping(link: string, ledger: FakeWallets, { width = 360, height = 740, service = 503 } = {}) {
+async function helping(link: string, ledger: FakeWallets, { width = 360, height = 740, service = 503, query = "" } = {}) {
   await context?.close();
   context = await app.browser.newContext({ viewport: { width, height }, hasTouch: width < 800, reducedMotion: "reduce", permissions: ["notifications", "clipboard-read", "clipboard-write"] });
   const sent: Array<{ path: string; body: any }> = [];
@@ -63,7 +63,7 @@ async function helping(link: string, ledger: FakeWallets, { width = 360, height 
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && !isNoise(m.text()) && !NO_ANSWER.test(m.text()) && errors.push(m.text()));
   await page.clock.install({ time: ledger.now });
-  await page.goto(`${app.url}${FAST}#watch/${link}`);
+  await page.goto(`${app.url}${FAST}${query}#watch/${link}`);
   const next = async () => {
     ledger.pass(3);
     await page.clock.fastForward(15_000);
@@ -112,6 +112,42 @@ for (const [what, address] of [["an ordinary account", ACCOUNT], ["another maker
     }
   });
 }
+
+test("where the money waits, whoever has the link can stop it", async () => {
+  const ledger = new FakeWallets();
+  ledger.send(WALLET);
+  const { page, next } = await helping(`${WALLET}/${KEY}`, ledger);
+  await heading(page, "No call for help.");
+  await page.evaluate("scriptedSavings.held = { frozen: false, leavesInSeconds: 86_000, freezes: true }");
+  await next();
+  await heading(page, "A payment is waiting.");
+  await page.getByText("Is this the owner? If you are not sure, freeze the wallet.").waitFor();
+  await clean(page, "waiting");
+  ledger.send(WALLET, { alarm: PARK, waits: true });
+  await next();
+  await heading(page, "A payment calls for help.");
+  await page.getByText("The money is still there. It can leave in about 24 hours.").waitFor();
+  await clean(page, "alarm, and it waits");
+  await snap(page, "alarm-waits");
+  await page.getByRole("button", { name: "Freeze the wallet" }).click();
+  await heading(page, "The wallet is frozen.");
+  await page.getByText("What was waiting is thrown out, and nothing can leave.").waitFor();
+  assert.equal(await page.evaluate("scriptedSavings.froze"), 1);
+  await clean(page, "frozen");
+});
+
+test("with the address and the paper code alone, anybody can stop it too", async () => {
+  const { page } = await helping(WALLET, new FakeWallets().with(WALLET), { query: "&waits" });
+  await heading(page, "A payment is waiting.");
+  await clean(page, "without a key");
+  await page.getByRole("button", { name: "Freeze the wallet" }).click();
+  await page.getByText("Type the code from the paper card.").waitFor();
+  await page.getByLabel("Panic code").fill("7KQ2M4XD9TRA0VHE51NBCW8J6PYF");
+  await page.getByRole("button", { name: "Freeze the wallet" }).click();
+  await heading(page, "The wallet is frozen.");
+  assert.equal(await page.evaluate("scriptedSavings.code"), "7KQ2-M4XD-9TRA-0VHE-51NB-CW8J-6PYF");
+  await clean(page, "frozen without a key");
+});
 
 test("on the main network the text for the police does not say that it is a test, and a wallet can keep its place to itself", async () => {
   const ledger = new FakeWallets("mainnet");

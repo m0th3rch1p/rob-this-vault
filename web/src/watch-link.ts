@@ -5,6 +5,8 @@ export const GUARDIAN = "#guardian/";
 export const CHECK = "#check/";
 export const FORCED = "#forced";
 export const LATCH = "#latch";
+/** The wallet somebody has already, with an alarm. */
+export const OWN = "#own";
 export const SPOT = "#spot";
 /** The claims, checked in the reader's browser. */
 export const PROOF = "#proof";

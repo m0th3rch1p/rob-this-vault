@@ -59,6 +59,43 @@ You can also leave the helper's side to us. Show the owner this link to give awa
 A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
 [HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).
 
+## Savings that a wallet app opens as it is
+
+From version 0.1.5 on. The account in your user's wallet app is the only key of a smart wallet that has the latch from its first
+second. The app has nothing to add: it signs what your page asks, and `alarmNumbers` puts the call for help in.
+
+```ts
+import { signAuthEntry } from "@stellar/varial-sdk";
+import { LEDGERS_PER_DAY, TESTNET, alarmCode, alarmNumbers, createWallet, freezeHeld, latchCodeSigner, latchOn, latchPolicy, readHeld, tokenCalls, type AccountKey } from "rob-this-vault";
+
+const { passphrase: networkPassphrase, contracts, dollar } = TESTNET;
+const owner: AccountKey = {
+  kind: "account", address: "G…",                                // from requestAccess()
+  sign: async (preimage) => {
+    const { signedAuthEntry, error } = await signAuthEntry(toBase64(preimage), { networkPassphrase, address: "G…" });
+    if (!signedAuthEntry) throw new Error(error?.message ?? "Not signed");
+    return fromBase64(signedAuthEntry);
+  },
+};
+
+// Once. alarmKey also freezes these savings, so the helper's link can do both. chain, payer: a TestnetChain and the account that pays the fees.
+const { wallet } = await createWallet(chain, payer, randomBytes(32), program, { library: 8, verifiers }, owner, [latchPolicy(contracts.latch, {
+  token: dollar.contract, daily: 15_0000000n, delayLedgers: LEDGERS_PER_DAY,
+  codes: [latchCodeSigner(paper).publicKey, alarmCode(alarmKey).publicKey], helpers: ["G…", "G…"],
+})]);
+
+// More than the daily amount: it is announced and waits. After the alarm PIN, the number calls for help.
+const nonce = alarmPin ? alarmNumbers(alarmKey, networkPassphrase, used, place) : undefined;
+await latchOn(chain, contracts.latch, wallet).announce(owner, tokenCalls(dollar.contract).transfer(wallet.address, to, amount), nonce);
+
+// On the helper's phone, on testnet:
+const held = await readHeld(wallet.address, alarmKey);           // { frozen, leavesInSeconds, freezes }
+if (held?.freezes && !held.frozen) await freezeHeld(wallet.address, alarmKey);
+```
+
+[Our page](https://rob-this-vault.pages.dev/#own) does this, and [we ran it with Stellar's own browser wallet](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/varial#as-it-is), unchanged.
+Accounts can be the key of wallets made with release 0.8 of OpenZeppelin's library, like the one in `WALLET_PROGRAMS` with an 8.
+
 ## Check a wallet in your own app
 
 ```ts

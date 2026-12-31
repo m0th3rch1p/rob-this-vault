@@ -4,10 +4,14 @@
 export { amount, checkWallet, explain, looksSecret, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 
 // The latch: a daily limit, a wait and a freeze for an OpenZeppelin smart account that exists already.
-export { attachCalls, createWallet, latchCodeSigner, latchOn, latchParams, walletCalls, type HelperVote, type LatchOn, type LatchSettings, type LatchState } from "./latch";
+export { attachCalls, createWallet, latchCodeSigner, latchOn, latchParams, latchPolicy, walletCalls, type HelperVote, type LatchOn, type LatchSettings, type LatchState } from "./latch";
 export { attachPlan, hasExecute, readAccountRules, type AccountRule, type AttachPlan } from "./smart-account";
 export { Rpc } from "./rpc";
-export { WALLET_PROGRAMS, signForWallet, type AccountLibrary, type SmartWallet } from "./oz-account";
+export { WALLET_PROGRAMS, authorizeForWallet, signForWallet, type AccountLibrary, type SmartWallet, type WalletKey } from "./oz-account";
+// The key of such a wallet can be an ordinary account in a wallet app, which has nothing to add: it signs, as for any website.
+export { softwareAccount, type AccountKey } from "./account-key";
+// The helper's side of a wallet with the latch: is something waiting, is it frozen, and freeze it.
+export { alarmCode, freezeHeld, readHeld, type Held } from "./latch-helper";
 
 // An alarm that hides in the number of a payment, with the place where the phone is. For any account whose signer picks the nonce,
 // and for ordinary accounts, which can send from an address with a number in it.
@@ -25,7 +29,7 @@ export { freezeAsHelper, freezeWithCode, guardPass, watchVault, type GuardPass }
 export type { QueueItem, WatchUpdate, WatchView } from "./engine-types";
 
 // Keys, the network and what a call can end in.
-export { softwareSigner, type VaultSigner } from "./auth";
+export { SignerDeclined, softwareSigner, type VaultSigner } from "./auth";
 export { ChainProblem, TestnetChain, randomBytes, type TestnetChainOptions } from "./chain";
 export type { Outcome } from "./engine-types";
 export { LEDGERS_PER_DAY } from "./maintenance";

@@ -12,6 +12,7 @@
     "test:push": "node --import tsx test/live-push.ts",
     "test:calls": "node --import tsx test/live-calls.ts",
     "test:forced": "node --import tsx test/live-forced.ts",
+    "test:own": "node --import tsx test/live-own.ts",
     "test:rescue": "node --import tsx test/live-rescue.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
@@ -19,6 +20,7 @@
     "@fontsource-variable/archivo": "^5.1.0",
     "@fontsource/courier-prime": "^5.1.0",
     "@rob-this-vault/sdk": "*",
+    "@stellar/varial-sdk": "^7.0.0",
     "preact": "^10.25.0"
   }
 }
