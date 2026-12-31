@@ -6,7 +6,7 @@
 npm install && npm start
 ```
 
-About a minute. No accounts and no keys of your own are needed. It prints a link for every transaction and one for [the helper's page](../../docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet), and ends with "Every step went as expected."
+About a minute and a half. No accounts and no keys of your own are needed. It prints a link for every transaction and one for [the helper's page](../../docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet), and ends with "Every step went as expected."
 
 Two places in [index.ts](index.ts) are all that a wallet built with the kit needs:
 
@@ -42,3 +42,5 @@ git apply ../kit-nonce.patch && pnpm install && pnpm build && pnpm test --run
 ## What is not real here
 
 [passkey.ts](../passkey.ts) stands in for the phone's fingerprint reader, because this runs in a terminal. In a browser the kit asks the real one.
+
+Stellar's SDK pins a version of axios that has known faults. `overrides` in [package.json](package.json) takes the repaired one.

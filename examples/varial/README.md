@@ -45,5 +45,6 @@ Varial asks a server of its own for balances, and hands it the payments. We did 
 - **The money leaves at once, with either password.** An ordinary account has no limit and no wait. What this brings is help. Savings belong into something that makes them wait, like [our vault](../../README.md).
 - **It does not say where you are.** The method has room for the place, but a browser wallet would first have to ask for it.
 - **Only payments that you make in the wallet call for help.** Calls to contracts, transactions that a website prepares, and hardware wallets do not.
+- **The alarm password has to be as strong as the usual one.** It opens the same wallet, so whoever guesses it has everything, the usual password too, which is sealed under it. The page asks for the same strength.
 - **It shows which wallet you use, not which password you typed.** Hardly anybody sends from an address with a number in it today.
 - **Somebody with the browser's developer tools** can find the alarm key while the wallet is open.

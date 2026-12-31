@@ -25,3 +25,5 @@ An alarm only saves money that waits, and a payment from this wallet leaves at o
 ## What is not real here
 
 [passkey.ts](../passkey.ts) stands in for the phone's fingerprint reader, because this runs in a terminal. In a browser the kit asks the real one. An app also leaves the fee and the sending to the kit's relayer. Here a test account does both.
+
+Stellar's SDK pins a version of axios that has known faults. `overrides` in [package.json](package.json) takes the repaired one.

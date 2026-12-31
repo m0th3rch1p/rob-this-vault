@@ -25,3 +25,5 @@ The helper's link opens [a page that is there already, for any wallet](../../doc
 **The money is gone in either case.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place. Savings belong into something that makes them wait, like [our vault](../../README.md).
 
 **It shows which app you use, not which PIN you typed.** Hardly anybody sends from such an address today, so a robber who knows this page also knows that the wallet may have an alarm PIN.
+
+Stellar's SDK pins a version of axios that has known faults. `overrides` in [package.json](package.json) takes the repaired one.

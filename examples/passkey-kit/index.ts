@@ -57,8 +57,8 @@ async function pay(amount: number, alarm: boolean): Promise<string> {
   return send(payment.built!);
 }
 const [ordinary, forced] = [await pay(30, false), await pay(30, true)];
-console.log(`$30 with the everyday PIN: ${explorer}/tx/${ordinary}`);
-console.log(`$30 with the alarm PIN: ${explorer}/tx/${forced}`);
+console.log(`It pays $30, after the owner's usual PIN: ${explorer}/tx/${ordinary}`);
+console.log(`It pays $30 again. Somebody forces the owner, who types the alarm PIN: ${explorer}/tx/${forced}`);
 
 // 3. On the helper's phone: only the public ledger and the shared key.
 let wrong = 0;
@@ -69,6 +69,6 @@ for (const [name, hash, expected] of [["The first", ordinary, false], ["The seco
   if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry!) !== expected || !!from !== expected) wrong++;
   console.log(name, from ? `is a call for help from ${placeText(from)}` : "is an ordinary payment");
 }
-console.log(`Her page, for any phone: https://rob-this-vault.pages.dev/#watch/${wallet}/${Buffer.from(alarmKey).toString("base64url")}`);
+console.log(`The page for a helper, on any phone: https://rob-this-vault.pages.dev/#watch/${wallet}/${Buffer.from(alarmKey).toString("base64url")}`);
 console.log(wrong ? `${wrong} step(s) went differently than expected.` : "Every step went as expected.");
 process.exit(wrong ? 1 : 0);

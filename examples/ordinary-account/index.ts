@@ -42,10 +42,10 @@ async function pay(amount: string, alarm: boolean): Promise<string> {
   return (await horizon.submitTransaction(payment)).hash;
 }
 const [ordinary, forced] = [await pay("15", false), await pay("15", true)];
-console.log(`15 XLM with the everyday PIN: ${explorer}/tx/${ordinary}`);
-console.log(`15 XLM with the alarm PIN: ${explorer}/tx/${forced}`);
+console.log(`It pays 15 XLM, after the owner's usual PIN: ${explorer}/tx/${ordinary}`);
+console.log(`It pays 15 XLM again. Somebody forces the owner, who types the alarm PIN: ${explorer}/tx/${forced}`);
 
-// 3. On the helper's phone: only the public ledger and the shared key.
+// 3. On the phone of a helper: only the public ledger and the shared key.
 let wrong = 0;
 for (const [name, hash, expected] of [["The first", ordinary, false], ["The second", forced, true]] as const) {
   const { envelope_xdr: envelope } = await horizon.transactions().transaction(hash).call();
@@ -56,6 +56,6 @@ for (const [name, hash, expected] of [["The first", ordinary, false], ["The seco
   if (!!from !== expected) wrong++;
   console.log(name, from ? `is a call for help from ${placeText(from)}` : "is an ordinary payment", `(${source.slice(0, 6)}…, number ${sender.id()})`);
 }
-console.log(`Her page, for any phone: https://rob-this-vault.pages.dev/#watch/${owner.publicKey()}/${Buffer.from(alarmKey).toString("base64url")}`);
+console.log(`The page for a helper, on any phone: https://rob-this-vault.pages.dev/#watch/${owner.publicKey()}/${Buffer.from(alarmKey).toString("base64url")}`);
 console.log(wrong ? `${wrong} step(s) went differently than expected.` : "Every step went as expected.");
 process.exit(wrong ? 1 : 0);
