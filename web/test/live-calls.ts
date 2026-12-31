@@ -4,6 +4,7 @@
  *
  *   npm run build && npm run test:calls -w web
  *   SMART=1 npm run test:calls -w web      with a smart wallet
+ *   LATCH=1 npm run test:calls -w web      with savings that an ordinary account opens, where the payment has to wait
  *   PUSH_PAGE=https://rob-this-vault.pages.dev npm run test:calls -w web      with the page that is online
  */
 import assert from "node:assert/strict";
@@ -13,10 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import {
-  TESTNET, TESTNET_NATIVE_CONTRACT, TestnetChain, concat, decodeStrKey, mapLink, networkId, p256RandomScalar, randomBytes, sc, softwareSigner, toBase64, toBase64Url, tokenCalls, type Outcome,
+  LEDGERS_PER_DAY, TESTNET, TESTNET_NATIVE_CONTRACT, TestnetChain, concat, decodeStrKey, mapLink, networkId, p256RandomScalar, randomBytes, sc, softwareSigner, toBase64, toBase64Url, tokenCalls, type Outcome,
 } from "../../sdk/src/index";
 import { ed25519Sign } from "../../sdk/src/ed25519";
 import { alarmNumber, fromAccount, type ToSign } from "../../sdk/src/hidden-alarm";
+import { softwareAccount } from "../../sdk/src/account-key";
+import { createWallet, latchCodeSigner, latchOn, latchPolicy } from "../../sdk/src/latch";
 import { DEMO_PROGRAM } from "../../sdk/src/latch-demo";
 import { WALLET_PROGRAMS, walletCall } from "../../sdk/src/oz-account";
 import { feeKeyFromSeed, unsignedEnvelope } from "../../sdk/src/tx";
@@ -34,7 +37,7 @@ const ask = async (path: string, init?: RequestInit) => (await fetch(`${TESTNET.
 
 const alarmKey = randomBytes(32);
 const PLACE = { lat: -1.2892, lon: 36.8169, within: 20 };
-interface Payer { address: string; what: string; /** 85 XLM. Its number is random, or it calls for help. */ pay(alarm: boolean): Promise<string> }
+interface Payer { address: string; what: string; /** 85 XLM or dollars. Its number is random, or it calls for help. */ pay(alarm: boolean): Promise<string> }
 
 /** The number stands in the sender's own address. */
 async function ordinaryAccount(): Promise<Payer> {
@@ -83,7 +86,27 @@ async function smartWallet(): Promise<Payer> {
   };
 }
 
-const owner = await (process.env.SMART === "1" ? smartWallet() : ordinaryAccount());
+/** What the page "Keep your wallet" makes. Both payments are more than the daily amount, so they are announced and wait. */
+async function savings(): Promise<Payer> {
+  const [payer, owner, ...friends] = await Promise.all([1, 2, 3, 4].map(() => feeKeyFromSeed(randomBytes(32))));
+  const chain = new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: async () => payer! });
+  await Promise.all([payer!, owner!].map((one) => chain.ensureAccount(one)));
+  const { latch, p256Verifier: p256, webauthnVerifier: webauthn } = TESTNET.contracts;
+  const token = TESTNET.dollar.contract;
+  const key = softwareAccount(owner!);
+  const { wallet } = await createWallet(chain, payer!, randomBytes(32), DEMO_PROGRAM, { library: WALLET_PROGRAMS[DEMO_PROGRAM]!, verifiers: { p256, webauthn } }, key,
+    [latchPolicy(latch, { token, daily: 150_000_000n, delayLedgers: LEDGERS_PER_DAY, codes: [latchCodeSigner(alarmKey).publicKey], helpers: friends.map((one) => one.address) })]);
+  return {
+    address: wallet.address, what: "savings that an ordinary account opens",
+    async pay(alarm) {
+      const out = await latchOn(chain, latch, wallet).announce(key, tokenCalls(token).transfer(wallet.address, payer!.address, 850_000_000n), alarm ? (it) => alarmNumber(alarmKey, TESTNET.passphrase, it, PLACE) : undefined);
+      assert.ok(out.status === "accepted" && out.proof.kind === "ledger", JSON.stringify(out));
+      return out.proof.hash;
+    },
+  };
+}
+
+const owner = await (process.env.LATCH === "1" ? savings() : process.env.SMART === "1" ? smartWallet() : ordinaryAccount());
 say(`${owner.what}: ${TESTNET.explorer}/${owner.address.startsWith("C") ? "contract" : "account"}/${owner.address}`);
 
 const server = process.env.PUSH_PAGE ? null : await serve({ port }) as import("node:http").Server;
@@ -106,12 +129,12 @@ try {
   await page.close();
   say("first message arrived, and the helper's page is closed");
 
-  say(`85 XLM with the everyday PIN: ${TESTNET.explorer}/tx/${await owner.pay(false)}`);
+  say(`85 with the everyday PIN: ${TESTNET.explorer}/tx/${await owner.pay(false)}`);
   await new Promise((done) => setTimeout(done, 45_000));
   assert.deepEqual((await shown(context, at)).map((n) => n.title), ["Alerts are on"], "an ordinary payment is no news");
   const hash = await owner.pay(true);
   const from = Date.now();
-  say(`85 XLM with the alarm PIN: ${TESTNET.explorer}/tx/${hash}`);
+  say(`85 with the alarm PIN: ${TESTNET.explorer}/tx/${hash}`);
   const alert = await until(context, at, "A payment calls for help", 90);
   say(`alert after ${((Date.now() - from) / 1000).toFixed(0)} s with the page closed: ${alert.title}. ${alert.body}`);
 
