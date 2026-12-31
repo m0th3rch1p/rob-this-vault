@@ -355,6 +355,8 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 /* Watch page: one answer, very large. */
 main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem; }
 .eyebrow { font-size: .875rem; color: var(--quiet); }
+.eyebrow a.name { display: block; width: fit-content; padding-block: .25rem; font-size: 1.125rem; font-weight: 900; font-stretch: 62%; text-transform: uppercase; text-decoration: none; color: var(--fg); }
+.eyebrow a.name:hover { text-decoration: underline; }
 .watch h1 { font-size: clamp(3rem, 13vw, 5.5rem); }
 .watch.is-alarm h1 { background: var(--red); color: #fff; padding: .6rem .8rem .75rem; border-radius: .25rem; }
 .watch.is-cold h1 { color: var(--frost); border: 6px solid var(--frost); border-radius: .4rem; padding: .5rem .75rem .65rem; }

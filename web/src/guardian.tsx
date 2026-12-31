@@ -4,7 +4,7 @@ import type { Guardian, GuardianView } from "@rob-this-vault/sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { about, money } from "./copy";
-import { H1 } from "./parts";
+import { Eyebrow, H1 } from "./parts";
 import { Honesty, Trouble, isProblem, plain, type Problem } from "./rescue";
 
 export type GuardianPort = Pick<Guardian, "look" | "approve">;
@@ -52,7 +52,7 @@ export function GuardianPage({ guardian }: { guardian: GuardianPort }) {
   return (
     <>
       <main class="watch rescue" aria-busy={busy}>
-        <p class="eyebrow">Someone wants to move a vault to a new phone, and needs your yes.</p>
+        <Eyebrow>Someone wants to move a vault to a new phone, and needs your yes.</Eyebrow>
         {done ? (
           <>
             <H1>You said yes.</H1>

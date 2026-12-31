@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { amount, explain, type Outcome, type WalletCheck } from "@rob-this-vault/sdk";
 import { ledger, problemText } from "./copy";
 import { EXAMPLES } from "./examples";
-import { Button, H1 } from "./parts";
+import { Button, Eyebrow, H1 } from "./parts";
 import { CHECK, LATCH, ROB } from "./watch-link";
 
 export interface CheckPort {
@@ -51,7 +51,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
   return (
     <>
       <main class="watch rescue check" aria-busy={busy}>
-        <p class="eyebrow">Your phone is stolen while it is unlocked. The thief can sign.</p>
+        <Eyebrow>Your phone is stolen while it is unlocked. The thief can sign.</Eyebrow>
         <H1>How much could a thief take from your wallet?</H1>
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) void check(text); }}>
           <label for="address">Your public Stellar address</label>

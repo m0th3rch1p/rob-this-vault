@@ -31,6 +31,11 @@ export function H1({ children, class: cls }: { children: ComponentChildren; clas
   return <h1 tabIndex={-1} class={cls}>{children}</h1>;
 }
 
+/** The line above a headline. Most people come to a page from a link, so it says first what this is. */
+export function Eyebrow({ children }: { children: ComponentChildren }) {
+  return <p class="eyebrow"><a class="name" href="/">Rob This Vault</a> {children}</p>;
+}
+
 /** Busy buttons stay focusable (aria-disabled) so keyboard users keep their place. */
 export function Button(props: {
   children: ComponentChildren;

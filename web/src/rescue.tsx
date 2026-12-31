@@ -4,7 +4,7 @@ import type { Outcome, OwnerKind, Rescue, RescueView } from "@rob-this-vault/sdk
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
 import { about, money, problemText } from "./copy";
-import { Button, H1 } from "./parts";
+import { Button, Eyebrow, H1 } from "./parts";
 import { guardianLink, watchLink } from "./watch-link";
 
 export type RescuePort = Pick<Rescue, "state" | "passkeysAvailable" | "look" | "makeKey" | "ask" | "forgetRequest" | "collect" | "send" | "useRecoveryCode" | "finish" | "pay">;
@@ -117,7 +117,7 @@ export function RescuePage({ address, rescue }: { address: string; rescue: Rescu
   return (
     <>
       <main class={`watch rescue ${stage === "owned" ? "is-cold" : ""}`} aria-busy={!!busy}>
-        <p class="eyebrow">{stage === "owned" ? "This phone’s key owns the vault." : "This phone has never seen the vault. It needs no file from the old one."}</p>
+        <Eyebrow>{stage === "owned" ? "This phone’s key owns the vault." : "This phone has never seen the vault. It needs no file from the old one."}</Eyebrow>
 
         {stage === "loading" && (
           <>

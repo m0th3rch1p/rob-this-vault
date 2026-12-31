@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { STROOPS_PER_CENT, TESTNET, alarmSight, carriesAlarm, encodeInvocation, fromHex, mapLink, placeIn, placeText, sc, vaultCalls, type Place } from "@rob-this-vault/sdk";
 import { bytesOf, ledger, money } from "./copy";
-import { Button, H1 } from "./parts";
+import { Button, Eyebrow, H1 } from "./parts";
 import { FORCED } from "./watch-link";
 
 type Spot = NonNullable<typeof __EVIDENCE__.spot>;
@@ -55,13 +55,13 @@ export function SpotPage({ spot }: { spot: Spot }) {
       <main class="spot">
         {picked === null ? (
           <>
-            <p class="eyebrow">20 seconds. No wallet needed.</p>
+            <Eyebrow>20 seconds. No wallet needed.</Eyebrow>
             <H1>Which one is calling for help?</H1>
             <p class="lede">Two real payments from one savings vault, on Stellar’s test network. One was made with the normal PIN. The other was made with the alarm PIN, for when somebody forces you to pay. This is what everyone can see.</p>
           </>
         ) : (
           <>
-            <p class="eyebrow">You picked payment {picked + 1}.</p>
+            <Eyebrow>You picked payment {picked + 1}.</Eyebrow>
             <H1>{calls(picked) ? "Yes. But that was luck." : "No. It was the other one."}</H1>
             <p class="lede">The alarm is inside the random number, and so is the place of the phone. Your sister’s phone has the key: it rings, and shows her where you are. To everyone else it is one more random number.</p>
           </>

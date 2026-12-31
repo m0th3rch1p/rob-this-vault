@@ -1,7 +1,7 @@
 // "Check it yourself": every claim that `./demo.sh verify` checks, looked up on the public ledger by the reader's own browser.
 import { useEffect, useState } from "preact/hooks";
 import type { Part } from "../../scripts/checks";
-import { Button, H1 } from "./parts";
+import { Button, Eyebrow, H1 } from "./parts";
 
 interface Found { claim: string; holds: boolean; detail: string; url?: string }
 interface Asked extends Part { state: "asking" | "done" | "stuck"; found: Found[] }
@@ -50,7 +50,7 @@ export function ProofPage({ load }: { load: () => Promise<Part[]> }) {
   return (
     <>
       <main class="watch proof-page" aria-busy={asking}>
-        <p class="eyebrow">Half a minute. Nothing to install.</p>
+        <Eyebrow>Half a minute. Nothing to install.</Eyebrow>
         <H1>Check it yourself</H1>
         <p class="lede">What we claim is on Stellar’s public ledger. Your browser now asks Stellar’s own servers about it, claim by claim. It sends no payment and needs no key of yours.</p>
         {parts.length > 0 && (

@@ -38,7 +38,7 @@ const take = (page: Page) => page.getByRole("button", { name: "Take the money" }
 const says = (page: Page, text: string | RegExp) => page.locator(".stolen [role=status]", { hasText: text }).waitFor();
 
 for (const [width, height] of [[320, 640], [360, 740], [1440, 900]] as const) {
-  test(`at ${width}: one tap tries everything the phone can sign, and the money stays`, async () => {
+  test(`at ${width}: one tap tries four ways to the money, and it stays`, async () => {
     const page = await open("?actionMs=30", width, height);
     await says(page, "Its stolen phone is yours now.");
     assert.deepEqual(await audit(page, true), [], "before");

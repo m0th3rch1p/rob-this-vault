@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView, Outcome } from "@rob-this-vault/sdk";
 import { ledger, money, problemText } from "./copy";
-import { Button, H1, ProofLine } from "./parts";
+import { Button, Eyebrow, H1, ProofLine } from "./parts";
 import { CHECK } from "./watch-link";
 
 const { census, latch } = __EVIDENCE__;
@@ -125,7 +125,7 @@ export function LatchPage({ demo }: { demo: LatchDemo }) {
       <main class="watch rescue check latch" aria-busy={busy !== null}>
         {stage === "start" && (
           <>
-            <p class="eyebrow">For a wallet you already have</p>
+            <Eyebrow>For a wallet you already have</Eyebrow>
             <H1>One signature, and the key can no longer empty it.</H1>
             <p class="lede">{census ? `In all but ${census.readable - census.oneKey} of the ${ledger(census.readable)} smart wallets that we could read on Stellar’s main network, one key can send everything at once.` : "In many smart wallets on Stellar, one key can send everything at once."} The latch gives such a wallet a daily limit, a wait and a paper code. It keeps its address, its key and its app.</p>
             <Button onClick={() => void create()} disabled={busy !== null}>Make a wallet to try it on</Button>

@@ -11,7 +11,7 @@ import { listenForCalls } from "./calls";
 import { readKey } from "./hidden-alarm";
 import { keepListening, keepWatch, readLink } from "./keep-watch";
 import { createLatchDemo, type LatchAction } from "./latch-demo";
-import { OPEN_VAULT, PHONE_WORDS, tryToRob, type RobId } from "./open-vault";
+import { OPEN_VAULT, PHONE_WORDS, WHY_NOT, tryToRob, type RobId } from "./open-vault";
 import { placeText } from "./place";
 import { TWO_PAYMENTS, readPair } from "./two-payments";
 import { freezeAsHelper, isOurs, watchVault } from "./watch";
@@ -76,14 +76,15 @@ const TRIES: Record<RobId, string> = {
 
 /** Nothing is sent: the network says what it would do. true: the money is still there. */
 async function robOurs(): Promise<boolean> {
-  say(`An alarm does not hold the money. A vault does. This one is on the main network too. Its phone was stolen, and the owner's sister froze it.
+  say(`An alarm does not hold the money. A vault does. This one is on the main network too. Its phone is stolen, and it is frozen.
 We left it like that, for everybody. You have the phone too: its key is the SHA-256 of "${PHONE_WORDS}".
-https://stellar.expert/explorer/public/contract/${OPEN_VAULT.address}\n`);
+https://stellar.expert/explorer/public/contract/${OPEN_VAULT.address}
+You sign, and the network says what it would do. Nothing is sent.\n`);
   let ways = 0;
   try {
     const { left } = await tryToRob((url, init) => fetch(url, init), ({ id, refused }) => {
       if (!refused) ways += 1;
-      line(refused ? "REFUSED" : "done", TRIES[id], refused ? `the main network says #${refused.code} ${refused.name}` : "the main network would let this happen");
+      line(refused ? "REFUSED" : "done", TRIES[id], refused ? `the main network says: ${WHY_NOT[refused.code] ?? refused.name} (#${refused.code})` : "the main network would let this happen");
     });
     say(`         ${Number(left) / 1e7} KALE are still in it. That is play money, a coin worth next to nothing. The lock is the real one.\n`);
   } catch {
@@ -107,6 +108,7 @@ const STORY: Array<[LatchAction, string, "accepted" | "refused"]> = [
 const proofOf = (out: Outcome) => (out.status === "problem" ? out.detail : out.proof.kind === "ledger" ? out.proof.url : "refused in simulation, so there is no transaction to link");
 
 async function rob(): Promise<number> {
+  say("Three robberies, in about a minute and a half. All of it is play money or test money.\n");
   const told = await lookAtTwo();
   const held = await robOurs();
   const memory = new Map<string, string>();

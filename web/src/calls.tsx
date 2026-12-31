@@ -4,6 +4,7 @@ import { CALL_IS_OPEN_MS, mapLink, placeText, type Call, type Heard } from "@rob
 import { Notifications, useAlerts } from "./alerts";
 import { Found, type Spotted } from "./found";
 import { keepKey, keyFrom, sightText } from "./helper";
+import { Eyebrow } from "./parts";
 import type { Push } from "./push";
 
 export interface CallsPort { listenForCalls: (address: string, alarmKey: Uint8Array, onUpdate: (u: Heard) => void) => () => void }
@@ -60,7 +61,7 @@ export function Calls({ address, port, push = null, helper }: { address: string;
   return (
     <>
       <main class={`watch is-${tone}`}>
-        <p class="eyebrow">You are the helper of someone’s wallet. This page cannot move money.</p>
+        <Eyebrow>You are the helper of someone’s wallet. This page cannot move money.</Eyebrow>
         <div role="status" aria-live="assertive">
           <h1 tabIndex={-1}>{headline}</h1>
         </div>

@@ -1,6 +1,6 @@
 /**
- * "Rob this vault", on Stellar's main network. Its phone was stolen, the owner's sister has frozen it, and we left it like
- * that for everybody. The phone's keys are no secret: each is the SHA-256 of a sentence. So the robber is you.
+ * "Rob this vault", on Stellar's main network. Its phone is stolen, it is frozen, and we left it like that for everybody.
+ * The phone's keys are no secret: each is the SHA-256 of a sentence. So the robber is you.
  *
  * Nothing is ever sent from here. The network is asked what it would do, which costs nothing and changes nothing. It runs
  * the vault's program on the ledger as it is now, with your signature, and says what it would say to any robber.
@@ -31,6 +31,9 @@ export interface OpenVault {
 /** There are 0.05 KALE in it, a coin that anybody can farm and that is worth next to nothing. */
 export const OPEN_VAULT: OpenVault = { address: "CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2", robber: "CDMREBXH5DOSWK4LOBZJB4TGL57A2KSMZTBNY3XF6VENYOJYIJUJ4S6Z", some: 100_000n };
 
+/** What the vault means by its number, in plain words. */
+export const WHY_NOT: Record<number, string> = { 107: "Frozen", 3002: "It takes a second key" };
+
 export type RobId = "send" | "all" | "thaw" | "helpers";
 export interface RobAnswer {
   id: RobId;
@@ -41,7 +44,7 @@ export interface RobAnswer {
 export type AskedNetwork = Pick<typeof TESTNET, "passphrase" | "rpcUrl" | "spareRpcUrl">;
 const MAINNET: AskedNetwork = { passphrase: MAINNET_READ.passphrase, rpcUrl: MAINNET_READ.rpcUrls[0], spareRpcUrl: MAINNET_READ.rpcUrls[1] };
 
-/** Tries everything the stolen phone can sign, one after the other, and says what is in the vault. */
+/** Tries four ways to the money with the stolen phone's key, one after the other, and says what is in the vault. */
 export async function tryToRob(fetchFn: FetchLike, onAnswer: (answer: RobAnswer) => void, { address, robber, some } = OPEN_VAULT, net = MAINNET): Promise<{ left: bigint }> {
   const chain = new TestnetChain({
     net: { ...TESTNET, ...net }, fetch: fetchFn, sponsors: [],

@@ -7,7 +7,7 @@ import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone
 import { about, bytesOf, money, problemText } from "./copy";
 import { Found, placesOf } from "./found";
 import { helperLink, keyFrom, keyText, type Guard } from "./helper";
-import { Button, H1 } from "./parts";
+import { Button, Eyebrow, H1 } from "./parts";
 import { PayPhone } from "./payphone";
 import { SetupSteps } from "./scenes";
 import { FreezeButton, HEADLINE, modeOf } from "./watch";
@@ -64,8 +64,9 @@ function Sister({ address, view, link, freeze }: { address: string; view: WatchV
 }
 
 /** The last two payments as anybody can look them up. Their numbers are all that is different. */
-function Everyone({ signed }: { signed: WatchView["signed"] }) {
+function Everyone({ signed, balanceCents }: Pick<WatchView, "signed" | "balanceCents">) {
   const two = signed.slice(-2);
+  const sum = two.reduce((all, p) => all + (p.usdCents ?? 0), 0);
   return (
     <section class="slip everyone" aria-labelledby="everyone">
       <p class="small">The public ledger, which everyone can read</p>
@@ -82,6 +83,7 @@ function Everyone({ signed }: { signed: WatchView["signed"] }) {
         </tbody>
       </table>
       <p>The ledger does not say. Every payment by a smart wallet on Stellar has such a number, and phones pick it at random. Your alarm PIN puts a call for help and your place into it, and it still looks just as random. Only the key on your sister’s phone can read it.</p>
+      {two.length > 1 && sum > balanceCents && <p class="small">The two add up to more than there is. With either PIN, the vault only writes a payment down at first. It looks for the money when the wait is over.</p>}
     </section>
   );
 }
@@ -146,7 +148,7 @@ function Pins({ ready, browserOnly, busy, notice, where, onStart }: {
   );
   return (
     <main class="watch forced">
-      <p class="eyebrow">A robber stands next to you. Your phone is in your hand.</p>
+      <Eyebrow>A robber stands next to you. Your phone is in your hand.</Eyebrow>
       <H1>They make you pay.</H1>
       <p class="lede">Most of your money waits before it leaves, so they cannot take it now. But you may need help. So your phone has two PINs.</p>
       <form noValidate onSubmit={(e) => { e.preventDefault(); start(browserOnly ? "browser-key" : "passkey"); }}>
@@ -332,7 +334,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
     ? [twice ? TWICE : ONCE, `Your sister saw ${saw}.${HIDDEN}`]
     : forced
     ? twice
-      ? [TWICE, "Your sister did not. The vault is frozen, and she knows that you may need help."]
+      ? [TWICE, "Your sister’s phone shows the difference. The vault is frozen, and she knows that you may need help."]
       : [ONCE, `Your sister saw ${saw}. The vault is frozen, and she knows that you may need help.`]
     : tried.plain
       ? ["“Do it again.”", "Your real PIN made a real payment, and it has to wait. Now send it again with your alarm PIN, and watch both phones."]
@@ -374,7 +376,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
             <PayPhone view={phone.phone()!} pay={pay} onPad={where.warmUp} />
             <div class="desk">
               <Sister address={address!} view={view} link={helps ? helperLink(address!, hers!) : watchLink(address!)} freeze={helps ? () => freezeAsHelper(address!, hers!) : null} />
-              {!!view?.signed.length && <Everyone signed={view.signed} />}
+              {!!view?.signed.length && <Everyone signed={view.signed} balanceCents={view.balanceCents} />}
               {forced && !hidden && (
                 <section class="safe">
                   <h2>Are you safe now?</h2>
