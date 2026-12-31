@@ -25,7 +25,7 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 <!-- END:evidence-mainnet-one -->
 
 <!-- BEGIN:evidence-any-wallet-one -->
-**It works in the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
+**It can go into the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
 
 **And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. There the number stands in [the address that a payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account). We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it has an alarm password: it made [this payment](https://stellar.expert/explorer/testnet/tx/4bbff1fbdd0f10de35c139c086aeb997e70f529988f899dcdbe65503caa60fa6) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/fc2a84f898c18b0e5ad02b92f37a9ac5526ca133575d55f1ef5afbd9713fce21), which calls for help, after the alarm password. The wallet's own 4,598 tests pass with it.
 
@@ -56,10 +56,16 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 ## Who it is for, and why they would use it
 
-**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. There are two ways to have it:
+**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. What they get depends on where the money is:
 
-- **In the wallet you have, the alarm calls for help.** For its makers it is one call before a payment is signed. There is no contract to deploy, and [the helper's page and the alerts](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are there already. We tried it in [Stellar's own browser wallet](examples/varial), as a patch.
-- **In our vault it also saves the money,** because there a big payment waits. [The latch](docs/LATCH.md) adds that wait to a smart wallet you already have, with one signature.
+| Your money is in | The alarm calls for help | It also saves the money | What it takes |
+|---|---|---|---|
+| Our vault | yes | yes: more than $15 waits for a day | a new wallet |
+| A smart wallet with [the latch](docs/LATCH.md) | yes | yes, in the same way | one call in the wallet's app, one signature by its owner |
+| A smart wallet as it is | yes | no: one key sends everything at once | one call in its app |
+| An ordinary account | yes | no | one call in its app. We tried it in [Stellar's own browser wallet](examples/varial), as a patch |
+
+[The helper's page and the alerts](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are there for all four. The vault and the latch are for savings: a big payment of your own waits for a day too.
 
 Why they would use it:
 
@@ -81,6 +87,8 @@ Why they would use it:
 <!-- BEGIN:evidence-census-one -->
 **On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: 10,730 of them lie unused in the network's archive, and all together hold 14,387 USDC and 20,039 XLM. The alarm works in ordinary accounts too, and Stellar counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived). [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
+
+**Who would pay for it: the wallet's maker, not the person who is robbed.** That is a guess from what others did, and nobody has agreed to pay us. Discovery Bank gives its panic code to customers who keep [R5,000 or more](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers) with the bank. We read that as a reason to keep money there. A wallet that wanted to sell its duress PIN to subscribers [took that off its list](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). So the library is free, and the makers of wallets for savings and for money from abroad are the first we want to win. It costs them one call in their app and [an alert service](push/README.md#limits) of their own. Ours, for 200 vaults and 60 other wallets, runs on Cloudflare's free plan. The next plan starts at [$5 a month](https://developers.cloudflare.com/workers/platform/pricing/). How many wallets that carries we have not measured.
 
 [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
@@ -143,6 +151,12 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 | [On Stellar's main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) | The vault, and a wallet of another make with the latch, each robbed there with a coin that is worth next to nothing | The robber got 0.01 of 0.1 KALE, which is under the limit. Everybody has the key of a second vault, and can try |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
 
+```sh
+npm ci && npm test      # the 442 tests of the app, the library and the alert service: about 4 minutes
+./demo.sh contracts     # the 172 tests of the contracts, in Docker: 10 minutes or more the first time
+./demo.sh prove         # the 7 proofs, in Docker: about 8 minutes the first time
+```
+
 [The details, and how to repeat each](docs/TESTING.md). All of it is by us. Nobody else has reviewed the contracts. The contracts are in [`contracts/`](contracts), the library and the command in [`sdk/`](sdk), the page in [`web/`](web), and the alert service in [`push/`](push).
 
 ## Honest limits
@@ -150,7 +164,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 - The vault and the latch are unaudited. On the main network we have robbed one vault and one wallet, and left another vault there for everybody, all with a coin that is worth next to nothing. The page, the physical phone and the 100 robberies are on testnet.
 - It is new. No wallet uses it yet.
 - Nobody has measured whether alarm PINs make robberies safer. That is why this one changes nothing that a robber can see, and refuses nothing.
-- Somebody has to act on a hidden alarm: your sister, our small alert service, or any computer that runs `npx rob-this-vault watch`. If all of them fail for the whole wait, the money leaves.
+- Somebody has to act on a hidden alarm: your sister, our small alert service, or any computer that runs `npx rob-this-vault watch`. If all of them fail for the whole wait, the money leaves. If nobody watches from the start, the alarm PIN freezes the vault at once, and everyone can look that up.
 - The thief can take the $15, every day, until the vault is frozen.
 
 [All limits we know of](docs/THREAT-MODEL.md#honest-limits), and what each key alone can do.
