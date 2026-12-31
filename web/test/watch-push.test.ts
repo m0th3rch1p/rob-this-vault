@@ -225,6 +225,19 @@ test("alerts that the browser has taken back are not called on, and one tap brin
   await sister.getByText(CLOSED).waitFor();
 });
 
+test("a browser that its own push service does not know yet gets its alerts some seconds later", async () => {
+  const { sister } = await watching();
+  await sister.clock.install();
+  service = 502;
+  await sister.getByRole("button", { name: BUTTON }).click();
+  while (sent.length < 3) await sister.clock.fastForward(3_000);
+  assert.equal(await sister.getByRole("button", { name: "Turning alerts on…" }).count(), 1);
+  service = 200;
+  while (sent.length < 4) await sister.clock.fastForward(4_000);
+  await sister.getByText(CLOSED).waitFor();
+  assert.equal(new Set(sent.map((s) => JSON.stringify(s))).size, 1, "the same question every time");
+});
+
 test("a test alert can be asked for, and is not called sent when it was not", async () => {
   const { sister } = await watching();
   await sister.getByRole("button", { name: BUTTON }).click();
@@ -233,9 +246,16 @@ test("a test alert can be asked for, and is not called sent when it was not", as
   assert.deepEqual(sent.map((s) => s.body.hello), [undefined, true]);
   await clean(sister, "test alert");
   await snap(sister, "test-alert");
-  service = 502;
+  service = 503;
   await sister.getByRole("button", { name: "Send a test alert" }).click();
   await sister.getByText("Not sent.", { exact: true }).waitFor();
+  await sister.clock.install();
+  service = 502;
+  sent = [];
+  await sister.getByRole("button", { name: "Send a test alert" }).click();
+  await sister.getByRole("button", { name: "Sending…" }).waitFor();
+  for (const no = sister.getByText("Not sent.", { exact: true }); !(await no.count());) await sister.clock.fastForward(8_000);
+  assert.equal(sent.length, 7, "it has tried for a while");
 });
 
 test("the Home Screen is mentioned on an iPhone that needs it, and nowhere else", async () => {

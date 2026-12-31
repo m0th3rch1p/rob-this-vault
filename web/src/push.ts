@@ -9,6 +9,8 @@ export type Shortfall = "unreachable" | "full" | "browser" | null;
 
 const PREFIX = "orbit-push:";
 const TIMEOUT_MS = 8_000;
+/** A push service can refuse a browser that has only just signed up. Google's did so for up to 10 seconds (push/README.md). */
+const AGAIN_MS = [1_000, 2_000, 3_000, 4_000, 6_000, 8_000];
 
 export const canPush = (): boolean => "PushManager" in window;
 
@@ -76,12 +78,18 @@ export async function startPush(push: Push, worker: ServiceWorkerRegistration, a
     return navigator.onLine === false ? "unreachable" : "browser";
   }
   try {
-    const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}), ...(sight ? { sight } : {}) });
-    if (status === 200) return "on";
-    return status === 409 ? "full" : "unreachable";
+    for (const pause of [...AGAIN_MS, null]) {
+      const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}), ...(sight ? { sight } : {}) });
+      if (status === 200) return "on";
+      if (status === 409) return "full";
+      // 502: our service answered, and the push service did not take the first message.
+      if (status !== 502 || pause === null) break;
+      await new Promise((done) => setTimeout(done, pause));
+    }
   } catch {
-    return "unreachable";
+    // No answer at all.
   }
+  return "unreachable";
 }
 
 /** False where the service could not be told and the browser has to keep its subscription for another vault. */

@@ -70,6 +70,9 @@ test("a push service's answer decides what happens, and redirects are not follow
   for (const status of [201, 200, 404, 410, 413, 301, 400, 403, 429, 500]) results.push(await answer(status));
   assert.deepEqual(results, ["sent", "sent", "gone", "gone", "drop", "retry", "retry", "retry", "retry", "retry"]);
   assert.equal(await deliver(async () => { throw new Error("offline"); }, vapid, subscription, {}, 0), "retry");
+  // Google's push service says "gone" of a browser that has only just signed up.
+  const later = (shownAt: number) => deliver(async () => ({ status: 410 }), vapid, subscription, {}, 100_000, shownAt);
+  assert.deepEqual([await later(100_000), await later(41_000), await later(40_000)], ["retry", "retry", "gone"]);
   assert.equal(seen[0]!.redirect, "manual");
   assert.equal(seen[0]!.method, "POST");
   assert.equal((seen[0]!.headers as Record<string, string>)["Content-Encoding"], "aes128gcm");

@@ -246,12 +246,23 @@ test("one stale alert is dropped after a day", async () => {
 test("a subscription the push service calls gone is deleted, and the alarm stops with the last one", async () => {
   for (const status of [404, 410]) {
     const w = await watched();
+    await w.tick(60_000);
     w.answers.set(endpointOf(1), status);
     w.vault.freeze = 2;
     await w.tick();
     assert.equal(w.record(), undefined);
     assert.equal(w.store.alarmAt, null);
   }
+});
+
+test("a browser that has only just signed up is not given up when the push service does not know it yet", async () => {
+  const w = await watched();
+  w.answers.set(endpointOf(1), 410);
+  w.vault.freeze = 2;
+  await w.tick();
+  assert.equal(w.record()!.subscribers.length, 1);
+  w.answers.clear();
+  assert.deepEqual(await w.kinds(60_000), ["frozen"]);
 });
 
 test("subscriptions expire after seven days unless renewed", async () => {

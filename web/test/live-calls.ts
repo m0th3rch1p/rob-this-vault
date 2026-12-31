@@ -85,6 +85,9 @@ try {
   say(`her page says where the phone was: ${place}`);
   await again.getByRole("button", { name: "Stop alerts" }).click();
   await again.getByRole("button", { name: "Notify me when it calls for help" }).waitFor();
+} catch (e) {
+  for (const page of context.pages()) say(`the screen said: ${(await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 900)}`);
+  throw e;
 } finally {
   await context.close();
   server?.close();

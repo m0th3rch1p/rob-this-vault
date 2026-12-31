@@ -58,7 +58,7 @@ tells each helper what the sight that they gave shows: "A payment calls for help
 - It is a second Durable Object, with its own storage and its own share of requests, so that nothing here can hold up the guard of a vault ([calls.ts](src/calls.ts)).
 
 `npm run build && npm run test:calls -w web`, from the repository root, tries it with a new account on testnet, in about two minutes. On 31 December 2026,
-with this service online and the helper's page closed, the payment after the everyday PIN brought nothing, and the alert for the other one came 4 seconds after it.
+with this service online and the helper's page closed, the payment after the everyday PIN brought nothing, and the alert for the other one came after 0, 4, 7 and 11 seconds, in four tries.
 
 ## Ringing on Telegram
 
@@ -75,7 +75,7 @@ For each watched vault: its last seen state (owner and alarm public keys, freeze
 subscriber, the push endpoint and its two browser keys, or the number of the Telegram chat, the sight if they gave one, an expiry, and alerts not yet delivered. For a guarded vault also its sight, the signed freeze, how
 far its payments have been searched, and an alarm that is open. For any other wallet: which network it is on, how far it has been read, and per helper
 the push endpoint with its two keys, the sight, an expiry, and a call that has to be said again. No name and no phone number. A subscriber is deleted on
-unsubscribe or `/stop`, after 7 days without renewal, or when the push service answers 404 or 410 or the person has blocked the bot.
+unsubscribe or `/stop`, after 7 days without renewal, or when the push service answers 404 or 410 ([not in the first minute](#what-googles-push-service-says-of-a-new-browser)) or the person has blocked the bot.
 
 The mailbox carries guardian approvals during a recovery. A note is a signature for one exact request, not a key, and
 the new phone checks each one itself, so a false or missing note can delay a recovery but not redirect it. Notes are
@@ -130,6 +130,14 @@ notification to come through Google's push servers. On 28 December 2026 it arriv
 queued from a local page, and 13 seconds from the live page. On 29 December, with this service running on our own computer: 12 seconds,
 17 for an alarm that was hidden in a payment (`ALARM=hidden`), and 14 for an alarm PIN on a vault that nobody guarded (`ALARM=public`).
 A check runs every 20 seconds, so expect up to about 25.
+
+## What Google's push service says of a new browser
+
+We signed 46 browsers up and sent each of them a message at once. To 9 of the messages Google's push service answered "410, push
+subscription has unsubscribed or expired", and went on doing so for up to 10 seconds. Once it even took a message, and then refused two of the next three. So:
+
+- The page asks again for 24 seconds when the first message was refused, before it says that alerts are not on.
+- A browser that has asked for its alerts within the last minute is not forgotten when the push service calls it gone. The alert is tried again 20 seconds later.
 
 ## What Chrome on Android does with an alert
 

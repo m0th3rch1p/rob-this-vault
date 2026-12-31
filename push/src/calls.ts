@@ -242,7 +242,7 @@ export class Calls {
     const told = new Set<string>();
     const turns = due.sort((a, b) => a.nextAt - b.nextAt).filter(({ to }) => !told.has(to.endpoint) && told.add(to.endpoint));
     await Promise.all(turns.slice(0, LIMITS.requestsPerRound - CALL_LIMITS.requestsPerRound).map(async ({ wallet, to }) =>
-      this.settle(wallet, to.endpoint, await deliver(this.deps.pushFetch, vapid, to, { kind: "call", amount: null, vault: wallet }, now))));
+      this.settle(wallet, to.endpoint, await deliver(this.deps.pushFetch, vapid, to, { kind: "call", amount: null, vault: wallet }, now, to.expiresAt - LIMITS.lifetimeMs))));
   }
 
   private settle(wallet: string, endpoint: string, result: Delivery): Promise<void> {

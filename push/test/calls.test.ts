@@ -134,6 +134,8 @@ test("who stops, is gone or has not come back for a week is forgotten, and then 
   w.answers.set(endpointOf(2), 410);
   w.ledger.send(WALLET, { alarm: null });
   await w.tick();
+  assert.equal(w.record(WALLET)!.listeners.length, 1, "its push service may not know it yet");
+  await w.tick(20);
   assert.equal(w.record(WALLET), undefined, "its browser is gone");
   assert.ok(w.store.alarmAt);
   await w.tick(LIMITS.lifetimeMs / 5_000);

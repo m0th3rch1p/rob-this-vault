@@ -589,7 +589,7 @@ export class Hub {
     const { kind, amount, at } = item;
     return chat !== null
       ? send(this.deps.pushFetch, this.deps.secrets.telegram!, chat, { kind, amount, at, vault, rings: item.rings !== undefined || !!item.again }, now)
-      : deliver(this.deps.pushFetch, vapid!, to as Subscription, { kind, amount, at, item: item.item, vault }, now);
+      : deliver(this.deps.pushFetch, vapid!, to as Subscription, { kind, amount, at, item: item.item, vault }, now, to.expiresAt - LIMITS.lifetimeMs);
   }
 
   private async sendBatch(vapid: Vapid | null, batch: Errand[], budget: number): Promise<number> {

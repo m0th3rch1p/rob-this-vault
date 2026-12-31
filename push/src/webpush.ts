@@ -61,8 +61,12 @@ export type Delivery = "sent" | "gone" | "drop" | "retry";
 
 export type PushFetch = (url: string, init: RequestInit) => Promise<{ status: number }>;
 
+/** For so long after a browser has shown up, "gone" is not believed: its push service may not know it yet (README, "What Google's push service says of a new browser"). */
+const NEW_MS = 60_000;
+
+/** `shownAt`: when this browser last asked for its alerts. */
 export async function deliver(
-  fetchFn: PushFetch, vapid: Vapid, subscription: Subscription, payload: unknown, now: number,
+  fetchFn: PushFetch, vapid: Vapid, subscription: Subscription, payload: unknown, now: number, shownAt = -Infinity,
 ): Promise<Delivery> {
   try {
     const body = await encrypt(utf8(JSON.stringify(payload)), subscription);
@@ -81,7 +85,7 @@ export async function deliver(
       signal: AbortSignal.timeout(10_000),
     });
     if (response.status >= 200 && response.status < 300) return "sent";
-    if (response.status === 404 || response.status === 410) return "gone";
+    if (response.status === 404 || response.status === 410) return now - shownAt < NEW_MS ? "retry" : "gone";
     return response.status === 413 ? "drop" : "retry";
   } catch {
     return "retry";
