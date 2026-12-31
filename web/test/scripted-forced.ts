@@ -4,6 +4,7 @@ import { createForcedPhone } from "../../sdk/src/forced";
 import type { Place } from "../../sdk/src/place";
 import { RecordStore, type KeyValue } from "../../sdk/src/store";
 import { sendFreeze, signFreeze } from "../../sdk/src/freeze";
+import { problem } from "../../sdk/src/submit";
 import { freezeWith, watchWith } from "../../sdk/src/watch";
 import type { AuthEntry } from "../../sdk/src/xdr";
 import { Ledger, NET, fakePasskeys } from "../../sdk/test/fake-chain";
@@ -11,7 +12,7 @@ import type { WatchUpdate } from "@rob-this-vault/sdk";
 
 export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledgerMs = 5_000, noPasskeys = false, noGuard = false, where }: { floorMs?: number; ledgerMs?: number; noPasskeys?: boolean; noGuard?: boolean; where?: () => Promise<Place | null> } = {}) {
   const ledger = new Ledger();
-  const control = { ledger, prompts: 0, cancel: false, offset: 0, asked: 0, blocked: false, hold: null as Promise<void> | null };
+  const control = { ledger, prompts: 0, cancel: false, lost: false, offset: 0, asked: 0, blocked: false, hold: null as Promise<void> | null };
   ledger.clock = () => 6_400_000 + Math.floor(Date.now() / ledgerMs) + control.offset;
   const passkeys = fakePasskeys();
   const schedule = (run: () => void, ms: number) => {
@@ -25,7 +26,10 @@ export function createScriptedForced(storage: KeyValue, { floorMs = 1_500, ledge
     const out = await call(input);
     // Every transaction closes a ledger.
     control.offset += 1;
-    return out;
+    // This one goes through, but nobody hears of it.
+    if (!control.lost) return out;
+    control.lost = false;
+    return problem("timeout", "The connection was lost on the way. It may still go through.", false);
   };
   const phone = createForcedPhone({
     net: NET, chain: ledger, storage, store: new RecordStore(storage, "scripted.forced.vault"),

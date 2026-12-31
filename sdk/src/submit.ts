@@ -14,6 +14,7 @@ import type { ToSign } from "./hidden-alarm";
 import type { VaultNetwork } from "./network";
 import { PasskeyCancelled } from "./webauthn";
 import { Rpc, RpcFault, Unreachable, type Simulation } from "./rpc";
+import { signedBy } from "./signed";
 import type { FeeSponsor, SubmitResult } from "./sponsor";
 import { hostInvoke, signedEnvelope, unsignedEnvelope, type FeeKey } from "./tx";
 import { diagnosticContractError, encodeAuthEntry, encodeInvocation, sc, type AuthEntry, type InvokeContract } from "./xdr";
@@ -21,6 +22,8 @@ import { diagnosticContractError, encodeAuthEntry, encodeInvocation, sc, type Au
 /** About 8 minutes: long enough to submit and resolve. */
 export const AUTH_LIFETIME_LEDGERS = 100;
 const MAX_U32 = 0xffffffff;
+/** The server that is asked can be a moment behind the one that knew the signature was used. */
+const SPENT_LOOKS = 6;
 
 export interface LedgerDeps {
   rpc: Rpc;
@@ -190,12 +193,37 @@ export async function settle(deps: LedgerDeps, sent: SubmitResult, payer: string
   return problem("unknown", "The transaction failed for a reason that was not a refusal. Try again.");
 }
 
-async function nonceSpent(deps: LedgerDeps, vault: string, nonce: bigint): Promise<boolean> {
+/** Whether a signature has been used, by its number. null: the network does not say, so nobody knows. */
+async function nonceSpent(deps: LedgerDeps, vault: string, nonce: bigint): Promise<boolean | null> {
+  let heard = false;
   for (let i = 0; i < deps.poll.attempts; i++) {
-    if ((await deps.rpc.nonceUsed(vault, nonce)).used) return true;
+    try {
+      if ((await deps.rpc.nonceUsed(vault, nonce)).used) return true;
+      heard = true;
+    } catch (e) {
+      if (!(e instanceof Unreachable)) throw e;
+      heard = false;
+    }
     await deps.sleep(deps.poll.delayMs);
   }
-  return false;
+  return heard ? false : null;
+}
+
+/** The transaction that used this signature, which is on the ledger already. null: the contract tells of nothing, or the network does not answer. */
+async function spentIn(deps: LedgerDeps, vault: string, nonce: bigint, since: number): Promise<string | null> {
+  for (let i = 0; i < SPENT_LOOKS; i++) {
+    try {
+      const { events } = await deps.rpc.events({ contract: vault, startLedger: since });
+      for (const hash of new Set(events.map((event) => event.txHash))) {
+        const { envelopeXdr } = await deps.rpc.getTransaction(hash);
+        if (envelopeXdr && signedBy(fromBase64(envelopeXdr), vault).some(({ credentials }) => credentials?.nonce === nonce)) return hash;
+      }
+    } catch (e) {
+      if (!(e instanceof Unreachable)) throw e;
+    }
+    await deps.sleep(deps.poll.delayMs);
+  }
+  return null;
 }
 
 export async function submitCall(deps: LedgerDeps, input: SignedCall): Promise<Outcome> {
@@ -241,10 +269,11 @@ async function run(deps: LedgerDeps, input: SignedCall): Promise<Outcome> {
     if (last.hash === null) {
       // It may be on its way. Only move on once the signature is known to be unused.
       if (auth.length === 0) return problem("timeout", "The fee service did not answer. Refresh in a moment to see whether it went through.");
-      if (await nonceSpent(deps, input.vault, nonce)) {
-        return problem("timeout", "It went through, but the fee service did not return a transaction id. Refresh to see the result.", false);
-      }
-      continue;
+      const spent = await nonceSpent(deps, input.vault, nonce);
+      if (spent === false) continue;
+      const hash = spent && await spentIn(deps, input.vault, nonce, latest);
+      if (!hash) return problem("timeout", spent ? "It went through, but the fee service did not return a transaction id. Refresh to see the result." : "The connection was lost on the way. It may still go through.", false);
+      last = { status: "sent", hash };
     }
     return settle(deps, last, sponsor.name);
   }

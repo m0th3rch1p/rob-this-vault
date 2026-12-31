@@ -3,7 +3,7 @@
 // The sister's screen is given what the public network says about the vault, read with the alarm key she was given when
 // the vault was made, and nothing else from this page.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type WatchUpdate, type WatchView } from "@rob-this-vault/sdk";
+import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type Receipt, type WatchUpdate, type WatchView } from "@rob-this-vault/sdk";
 import { about, bytesOf, money, problemText } from "./copy";
 import { Found, placesOf } from "./found";
 import { helperLink, keyFrom, keyText, type Guard } from "./helper";
@@ -42,9 +42,9 @@ function Sister({ address, view, link, freeze }: { address: string; view: WatchV
   return (
     <section class={`slip sisterphone ${mode === "forced" || hidden ? "is-forced" : ""}`} aria-labelledby="sister">
       <p class="small">Your sister’s phone, somewhere else</p>
-      <h2 id="sister" role="status">{mode ? HEADLINE[mode] : "Checking the vault…"}</h2>
+      <h2 id="sister" aria-live="polite" aria-atomic="true">{mode ? HEADLINE[mode] : "Checking the vault…"}</h2>
       {mode === "calm" && <p>{money(view!.balanceCents)} in the vault.</p>}
-      {mode === "leaving" && <p>{money(view!.queue.reduce((sum, item) => sum + (item.usdCents ?? 0), 0))} is waiting to leave. She can stop it{freeze ? "." : " with the panic code."}</p>}
+      {mode === "leaving" && <p>{money(view!.queue.reduce((sum, item) => sum + (item.usdCents ?? 0), 0))} is waiting to leave. She can stop it on her page{freeze ? "" : ", with the panic code"}.</p>}
       {/* One piece for both, so that a map which is open stays open when the vault freezes. */}
       {(hidden || mode === "forced") && (
         <>
@@ -93,6 +93,8 @@ const TWICE = "The same screen twice.";
 const ONCE = "They noticed nothing.";
 const HIDDEN = " It was hidden inside the payment, where nobody else can see it.";
 const PLACED = "an alarm, and where you are";
+/** Two payments of one sum that ended alike on the phone. One that got no answer from the network has no receipt. */
+const sameTwice = (receipts: Receipt[]): boolean => receipts.some((one, i) => receipts.slice(i + 1).some((other) => other.kind === one.kind && other.cents === one.cents));
 
 /** Which place the alarm names. The browser asks for it here, on a normal day, and never in front of a robber. */
 function WhereChoice({ where }: { where: Where }) {
@@ -323,10 +325,11 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
   const forced = !!view?.forced;
   const hidden = !!view?.hidden;
   const saw = view?.places.length ? PLACED : "an alarm";
+  const twice = sameTwice(phone.phone()?.receipts ?? []);
   const next: [title: string, text: string] = hidden
-    ? [tried.plain ? TWICE : ONCE, `Your sister saw ${saw}.${HIDDEN}`]
+    ? [twice ? TWICE : ONCE, `Your sister saw ${saw}.${HIDDEN}`]
     : forced
-    ? tried.plain
+    ? twice
       ? [TWICE, "Your sister did not. The vault is frozen, and she knows that you may need help."]
       : [ONCE, `Your sister saw ${saw}. The vault is frozen, and she knows that you may need help.`]
     : tried.plain

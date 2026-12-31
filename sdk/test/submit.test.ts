@@ -10,8 +10,8 @@ import { TESTNET } from "../src/network";
 import { Rpc, Unreachable, type FetchLike, type Simulation } from "../src/rpc";
 import { ChannelsSponsor, type FeeSponsor, type SubmitResult } from "../src/sponsor";
 import { submitCall, type LedgerDeps, type SignedCall } from "../src/submit";
-import { feeKeyFromSeed } from "../src/tx";
-import { XdrWriter, sc, writeScVal } from "../src/xdr";
+import { feeKeyFromSeed, hostInvoke, unsignedEnvelope } from "../src/tx";
+import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeScVal } from "../src/xdr";
 
 const contract = (b: number) => encodeStrKey("contract", new Uint8Array(32).fill(b));
 const vault = contract(1);
@@ -21,6 +21,15 @@ const call: SignedCall = {
   signers: [softwareSigner(new Uint8Array(32).fill(5))],
   call: tokenCalls(token).transfer(vault, contract(6), 10n),
 };
+
+/** A transaction with that payment in it, signed with this number. */
+async function envelopeWith(nonce: bigint): Promise<Uint8Array> {
+  const auth = encodeAuthEntry({ credentials: { version: 1, address: vault, nonce, signatureExpirationLedger: 600, signature: sc.void() }, invocation: encodeInvocation(call.call) });
+  return unsignedEnvelope({
+    source: (await feeKeyFromSeed(new Uint8Array(32).fill(8))).address, sequence: 1n, fee: 100, validUntil: 0,
+    operation: { type: "invoke", host: hostInvoke(call.call), auth: [auth] },
+  });
+}
 
 /** A diagnostic event whose data is a contract error. */
 function errorEvent(code: number): string {
@@ -37,7 +46,9 @@ const sponsor = (name: string, result: SubmitResult, log: string[] = []): FeeSpo
 interface Script {
   simulate?: (n: number) => Simulation;
   transaction?: { status: "SUCCESS" | "FAILED" | "NOT_FOUND"; diagnosticEventsXdr?: string[] };
-  nonceUsed?: boolean;
+  nonceUsed?: boolean | "no answer";
+  /** The transactions that the vault tells of, by hash. */
+  envelopes?: Record<string, Uint8Array>;
 }
 
 async function deps(script: Script, sponsors: FeeSponsor[]): Promise<LedgerDeps & { sent: number }> {
@@ -47,8 +58,12 @@ async function deps(script: Script, sponsors: FeeSponsor[]): Promise<LedgerDeps 
   const rpc = {
     latestLedger: async () => 500,
     simulate: async () => script.simulate?.(simulations++) ?? { latestLedger: 500, results: [] },
-    getTransaction: async () => ({ latestLedger: 501, status: "SUCCESS", ...script.transaction }),
-    nonceUsed: async () => ({ used: script.nonceUsed ?? false, latestLedger: 501 }),
+    getTransaction: async (hash: string) => ({ latestLedger: 501, status: "SUCCESS", ...(script.envelopes?.[hash] ? { envelopeXdr: toBase64(script.envelopes[hash]) } : {}), ...script.transaction }),
+    events: async () => ({ events: Object.keys(script.envelopes ?? {}).map((txHash) => ({ txHash })), latestLedger: 501, oldestLedger: 1 }),
+    nonceUsed: async () => {
+      if (script.nonceUsed === "no answer") throw new Unreachable("the line is dead");
+      return { used: script.nonceUsed ?? false, latestLedger: 501 };
+    },
     account: async () => ({ sequence: 1n, balance: 100_000_000n }),
     send: async () => (state.sent++, { status: "PENDING", hash: "", latestLedger: 500 }),
   } as unknown as Rpc;
@@ -76,14 +91,30 @@ test("an unavailable relayer falls back to the fee account", async () => {
   assert.equal(out.status === "accepted" && out.sponsoredBy, "fee");
 });
 
+const quiet = sponsor("relayer", { status: "unknown", hash: null });
+
 test("a relayer that goes quiet is retried only while the signature is unused", async () => {
-  const quiet = sponsor("relayer", { status: "unknown", hash: null });
   const retried = await submitCall(await deps({ nonceUsed: false }, [quiet, sponsor("fee", { status: "sent", hash: "ff" })]), call);
   assert.equal(retried.status, "accepted");
   const log: string[] = [];
   const spent = await submitCall(await deps({ nonceUsed: true }, [quiet, sponsor("fee", { status: "sent", hash: "ff" }, log)]), call);
   assert.equal(spent.status === "problem" && spent.reason, "timeout");
   assert.deepEqual(log, []);
+});
+
+test("a payment whose answer was lost is found again by its number, whoever else paid meanwhile", async () => {
+  // The number that these tests pick at random: eight bytes of 2.
+  const mine = await envelopeWith(0x0202020202020202n);
+  const other = await envelopeWith(7n);
+  const out = await submitCall(await deps({ nonceUsed: true, envelopes: { aa: other, bb: mine } }, [quiet]), call);
+  assert.deepEqual(out.status === "accepted" && [out.proof.kind === "ledger" && out.proof.hash, out.sponsoredBy], ["bb", "relayer"]);
+});
+
+test("when the connection drops for good, nobody claims to know what became of the payment", async () => {
+  const log: string[] = [];
+  const out = await submitCall(await deps({ nonceUsed: "no answer" }, [quiet, sponsor("fee", { status: "sent", hash: "ff" }, log)]), call);
+  assert.deepEqual(out.status === "problem" && [out.reason, out.detail], ["timeout", "The connection was lost on the way. It may still go through."]);
+  assert.deepEqual(log, [], "and it is not paid for a second time");
 });
 
 test("an HTTP error from the relayer counts as unavailable", async () => {

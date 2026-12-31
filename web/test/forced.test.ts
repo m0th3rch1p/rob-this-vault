@@ -360,6 +360,21 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     await page.context().close();
   });
 
+  test("a payment whose answer got lost: nobody claims that both screens were the same", async () => {
+    const page = await robbed();
+    await control(page, "c.lost = true");
+    await press(page, /^Send \$85/);
+    await type(page, PIN);
+    await page.getByText("No answer yet. It may still go through.").waitFor();
+    await sister(page, "Money is leaving.");
+    await press(page, "Back");
+    await press(page, /^Send \$85/);
+    await type(page, ALARM);
+    await sister(page, "The alarm PIN was used.");
+    await page.getByRole("heading", { level: 1, name: "They noticed nothing." }).waitFor();
+    await page.context().close();
+  });
+
   test("without passkeys a browser key works, a failed step can be resumed, and starting over asks for new PINs", async () => {
     const page = await open(360, 740, `${FAST}&nopasskey`);
     await page.getByRole("button", { name: "Create the vault with a browser key" }).waitFor();
