@@ -1,6 +1,7 @@
 // The Durable Object's logic against an in-memory store, clock, chain and push service.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PER_MINUTE } from "../src/front";
 import { Hub, LIMITS, type VaultRecord } from "../src/hub";
 import { MAILBOX } from "../src/mailbox";
 import { calm, endpointOf, device, vaultAddress, world, ORIGIN } from "./fake";
@@ -386,7 +387,7 @@ test("one caller is slowed down, and no address is stored", async () => {
   w.rpc.vaults.set(VAULT, calm());
   const { json } = await device(endpointOf(1));
   const ask = (ip: string) => w.post("/subscribe", { vault: VAULT, subscription: json }, { ip });
-  for (let i = 0; i < LIMITS.requestsPerMinute; i++) assert.equal((await ask("2001:db8:1:2::1")).status, 200);
+  for (let i = 0; i < PER_MINUTE; i++) assert.equal((await ask("2001:db8:1:2::1")).status, 200);
   assert.equal((await ask("2001:db8:1:2:ffff::9")).status, 429, "the same /64");
   assert.equal((await ask("203.0.113.9")).status, 200);
   assert.doesNotMatch(JSON.stringify([...w.store.data]), /2001|203\.0\.113/);

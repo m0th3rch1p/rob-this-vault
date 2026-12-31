@@ -6,7 +6,7 @@ Most accounts on Stellar have no contract, only a key. This example makes one on
 npm install && npm start
 ```
 
-About 20 seconds. No accounts and no keys of your own are needed. It prints a link for both payments and ends with "Every step went as expected."
+About 20 seconds. No accounts and no keys of your own are needed. It prints a link for both payments and one for the helper, and ends with "Every step went as expected."
 
 This is all that such a wallet needs. It sends every payment from an address with a number in it, and after an alarm PIN that number calls for help:
 
@@ -20,7 +20,7 @@ const payment = new TransactionBuilder(sender, { fee, networkPassphrase }).addOp
 
 It is an ordinary payment at the ordinary fee, 0.00001 XLM. [These two](https://stellar.expert/explorer/testnet/account/GCHX42AZYISIYK6V5TFLWNUS73RLUCG4E5LFEQ4I7F5Z2INZHPDXJG57) were made that way, and `./demo.sh verify` finds the one that calls for help.
 
-The helper runs `./demo.sh watch` at the top of this repository and gives it the address and the alarm key. It says at once when a payment calls for help.
+The helper's link opens [a page that is there already, for any wallet](../../docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet). It shows the call and the place, and can send an alert when it is closed. Try it on another phone.
 
 **The money is gone in either case.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place. Savings belong into something that makes them wait, like [our vault](../../README.md).
 

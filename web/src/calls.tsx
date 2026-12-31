@@ -1,0 +1,128 @@
+// What a helper sees of a wallet that is no vault of ours: does one of its payments call for help, and from where?
+import { useEffect, useState } from "preact/hooks";
+import { CALL_IS_OPEN_MS, mapLink, placeText, type Call, type Heard } from "@rob-this-vault/sdk";
+import { Notifications, useAlerts } from "./alerts";
+import { Found, type Spotted } from "./found";
+import { keepKey, keyFrom, sightText } from "./helper";
+import type { Push } from "./push";
+
+export interface CallsPort { listenForCalls: (address: string, alarmKey: Uint8Array, onUpdate: (u: Heard) => void) => () => void }
+
+type Listened = Extract<Heard, { status: "ok" }>;
+
+const STALE_MS = 60_000;
+const when = (at: number) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** `push`: our alert service. It listens to other wallets on a path of its own. */
+export function Calls({ address, port, push = null, helper }: { address: string; port: CallsPort; push?: Push | null; helper: Uint8Array | null }) {
+  const [heard, setHeard] = useState<Listened | null>(null);
+  const [problem, setProblem] = useState<Exclude<Heard, Listened> | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const alerts = useAlerts({ address, valid: !!helper, push: push && { ...push, url: `${push.url}/calls` }, sight: helper && sightText(helper) });
+
+  useEffect(() => {
+    if (!helper) return;
+    let first = true;
+    return port.listenForCalls(address, helper, (update) => {
+      setNow(Date.now());
+      if (update.status === "problem") return setProblem(update);
+      setProblem(null);
+      setHeard(update);
+      // What was there before is on this page. Only what comes now is news.
+      if (!first) for (const { hash } of update.fresh) alerts.show(hash, "call");
+      first = false;
+    });
+  }, []);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const nobody = problem?.reason === "no-wallet";
+  const [open, past] = [true, false].map((isOpen) => heard?.calls.filter(({ at }) => now - at < CALL_IS_OPEN_MS === isOpen) ?? []) as [Call[], Call[]];
+  const stale = !!heard && (!!problem || now - heard.checkedAt > STALE_MS);
+  const headline = !helper ? "This link has no key." : nobody ? "Nobody has used this address." : open.length ? "A payment calls for help."
+    : heard && !stale ? (past.length ? "No new call for help." : "No call for help.") : heard || problem ? "Cannot check right now." : "Checking the wallet…";
+  const tone = open.length ? "alarm" : heard && !stale ? "calm" : "unknown";
+  useEffect(() => {
+    document.documentElement.dataset.time = "day";
+    document.documentElement.dataset.scene = "watch";
+    document.title = `${headline} Someone’s wallet`;
+  }, [headline]);
+
+  const play = heard?.where === "testnet";
+  const places = open.flatMap(({ at, place }): Spotted[] => (place ? [{ ...place, at }] : []));
+  const list = (calls: Call[]) => (
+    <ul class="heard">
+      {calls.map(({ hash, url, at, place }) => <li key={hash}>{when(at)}: <a href={url} target="_blank" rel="noreferrer">the payment that called</a>{place && <>, from <a href={mapLink(place)} target="_blank" rel="noreferrer">{placeText(place)}</a></>}</li>)}
+    </ul>
+  );
+  return (
+    <>
+      <main class={`watch is-${tone}`}>
+        <p class="eyebrow">You are the helper of someone’s wallet. This page cannot move money.</p>
+        <div role="status" aria-live="assertive">
+          <h1 tabIndex={-1}>{headline}</h1>
+        </div>
+        {!helper && <KeyForm address={address} />}
+        {nobody && <p class="lede">Ask the person who sent it to copy the link again.</p>}
+        {problem && !nobody && !heard && <p class="lede">{problem.reason === "offline" ? "You are offline." : "The network did not answer."} This page keeps trying.</p>}
+        {stale && <p class="stale">Not checked since {new Date(heard.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. What is below may be old. This page keeps trying.</p>}
+        {open.length > 0 && (
+          <section class="leaving">
+            <p class="ask">Someone may be forcing the owner to pay.</p>
+            <ol class="advice">
+              <li><strong>Do not call or message their phone.</strong> The robber may be holding it. It still looks normal to them.</li>
+              {places.length > 0
+                ? <li><strong>Call the police and give them this place</strong>, or send someone who is near.<Found places={places} now={now} test={play} /></li>
+                : <li>Think where the owner could be. Call the police, or someone who is near.</li>}
+              <li>Only you can see this alarm. Nobody can stop the payment from here: the wallet is not one of our vaults, where it would have to wait.</li>
+            </ol>
+            {list(open)}
+          </section>
+        )}
+        {heard && !nobody && (
+          <>
+            {!open.length && <p>If the owner pays with the alarm PIN or password, it shows here a few seconds later. Try it once together, with a very small payment: with a wrong key this page would stay silent too.</p>}
+            <dl class="facts">
+              <div><dt>The wallet is on</dt><dd>{play ? "Testnet" : "Stellar’s main network"}</dd></div>
+              <div><dt>Checked</dt><dd>Every 10 seconds</dd></div>
+            </dl>
+            <Notifications {...alerts} button="Notify me when it calls for help" />
+            {past.length > 0 && <section><h2>Older calls</h2>{list(past)}</section>}
+            <p class="small"><a href={heard.explorerUrl} target="_blank" rel="noreferrer">This wallet on the network explorer</a></p>
+          </>
+        )}
+      </main>
+      <footer class="honesty">
+        <p>{play ? "Stellar testnet. Play money. Unaudited." : "It only reads what everybody can read on Stellar. Unaudited."}</p>
+        <p><a href="/">What is this?</a></p>
+      </footer>
+    </>
+  );
+}
+
+/** For whoever got the address and the key without a link. */
+function KeyForm({ address }: { address: string }) {
+  const [text, setText] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const submit = (event: Event) => {
+    event.preventDefault();
+    const key = keyFrom(text);
+    if (!key) return setWrong(true);
+    keepKey(address, key);
+    location.reload();
+  };
+  return (
+    <form class="slip" onSubmit={submit} noValidate>
+      <label for="alarm-key">The wallet’s alarm key</label>
+      <textarea
+        id="alarm-key" rows={3} value={text} autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck={false}
+        aria-invalid={wrong || undefined} aria-describedby={wrong ? "key-error" : "key-hint"}
+        onInput={(e) => { setText(e.currentTarget.value); setWrong(false); }} onKeyDown={(e) => e.key === "Enter" && submit(e)}
+      />
+      {wrong ? <p id="key-error" class="field-error">An alarm key has 64 characters, or 43.</p> : <p id="key-hint" class="small">Without it nobody can see a call for help. The wallet shows it when its owner sets the alarm PIN or password. It stays on this device.</p>}
+      <button type="submit" class="btn primary">Listen to this wallet</button>
+    </form>
+  );
+}

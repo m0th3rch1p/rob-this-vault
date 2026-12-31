@@ -8,7 +8,7 @@ wallet that exists already, and see how much a thief with the unlocked phone cou
 ```sh
 npx rob-this-vault check <address>   # how much could a thief take? G… or C…, mainnet or testnet; public data only
 npx rob-this-vault                   # rob a wallet on testnet, put a latch on it, try again (about 90 seconds)
-npx rob-this-vault watch             # guard somebody's vault from this computer, or hear when their ordinary account calls for help
+npx rob-this-vault watch             # guard somebody's vault from this computer, or hear when any other wallet calls for help
 ```
 
 **Unaudited. Do not trust it with real money.** This version uses the vault and the latch on Stellar testnet. The code, the proofs
@@ -25,7 +25,7 @@ An ordinary account needs no contract for it: [this example](https://github.com/
 and [our patch](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/varial) gives Stellar's own browser wallet an alarm password.
 
 ```ts
-import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, placeIn, signedBy } from "rob-this-vault";
+import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, listenForCalls, placeIn, signedBy } from "rob-this-vault";
 
 // alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within }, or null if the phone does not know.
 // Ask for the place with either PIN, or the question gives the alarm away.
@@ -44,7 +44,15 @@ await kit.transfer(token, recipient, 10, { nonce: alarmNonce(alarmKey, networkPa
 for (const entry of signedBy(envelopeXdr, address)) {
   if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry)) alert(placeIn(alarmKey, networkPassphrase, entry));
 }
+
+// Or let the library look at everything that a wallet sends, an ordinary account or a smart wallet, on mainnet or testnet:
+const stop = listenForCalls(address, alarmKey, (heard) => {
+  if (heard.status === "ok") for (const { url, at, place } of heard.fresh) alert(url, at, place);
+});
 ```
+
+You can also leave the helper's side to us. Show the owner this link to give away, with the key in base64url or in hex:
+`https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. The page shows every call for help on a map, and can send an alert when it is closed.
 
 A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
 [HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).

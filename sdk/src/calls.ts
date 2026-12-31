@@ -19,8 +19,8 @@ export const LEDGERS: Record<Where, Ledger> = {
   testnet: TESTNET,
 };
 
-/** A call this old is history: help has come, or it is over. */
-export const DAY_MS = 24 * 3600_000;
+/** An older call is history: help has come, or it is over. */
+export const CALL_IS_OPEN_MS = 24 * 3600_000;
 /** A smart wallet's payments are looked for this far back at first, about a day. An ordinary account's: the last 50. */
 const LOOK_BACK = 17_280;
 const PAGE = 50;
@@ -33,7 +33,7 @@ export interface Paid { hash: string; /** Unix ms. */ at: number; entries: AuthE
 /** `position`: where the next look goes on. `more`: this one has not reached the end. */
 export interface Looked { paid: Paid[]; position: string; more: boolean }
 
-const isAccount = (address: string): boolean => address.startsWith("G");
+export const isAccount = (address: string): boolean => address.startsWith("G");
 
 /** The network where this wallet is; the main one, if it is on both. null: on neither. */
 export async function whereIs(fetchFn: FetchLike, address: string): Promise<Where | null> {
@@ -54,6 +54,13 @@ export async function whereIs(fetchFn: FetchLike, address: string): Promise<Wher
 /** What the wallet has sent since `position`, oldest first. `most`: how many payments to read in one look. */
 export const lookAt = (fetchFn: FetchLike, where: Where, address: string, position: string | null, most = PAGE): Promise<Looked> =>
   (isAccount(address) ? fromHorizon : fromEvents)(fetchFn, LEDGERS[where], address, position, most);
+
+/** The position to begin with for what comes from now on. */
+export async function fromNowOn(fetchFn: FetchLike, where: Where, address: string): Promise<string> {
+  const net = LEDGERS[where];
+  if (isAccount(address)) return (await fromHorizon(fetchFn, net, address, null, 1)).position;
+  return before(await new Rpc(net.rpcUrl, withSpare(fetchFn, net)).latestLedger());
+}
 
 async function fromHorizon(fetchFn: FetchLike, net: Ledger, address: string, position: string | null, most: number): Promise<Looked> {
   // A payment that failed calls for help all the same.
@@ -108,7 +115,7 @@ export const callsForHelp = (where: Where, sight: Uint8Array, { entries }: Paid)
 export interface Call { hash: string; url: string; /** Unix ms. */ at: number; /** null: the wallet did not say. */ place: Place | null }
 export type Heard =
   /** `calls`: all that were found, newest first. `fresh`: those that were not there last time. */
-  | { status: "ok"; where: Where; calls: Call[]; fresh: Call[]; checkedAt: number }
+  | { status: "ok"; where: Where; explorerUrl: string; calls: Call[]; fresh: Call[]; checkedAt: number }
   | { status: "problem"; reason: "no-wallet" | "offline" | "rpc"; detail: string };
 
 export interface ListenDeps {
@@ -129,6 +136,8 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
   let where: Where | null = null;
   let position: string | null = null;
   let calls: Call[] = [];
+  /** Found, and not told yet: the network can stop answering between two looks. */
+  let fresh: Call[] = [];
 
   async function listen(): Promise<void> {
     try {
@@ -137,7 +146,6 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
       // Nothing will change that soon, so there is no next look.
       if (!where) return onUpdate({ status: "problem", reason: "no-wallet", detail: "Nobody has ever used this address, on the main network or on testnet." });
       const { passphrase, explorer } = LEDGERS[where];
-      const fresh: Call[] = [];
       for (let more = true, looks = 0; more && looks < IN_ONE_GO; looks++) {
         const looked: Looked = await lookAt(fetch, where, address, position);
         if (stopped) return;
@@ -148,9 +156,11 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
         }
         ({ position, more } = looked);
       }
-      calls = [...fresh, ...calls];
       failures = 0;
-      onUpdate({ status: "ok", where, calls, fresh, checkedAt: now() });
+      const told = fresh;
+      fresh = [];
+      calls = [...told, ...calls];
+      onUpdate({ status: "ok", where, explorerUrl: `${explorer}/${isAccount(address) ? "account" : "contract"}/${address}`, calls, fresh: told, checkedAt: now() });
     } catch (e) {
       if (stopped) return;
       failures += 1;

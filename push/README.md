@@ -2,7 +2,8 @@
 
 A Cloudflare Worker (`rob-this-vault-push`) that sends a Web Push when something happens to a watched vault, so the
 watcher does not need the page open. It also watches for [alarms hidden in payments](../docs/HIDDEN-ALARM.md) and freezes
-the vault before the money can leave. It holds no key of any vault and can never move money.
+the vault before the money can leave. And it [listens to other wallets](#wallets-that-are-not-our-vaults) that hide the same alarm.
+It holds no key of any vault or wallet and can never move money.
 
 About every 20 seconds, and only while someone is subscribed or a vault is guarded, it reads the watched vaults from testnet (up to 100
 ledger entries per call) and notifies on: transfer queued, rule change queued, recovery started, frozen, alarm PIN used, queued money
@@ -22,9 +23,12 @@ waiting to leave.
 | `GET /mailbox/<32 hex>` | | 200 with the notes left there |
 | `POST /telegram` | what Telegram sends for the bot, with its secret header | 200; 403 for anybody else |
 | `GET /health` | | 200 `{ok, configured, telegram, lastCheck}` |
+| `POST /calls/subscribe` | `{vault, subscription, sight, hello?}` for a wallet that is no vault of ours. `vault` is its address, `G…` or `C…`, on the main network or on testnet | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-wallet`, `bad-sight`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `no-wallet`; 409 `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
+| `POST /calls/unsubscribe` | `{vault, endpoint}` | 200 `{ok}`, also when there was nothing to remove |
+| `GET /calls/health` | | 200 `{ok, configured, lastCheck}` |
 
 The push payload, encrypted for the browser, is `{kind, amount, vault}`. `kind` is `transfer-queued`, `change-queued`,
-`recovery-started`, `frozen`, `forced`, `hidden-alarm`, `collected`, `unfrozen` or `recovered`. `amount` is in US cents, or `null`.
+`recovery-started`, `frozen`, `forced`, `hidden-alarm`, `collected`, `unfrozen` or `recovered`, and for other wallets `listening` or `call`. `amount` is in US cents, or `null`.
 `web/public/sw.js` turns it into words and opens `/#watch/<vault>` on a tap.
 
 ## Guarding a vault
@@ -43,6 +47,19 @@ where the phone is, but that takes the vault's alarm key, which this service nev
 `npx tsx push/test/live-guard.ts`, from the repository root, tries it on testnet with two real vaults, in about nine minutes. On 29 December 2026 the freeze went out 4 ledgers after its
 time, 26 ledgers before the first payment could leave, with 5 requests; the other vault, which had paid the same with the everyday PIN, was left alone.
 
+## Wallets that are not our vaults
+
+Any wallet can hide [the same alarm](../docs/HIDDEN-ALARM.md), an ordinary account or a smart wallet of any maker. Its helper opens
+[a page of ours](../docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) and turns the alerts on. From then on this service reads what the wallet sends, every 20 seconds, and
+tells each helper what the sight that they gave shows: "A payment calls for help". It says it again after 2, 10 and 30 minutes.
+
+- It cannot freeze anything there, and it cannot read the place.
+- Such a wallet does not publish which alarm key it has. So nobody can tell here that a sight is wrong, and with a wrong one nothing is ever heard.
+- It is a second Durable Object, with its own storage and its own share of requests, so that nothing here can hold up the guard of a vault ([calls.ts](src/calls.ts)).
+
+`npm run build && npm run test:calls -w web`, from the repository root, tries it with a new account on testnet, in about two minutes. On 31 December 2026,
+with this service online and the helper's page closed, the payment after the everyday PIN brought nothing, and the alert for the other one came 4 seconds after it.
+
 ## Ringing on Telegram
 
 A website cannot ring a phone that is asleep. An app may. So the watch page can also open a Telegram bot, with the vault's
@@ -56,7 +73,8 @@ It is not a phone call: Telegram does not let bots call. Its messages are free.
 
 For each watched vault: its last seen state (owner and alarm public keys, freeze state and whether the alarm key made it, queued items, balance, recovery) and, per
 subscriber, the push endpoint and its two browser keys, or the number of the Telegram chat, the sight if they gave one, an expiry, and alerts not yet delivered. For a guarded vault also its sight, the signed freeze, how
-far its payments have been searched, and an alarm that is open. No name and no phone number. A subscriber is deleted on
+far its payments have been searched, and an alarm that is open. For any other wallet: which network it is on, how far it has been read, and per helper
+the push endpoint with its two keys, the sight, an expiry, and a call that has to be said again. No name and no phone number. A subscriber is deleted on
 unsubscribe or `/stop`, after 7 days without renewal, or when the push service answers 404 or 410 or the person has blocked the bot.
 
 The mailbox carries guardian approvals during a recovery. A note is a signature for one exact request, not a key, and
@@ -142,6 +160,8 @@ are better than one.
 
 - 20 subscriptions per vault, 500 in all, 200 guarded vaults, 30 requests a minute per address, 4 KB per request (12 KB for a signed freeze).
 - One round freezes one vault, or searches at most 3 for hidden alarms. What does not fit is done 20 seconds later.
+- Other wallets: 60 at most, with 20 helpers each. A round asks the network 15 times at most and reads up to 4 payments of each smart wallet, so with many of them
+  a wallet's turn comes later than after 20 seconds. Only calls that come after the alerts were turned on are told.
 - Only the push services of Google, Mozilla, Apple and Microsoft are accepted as endpoints.
 - Calls from a page are accepted from the live demo and from `http://localhost`.
 - One alarm sends at most 40 messages; the rest follow 20 seconds later.

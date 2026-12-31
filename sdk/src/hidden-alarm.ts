@@ -16,7 +16,7 @@
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { networkId } from "./auth";
-import { decodeStrKey, fromBase64, toHex, utf8 } from "./bytes";
+import { decodeStrKey, fromBase64, fromBase64Url, fromHex, toHex, utf8 } from "./bytes";
 import { PLACE_BITS, packPlace, unpackPlace, type Place } from "./place";
 import type { Rpc } from "./rpc";
 import { XdrReader, XdrWriter, decodeAuthEntry, encodeAuthEntry, sc, toNative, writeAddress, type AuthEntry } from "./xdr";
@@ -40,6 +40,11 @@ function from(alarmKey: Uint8Array, what: "sight" | "place"): Uint8Array {
   // A short key can be guessed, and then everybody can see the alarms.
   if (alarmKey.length !== 32) throw new Error("An alarm key is 32 random bytes.");
   return hmac(sha256, alarmKey, utf8(`${LABEL}:${what}`));
+}
+/** An alarm key that somebody copied or typed: 43 characters as our app writes it, or 64 in hex as other wallets do. */
+export function readKey(text: string): Uint8Array | null {
+  const key = text.trim();
+  return /^[0-9a-f]{64}$/i.test(key) ? fromHex(key.toLowerCase()) : /^[A-Za-z0-9_-]{43}$/.test(key) ? fromBase64Url(key) : null;
 }
 /** What it takes to see an alarm, but not where it comes from. Made one way from the alarm key: it cannot freeze anything. */
 export const alarmSight = (alarmKey: Uint8Array): Uint8Array => from(alarmKey, "sight");

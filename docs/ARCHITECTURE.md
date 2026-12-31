@@ -15,6 +15,10 @@ flowchart LR
 
 The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin/stellar-contracts) for signers, context rules and signature verification. Its own `__check_auth` then only narrows what each rule may do; it never allows something OpenZeppelin refused. There is no admin key and no upgrade entry point.
 
+## Other wallets
+
+A wallet that only hides the alarm uses none of the contracts above. It changes one number in what it signs anyway ([hidden-alarm.ts](../sdk/src/hidden-alarm.ts)). The helper's page finds that number on the public ledger: for an ordinary account in Horizon, for a smart wallet through the events of the tokens that it sends ([calls.ts](../sdk/src/calls.ts)). The alert service listens to such wallets in a part of its own, with its own storage and its own limits, so that they can never hold up the guard of a vault ([push/src/calls.ts](../push/src/calls.ts)).
+
 ## A quantum computer is just another thief
 
 The vault already assumes that someone else can sign with the phone's key, whether they grabbed the phone or computed the key: they get the daily cap, and the rest waits. That only holds if the keys that take the vault back cannot be computed too. So the recovery key, the guardians and the panic code sign with **ML-DSA-65**, the post-quantum signature that Protocol 30 added. The phone keeps P-256, because that is what passkeys and phone security chips offer today. Stellar's own transactions and validators still use Ed25519.

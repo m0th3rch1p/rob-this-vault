@@ -3,8 +3,8 @@
  * see, and it can freeze the vault. It can never move money, and never open a frozen vault. Our alert service does not
  * get it, only what follows from it: what shows an alarm, and one freeze that is already signed.
  */
-import { alarmSight, type GuardPass } from "@rob-this-vault/sdk";
-import { fromBase64Url, toBase64Url } from "../../sdk/src/bytes";
+import { alarmSight, readKey, type GuardPass } from "@rob-this-vault/sdk";
+import { toBase64Url } from "../../sdk/src/bytes";
 import { needsHomeScreen, type Push } from "./push";
 import { WATCH } from "./watch-link";
 
@@ -16,17 +16,19 @@ const GIVE_MS = 40_000;
 
 export const keyText = toBase64Url;
 export const sightText = (seed: Uint8Array): string => toBase64Url(alarmSight(seed));
-export const keyFrom = (text: string | null | undefined): Uint8Array | null => (text && /^[A-Za-z0-9_-]{43}$/.test(text) ? fromBase64Url(text) : null);
+export const keyFrom = (text: string | null | undefined): Uint8Array | null => (text ? readKey(text) : null);
 
 /** The link for the one person who should see hidden alarms. The key is after the #, so it is never sent to a server. */
 export const helperLink = (address: string, seed: Uint8Array): string => `${location.origin}${location.pathname}${WATCH}${address}/${keyText(seed)}`;
+
+export const keepKey = (address: string, key: Uint8Array): void => localStorage.setItem(PREFIX + address, keyText(key));
 
 /** Reads a watch link. A key in it is kept on this device and taken out of the address bar, where others could read or copy it. */
 export function openWatchLink(rest: string): { address: string; helper: Uint8Array | null } {
   const [address = "", text] = rest.split("/");
   const given = keyFrom(text);
   try {
-    if (given) localStorage.setItem(PREFIX + address, keyText(given));
+    if (given) keepKey(address, given);
     // An app on an iPhone's Home Screen starts from this address with a memory of its own, so there it has to stay.
     if (given && !needsHomeScreen()) history.replaceState(null, "", `${WATCH}${address}`);
     return { address, helper: given ?? keyFrom(localStorage.getItem(PREFIX + address)) };

@@ -68,6 +68,7 @@ for (const [name, hash, expected] of [["The $30", ordinary, false], ["The $10", 
   if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry!) !== expected || !!from !== expected) wrong++;
   console.log(name, from ? `is a call for help from ${placeText(from)}` : "is an ordinary payment");
 }
+console.log(`Her page, for any phone: https://rob-this-vault.pages.dev/#watch/${wallet}/${Buffer.from(alarmKey).toString("base64url")}`);
 const theirs = latchOn(chain, latch, { address: wallet, library: WALLET_PROGRAMS[PROGRAM]!, verifiers: { p256: VERIFIER, webauthn: VERIFIER } });
 const frozen = await theirs.freeze(paper);
 if (frozen.status !== "accepted") wrong++;

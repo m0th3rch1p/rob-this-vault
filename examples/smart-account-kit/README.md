@@ -6,7 +6,7 @@
 npm install && npm start
 ```
 
-About a minute. No accounts and no keys of your own are needed. It prints a link for every transaction and ends with "Every step went as expected."
+About a minute. No accounts and no keys of your own are needed. It prints a link for every transaction and one for [the helper's page](../../docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet), and ends with "Every step went as expected."
 
 Two places in [index.ts](index.ts) are all that a wallet built with the kit needs:
 

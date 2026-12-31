@@ -3,7 +3,7 @@
  * works for one recovery request, so it is not a secret; the receiving phone checks every note
  * before it counts, so nothing left here by a stranger can do more than take up room.
  */
-import type { Store } from "./hub";
+import type { Store } from "./front";
 
 export const MAILBOX = {
   lifetimeMs: 24 * 3600_000,

@@ -18,6 +18,7 @@ import { apart } from "../../web/test/pixels";
 const HORIZON = "https://horizon-testnet.stellar.org";
 /** Chromium draws a rounded corner a little differently now and then: we saw 10 of 255. */
 const SAME = 16;
+const HELPER_PAGE = "https://rob-this-vault.pages.dev/#watch/";
 const PASSWORD = "Usual-password-1";
 const ALARM = "Alarm-password-2";
 const pictures = fileURLToPath(new URL("./.pictures/", import.meta.url));
@@ -80,6 +81,8 @@ try {
   const alarmKey = await setAlarmPassword(page);
   say("Its owner set an alarm password and gave the alarm key to a helper.");
 
+  // A sheet that slides in stays drawn as it was on the way, so that no two pictures of it are the same, with either password. Here it jumps.
+  await page.addStyleTag({ content: "* { transition: none !important; animation: none !important; will-change: auto !important; }" });
   const robber = (await feeKeyFromSeed(randomBytes(32))).address;
   await fetch(`https://friendbot.stellar.org/?addr=${robber}`);
   const seen: Record<string, Buffer[]> = {};
@@ -99,6 +102,7 @@ try {
   records.forEach((tx: any, i: number) => say(`${calls[i] ? "CALLS FOR HELP" : "nothing       "}  ${TESTNET.explorer}/tx/${tx.hash}`));
   const different = Object.entries(seen).filter(([, [one, other]]) => apart(one!, other!) > SAME).map(([name]) => name);
   say(different.length ? `These screens differ: ${different.join(", ")}` : `The robber saw the same ${Object.keys(seen).length} pictures both times: ${Object.keys(seen).join(", ")}.`);
+  say(`Its helper's page: ${HELPER_PAGE}${account}/${alarmKey}`);
   const good = !calls[0] && calls[1] && !different.length;
   say(good ? "Every step went as expected." : "NOT as expected.");
   if (process.argv.includes("--record")) say(JSON.stringify({ wallet: account, pin: records[0].hash, alarm: records[1].hash, alarmKey }));
@@ -117,7 +121,8 @@ async function makeWallet(page: Page, home: string): Promise<void> {
   await page.getByText("Show recovery phrase").click();
   const words = await page.getByTestId("word").allInnerTexts();
   await page.getByTestId("display-mnemonic-phrase-next-btn").click({ force: true });
-  for (const word of words) await page.getByLabel(word, { exact: true }).check({ force: true });
+  // A phrase can have the same word twice.
+  for (const word of words) await page.getByLabel(word, { exact: true }).and(page.locator(":not(:checked)")).first().check({ force: true });
   await page.getByTestId("display-mnemonic-phrase-confirm-btn").click();
   await page.getByText("You’re all set!").waitFor();
   await page.goto(`${home}#/`);
@@ -154,6 +159,8 @@ async function setAlarmPassword(page: Page): Promise<string> {
   await page.locator("#alarmPassword").fill(ALARM);
   await page.screenshot({ path: `${pictures}settings.png` });
   await page.getByRole("button", { name: "Set alarm password" }).click();
+  await page.getByText(HELPER_PAGE).waitFor();
+  await page.screenshot({ path: `${pictures}link.png` });
   const key = await page.getByTestId("alarm-key").innerText();
   await page.getByRole("button", { name: "Done" }).click();
   return key.trim();

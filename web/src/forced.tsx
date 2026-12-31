@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { pinTrouble, randomBytes, randomPins, type EngineState, type ForcedPhone, type Outcome, type OwnerKind, type WatchUpdate, type WatchView } from "@rob-this-vault/sdk";
 import { about, bytesOf, money, problemText } from "./copy";
-import { Found } from "./found";
+import { Found, placesOf } from "./found";
 import { helperLink, keyFrom, keyText, type Guard } from "./helper";
 import { Button, H1 } from "./parts";
 import { PayPhone } from "./payphone";
@@ -35,7 +35,7 @@ function Sister({ address, view, link, freeze }: { address: string; view: WatchV
   const left = hidden ? hidden.freezesAtLedger - view.latestLedger : 0;
   const found = view?.places.length ? (
     <>
-      <Found view={view} whose="Your" />
+      <Found places={placesOf(view)} now={view.checkedAt} whose="Your" />
       {isExample(view.places[0]!) && <p class="small">This is the example place of this demo, not yours.</p>}
     </>
   ) : null;

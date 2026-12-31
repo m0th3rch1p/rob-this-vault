@@ -12,11 +12,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type BrowserContext } from "playwright-core";
+import { chromium } from "playwright-core";
 import { createForced, createRobberyEngine, memoryStorage } from "../../sdk/src/index";
 import push from "../push.json";
 import { keyText } from "../src/helper";
 import { launchOptions } from "./browser";
+import { until } from "./live-alerts";
 import { useService } from "./live-people";
 // @ts-expect-error plain JS modules
 import { serve } from "../serve.mjs";
@@ -24,28 +25,6 @@ import { serve } from "../serve.mjs";
 const port = Number(process.env.PORT ?? 8791);
 const at = process.env.PUSH_PAGE ?? `http://localhost:${port}`;
 const say = (text: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${text}`);
-
-/** What the browser is showing, asked from a page of the site that is not the watch page. */
-async function shown(context: BrowserContext): Promise<Array<{ title: string; body: string }>> {
-  const page = await context.newPage();
-  try {
-    await page.goto(`${at}/favicon.svg`);
-    return await page.evaluate(async () => {
-      const worker = await navigator.serviceWorker.getRegistration("/");
-      return ((await worker?.getNotifications()) ?? []).map((n) => ({ title: n.title, body: n.body }));
-    });
-  } finally {
-    await page.close();
-  }
-}
-
-async function until(context: BrowserContext, title: string, seconds: number) {
-  for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise((r) => setTimeout(r, 2_000))) {
-    const found = (await shown(context)).find((n) => n.title === title);
-    if (found) return found;
-  }
-  throw new Error(`"${title}" did not arrive in ${seconds} seconds; showing ${JSON.stringify(await shown(context))}`);
-}
 
 const alarm = process.env.ALARM;
 /** The phone's question before a payment. The service answers pages only, so it is asked as one. */
@@ -80,7 +59,7 @@ try {
   if (seed) for (const end = Date.now() + 60_000; !await watched(vault).catch(() => false); await new Promise((r) => setTimeout(r, 1_000))) assert.ok(Date.now() < end, "nobody guards the vault");
   await watch.getByRole("button", { name: "Notify me when something changes" }).click();
   await watch.getByText("Alerts are on, even when this page is closed.").waitFor({ timeout: 30_000 });
-  await until(context, "Alerts are on", 30);
+  await until(context, at, "Alerts are on", 30);
   say("first message arrived");
   await watch.close();
   say("watch page closed");
@@ -91,7 +70,7 @@ try {
   assert.equal(theft.status, forced ? "done" : "accepted", JSON.stringify(theft));
   const from = Date.now();
   say(forced ? "the owner was made to send $85, and typed the alarm PIN" : "thief queued the $85");
-  const alert = await until(context, said.title, 90);
+  const alert = await until(context, at, said.title, 90);
   assert.match(alert.body, said.body);
   say(`alert after ${((Date.now() - from) / 1000).toFixed(0)} s with the page closed: ${alert.title}. ${alert.body}`);
 } finally {

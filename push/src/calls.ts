@@ -1,0 +1,264 @@
+/**
+ * Calls for help from wallets that are no vaults of ours: the same alarm, hidden the same way, in whatever they send, on
+ * Stellar's main network or on testnet. There is nothing to freeze there. This listens, and tells each helper what the
+ * sight that they gave shows. Such a wallet does not say which key its alarm has, so nobody can tell a wrong sight from
+ * the right one here. With a wrong one, nothing is ever heard.
+ *
+ * It has its own storage, its own rounds and its own share of requests, so that nothing here can hold up the guard of a vault.
+ */
+import { decodeStrKey, fromBase64Url } from "../../sdk/src/bytes";
+import { callsForHelp, fromNowOn, isAccount, lookAt, whereIs, type Where } from "../../sdk/src/calls";
+import type { FetchLike } from "../../sdk/src/rpc";
+import { Rates, inTurn, readLimited, replyTo, within, type Store } from "./front";
+import { parseSight } from "./guard";
+import { LIMITS } from "./hub";
+import { allowedEndpoint, allowedOrigin, parseSubscription, type Subscription } from "./validate";
+import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from "./webpush";
+
+export const CALL_LIMITS = {
+  wallets: 60,
+  /** What one round may ask the network. Horizon takes 3,600 requests an hour, and a worker of the smallest plan 50 at a time. */
+  requestsPerRound: 15,
+  /** A smart wallet's payments are read one by one. What does not fit goes next time. */
+  paymentsPerLook: 4,
+  /** How far a wallet has been read is only written down now and then, as long as nothing was found: writing is what costs. */
+  writeMs: 10 * 60_000,
+  /** A call is said again after so many minutes, because a sleeping phone can miss the first alert. */
+  againMinutes: [2, 10, 30],
+} as const;
+
+/** `call`: the last one that this browser has to hear of, and when to say it next. */
+interface Listener extends Subscription { sight: string; expiresAt: number; call?: { heardAt: number; nextAt: number; failed: number } }
+export interface WalletRecord { where: Where; position: string; writtenAt: number; listeners: Listener[] }
+
+export interface CallsDeps {
+  store: Store;
+  fetch: FetchLike;
+  pushFetch: PushFetch;
+  now(): number;
+  secrets: { privateKey?: string; subject?: string };
+}
+
+const PREFIX = "wallet:";
+const LOOK_MS = 8_000;
+const isWallet = (value: unknown): value is string => {
+  try {
+    return typeof value === "string" && ["contract", "account"].includes(decodeStrKey(value).kind);
+  } catch {
+    return false;
+  }
+};
+
+export class Calls {
+  private vapid: Promise<Vapid | null> | null = null;
+  private readonly rates: Rates;
+  private readonly locked = inTurn();
+  private lastCheck: number | null = null;
+  /** How far each wallet has been read, and when that was. */
+  private readonly read = new Map<string, { position: string; at: number }>();
+
+  constructor(private readonly deps: CallsDeps) {
+    this.rates = new Rates(deps.now);
+  }
+
+  private keys(): Promise<Vapid | null> {
+    const { privateKey, subject } = this.deps.secrets;
+    return (this.vapid ??= privateKey && subject ? loadVapid(privateKey, subject).catch(() => null) : Promise.resolve(null));
+  }
+
+  private records(): Promise<Map<string, WalletRecord>> {
+    return this.deps.store.list<WalletRecord>({ prefix: PREFIX });
+  }
+
+  private live({ listeners }: WalletRecord): Listener[] {
+    return listeners.filter((l) => l.expiresAt > this.deps.now());
+  }
+
+  private async save(wallet: string, record: WalletRecord): Promise<void> {
+    if (record.listeners.length) return this.deps.store.put(PREFIX + wallet, record);
+    this.read.delete(wallet);
+    await this.deps.store.delete(PREFIX + wallet);
+  }
+
+  private async wake(at: number): Promise<void> {
+    const set = await this.deps.store.getAlarm();
+    if (set === null || set > at) await this.deps.store.setAlarm(at);
+  }
+
+  async handle(request: Request, ip: string): Promise<Response> {
+    const origin = request.headers.get("Origin");
+    const path = new URL(request.url).pathname;
+    const reply = replyTo(origin);
+    const fail = (status: number, error: string) => reply(status, { ok: false, error });
+
+    if (request.method === "OPTIONS") return reply(allowedOrigin(origin) ? 204 : 403, null);
+    if (path === "/calls/health" && request.method === "GET") {
+      if (await this.rates.limited(ip)) return fail(429, "rate");
+      if ((await this.records()).size) await this.wake(this.deps.now() + LIMITS.pollMs);
+      return reply(200, { ok: true, configured: (await this.keys()) !== null, lastCheck: this.lastCheck });
+    }
+    if (path !== "/calls/subscribe" && path !== "/calls/unsubscribe") return fail(404, "not-found");
+    if (request.method !== "POST") return fail(405, "method");
+    if (!allowedOrigin(origin)) return fail(403, "origin");
+    if (await this.rates.limited(ip)) return fail(429, "rate");
+    const text = await readLimited(request, LIMITS.bodyBytes);
+    if (text === null) return fail(413, "too-large");
+    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown; sight?: unknown };
+    try {
+      body = JSON.parse(text) ?? {};
+    } catch {
+      return fail(400, "bad-request");
+    }
+    // The page speaks to both services in the same way, so the address has the same name here.
+    const wallet = body.vault;
+    if (!isWallet(wallet)) return fail(400, "bad-wallet");
+    if (path === "/calls/unsubscribe") {
+      const endpoint = allowedEndpoint(body.endpoint);
+      if (!endpoint) return fail(400, "bad-endpoint");
+      await this.remove(wallet, endpoint);
+      return reply(200, { ok: true });
+    }
+    const sight = parseSight(body.sight);
+    if (!sight) return fail(400, "bad-sight");
+    const subscription = await parseSubscription(body.subscription);
+    if (!subscription) return fail(400, "bad-subscription");
+    const vapid = await this.keys();
+    if (!vapid) return fail(503, "not-configured");
+
+    const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
+    const start = record ?? await this.begin(wallet);
+    if (start === undefined) return fail(503, "unavailable");
+    if (start === null) return fail(404, "no-wallet");
+    // A place is only for a browser that can really be reached. The first message also shows its owner that alerts arrive.
+    const known = record && this.live(record).some((l) => l.endpoint === subscription.endpoint);
+    if (!known || body.hello === true) {
+      const hello = await deliver(this.deps.pushFetch, vapid, subscription, { kind: "listening", amount: null, vault: wallet }, this.deps.now());
+      if (hello !== "sent") return fail(502, "undeliverable");
+    }
+    const expiresAt = await this.add(wallet, start, { ...subscription, sight });
+    return expiresAt === null ? fail(409, "full") : reply(200, { ok: true, expiresAt });
+  }
+
+  /** A wallet that nobody here has listened to yet: from now on. null: nobody has ever used the address. undefined: no answer. */
+  private async begin(wallet: string): Promise<WalletRecord | null | undefined> {
+    try {
+      const where = await whereIs(this.deps.fetch, wallet);
+      return where && { where, position: await fromNowOn(this.deps.fetch, where, wallet), writtenAt: this.deps.now(), listeners: [] };
+    } catch {
+      return undefined;
+    }
+  }
+
+  private add(wallet: string, start: WalletRecord, listener: Subscription & { sight: string }): Promise<number | null> {
+    return this.locked(async () => {
+      const now = this.deps.now();
+      const all = await this.records();
+      const record = all.get(PREFIX + wallet) ?? start;
+      record.listeners = this.live(record);
+      const expiresAt = now + LIMITS.lifetimeMs;
+      const known = record.listeners.find((l) => l.endpoint === listener.endpoint);
+      if (known) {
+        Object.assign(known, listener, { expiresAt });
+      } else {
+        const total = [...all.values()].reduce((sum, other) => sum + this.live(other).length, 0);
+        if (record.listeners.length >= LIMITS.perVault || total >= LIMITS.total || (!all.has(PREFIX + wallet) && all.size >= CALL_LIMITS.wallets)) return null;
+        record.listeners.push({ ...listener, expiresAt });
+      }
+      await this.save(wallet, record);
+      await this.wake(now + LIMITS.pollMs);
+      return expiresAt;
+    });
+  }
+
+  private remove(wallet: string, endpoint: string): Promise<void> {
+    return this.locked(async () => {
+      const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
+      if (record) await this.save(wallet, { ...record, listeners: this.live(record).filter((l) => l.endpoint !== endpoint) });
+    });
+  }
+
+  /** One round: listen to the wallets whose turn it is, and send what is waiting. */
+  async alarm(): Promise<void> {
+    // First, so that nothing that goes wrong below can end the chain.
+    await this.deps.store.setAlarm(this.deps.now() + LIMITS.pollMs);
+    await this.listen().catch(() => {});
+    await this.flush().catch(() => {});
+    await this.locked(async () => {
+      if (!(await this.records()).size) await this.deps.store.deleteAlarm();
+    });
+  }
+
+  private async listen(): Promise<void> {
+    const wallets = await this.locked(async () => {
+      const list: Array<{ wallet: string; where: Where; position: string }> = [];
+      for (const [key, record] of await this.records()) {
+        const wallet = key.slice(PREFIX.length);
+        const listeners = this.live(record);
+        if (listeners.length !== record.listeners.length) await this.save(wallet, { ...record, listeners });
+        if (listeners.length) list.push({ wallet, where: record.where, position: this.read.get(wallet)?.position ?? record.position });
+      }
+      return list;
+    });
+    const last = ({ wallet }: { wallet: string }) => this.read.get(wallet)?.at ?? 0;
+    let left: number = CALL_LIMITS.requestsPerRound;
+    const turns = wallets.sort((a, b) => last(a) - last(b)).filter(({ wallet }) => {
+      left -= isAccount(wallet) ? 1 : 1 + CALL_LIMITS.paymentsPerLook;
+      return left >= 0;
+    });
+    const found = await Promise.all(turns.map(async ({ wallet, where, position }) => {
+      const looked = await within(LOOK_MS, lookAt(this.deps.fetch, where, wallet, position, isAccount(wallet) ? undefined : CALL_LIMITS.paymentsPerLook));
+      // Without an answer its turn is over all the same, or it would keep the others out.
+      this.read.set(wallet, { position: looked?.position ?? position, at: this.deps.now() });
+      if (!looked) return false;
+      this.lastCheck = this.deps.now();
+      await this.locked(async () => {
+        const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
+        if (!record) return void this.read.delete(wallet);
+        const now = this.deps.now();
+        let called = false;
+        for (const listener of record.listeners) {
+          const sight = fromBase64Url(listener.sight);
+          if (!looked.paid.some((paid) => callsForHelp(where, sight, paid))) continue;
+          called = true;
+          listener.call = { heardAt: now, nextAt: now, failed: 0 };
+        }
+        // The call and how far this has read are one write: none is lost, none is told twice.
+        if (called || now - record.writtenAt > CALL_LIMITS.writeMs) await this.save(wallet, { ...record, position: looked.position, writtenAt: now });
+      });
+      return looked.more;
+    }));
+    if (found.some(Boolean)) await this.wake(this.deps.now() + LIMITS.apartMs);
+  }
+
+  /** A browser gets one message a round, whichever wallet it is about: a phone that wakes up for two may show only one of them. */
+  private async flush(): Promise<void> {
+    const vapid = await this.keys();
+    if (!vapid) return;
+    const now = this.deps.now();
+    const due: Array<{ wallet: string; to: Listener; nextAt: number }> = [];
+    for (const [key, record] of await this.records()) {
+      for (const to of this.live(record)) if (to.call && to.call.nextAt <= now) due.push({ wallet: key.slice(PREFIX.length), to, nextAt: to.call.nextAt });
+    }
+    const told = new Set<string>();
+    const turns = due.sort((a, b) => a.nextAt - b.nextAt).filter(({ to }) => !told.has(to.endpoint) && told.add(to.endpoint));
+    await Promise.all(turns.slice(0, LIMITS.requestsPerRound - CALL_LIMITS.requestsPerRound).map(async ({ wallet, to }) =>
+      this.settle(wallet, to.endpoint, await deliver(this.deps.pushFetch, vapid, to, { kind: "call", amount: null, vault: wallet }, now))));
+  }
+
+  private settle(wallet: string, endpoint: string, result: Delivery): Promise<void> {
+    return this.locked(async () => {
+      const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
+      const listener = record?.listeners.find((l) => l.endpoint === endpoint);
+      if (!record || !listener?.call) return;
+      const now = this.deps.now();
+      const { heardAt, failed } = listener.call;
+      // One that came late also stands for those that were due meanwhile.
+      const nextAt = result === "retry" ? now + Math.min(LIMITS.pollMs * 2 ** failed, 15 * 60_000)
+        : CALL_LIMITS.againMinutes.map((m) => heardAt + m * 60_000).find((at) => at > now);
+      if (nextAt && nextAt - heardAt < LIMITS.messageMs) listener.call = { heardAt, nextAt, failed: result === "retry" ? failed + 1 : 0 };
+      else delete listener.call;
+      if (result === "gone") record.listeners = record.listeners.filter((l) => l !== listener);
+      await this.save(wallet, record);
+    });
+  }
+}

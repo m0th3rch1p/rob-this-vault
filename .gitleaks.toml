@@ -81,6 +81,6 @@ regexes = ['''^c86f4a0e897d1c1e520b9f31a90288a86782fd706ca87820040ba36abd79a9f9$
 [[allowlists]]
 description = "Alarm key of the patched browser wallet"
 condition = "AND"
-paths = ['''^testnet-deployment\.json$''']
+paths = ['''^(testnet-deployment\.json|examples/varial/README\.md)$''']
 regexTarget = "secret"
-regexes = ['''^e4eaa0b6477f6ba333b595c65b586d4fc2f2b45a43bfa4a3d2a0388e8cdf0b8b$''']
+regexes = ['''^d94cac12978cd95557c81b1ed22e3a6506ca9db20d925f5a8b1abd31acaf5d58$''']

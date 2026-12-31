@@ -372,6 +372,10 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 /* Rule changes are one line each, so the freeze button stays near the top. */
 .leaving li.change { border-bottom: 1px solid var(--line); padding-block: .3rem; font-size: 1rem; line-height: 1.35; }
 .leaving li.change .when { font-size: 1rem; }
+.heard { list-style: none; margin: 0; padding: 0; }
+.leaving .heard li, .heard li { display: block; border: 0; padding: .3rem 0; }
+.watch .slip { font-size: 1rem; }
+.watch #alarm-key { font-size: 1.0625rem; overflow-wrap: anywhere; }
 /* Recovery on other phones */
 .rescue .btn.primary, .rescue .slip .btn { width: 100%; }
 .rescue details > summary, .helpers > summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }

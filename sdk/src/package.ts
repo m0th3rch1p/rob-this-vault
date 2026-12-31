@@ -13,6 +13,8 @@ export { WALLET_PROGRAMS, signForWallet, type AccountLibrary, type SmartWallet }
 // and for ordinary accounts, which can send from an address with a number in it.
 export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn, signedBy, type ToSign } from "./hidden-alarm";
 export { mapLink, placeText, type Place } from "./place";
+// The helper's side of it: which payments of a wallet call for help?
+export { listenForCalls, type Call, type Heard } from "./calls";
 
 // The vault.
 export { backupKey } from "./backup";

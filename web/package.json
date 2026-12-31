@@ -10,6 +10,7 @@
     "dev:scripted": "node build.mjs --scripted && node serve.mjs --dir dist-scripted",
     "test": "node --import tsx --test --test-concurrency=2 test/*.test.ts",
     "test:push": "node --import tsx test/live-push.ts",
+    "test:calls": "node --import tsx test/live-calls.ts",
     "test:forced": "node --import tsx test/live-forced.ts",
     "test:rescue": "node --import tsx test/live-rescue.ts",
     "typecheck": "tsc -p tsconfig.json"

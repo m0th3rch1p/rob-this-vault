@@ -12,7 +12,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `npx rob-this-vault` | Node 20.19+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
 | `npx rob-this-vault check <address>` | Node 20.19+, internet | what one key could send at once, read from the public ledger | seconds |
 | `npx rob-this-vault watch` | Node 20.19+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
-| `./demo.sh watch` | Node 22.12+, internet | the same from this repository. Given an ordinary account and its alarm key, it prints `CALL FOR HELP` with the payment, as soon as one calls | until you stop it |
+| `./demo.sh watch` | Node 22.12+, internet | the same from this repository. Given any other wallet, an ordinary account or a smart wallet, and its alarm key, it prints `CALL FOR HELP` with the payment and the place, as soon as one calls | until you stop it |
 | `cd examples/smart-account-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about a minute after the install |
 | `cd examples/passkey-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | under a minute after the install |
 | `cd examples/ordinary-account && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about 20 seconds after the install |
@@ -38,7 +38,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
 | `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that |
 | `web/` | The single-page app; static output in `web/dist` |
-| `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance |
+| `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance. A part of its own (`src/calls.ts`) listens to all other wallets that hide the alarm |
 | `people/` | The test for people: two real payments, and one of them called for help. Which? A small page with a box for the answers, on an address of its own |
 | `examples/smart-account-kit` | The latch and the hidden alarm in a wallet made with Stellar's Smart Account Kit, and a patch for the option that the kit lacks |
 | `examples/passkey-kit` | The hidden alarm in a wallet made with Stellar's Passkey Kit, as the kit is |
@@ -61,6 +61,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | Backup keys are post-quantum | `ml_dsa_65_verify` in `contracts/hybrid-verifier/src/lib.rs`; `get_config` on a vault shows backup keys starting `04ffff…`; the run's damaged-signature step |
 | The panic key cannot move money | the testnet run's second vault |
 | Alerts arrive with the page closed | `npm run build && npm run test:push -w web`: real Chrome, real push servers, a real queued theft on testnet |
+| A helper hears a call for help from any wallet that hides the alarm, not only from our vault | `npm run build && npm run test:calls -w web`: the same with an ordinary account that pays on testnet (about two minutes); `sdk/test/calls.test.ts`, `push/test/calls.test.ts`, `web/test/calls.test.ts` |
 | The cap holds whatever the thief tries, in any order | `contracts/smart-vault/src/tests_random.rs` plays random robberies against the contract; `testnet-robberies.json` records 100 on testnet, and `./demo.sh verify` reads them back |
 | Recovery works from a phone that has never seen the vault | `npx tsx scripts/rescue.ts` on testnet (about 3 minutes); `npm run test:rescue -w web` does it on the live page with five separate browser profiles; `sdk/test/rescue.test.ts` and `web/test/rescue.test.ts` |
 | The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |

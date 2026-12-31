@@ -95,7 +95,7 @@ What these numbers do not say:
 
 So two things are missing in the wallets that exist, and both can be added to them:
 
-- **The call for help.** [We tried it in the twelve programs that most of these wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), and it works in all of them as they are. It works in [ordinary accounts](HIDDEN-ALARM.md#in-an-ordinary-account) too, which have no contract, and that is most of Stellar: it counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived).
+- **The call for help.** [We tried it in the twelve programs that most of these wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), and it works in all of them as they are. It works in [ordinary accounts](HIDDEN-ALARM.md#in-an-ordinary-account) too, which have no contract, and that is most of Stellar: it counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived). [The helper's page and the alerts](HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are ready for all of them.
 - **Money that waits.** One signature puts a daily limit, a wait and a freeze on a wallet made with OpenZeppelin's library: [the latch](LATCH.md).
 
 ## What we do not know

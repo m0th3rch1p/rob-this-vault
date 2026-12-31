@@ -2,7 +2,7 @@
 import { createForced, createLatched, freezeAsHelper, guardPass, tryToRob, watchVault, type RobAnswer } from "@rob-this-vault/sdk";
 import { guardAt } from "./helper";
 import { openWhere } from "./where";
-export { checkWallet, createRobberyEngine as createEngine, freezeAsHelper, freezeWithCode, guardPass, openGuardian, looksSecret, openRescue, watchVault } from "@rob-this-vault/sdk";
+export { checkWallet, createRobberyEngine as createEngine, freezeAsHelper, freezeWithCode, guardPass, openGuardian, listenForCalls, looksSecret, openRescue, watchVault } from "@rob-this-vault/sdk";
 /** The phone with two PINs, and the watcher that sees it only through the public network. */
 export function openForced() {
   const guard = __PUSH__ && guardAt(__PUSH__, guardPass);

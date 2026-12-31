@@ -51,5 +51,5 @@ export async function robOpenVault(onAnswer: (answer: RobAnswer) => void) {
   }
   return { left: 500_000n };
 }
-// The wallet check is the real one: its test answers for the public servers.
-export { checkWallet, looksSecret } from "@rob-this-vault/sdk";
+// These are the real ones: their tests answer for the public servers.
+export { CALL_IS_OPEN_MS, checkWallet, listenForCalls, looksSecret } from "@rob-this-vault/sdk";

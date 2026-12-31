@@ -1,7 +1,9 @@
 import { render } from "preact";
+import { useState } from "preact/hooks";
 import { App } from "./app";
+import { Calls } from "./calls";
 import { CheckPage } from "./check";
-import { banner, checkWallet, createEngine, freezeAsHelper, freezeWithCode, guardPass, looksSecret, openForced, openGuardian, openLatch, openRescue, watchVault } from "./engine";
+import { banner, checkWallet, createEngine, freezeAsHelper, freezeWithCode, guardPass, listenForCalls, looksSecret, openForced, openGuardian, openLatch, openRescue, watchVault } from "./engine";
 import { ForcedPage } from "./forced";
 import { openWatchLink } from "./helper";
 import { GuardianPage } from "./guardian";
@@ -22,6 +24,15 @@ const asked = after(GUARDIAN);
 const checked = location.hash === "#check" ? "" : after(CHECK);
 const mailbox = __PUSH__?.url ?? null;
 const strip = banner && <p class="devbanner">{banner}</p>;
+
+/** A watcher holds no key of the owner, so no engine and no stored vault are touched. */
+const port = { watchVault, freezeWithCode, freezeAsHelper, guardPass, listenForCalls };
+/** The link is for a vault of ours, or for any other wallet that can call for help. Only the network knows which. */
+function Watched({ address, helper }: ReturnType<typeof openWatchLink>) {
+  const [other, setOther] = useState(/^G[A-Z2-7]{55}$/.test(address));
+  if (other) return <Calls address={address} helper={helper} port={port} push={__PUSH__} />;
+  return <Watch address={address} helper={helper} port={port} push={__PUSH__} noVault={helper ? () => setOther(true) : undefined} />;
+}
 
 if (location.hash === FORCED) {
   render(<>{strip}<ForcedPage {...openForced()} /></>, root);
@@ -44,9 +55,7 @@ if (location.hash === FORCED) {
 } else if (watched === null) {
   render(<App engine={createEngine()} banner={banner} />, root);
 } else {
-  // A watcher holds no key of the owner, so no engine and no stored vault are touched.
-  const port = { watchVault, freezeWithCode, freezeAsHelper, guardPass };
-  render(<>{strip}<Watch {...openWatchLink(watched)} port={port} push={__PUSH__} /></>, root);
+  render(<>{strip}<Watched {...openWatchLink(watched)} /></>, root);
 }
 // Which page is shown depends on the fragment. A link to another page only changes that, and so do "back" and a link pasted here.
 const kind = () => ["#check", FORCED, ROB, LATCH, SPOT, PROOF, WATCH, RESCUE, GUARDIAN].find((one) => location.hash.startsWith(one));

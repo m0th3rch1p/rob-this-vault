@@ -25,7 +25,7 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 <!-- BEGIN:evidence-any-wallet-one -->
 **It works in the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
 
-**And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. There the number stands in [the address that a payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account). We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it has an alarm password: it made [this payment](https://stellar.expert/explorer/testnet/tx/3ecc14542797d3a832d4c9c6f34b6d0c00d50b65099784ffd73ccd0164526b53) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/f80df5a3b751de9e112ecce9e47ac8f4269551b5ab63379a7875db85a7a9647b), which calls for help, after the alarm password. The wallet's own 4,598 tests pass with it.
+**And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. There the number stands in [the address that a payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account). We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it has an alarm password: it made [this payment](https://stellar.expert/explorer/testnet/tx/4bbff1fbdd0f10de35c139c086aeb997e70f529988f899dcdbe65503caa60fa6) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/fc2a84f898c18b0e5ad02b92f37a9ac5526ca133575d55f1ef5afbd9713fce21), which calls for help, after the alarm password. The wallet's own 4,598 tests pass with it.
 
 There the alarm brings help. It saves money only where a payment also has to wait: in our vault, or in a smart wallet with [the latch](docs/LATCH.md).
 <!-- END:evidence-any-wallet-one -->
@@ -54,7 +54,7 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 
 ## Who it is for, and why they would use it
 
-**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**. For its makers it is one call before a payment is signed, with no contract to deploy. We tried that in [Stellar's own browser wallet](examples/varial), as a patch.
+**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**. For its makers it is one call before a payment is signed. There is no contract to deploy, and [the helper's page and the alerts](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are there already. We tried it in [Stellar's own browser wallet](examples/varial), as a patch.
 
 <!-- BEGIN:evidence-people-first -->
 
@@ -89,6 +89,8 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 
 **An ordinary account needs only Stellar's own SDK:** [the example](examples/ordinary-account) takes 20 seconds. Its money leaves at once, but help is called. [Our patch for Varial](examples/varial) shows it in a whole wallet, with the page where you set the alarm password.
 
+**You do not have to build the helper's side.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed. On testnet the alert came 4 seconds after the payment.
+
 <!-- BEGIN:evidence-wallets -->
 An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it.
 <!-- END:evidence-wallets -->
@@ -122,7 +124,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 408 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 435 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |

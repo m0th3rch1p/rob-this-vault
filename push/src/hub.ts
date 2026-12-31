@@ -11,9 +11,10 @@ import { frozenBy } from "../../sdk/src/who-froze";
 import type { AuthEntry } from "../../sdk/src/xdr";
 import { readVaults } from "./chain";
 import { alertsBetween, changed, queuedTransfers, type Alert, type VaultState } from "./diff";
+import { Rates, inTurn, readLimited, replyTo, within, type Store } from "./front";
 import { Codes, belongs, guardWith, guardedUntil, look, mustLook, parseFreeze, parseSight, type Guard } from "./guard";
 import { MAILBOX, Mailbox, isBox } from "./mailbox";
-import { allowedEndpoint, allowedOrigin, hashed, isVaultAddress, parseSubscription, rateBucket, type Subscription } from "./validate";
+import { allowedEndpoint, allowedOrigin, isVaultAddress, parseSubscription, type Subscription } from "./validate";
 import { acknowledge, chatOf, endpointOfChat, say, send, understand, webhookSecret, WORDS } from "./telegram";
 import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from "./webpush";
 
@@ -26,7 +27,6 @@ export const LIMITS = {
   updateBytes: 16_384,
   lifetimeMs: 7 * 24 * 3600_000,
   pollMs: 20_000,
-  requestsPerMinute: 30,
   guards: 200,
   /** Keeps one round inside the 50 requests of the smallest plan. What does not fit goes next time. */
   requestsPerRound: 45,
@@ -45,17 +45,6 @@ export const LIMITS = {
   /** How often a chat rings again without an answer: once a round, for 10 minutes. */
   rings: 30,
 } as const;
-
-/** The parts of Durable Object storage used here. */
-export interface Store {
-  get<T>(key: string): Promise<T | undefined>;
-  put<T>(key: string, value: T): Promise<void>;
-  delete(key: string): Promise<unknown>;
-  list<T>(options: { prefix: string }): Promise<Map<string, T>>;
-  getAlarm(): Promise<number | null>;
-  setAlarm(at: number): Promise<void>;
-  deleteAlarm(): Promise<void>;
-}
 
 interface Message extends Omit<Alert, "left"> {
   /** When it can happen. */
@@ -126,11 +115,8 @@ function ready(outbox: Message[], now: number): Message[] {
 }
 
 export class Hub {
-  private turn: Promise<unknown> = Promise.resolve();
   private vapid: Promise<Vapid | null> | null = null;
-  /** Lives only in memory, with a salt that is never stored: addresses are not kept. */
-  private readonly rates = new Map<string, { from: number; count: number }>();
-  private readonly salt = crypto.getRandomValues(new Uint8Array(16));
+  private readonly rates: Rates;
   private lastCheck: number | null = null;
   /** When each frozen vault was last asked who froze it, so that they take turns. */
   private readonly asked = new Map<string, number>();
@@ -139,16 +125,12 @@ export class Hub {
   private readonly codes: Codes;
 
   constructor(private readonly deps: HubDeps) {
+    this.rates = new Rates(deps.now);
     this.mailbox = new Mailbox(deps.store, deps.now);
     this.codes = new Codes(deps.store, deps.now);
   }
 
-  /** Reading a record and writing it back happens one at a time. No network call is made inside. */
-  private locked<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.turn.then(work);
-    this.turn = next.catch(() => {});
-    return next;
-  }
+  private readonly locked = inTurn();
 
   private keys(): Promise<Vapid | null> {
     const { privateKey, subject } = this.deps.secrets;
@@ -201,41 +183,15 @@ export class Hub {
     if (set === null || set > at) await this.deps.store.setAlarm(at);
   }
 
-  private async limited(ip: string): Promise<boolean> {
-    const now = this.deps.now();
-    const bucket = await hashed(this.salt, rateBucket(ip));
-    if (this.rates.size > 5_000) this.rates.clear();
-    const seen = this.rates.get(bucket);
-    if (!seen || now - seen.from >= 60_000) {
-      this.rates.set(bucket, { from: now, count: 1 });
-      return false;
-    }
-    seen.count += 1;
-    return seen.count > LIMITS.requestsPerMinute;
-  }
-
   async handle(request: Request, ip: string): Promise<Response> {
     const origin = request.headers.get("Origin");
     const path = new URL(request.url).pathname;
-    const reply = (status: number, body: object | null) => new Response(body ? JSON.stringify(body) : null, {
-      status,
-      headers: {
-        ...(body ? { "Content-Type": "application/json" } : {}),
-        "Cache-Control": "no-store",
-        Vary: "Origin",
-        ...(allowedOrigin(origin) ? {
-          "Access-Control-Allow-Origin": origin!,
-          "Access-Control-Allow-Methods": "GET, POST",
-          "Access-Control-Allow-Headers": "Content-Type",
-          "Access-Control-Max-Age": "86400",
-        } : {}),
-      },
-    });
+    const reply = replyTo(origin);
     const fail = (status: number, error: string) => reply(status, { ok: false, error });
 
     if (request.method === "OPTIONS") return reply(allowedOrigin(origin) ? 204 : 403, null);
     if (path === "/health" && request.method === "GET") {
-      if (await this.limited(ip)) return fail(429, "rate");
+      if (await this.rates.limited(ip)) return fail(429, "rate");
       await this.locked(async () => {
         if ((await this.records()).size) await this.wake(this.deps.now() + LIMITS.pollMs);
       });
@@ -248,7 +204,7 @@ export class Hub {
     if (request.method !== "POST" && !(path === "/guard" && request.method === "GET")) return fail(405, "method");
     // The page is the only caller, and a browser always names it.
     if (!allowedOrigin(origin)) return fail(403, "origin");
-    if (await this.limited(ip)) return fail(429, "rate");
+    if (await this.rates.limited(ip)) return fail(429, "rate");
     if (request.method === "GET") {
       const vault = new URL(request.url).searchParams.get("vault");
       if (!isVaultAddress(vault)) return fail(400, "bad-vault");
@@ -366,7 +322,7 @@ export class Hub {
     const fail = (status: number, error: string) => reply(status, { ok: false, error });
     if (!isBox(box)) return fail(404, "not-found");
     if (request.method !== "GET" && request.method !== "POST") return fail(405, "method");
-    if (await this.limited(ip)) return fail(429, "rate");
+    if (await this.rates.limited(ip)) return fail(429, "rate");
     if (request.method === "GET") return reply(200, { ok: true, notes: await this.locked(() => this.mailbox.read(box)) });
     if (!allowedOrigin(origin)) return fail(403, "origin");
     const text = await readLimited(request, MAILBOX.noteChars + 64);
@@ -388,7 +344,7 @@ export class Hub {
       update = JSON.parse(await readLimited(request, LIMITS.updateBytes) ?? "");
     } catch { /* nothing we can use */ }
     const said = understand(update);
-    if (!said || await this.limited(`chat ${said.chat}`)) return reply(200, {});
+    if (!said || await this.rates.limited(`chat ${said.chat}`)) return reply(200, {});
     const endpoint = endpointOfChat(said.chat);
     if (said.does === "help") return reply(200, say(said.chat, WORDS.help));
     if (said.does === "stop") {
@@ -680,38 +636,3 @@ export class Hub {
 /** For helpers only. */
 const hiddenAlarm = (guard: Guard | undefined, ledger: number): Alert[] =>
   guard?.alarm ? [{ kind: "hidden-alarm", amount: guard.alarm.cents, left: Math.max(0, guard.alarm.freezeAt - ledger) }] : [];
-
-/** The answer, or null when it fails or takes longer: other alerts are waiting behind it. */
-async function within<T>(ms: number, work: Promise<T>): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([work.catch(() => null), new Promise<null>((done) => { timer = setTimeout(() => done(null), ms); })]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** The body as text, or null once it is longer than allowed, whatever its headers claimed. */
-async function readLimited(request: Request, limit: number): Promise<string | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return "";
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const part of parts) {
-    all.set(part, at);
-    at += part.length;
-  }
-  return new TextDecoder().decode(all);
-}

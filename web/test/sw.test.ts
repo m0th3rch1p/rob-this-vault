@@ -38,7 +38,9 @@ function worker(pages: Array<{ url: string }> = []) {
   return { shown, done, push, tap };
 }
 
-const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "hidden-alarm", "collected", "unfrozen", "recovered"] as const;
+const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "hidden-alarm", "collected", "unfrozen", "recovered", "listening", "call"] as const;
+/** Both say that alerts are on. */
+const TITLES = KINDS.length - 1;
 
 test("every kind of push has its own words, the same as on an open page", async () => {
   const w = worker();
@@ -50,13 +52,13 @@ test("every kind of push has its own words, the same as on an open page", async 
     assert.equal(options.data.vault, VAULT);
     assert.equal(options.icon, iconFor(kind), "written out, so there is nothing to download before it shows");
   }
-  assert.equal(new Set(w.shown.map((n) => n.title)).size, KINDS.length);
+  assert.equal(new Set(w.shown.map((n) => n.title)).size, TITLES);
 });
 
 test("the picture on an alert is the app's own, and an alarm looks different", async () => {
   const usual = `data:image/png;base64,${await readFile(new URL("../public/icon-192.png", import.meta.url), "base64")}`;
   for (const kind of KINDS) {
-    if (kind !== "forced" && kind !== "hidden-alarm") assert.equal(iconFor(kind), usual);
+    if (!["forced", "hidden-alarm", "call"].includes(kind)) assert.equal(iconFor(kind), usual);
     else assert.ok(iconFor(kind).startsWith("data:image/png;base64,iVBOR") && iconFor(kind) !== usual, kind);
   }
 });

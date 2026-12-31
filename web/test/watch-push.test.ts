@@ -153,7 +153,7 @@ test("a full vault is told apart from a silent service", async () => {
   const { sister } = await watching();
   service = 409;
   await sister.getByRole("button", { name: BUTTON }).click();
-  await sister.getByText("No more closed-page alerts can be added for this vault.").waitFor();
+  await sister.getByText("No more closed-page alerts can be added here.").waitFor();
   await clean(sister, "full");
 });
 

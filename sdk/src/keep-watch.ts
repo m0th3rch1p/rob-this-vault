@@ -1,10 +1,12 @@
 /**
  * `npx rob-this-vault watch`: the work of our alert service, on any computer that stays on, and without us. It says what
- * happens in a vault and, with a helper's link, freezes it in time after a hidden alarm.
+ * happens in a vault and, with a helper's link, freezes it in time after a hidden alarm. Of any other wallet it says when
+ * a payment calls for help.
  */
-import { fromBase64Url, fromHex } from "./bytes";
+import { CALL_IS_OPEN_MS, type Call, type Heard } from "./calls";
 import type { Outcome, WatchUpdate } from "./engine-types";
 import { money } from "./exposure";
+import { readKey } from "./hidden-alarm";
 import { notice } from "./notices";
 import { distanceText, mapLink, placeText } from "./place";
 
@@ -12,12 +14,6 @@ export interface WatchLink {
   address: string;
   /** The alarm key, if it is a helper's link. */
   key: Uint8Array | null;
-}
-
-/** An alarm key as our app writes it, or in hex as other wallets do. */
-export function readKey(text: string): Uint8Array | null {
-  const key = text.trim();
-  return /^[0-9a-f]{64}$/i.test(key) ? fromHex(key.toLowerCase()) : /^[A-Za-z0-9_-]{43}$/.test(key) ? fromBase64Url(key) : null;
 }
 
 /** A watch link as the app gives it, or only the address of a vault or of an ordinary account. The key may stand beside it. */
@@ -78,6 +74,35 @@ export function keepWatch({ watch, freeze, say }: KeepWatchDeps, helper: boolean
       }
       if (!view.hidden && !view.queue.length && !view.recovery && view.freeze === "none") still(`${money(view.balanceCents)} in the vault. Nothing is leaving.`);
       if (view.hidden && view.latestLedger >= view.hidden.freezesAtLedger && !freezing) void save();
+    });
+  });
+}
+
+const when = (at: number): string => `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+const whereAt = ({ place }: Call): string =>
+  place ? `The phone was at ${placeText(place)}, within about ${distanceText(place)}. Give this to the police: ${mapLink(place)}` : "Their wallet did not say where it is.";
+
+/** The same for a wallet that is no vault of ours. Nothing can be frozen there: this only listens. */
+export function keepListening(listen: (onUpdate: (u: Heard) => void) => () => void, say: KeepWatchDeps["say"], now: () => number): Promise<void> {
+  let last = "";
+  const still = (line: string) => {
+    if (line !== last) say(line);
+    last = line;
+  };
+  return new Promise((done) => {
+    listen((heard) => {
+      if (heard.status === "problem") {
+        still(heard.reason === "no-wallet" ? heard.detail : `Cannot check right now. ${heard.detail}`);
+        if (heard.reason === "no-wallet") done();
+        return;
+      }
+      for (const call of [...heard.fresh].reverse()) {
+        const over = now() - call.at > CALL_IS_OPEN_MS;
+        say(over ? `It called for help on ${when(call.at)}. That is history now: ${call.url}`
+          : `CALL FOR HELP, ${when(call.at)}. Someone may be forcing the owner to pay. Do not call or message their phone. ${whereAt(call)} The payment: ${call.url}`, !over);
+        last = "";
+      }
+      still(`Looking at every payment of this wallet on ${heard.where === "mainnet" ? "Stellar's main network" : "testnet"}.`);
     });
   });
 }

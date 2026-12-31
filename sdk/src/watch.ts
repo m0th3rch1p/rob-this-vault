@@ -187,6 +187,9 @@ export function keylessChain(fetchFn: FetchLike): TestnetChain {
   return chain;
 }
 
+/** Whether there is a vault of this app at that address. */
+export const isOurs = (address: string): Promise<boolean> => isVault(keylessChain(browserFetch()), TESTNET, address);
+
 const browserFetch = (fetch?: typeof globalThis.fetch): FetchLike => fetch ?? ((input, init) => globalThis.fetch(input, init));
 
 export function watchVault(

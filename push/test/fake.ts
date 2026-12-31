@@ -11,7 +11,8 @@ import { balanceLedgerKey, instanceLedgerKey } from "../../sdk/src/instance";
 import { TESTNET, type VaultNetwork } from "../../sdk/src/network";
 import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeAddress, writeScVal, type AuthEntry, type ScVal } from "../../sdk/src/xdr";
 import { encodeStrKey } from "../../sdk/src/bytes";
-import { Hub, type Store } from "../src/hub";
+import type { Store } from "../src/front";
+import { Hub } from "../src/hub";
 import { webhookSecret } from "../src/telegram";
 import { loadVapid } from "../src/webpush";
 

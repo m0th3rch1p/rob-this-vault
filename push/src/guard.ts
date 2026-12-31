@@ -16,7 +16,7 @@ import { centsOf } from "../../sdk/src/queue-items";
 import type { Rpc } from "../../sdk/src/rpc";
 import { decodeAuthEntry, decodeInvocation, toNative, type AuthEntry } from "../../sdk/src/xdr";
 import type { VaultState } from "./diff";
-import type { Store } from "./hub";
+import type { Store } from "./front";
 
 /** Always made for the alarm key and the epoch in the vault's last known state: when either changes, the guard goes. */
 export interface Guard {

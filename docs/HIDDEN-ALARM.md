@@ -89,7 +89,7 @@ An example to test against: alarm key `00 01 02 … 1f`, Stellar testnet, vault 
 | at the park, spare 1 | -5665472985839682101 |
 | no place, spare 0 | -2771607116293032083 |
 
-The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 270 lines with comments. In the library: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn` and `signedBy`. For a wallet whose authorization entries another library makes: `hideAlarm`, or `alarmNonce` if that library asks for the number. Two examples do it in wallets made with Stellar's own kits, the [Smart Account Kit](../examples/smart-account-kit) and [Passkey Kit](../examples/passkey-kit), as the kits are. A third does it in [an ordinary account](../examples/ordinary-account).
+The code is [hidden-alarm.ts](../sdk/src/hidden-alarm.ts) and [place.ts](../sdk/src/place.ts), about 270 lines with comments. In the library: `alarmNumbers`, `alarmSight`, `carriesAlarm`, `placeIn` and `signedBy`. For a wallet whose authorization entries another library makes: `hideAlarm`, or `alarmNonce` if that library asks for the number. For the helper: `listenForCalls`. Two examples do it in wallets made with Stellar's own kits, the [Smart Account Kit](../examples/smart-account-kit) and [Passkey Kit](../examples/passkey-kit), as the kits are. A third does it in [an ordinary account](../examples/ordinary-account).
 
 ## In an ordinary account
 
@@ -112,7 +112,25 @@ For the alarm key above, the account `GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAU
 
 [The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK. With [our patch](../examples/varial), Stellar's own browser wallet has an alarm password that does the same.
 
-The helper runs `./demo.sh watch` in this repository, on any computer that stays on, and gives it the address and the alarm key. It looks at every new payment of the account and says at once when one of them calls for help ([watch-account.ts](../sdk/src/watch-account.ts)).
+## The helper's side, for any wallet
+
+Whoever puts the alarm into a wallet does not have to build the other half. The wallet shows its owner one link to give to a helper:
+
+```
+https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>
+```
+
+The address is that of an ordinary account or of a smart wallet, on the main network or on testnet. The key has 43 characters (base64url) or 64 (hex). What stands behind the `#` stays in the browser: no server gets it.
+
+- **The page** reads what the wallet sends, every 10 seconds, and says which payment calls for help, and from where ([calls.ts](../sdk/src/calls.ts)). For an ordinary account it asks Horizon. For a smart wallet it reads the events of the tokens that it sends, whatever tokens those are.
+- **When the page is closed,** [our alert service](../push/README.md#wallets-that-are-not-our-vaults) listens for whoever asked it to. It gets the address and the sight and not the key, so its alert says that there is a call, and not from where.
+- **Without our page and our service,** `./demo.sh watch` in this repository does the same in a terminal, and `listenForCalls` from the library does it in an app of your own.
+
+We tried it on testnet with an ordinary account, with the page closed. After the everyday PIN nothing came. After the alarm PIN the alert came 4 seconds after the payment (`npm run test:calls -w web`). The three examples, [an ordinary account](../examples/ordinary-account) and a wallet made with [each](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's kits, print such a link for the wallet that they have just made. And the page finds [the call that we made on the main network](DEPLOYMENT.md#a-hidden-alarm-on-the-main-network).
+
+- **Nobody can stop the payment from there.** Such a wallet does not make money wait. What the helper gets is the call, and the place.
+- **Try it once together, with a very small payment.** Our vault publishes the public half of its alarm key, so a wrong link is noticed. Other wallets publish nothing of the kind, and with a wrong key everything stays silent.
+- **Only payments.** A smart wallet's calls to contracts that move no token are not looked at.
 
 ## Where the phone is
 
