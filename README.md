@@ -15,7 +15,7 @@ You type the alarm PIN. The payment is made as always, and neither your phone no
 | <img src="docs/images/robber-pin.png" width="170" alt="The phone says $85, waiting"> | <img src="docs/images/robber-alarm.png" width="170" alt="The phone says $85, waiting"> | <img src="docs/images/sister-alarm.png" width="230" alt="Her page says: the alarm PIN was used, where the phone was, do not call or message their phone, the vault freezes by itself in about 7 minutes"> | <img src="docs/images/anybody.png" width="190" alt="A stranger's page says: money is leaving, $85 and $85, with no word about an alarm"> |
 
 <!-- BEGIN:evidence-pictures -->
-All four are from one run on Stellar testnet: [the $85 with the PIN](https://stellar.expert/explorer/testnet/tx/04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0), [the $85 with the alarm PIN](https://stellar.expert/explorer/testnet/tx/67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa), and [the freeze by the sister](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473) before either could leave. The first two pictures are the same file, byte for byte.
+All four are from one run on Stellar testnet: [the $85 with the PIN](https://stellar.expert/explorer/testnet/tx/04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0), [the $85 with the alarm PIN](https://stellar.expert/explorer/testnet/tx/67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa), and [the freeze by the sister](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473) before either could leave. The first two pictures are the same file, byte for byte. The first payment cost more, [as it does with either PIN](docs/ALARM-PIN.md#why-the-first-of-two-payments-costs-more).
 <!-- END:evidence-pictures -->
 
 <!-- BEGIN:evidence-mainnet-one -->
@@ -47,14 +47,19 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 |---|---|
 | Somebody who watches the phone | The same screens, the same pixels, the same fingerprint prompts and the same question for the place |
 | Anybody who looks the payment up | The same payment. The number in it looks random, as it always does |
-| A program that compares 780 details of every payment | Nothing: it was right 109 times of 180. By pure chance it gets 56 to 115 |
+| A program that compares 780 things about every payment, from its fee to its last byte | Nothing: it was right 109 times of 180. By pure chance it gets 56 to 115 |
 | Your sister, with her key | Right 180 times of 180, and the right place in every alarm |
 
 `./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared, and seven hard questions about alarm PINs](docs/ALARM-PIN.md).
 
 ## Who it is for, and why they would use it
 
-**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. It reaches them **through the wallet they have**. For its makers it is one call before a payment is signed. There is no contract to deploy, and [the helper's page and the alerts](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are there already. We tried it in [Stellar's own browser wallet](examples/varial), as a patch.
+**It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo. There are two ways to have it:
+
+- **In the wallet you have, the alarm calls for help.** For its makers it is one call before a payment is signed. There is no contract to deploy, and [the helper's page and the alerts](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are there already. We tried it in [Stellar's own browser wallet](examples/varial), as a patch.
+- **In our vault it also saves the money,** because there a big payment waits. [The latch](docs/LATCH.md) adds that wait to a smart wallet you already have, with one signature.
+
+Why they would use it:
 
 <!-- BEGIN:evidence-people-first -->
 
@@ -67,11 +72,11 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 - **A limit alone can make you a hostage.** Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). So a wallet that makes money wait should also call for help.
 
 <!-- BEGIN:evidence-people-last -->
-**Three people outside this project have tried it so far.** Asked which of two payments calls for help, two of them picked the right one; guessing gets half. Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
+**Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
 <!-- END:evidence-people-last -->
 
 <!-- BEGIN:evidence-census-one -->
-**On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
+**On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: 10,730 of them lie unused in the network's archive, and all together hold 14,387 USDC and 20,039 XLM. The alarm works in ordinary accounts too, and Stellar counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived). [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
 
 [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
@@ -85,11 +90,11 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place);
 ```
 
-**A wallet made with either of Stellar's own kits can do that today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in about a minute. For the first kit we also wrote [an option that makes it shorter](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
+**A wallet made with either of Stellar's own kits can do that today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in one to two minutes. For the first kit we also wrote [an option that makes it shorter](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it.
 
 **An ordinary account needs only Stellar's own SDK:** [the example](examples/ordinary-account) takes 20 seconds. Its money leaves at once, but help is called. [Our patch for Varial](examples/varial) shows it in a whole wallet, with the page where you set the alarm password.
 
-**You do not have to build the helper's side.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed. On testnet the alert came within 11 seconds of the payment, four times of four.
+**You do not have to build the helper's side.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed. On testnet the alert came within 11 seconds of the payment, four times of four. Our service is a small one, for 60 such wallets. Yours runs [the same code](push/README.md#wallets-that-are-not-our-vaults) for as many as it has.
 
 <!-- BEGIN:evidence-wallets -->
 An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it.
@@ -124,7 +129,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, for every possible input | One of them: no 24 hours ever add up to more than the limit |
-| App, library and alert service | 437 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 442 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults, in a different order each time | Every thief got one $10 payment, which is under the limit. The other $90 stayed in every vault |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |

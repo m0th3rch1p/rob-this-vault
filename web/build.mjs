@@ -77,15 +77,18 @@ async function readRecords(root = resolve(here, "..")) {
 
 /**
  * For the page's game: one vault from each place, with one payment by each PIN in the order in which they were made. Which is
- * which stays here.
+ * which stays here. The first payment of a vault is left out. It costs more than the later ones, with either PIN, and whoever
+ * looks up the fees would take that for the answer.
  */
 function readDemands({ phones, rounds, result }) {
-  const one = new Map(Object.entries(phones).map((phone) => [phone[1].name, phone]).reverse());
-  const games = [...one.values()].map(([vault, { key, name }]) => {
-    const mine = rounds.filter((r) => r.vault === vault);
-    const two = ["pin", "alarm"].map((pin) => mine.find((r) => r.pin === pin));
-    return { vault, key, name, to: two[0].to, payments: mine.filter((r) => two.includes(r)).map(({ tx, at, until, number }) => ({ tx, at, until, number })) };
-  });
+  const one = new Map();
+  for (const [vault, { key, name }] of Object.entries(phones)) {
+    const later = rounds.filter((r) => r.vault === vault).slice(1);
+    const two = ["pin", "alarm"].map((pin) => later.find((r) => r.pin === pin));
+    if (one.has(name) || two.includes(undefined)) continue;
+    one.set(name, { vault, key, name, to: two[0].to, payments: later.filter((r) => two.includes(r)).map(({ tx, at, until, number }) => ({ tx, at, until, number })) });
+  }
+  const games = [...one.values()];
   return { rounds: rounds.length, details: result.details, right: result.right, high: result.high, games };
 }
 

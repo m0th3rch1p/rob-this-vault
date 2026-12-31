@@ -240,6 +240,8 @@ Wallet: [`CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S`](https://ste
 | Paid with the alarm PIN | [bfda2ae9](https://stellar.expert/explorer/public/tx/bfda2ae9d48f3a3d7954dc077ab66caa60ab89688276b5d3576e35d4a179b819) |
 <!-- END:evidence-mainnet -->
 
+Of the last two, the first cost more, because it also paid for storing the receiver's balance. [That has nothing to do with the PIN](ALARM-PIN.md#why-the-first-of-two-payments-costs-more).
+
 The alarm key of this wallet is in `mainnet-alarm.json` on purpose, so that everybody can read the alarm: `./demo.sh verify` does. `npx tsx scripts/mainnet.ts` does it all again with new wallets (about 15 minutes).
 
 ## The alarm in other wallets

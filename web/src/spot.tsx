@@ -86,7 +86,7 @@ export function SpotPage({ spot }: { spot: Spot }) {
         </div>
         {read && (
           <>
-            <p class="lede">We also asked a program. It looked at {spot.rounds} payments like these, and at {spot.details} details of each. It was right {spot.right} times. {spot.right > spot.high ? "" : `When we swapped the answers at random, it was right up to ${spot.high} times. So it found nothing.`}</p>
+            <p class="lede">We also asked a program. It looked at {spot.rounds} payments like these, and compared {spot.details} things about each, from its fee to its last byte. It was right {spot.right} times. {spot.right > spot.high ? "" : `When we swapped the answers at random, it was right up to ${spot.high} times. So it found nothing.`}</p>
             <div class="actions">
               <a class="btn primary" href={FORCED}>Now they make you pay</a>
               <Button kind="secondary" onClick={again}>Two other payments</Button>

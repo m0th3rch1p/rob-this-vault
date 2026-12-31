@@ -64,6 +64,7 @@ a.btn { text-decoration: none; }
 .dare { font-weight: 900; font-stretch: 62%; font-size: clamp(2.5rem, 14.4vw, 6rem); line-height: .88; text-transform: uppercase; }
 .hero .dare span { display: block; color: var(--red); }
 .hero .eyebrow { margin-bottom: .75rem; }
+.hero .name { display: block; font-size: 1.625rem; font-weight: 900; font-stretch: 62%; line-height: 1.2; text-transform: uppercase; color: var(--fg); }
 .ways { display: grid; gap: .35rem; margin-top: 1.5rem; max-width: 24rem; }
 .ways .small { margin-bottom: .6rem; }
 .twophones { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; max-width: 26rem; margin-inline: auto; width: 100%; }
@@ -392,6 +393,7 @@ main.watch { max-width: 36rem; display: flex; flex-direction: column; gap: .9rem
 .answers { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--fg); }
 .answers li { display: flex; justify-content: space-between; align-items: center; min-height: 3rem; border-bottom: 1px solid var(--line); font-weight: 700; }
 .helpers { width: min(100%, 34rem); text-align: left; }
+.helpers > p > a { display: inline-block; padding-block: .3rem; }
 .helpers ol { list-style: none; margin: .5rem 0; padding: 0; border-top: 2px solid var(--fg); }
 .helpers li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); padding-block: .4rem; }
 .helper-code { display: block; font: 700 .9375rem/1.4 "Courier Prime", ui-monospace, monospace; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }

@@ -82,7 +82,7 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
 test("it says how a program did, and leads to the page where you pay", async () => {
   const page = await open();
   await pick(page, 1);
-  await page.getByText(`It looked at ${rounds.length} payments like these, and at ${result.details} details of each. It was right ${result.right} times. When we swapped the answers at random, it was right up to ${result.high} times.`).waitFor();
+  await page.getByText(`It looked at ${rounds.length} payments like these, and compared ${result.details} things about each, from its fee to its last byte. It was right ${result.right} times. When we swapped the answers at random, it was right up to ${result.high} times.`).waitFor();
   await page.getByRole("link", { name: "Now they make you pay" }).click();
   await heading(page).filter({ hasText: "They make you pay." }).waitFor();
 });

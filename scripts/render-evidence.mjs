@@ -73,15 +73,14 @@ const robberyLink = (r) => (words, step) => {
 };
 
 const FEW = 5;
-/** Everybody who answered is counted. */
-function peopleSaid(p) {
+/** Everybody who answered is counted. `picks`: also how many saw which payment it was. With so few answers that shows nothing, so it stands only where that is said. */
+function peopleSaid(p, picks) {
   const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)}).` : ""}`).join(" Another: ");
   if (p.people === 1) {
-    return `**One person outside this project has tried it so far.** Asked which of two payments calls for help, they picked the ${p.right ? "right one, as half of all guesses do" : "wrong one, which is what we hoped for"}. `
-      + `${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
+    return `**One person outside this project has tried it so far.** ${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
   }
   const others = [[p.would.maybe, "maybe"], [p.would.no, "would not"]].filter(([n]) => n).map(([n, what]) => `${inWords(n)} ${what}`).join(", and ");
-  return `**${capital(inWords(p.people))} people outside this project have tried it so far.** Asked which of two payments calls for help, ${inWords(p.right)} of them picked the right one; guessing gets half. `
+  return `**${capital(inWords(p.people))} people outside this project have tried it so far.** ${picks ? `Asked which of two payments calls for help, ${inWords(p.right)} of them picked the right one. Guessing gets half${p.people < 20 ? ", and so few answers say nothing about it" : ""}. ` : ""}`
     + `${capital(inWords(p.would.yes))} would want an alarm PIN in their own money app${others && `, ${others}`}.${words ? ` One wrote: ${words}` : ""}`;
 }
 
@@ -103,7 +102,7 @@ const renderers = {
   pictures: ({ pictures: p }) => {
     if (!p) return missing("pictures");
     const tx = (hash) => `${EXPLORER}/tx/${hash}`;
-    return `All four are from one run on Stellar testnet: [the $85 with the PIN](${tx(p.withPin)}), [the $85 with the alarm PIN](${tx(p.withAlarm)}), and [the freeze by the sister](${tx(p.freeze)}) before either could leave. The first two pictures are the same file, byte for byte.`;
+    return `All four are from one run on Stellar testnet: [the $85 with the PIN](${tx(p.withPin)}), [the $85 with the alarm PIN](${tx(p.withAlarm)}), and [the freeze by the sister](${tx(p.freeze)}) before either could leave. The first two pictures are the same file, byte for byte. The first payment cost more, [as it does with either PIN](docs/ALARM-PIN.md#why-the-first-of-two-payments-costs-more).`;
   },
   steps: (data) => {
     const rows = (data.steps ?? []).map((s) => {
@@ -138,7 +137,7 @@ const renderers = {
       `- We counted contracts, not people. Some belong to the same owner or service: one key opens ${count(c.keys.mostWalletsWithOne)} of them. In all there are ${count(c.keys.different)} different keys. A few of the others may be no wallets at all.`, "",
       `\`npx tsx scripts/census.ts\` counts again${c.run ? `, and [GitHub's computer counted these](${c.run})` : ""}. It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger ${c.ledger}). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.`].join("\n");
   },
-  "census-one": ({ census: c }) => (c ? `**On Stellar, one key is enough.** On ${day(c.closed)} we went through every smart wallet on the main network, ${count(c.wallets)} of them, and could read the rules of ${count(c.wallets - c.notRead)}. ${c.several} ask for a second key. In all the others, one key sends everything, at once. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).` : missing("census-one")),
+  "census-one": ({ census: c }) => (c ? `**On Stellar, one key is enough.** On ${day(c.closed)} we went through every smart wallet on the main network, ${count(c.wallets)} of them, and could read the rules of ${count(c.wallets - c.notRead)}. ${c.several} ask for a second key. In all the others, one key sends everything, at once. It is early: ${count(c.asleep)} of them lie unused in the network's archive, and all together hold ${count(c.usdc)} USDC and ${count(c.xlm)} XLM. The alarm works in ordinary accounts too, and Stellar counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived). [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).` : missing("census-one")),
   "any-wallet": ({ census: c, anyWallet: a, passkeyKit: k, ordinary: o }) => (c && a ? ["| Whose program | Its hash on the main network | Smart wallets there that run it | With the PIN | With the alarm PIN |", "|---|---|---|---|---|",
     ...a.wallets.map((w) => `| ${w.maker} | \`${w.program.slice(0, 8)}…\` in [this wallet](${EXPLORER}/contract/${w.wallet}) | ${count(running(c)[w.program])} | ${txLink(w.pin)} | ${txLink(w.alarm)} |`), "",
     `Together they run in ${count(reach(c, a))} of the ${count(c.wallets)} smart wallets on the main network. The alarm key of these twelve is in \`testnet-deployment.json\` on purpose, and \`./demo.sh verify\` reads the alarms with it.`,
@@ -179,7 +178,7 @@ The wallet's own ${count(v.tests)} tests pass with the patch as they do without 
     return [`| ${day(r.date)} | Address | Program |`, "|---|---|---|", contract("vault", "The vault"), contract("open", "The second vault, for everybody", "vault"), contract("keys", "What checks their keys"), contract("passkeys", "What checks their passkeys"),
       contract("latch", "The latch"), contract("wallet", "The wallet of another make"), "", "**The vaults**", "", said(r.vault.steps), "", "**The wallet with the latch**", "", said(r.latch.steps)].join("\n");
   },
-  people: ({ people: p }) => (p ? peopleSaid(p) : missing("people")),
+  people: ({ people: p }) => (p ? peopleSaid(p, true) : missing("people")),
   // In the README it stands behind the evidence from others while it is only a few people, and in front of it later.
   "people-first": ({ people: p }) => (p && p.people >= FEW ? peopleSaid(p) : ""),
   "people-last": ({ people: p }) => (p && p.people < FEW ? peopleSaid(p) : ""),

@@ -37,7 +37,7 @@ function TwoPhones() {
 /** The words of others. Where each of them stands, and the originals, is in docs/WHO-NEEDS-THIS.md. */
 const ASKED = [
   { stamp: "16 wallets", tone: "waiting", label: "Their users ask for such a PIN: “bad guys force the person to enter pin on the street”", url: "https://github.com/ACINQ/phoenix/issues/607" },
-  { stamp: "In use", tone: "frozen", label: "The code “has apparently helped quite a few” customers, says a consumer journalist", url: "https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you" },
+  { stamp: "A bank has it", tone: "frozen", label: "Its panic code “has apparently helped quite a few” customers, says a consumer journalist", url: "https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you" },
   { stamp: "The police", tone: "waiting", label: "In São Paulo they said they need the location at the moment of the payment", url: "https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf" },
   { stamp: "52 attacks", tone: "refused", label: "On people who hold crypto, in half a year. CertiK asks wallets for waits, limits and a freeze", url: "https://www.certik.com/blog/intel3d-wrench-h1-2026" },
 ];
@@ -81,7 +81,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
     <div class="opening">
       <section class="hero">
         <div>
-          <p class="eyebrow">Rob This Vault. A savings wallet with a second PIN, on Stellar{open ? ". Unaudited." : "’s test network."}</p>
+          <p class="eyebrow"><strong class="name">Rob This Vault</strong> A savings wallet with a second PIN, on Stellar{open ? ". Unaudited." : "’s test network."}</p>
           <H1 class="dare">They make you pay. <span>The payment calls for help.</span></H1>
           <p class="lede">You type your alarm PIN. The robber sees a normal payment, and so does everyone who looks it up. Your sister’s phone sees an alarm, and where you are. The savings are locked before they can leave.</p>
           <div class="ways">
@@ -97,7 +97,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
         <div>
           <h2>How can a payment call for help?</h2>
           <p>Every payment by a smart wallet on Stellar carries a random number. After the alarm PIN it only looks random. It says “help” and where the phone is, in a code that only your sister’s key can read.</p>
-          {spot && <p>We made {spot.rounds} payments on the test network, about half of them with the alarm PIN. With the keys, all were told apart. A program without them searched {spot.details} details of each and {spot.right > spot.high ? `was right ${spot.right} times` : "found nothing"}.</p>}
+          {spot && <p>We made {spot.rounds} payments on the test network, about half of them with the alarm PIN. With the keys, all were told apart. A program without them compared {spot.details} things about each, from its fee to its last byte, and {spot.right > spot.high ? `was right ${spot.right} times` : "found nothing"}.</p>}
         </div>
         {alarm && (
           <dl class="slip reading">
