@@ -167,11 +167,14 @@ are better than one.
 
 ## Limits
 
-- 20 subscriptions per vault, 500 in all, 200 guarded vaults, 30 requests a minute per address, 4 KB per request (12 KB for a signed freeze).
+- 20 subscriptions per vault, 500 in all, 20 vaults per browser or chat, 200 guarded vaults, 30 requests a minute per address, 4 KB per request (12 KB for a signed freeze).
 - One round freezes one vault, or searches at most 3 for hidden alarms. What does not fit is done 20 seconds later.
-- Other wallets: 60 at most, with 20 helpers each. A round asks the network about them 30 times at most, and Horizon 15 times. A wallet
+- Other wallets: 60 at most, with 20 helpers each, and 10 wallets per browser. A round asks the network about them 30 times at most, and Horizon 15 times. A wallet
   that has sent nothing takes one of those, so with all 60 places taken each still has its turn within a minute and a half, and with up
   to 15 taken every 20 seconds. Only calls that come after the alerts were turned on are told.
+- Somebody who floods a wallet can delay its alert. An ordinary account's payments are read 200 at a time: in our test, a call behind 2,500 tiny
+  ones is told in the same round. A smart wallet's are read one by one, at most 24 in a round. The other wallets get their turn first.
+- The limit per browser stops one browser from taking every place. It does not stop somebody who makes up many.
 - Only the push services of Google, Mozilla, Apple and Microsoft are accepted as endpoints.
 - Calls from a page are accepted from the live demo and from `http://localhost`.
 - One alarm sends at most 40 messages; the rest follow 20 seconds later.

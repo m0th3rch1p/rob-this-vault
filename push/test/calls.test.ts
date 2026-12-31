@@ -182,6 +182,25 @@ test("every wallet has its turn, within the share of requests that one round has
   assert.ok(rounds <= 3, `${rounds} rounds`);
 });
 
+test("whoever floods an account with tiny payments before the alarm holds up neither it nor the others", async () => {
+  const w = await world();
+  await w.subscribe(ACCOUNT, 1);
+  await w.subscribe(WALLET, 2);
+  w.ledger.dust(ACCOUNT, 2_500);
+  w.ledger.send(ACCOUNT, { alarm: PARK });
+  w.ledger.send(WALLET, { alarm: PARK });
+  assert.deepEqual((await w.tick()).map((m) => m.to).sort(), [endpointOf(1), endpointOf(2)]);
+});
+
+test("one browser can listen to ten wallets, and leaves the other places to others", async () => {
+  const w = await world();
+  await w.subscribe(ACCOUNT, 1);
+  for (let i = 1; i < CALL_LIMITS.perBrowser; i++) w.store.data.set(`wallet:${encodeStrKey("contract", new Uint8Array(32).fill(100 + i))}`, structuredClone(w.record(ACCOUNT)!));
+  assert.equal((await w.subscribe(WALLET, 1)).error, "full");
+  assert.equal((await w.subscribe(ACCOUNT, 1)).status, 200, "what it has, it can renew");
+  assert.equal((await w.subscribe(WALLET, 2)).status, 200);
+});
+
 test("with every place taken by a quiet smart wallet, each still has its turn about once a minute", async () => {
   const w = await world();
   await w.subscribe(WALLET);

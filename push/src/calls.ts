@@ -17,6 +17,8 @@ import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from ".
 
 export const CALL_LIMITS = {
   wallets: 60,
+  /** So many of them for one browser, or one could take every place. */
+  perBrowser: 10,
   /** What one round may ask the network. A worker of the smallest plan may ask 50 times in all, and the alerts need their share. */
   requestsPerRound: 30,
   /** So many of them may go to Horizon, which takes 3,600 an hour. */
@@ -167,8 +169,10 @@ export class Calls {
       if (known) {
         Object.assign(known, listener, { expiresAt });
       } else {
-        const total = [...all.values()].reduce((sum, other) => sum + this.live(other).length, 0);
-        if (record.listeners.length >= LIMITS.perVault || total >= LIMITS.total || (!all.has(PREFIX + wallet) && all.size >= CALL_LIMITS.wallets)) return null;
+        const listening = [...all.values()].map((other) => this.live(other));
+        const total = listening.reduce((sum, others) => sum + others.length, 0);
+        const same = listening.filter((others) => others.some((l) => l.endpoint === listener.endpoint)).length;
+        if (record.listeners.length >= LIMITS.perVault || total >= LIMITS.total || same >= CALL_LIMITS.perBrowser || (!all.has(PREFIX + wallet) && all.size >= CALL_LIMITS.wallets)) return null;
         record.listeners.push({ ...listener, expiresAt });
       }
       await this.save(wallet, record);
@@ -212,7 +216,7 @@ export class Calls {
     const most = ({ wallet }: Turn) => (isAccount(wallet) ? 1 : 1 + CALL_LIMITS.paymentsPerLook);
     let left: number = CALL_LIMITS.requestsPerRound;
     let horizon: number = CALL_LIMITS.horizonPerRound;
-    let more = false;
+    const unfinished = new Set<string>();
     const end = this.deps.now() + LOOKING_MS;
     // One wallet after the other, several at a time. What a look did not need is there for the next one: a wallet that has sent nothing takes one request.
     const lane = async () => {
@@ -229,11 +233,15 @@ export class Calls {
         });
         // Without an answer it may still be asking.
         if (looked) left += most(turn) - asked;
-        more ||= !!looked?.more;
+        unfinished.delete(turn.wallet);
+        if (!looked?.more) continue;
+        // It has sent more than one look reads, or somebody floods it. It goes on in this round, after everybody else.
+        unfinished.add(turn.wallet);
+        waiting.push({ ...turn, position: looked.position });
       }
     };
     await Promise.all(Array.from({ length: CALL_LIMITS.horizonPerRound }, lane));
-    if (more) await this.wake(this.deps.now() + LIMITS.apartMs);
+    if (unfinished.size) await this.wake(this.deps.now() + LIMITS.apartMs);
     return CALL_LIMITS.requestsPerRound - left;
   }
 

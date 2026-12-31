@@ -21,6 +21,8 @@ import { deliver, loadVapid, type Delivery, type PushFetch, type Vapid } from ".
 export const LIMITS = {
   perVault: 20,
   total: 500,
+  /** So many vaults for one browser or chat, or one could take every place. */
+  perBrowser: 20,
   bodyBytes: 4096,
   /** A signed freeze is large: its post-quantum key and signature are 5,261 bytes. */
   guardBytes: 12_288,
@@ -397,9 +399,9 @@ export class Hub {
         Object.assign(known, subscription, { expiresAt }, sight ? { sight } : {});
       } else {
         if (record.subscribers.length >= LIMITS.perVault) return "vault-full";
-        let total = 0;
-        for (const other of (await this.records()).values()) total += this.live(other).length;
-        if (total >= LIMITS.total) return "full";
+        const listening = [...(await this.records()).values()].map((other) => this.live(other));
+        if (listening.reduce((sum, all) => sum + all.length, 0) >= LIMITS.total) return "full";
+        if (listening.filter((all) => all.some((s) => s.endpoint === subscription.endpoint)).length >= LIMITS.perBrowser) return "full";
         const added: Subscriber = { ...subscription, expiresAt, outbox: [], ...(sight ? { sight } : {}) };
         // From before, only this is still worth an alert: money already waiting to leave, and somebody who called for help.
         this.queue(added, [...queuedTransfers(record.state), ...(helps(record, added) ? hiddenAlarm(record.guard, record.state.ledger) : [])], record);

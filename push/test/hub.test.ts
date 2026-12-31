@@ -326,6 +326,18 @@ test("twenty per vault and five hundred in all", async () => {
   assert.deepEqual([over.status, over.body!.error], [409, "full"]);
 });
 
+test("one browser can watch twenty vaults, and leaves the other places to others", async () => {
+  const w = await world();
+  for (let v = 0; v <= LIMITS.perBrowser; v++) w.rpc.vaults.set(vaultAddress(v), calm());
+  const [one, other] = await Promise.all(["one", "other"].map(async (name) => (await device(endpointOf(name))).json));
+  const add = (v: number, subscription = one) => w.post("/subscribe", { vault: vaultAddress(v), subscription });
+  for (let v = 0; v < LIMITS.perBrowser; v++) assert.equal((await add(v)).status, 200);
+  const over = await add(LIMITS.perBrowser);
+  assert.deepEqual([over.status, over.body!.error], [409, "full"]);
+  assert.equal((await add(0)).status, 200, "renewing is always possible");
+  assert.equal((await add(LIMITS.perBrowser, other)).status, 200);
+});
+
 test("one alarm sends no more than its budget, and the rest follow", async () => {
   const w = await world();
   for (let v = 0; v < 12; v++) {
