@@ -54,6 +54,8 @@ export interface WalletConnect {
   /** The wallet from last time, if it is still there. */
   known(): WalletApp | null;
   invite(): Promise<Invitation>;
+  /** Takes up the line before there is anything to ask. A phone goes to another app by itself only within some seconds after a tap. */
+  prepare(app: WalletApp): void;
   /** The signed envelope. `asked`: the question is on its way. `stop`: gives up on it. */
   sign(app: WalletApp, xdr: string): { signed: Promise<string>; asked: Promise<void>; stop(): void };
   forget(): void;
@@ -185,6 +187,7 @@ export function createWalletConnect(deps: WalletConnectDeps): WalletConnect {
     };
     /** One question on this line, without another try. null: no answer. */
     const ask = (on: Line, method: string, params: object) => new Promise<{ result?: unknown; error?: unknown } | null>((done) => {
+      if (on.readyState !== 1) return done(null);
       const id = newId();
       const late = setTimeout(() => waiting.get(id)?.(null), ANSWER_MS);
       waiting.set(id, (answer) => { clearTimeout(late); waiting.delete(id); done(answer); });
@@ -259,6 +262,33 @@ export function createWalletConnect(deps: WalletConnectDeps): WalletConnect {
     return said.method === "wc_sessionDelete";
   };
 
+  /** The line to a wallet app that is connected. `hears` is filled in once there is a question. */
+  function reach(app: WalletApp) {
+    const key = fromHex(app.key);
+    const hears = { answer: (_: Said) => {}, end: () => {} };
+    const line = openLine(fromHex(app.visitor), (topic, sealed) => {
+      if (topic !== app.topic) return;
+      let said: Said;
+      try {
+        said = unseal(key, sealed);
+      } catch {
+        return;
+      }
+      if (!courtesy(line, app.topic, key, said)) return hears.answer(said);
+      forget();
+      hears.end();
+    });
+    const ready = line.follow(app.topic);
+    ready.catch(() => {});
+    return { app, key, line, hears, ready };
+  }
+  let early: (ReturnType<typeof reach> & { late: ReturnType<typeof setTimeout> }) | null = null;
+  const letGo = () => {
+    clearTimeout(early?.late);
+    early?.line.close();
+    early = null;
+  };
+
   return {
     known: read,
     forget,
@@ -328,36 +358,37 @@ export function createWalletConnect(deps: WalletConnectDeps): WalletConnect {
       }
       return { code: invitationCode(key, until), agreed, cancel: () => fail(NO) };
     },
+    prepare(app) {
+      if (early?.app.topic === app.topic) return;
+      letGo();
+      const one = reach(app);
+      one.hears.end = letGo;
+      early = { ...one, late: setTimeout(letGo, OPEN * 1000) };
+    },
     sign(app, xdr) {
-      const key = fromHex(app.key);
+      const { key, line, hears, ready } = early?.app.topic === app.topic ? early : reach(app);
+      if (early?.line === line) {
+        clearTimeout(early.late);
+        early = null;
+      } else letGo();
       const id = newId();
       let give!: (signed: string) => void;
       let refuse!: (why: Error) => void;
       const signed = new Promise<string>((done, fail) => { give = done; refuse = fail; });
       const end = (how: () => void) => { clearTimeout(late); how(); line.close(); };
       const fail = (why: Error) => end(() => refuse(why));
-      const line = openLine(fromHex(app.visitor), (topic, sealed) => {
-        if (topic !== app.topic) return;
-        let said: Said;
-        try {
-          said = unseal(key, sealed);
-        } catch {
-          return;
-        }
-        if (said.id === id && said.method === undefined) {
-          const answer: unknown = said.result?.signedXDR ?? said.result;
-          if (typeof answer === "string") return end(() => give(answer));
-          const why = readable(said.error?.message, 160);
-          return fail(new WalletAppSaid(/switch|network|chain|origin/i.test(why) ? `Your wallet says: ${why}. Nothing was sent.`.replace("..", ".") : NO));
-        }
-        if (courtesy(line, app.topic, key, said)) {
-          forget();
-          fail(new WalletAppSaid("Your wallet app has ended the connection to this page. Nothing was sent. Try again, and it asks to connect first."));
-        }
-      });
+      hears.answer = (said) => {
+        if (said.id !== id || said.method !== undefined) return;
+        const answer: unknown = said.result?.signedXDR ?? said.result;
+        if (typeof answer === "string") return end(() => give(answer));
+        const why = readable(said.error?.message, 160);
+        fail(new WalletAppSaid(/switch|network|chain|origin/i.test(why) ? `Your wallet says: ${why}. Nothing was sent.`.replace("..", ".") : NO));
+      };
+      hears.end = () => fail(new WalletAppSaid("Your wallet app has ended the connection to this page. Nothing was sent. Try again, and it asks to connect first."));
       const late = setTimeout(() => fail(new WalletAppSaid("Your wallet did not answer in five minutes. Nothing was sent.")), OPEN * 1000);
       const asked = (async () => {
-        await line.follow(app.topic);
+        // What could not be reached beforehand is tried once more.
+        await ready.catch(() => line.follow(app.topic));
         await line.publish(app.topic, key, { id, jsonrpc: "2.0", method: "wc_sessionRequest", params: { request: { method: SIGN, params: { xdr }, expiryTimestamp: seconds() + OPEN }, chainId: CHAINS[app.where] } }, 1108, OPEN);
       })();
       asked.catch(fail);

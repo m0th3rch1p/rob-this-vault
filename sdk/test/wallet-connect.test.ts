@@ -154,6 +154,34 @@ test("back on the page while a line is being opened: one line, and one question"
   assert.equal(on.lines(), 0);
 });
 
+test("the line is there before the question: one line, used once, and gone when nobody needs it", async () => {
+  const { on, wc, wallet, app } = await connected();
+  const before = on.urls.length;
+  wc.prepare(app);
+  wc.prepare(app);
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([on.lines(), on.urls.length], [1, before + 1]);
+  assert.equal(wallet.seen.filter((one) => one.method === "wc_sessionRequest").length, 0, "nothing is asked yet");
+  assert.equal(await wc.sign(app, "AAAA").signed, "signed AAAA");
+  assert.deepEqual([on.lines(), on.urls.length], [0, before + 1], "the same line");
+  assert.equal(await wc.sign(app, "BBBB").signed, "signed BBBB", "and a new one for the next question");
+  // The wallet leaves while nothing is asked: the page finds nobody the next time.
+  wc.prepare(app);
+  await new Promise((done) => setTimeout(done, 20));
+  wallet.say({ id: 79, jsonrpc: "2.0", method: "wc_sessionDelete", params: { code: 6000, message: "bye" } }, 1112);
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([wc.known(), on.lines()], [null, 0]);
+});
+
+test("a line that could not be taken up before is tried again with the question", async () => {
+  const { on, wc, app } = await connected();
+  on.fail(5);
+  wc.prepare(app);
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(on.lines(), 0);
+  assert.equal(await wc.sign(app, "AAAA").signed, "signed AAAA");
+});
+
 test("without a way to the relay it says so, and leaves no line behind", async () => {
   const { on, wc } = world();
   on.fail(99);

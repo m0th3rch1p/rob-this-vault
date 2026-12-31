@@ -26,6 +26,7 @@ function world(agent: typeof ANDROID, wallet: Partial<WalletConnect> & { app?: W
   const plays: WalletConnect = {
     known: () => known,
     forget: () => { known = null; did.push("forget"); },
+    prepare: (one) => { did.push(`prepare ${one.name}`); },
     invite: async () => {
       did.push("invite");
       known = app;
@@ -67,6 +68,19 @@ test("signing leaves for the app once the question is there, and only while it i
   assert.equal(await quick.phone.sign(OWNER, "testnet", "AAAA"), "at once");
   await settle(); await settle();
   assert.deepEqual(quick.went, []);
+});
+
+test("before the PIN the line to the known app is taken up, with nothing on the screen", async () => {
+  const { phone, did, seen, have } = world(ANDROID);
+  phone.prepare(OWNER, "testnet");
+  await settle();
+  assert.deepEqual(did, [], "nobody is known yet");
+  have(varial);
+  phone.prepare(OTHER, "testnet");
+  phone.prepare(OWNER, "mainnet");
+  phone.prepare(OWNER, "testnet");
+  await settle();
+  assert.deepEqual([did, seen], [["prepare Varial"], []]);
 });
 
 test("the address of a website waits for a tap, and a computer goes nowhere", async () => {

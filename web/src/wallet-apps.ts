@@ -18,6 +18,8 @@ export interface WalletApps {
   open(app: AppId): Promise<{ owner: string; where: LedgerName }>;
   /** A whole transaction. The wallet shows its recipient and its sum. */
   signPayment(app: string, owner: string, where: LedgerName, xdr: string): Promise<string>;
+  /** Somebody is about to pay: an app that is far away can be called already. The same before either PIN. */
+  prepare(app: string | null, owner: string, where: LedgerName): void;
   practice: PracticeWallet;
   phone: PhoneApp;
 }
@@ -129,6 +131,7 @@ export function openWalletApps(): WalletApps {
       const { seed } = await practice();
       return toBase64(new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner).payload.slice(28)).varOpaque(await ed25519Sign(paymentHash(where, body), seed)).bytes());
     },
+    prepare: (app, owner, where) => { if (app === "phone") phone.prepare(owner, where); },
     phone,
     practice: { asked: () => asked, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
   };

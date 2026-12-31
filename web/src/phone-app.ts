@@ -15,6 +15,8 @@ export interface PhoneApp {
   asks(): PhoneAsks | null;
   subscribe(listener: () => void): () => void;
   open(): Promise<{ owner: string; where: LedgerName }>;
+  /** Before the PIN: a payment is about to be made. Nothing is on the screen, and nothing goes wrong here. */
+  prepare(owner: string, where: LedgerName): void;
   sign(owner: string, where: LedgerName, xdr: string): Promise<string>;
 }
 
@@ -75,6 +77,12 @@ export function openPhoneApp(projectId: string | null, { agent = navigator, load
       const { owner, where } = await invite();
       return { owner, where };
     }),
+    prepare(owner, where) {
+      void load().then(({ wallet }) => {
+        const known = wallet.known();
+        if (known?.owner === owner && known.where === where) wallet.prepare(known);
+      }, () => {});
+    },
     sign: (owner, where, xdr) => guarded(async () => {
       const { wallet } = await load();
       const known = wallet.known();

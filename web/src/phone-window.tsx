@@ -17,7 +17,7 @@ export function PhoneWindow({ phone }: { phone: PhoneApp }) {
     <dialog ref={box} class="practicewallet phonewindow" aria-labelledby="phonewindow" onCancel={(e) => { e.preventDefault(); asks.cancel(); }}>
       <h2 id="phonewindow">{what === "pay" ? "Confirm in your wallet app" : phone.onThisPhone ? "Open your wallet app" : "Scan this with your wallet app"}</h2>
       {what === "pay" ? (
-        <p>{name} shows the sum and the address. Check both there, and confirm. Then come back here.</p>
+        <p>Check the sum and the address in {name}, and confirm there. In Varial both are under “Transaction details”.{phone.onThisPhone && " Then come back here, so that the payment leaves."}</p>
       ) : !code ? (
         <p role="status">One moment…</p>
       ) : phone.onThisPhone ? (
