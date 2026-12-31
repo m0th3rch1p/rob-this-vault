@@ -1,6 +1,6 @@
 # Compared with other work
 
-Many projects in this hackathon ask what happens once somebody else can sign. This is what we read in their READMEs on 29 and 30 December 2026. We did not run them, and they may have changed since.
+Many projects in this hackathon ask what happens once somebody else can sign. This is what we read in their READMEs on 29 and 30 December 2026, and once more in Lifeboat's, the closest one, on 31 December. We did not run them, and they may have changed since.
 
 ## When somebody forces you
 
@@ -16,7 +16,7 @@ Others in this hackathon also think about somebody who forces you. This is what 
 | [Bell Wallet](https://github.com/JustinX2016/bell-wallet) | A decoy without real secrets | A freeze, when the duress key is used |
 | [ScorchedEarth](https://github.com/phucpm89/scorched-earth) | A payment of 5% | The same event as with the real passkey. The other 95% is locked. Its README does not say how anybody hears of it |
 
-None of these READMEs mentions a place. [Outside this hackathon](HIDDEN-ALARM.md#where-the-idea-comes-from), the closest is a tool that writes to your contacts whenever a second wallet pays. A decoy has to look lived in, and a freeze at that moment is public. Here there is nothing to fake, because a big payment always waits.
+None of these READMEs mentions a place. [Outside this hackathon](HIDDEN-ALARM.md#where-the-idea-comes-from), the closest is a tool that writes to your contacts whenever a second wallet pays. A decoy has to look lived in, and a freeze at that moment is public. In [Lifeboat's own example](https://github.com/codemagician1949/lifeboat#check-it-in-2-minutes) the decoy pays, and 15 seconds later the same sending account calls `freeze` on the real wallet: both stand on the ledger for everybody. Its strength is another one: the robber gets some money and may leave. Here there is nothing to fake, because a big payment always waits, and nothing to see until the freeze.
 
 What is new here: an alarm and a place that travel inside an ordinary payment (we looked for another wallet that does this and found none), a code that can only freeze, and a recovery the stolen phone cannot veto after a panic. The timelock, the guardians, the daily cap and duress PINs are old ideas, and so is hiding a message in a random-looking number.
 

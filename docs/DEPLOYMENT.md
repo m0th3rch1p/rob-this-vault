@@ -1,6 +1,6 @@
 # Deployment
 
-Stellar testnet only. Testnet is reset from time to time; after a reset the ids below no longer resolve and the run has to be repeated.
+Stellar testnet, except for [the robberies](#robbed-on-the-main-network) and [the alarm](#a-hidden-alarm-on-the-main-network) on the main network. Testnet is reset from time to time; after a reset its ids below no longer resolve and the run has to be repeated.
 
 ## Contracts and vaults
 
@@ -220,6 +220,82 @@ Seconds until the phone answered the $85 payment, round by round: 16.1, 13.8, 14
 
 Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
 
+## Robbed on the main network
+
+The same programs as on testnet, byte for byte, and the same story. First the vault: the robber has the phone and makes the owner pay, once with each PIN. The sister's phone finds the alarm on the public ledger, a freeze that was signed beforehand throws out both payments, and two guardians move the vault to a new phone. Then a wallet of another make: it runs the program of Stellar's Smart Account Kit, its owner puts the latch on it with one signature, and it is robbed too.
+
+**The second vault is for you.** Its phone is still in the robber's hands and still owns it, and it is frozen. Both keys of that phone are public. The one that pays is the SHA-256 of `rob this vault: the key of the stolen phone`, and the one that calls for help is the SHA-256 of `rob this vault: the alarm key of the stolen phone`. `npx rob-this-vault` signs everything with it that a robber could, and so does the button [on the page](https://rob-this-vault.pages.dev/#rob). They only ask the network what it would do ([open-vault.ts](../sdk/src/open-vault.ts)). You can also send it for real. If you get the money out, please [tell us](../SECURITY.md).
+
+It cost us nothing: a free service paid the fees in this table, [as it did before](#a-hidden-alarm-on-the-main-network). The money is KALE, a coin worth next to nothing. Payments wait a real day here. The recovery and the latch wait a minute, so that one run can show them; a real vault would have two days.
+
+<!-- BEGIN:evidence-robbery -->
+| 31 December 2026 | Address | Program |
+|---|---|---|
+| The vault | [`CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY`](https://stellar.expert/explorer/public/contract/CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY) | `dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b` |
+| The second vault, for everybody | [`CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2`](https://stellar.expert/explorer/public/contract/CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2) | `dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b` |
+| What checks their keys | [`CBWC663SFXGVWCGIZHK3DF6I6VMWHXIYGYWPCOBVQFU3NELK5DRHXFLG`](https://stellar.expert/explorer/public/contract/CBWC663SFXGVWCGIZHK3DF6I6VMWHXIYGYWPCOBVQFU3NELK5DRHXFLG) | `76dc90cda7b24de8060115c168efdcc3a9eb8e1ce552e8661e9d1b81ac943bf1` |
+| What checks their passkeys | [`CBGWAFBE52TNINZXXJ7XBDCUTQRJLCFY62Q2672ZIP3KDPVEMVGPMDT2`](https://stellar.expert/explorer/public/contract/CBGWAFBE52TNINZXXJ7XBDCUTQRJLCFY62Q2672ZIP3KDPVEMVGPMDT2) | `12b2f31cee89aa9f29c31a51e70837ba45159e8ffa6552ddff304c5a9f85aa70` |
+| The latch | [`CC3JUZ6BUMDD45LM5XF5QE5HIREQKGKVTI6L7W7FDXDPHVTGYSE52RPX`](https://stellar.expert/explorer/public/contract/CC3JUZ6BUMDD45LM5XF5QE5HIREQKGKVTI6L7W7FDXDPHVTGYSE52RPX) | `9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af` |
+| The wallet of another make | [`CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S`](https://stellar.expert/explorer/public/contract/CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S) | `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1` |
+
+**The vaults**
+
+| Step | What the network said | Its fee in XLM |
+|---|---|---|
+| The program of the vault | [2e308ac1](https://stellar.expert/explorer/public/tx/2e308ac1180fae68996180ea82d52092d726b25fcf9f326ef098d3cc5dd704e0) | 80.5175 |
+| The program that checks its keys | [c8fd5323](https://stellar.expert/explorer/public/tx/c8fd532317e2934def77ea36f4d27983d9cd18c198f0221d09241c5ca34a69ef) | 5.2953 |
+| The program that checks its passkeys | [be7b8e60](https://stellar.expert/explorer/public/tx/be7b8e60c92297937d5fe9478acf5cccde178e3239e8f5598db68aa25097b355) | 16.8333 |
+| The contract that checks keys | [349a2103](https://stellar.expert/explorer/public/tx/349a2103d897b28d912b1d5f23c633bf65a2320d47951a291b8f3f5620e90f08) | 0.0185 |
+| The contract that checks passkeys | [90a9ea66](https://stellar.expert/explorer/public/tx/90a9ea66309f10a8bd238d81274c4b8b52cba78085787b659f216e8de4ac0290) | 0.0185 |
+| The vault | [1df17ed7](https://stellar.expert/explorer/public/tx/1df17ed7f5505c87b343ba44f1c5eb1e9ec304701a4f7cbf7fc8ae0c84cac9fb) | 1.5954 |
+| 0.1 KALE goes into the vault | [fd7bc0b7](https://stellar.expert/explorer/public/tx/fd7bc0b759932fc03a5bb12eb3b19d63ca73c8559da4772fc952987f77e4bcd1) | 0.0388 |
+| The robber makes the owner pay 0.01: it goes at once | [7dd8459b](https://stellar.expert/explorer/public/tx/7dd8459b941f5c83a850f0f20923c13dca5dcac74ce7698763d7d2ce862a6b0e) | 0.0202 |
+| The other 0.09 at once | refused, #134 |  |
+| Somebody else may take it later | refused, #135 |  |
+| 0.04 with the everyday PIN: it waits for a day | [1abb6a8f](https://stellar.expert/explorer/public/tx/1abb6a8f20d292ed1aa42b7a52b620035f9dc0854eb593205d7429ad297376b5) | 0.0639 |
+| 0.04 with the alarm PIN: it waits for a day | [17334a05](https://stellar.expert/explorer/public/tx/17334a05db99ee1cbde0f185b4a49da7184a4ea8c745d989441853bec4a8fe0e) | 0.0405 |
+| The robber takes the first 0.04 now | refused, #114 |  |
+| The freeze, signed beforehand, is sent | [22dee0b8](https://stellar.expert/explorer/public/tx/22dee0b825aeaa5ea66031756aabafab39e103b9b60cc9769326403f429d0e34) | 0.0067 |
+| 0.001 while the vault is frozen | refused, #107 |  |
+| Two of the three guardians move the vault to a new phone | [ff1cba3e](https://stellar.expert/explorer/public/tx/ff1cba3ea6e812e2ec2fc93ba8eec7582e151ccf08bdcb2ad5a31c92c1ba600a) | 0.0634 |
+| The robber cancels that | refused, #137 |  |
+| It is finished before the wait is over | refused, #114 |  |
+| After the wait, anybody finishes that | [06376e89](https://stellar.expert/explorer/public/tx/06376e89446767ea2c123424f0cccd3e34e9edc717b454d9ecc4ea7514d883e6) | 0.3762 |
+| The stolen phone asks for 0.001 | refused, #3002 |  |
+| The new phone pays 0.005 | [9e87d65a](https://stellar.expert/explorer/public/tx/9e87d65aa4a6c78ccecbad8a177bf4c60a5ce5924b9cdc0498a7d7f7faaa0a5b) | 0.0203 |
+| The new phone and the recovery card throw out the alarm key of the stolen one | [1b5dc216](https://stellar.expert/explorer/public/tx/1b5dc216266e15ece0ff24d733efc85d2c9c4f1b95330125dd25b5c7fc1afa19) | 0.0030 |
+| A second vault, for everybody to rob | [5e09cffb](https://stellar.expert/explorer/public/tx/5e09cffbfde499c24eba7f57122270fd605f176d1a154d9790989350a8608f9d) | 1.5954 |
+| 0.05 KALE goes in there | [0fd607aa](https://stellar.expert/explorer/public/tx/0fd607aa00baaa4f9f30594c27bc5a9444efc97aa9318d714b84cb149a2067cc) | 0.0388 |
+| Its freeze is sent, and it stays frozen | [b8ca778b](https://stellar.expert/explorer/public/tx/b8ca778ba5b5b0b446c4a3e8ba1a5d9f8a1d10ac0d9727c1ab7dca1619e16191) | 0.0127 |
+
+**The wallet with the latch**
+
+| Step | What the network said | Its fee in XLM |
+|---|---|---|
+| The program of the latch | [39eb7fff](https://stellar.expert/explorer/public/tx/39eb7fffc45934883ac6d11a35010e7ff38afa2cb54e324c87bf9c1191438dd2) | 30.7768 |
+| The latch | [37376d6b](https://stellar.expert/explorer/public/tx/37376d6b6c141298d5a48d32f2c7ab9bb46aed9b73a837d809ecdaef57538e62) | 0.0185 |
+| The sister's wallet | [cbfbbe68](https://stellar.expert/explorer/public/tx/cbfbbe689216cdfbfbef920e8da1e35e9b41704ca4ddd442b69b4350f962616b) | 0.1601 |
+| The brother's wallet | [546d0c92](https://stellar.expert/explorer/public/tx/546d0c92e91597aacf547056f8b9c92ad244cd9c560b46c7a207aecc35e71019) | 0.1601 |
+| Without the latch, the wallet's key sends 0.03 at once | [d31801fb](https://stellar.expert/explorer/public/tx/d31801fb8d651360e9d37fb62a7b9f635b1cc7b50b069414f8fe0f0796dc78a1) | 0.0013 |
+| The owner puts the latch on, with one signature | [a8f54a92](https://stellar.expert/explorer/public/tx/a8f54a92082f51beb52d837048d81368677ebbaf04f49807e6d5c460da6167bc) | 0.2084 |
+| The same key asks for 0.06 | refused, #7705 |  |
+| The robber takes the latch off | refused, #7705 |  |
+| The robber adds a key | refused, #7705 |  |
+| The robber replaces the wallet's program | refused, #7705 |  |
+| 0.01 goes at once: it is under the day's limit | [c19add8f](https://stellar.expert/explorer/public/tx/c19add8fa9f97180d48d7c3651c3e4f5cd842cc8fd0ef670c196c94591f84a10) | 0.0136 |
+| The robber announces 0.05: it waits | [d79e338a](https://stellar.expert/explorer/public/tx/d79e338a219ace169815dd3024048f73b0b4c5492efa00b8a765641dfa244337) | 0.0547 |
+| Somebody types the code from the paper on another phone | [5d6ec48e](https://stellar.expert/explorer/public/tx/5d6ec48e3398b450e3f09b62e7a9744523ecf080f15937b4518d56ee4b7c9729) | 0.0006 |
+| 0.001 while the wallet is frozen | refused, #7704 |  |
+| The sister votes for a new key | [75b42a06](https://stellar.expert/explorer/public/tx/75b42a06863ea065ce31a612a923cb905699c1a2112fb2110b4c1e39f6ab49a5) | 0.0887 |
+| The brother votes for the same | [3e5d0fca](https://stellar.expert/explorer/public/tx/3e5d0fca22f97399174fa97a6b457d883fd9a66dbd25b4dea06cb57a571d140c) | 0.1628 |
+| After the wait, anybody puts the new key in | [0a1d4000](https://stellar.expert/explorer/public/tx/0a1d4000f846b4278bb69b5097a18c0995bca8dd142e616d83bf170ae36a52c0) | 0.0773 |
+| And takes the stolen one out | [2da9bac9](https://stellar.expert/explorer/public/tx/2da9bac91fbef01b000112fe117bccbf34fd42a876307d6ef599acfaf776b6fc) | 0.0015 |
+| The new key pays 0.005 | [36573b98](https://stellar.expert/explorer/public/tx/36573b98f71e41f14b6ee33f58c611af2f27afcc7fb4605f79460646d2bd376c) | 0.0511 |
+| The stolen key asks for 0.001 | refused, #3016 |  |
+<!-- END:evidence-robbery -->
+
+The first 0.04 cost more than the second, [as it does with either PIN](ALARM-PIN.md#why-the-first-of-two-payments-costs-more). A refusal leaves no transaction: the free service does not send what the network would refuse, so those lines are what the network answered when it was asked. `./demo.sh verify` asks again. `npx tsx scripts/mainnet-vault.ts --rehearse` plays all of it on testnet with new keys (about seven minutes).
+
 ## A hidden alarm on the main network
 
 The alarm is only another number in an ordinary payment, so it works in wallets that we have nothing to do with. This one runs the program that Stellar's Smart Account Kit installs on the main network, as it is. The alarm needs nothing of ours there.
@@ -242,7 +318,7 @@ Wallet: [`CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S`](https://ste
 
 Of the last two, the first cost more, because it also paid for storing the receiver's balance. [That has nothing to do with the PIN](ALARM-PIN.md#why-the-first-of-two-payments-costs-more).
 
-The alarm key of this wallet is in `mainnet-alarm.json` on purpose, so that everybody can read the alarm: `./demo.sh verify` does. `npx tsx scripts/mainnet.ts` does it all again with new wallets (about 15 minutes).
+The alarm key of this wallet is in `mainnet-alarm.json` on purpose, so that everybody can read the alarm: `./demo.sh verify` does. From an empty `.cache`, `npx tsx scripts/mainnet.ts` does it all again with new wallets (about 15 minutes).
 
 ## The alarm in other wallets
 

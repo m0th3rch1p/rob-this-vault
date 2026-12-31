@@ -105,7 +105,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
         )}
       </main>
       <footer class="honesty">
-        <p>This page reads public data and gives no financial advice. Our vault is unaudited and runs on testnet only: do not move real money into it.</p>
+        <p>This page reads public data and gives no financial advice. Our vault is unaudited: do not move real money into it.</p>
         <p><a href="/">What is this?</a></p>
       </footer>
     </>

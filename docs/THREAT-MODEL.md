@@ -1,12 +1,12 @@
 # Threat model
 
-**Unaudited. Stellar testnet only. Do not put real money in it.**
+**Unaudited. Do not put real money in it.**
 
 This describes the version 2 vault in `contracts/smart-vault`. The design is frozen in [SPEC.md](SPEC.md).
 
 ## Honest limits
 
-- Unaudited, testnet only.
+- Unaudited. On the main network it has only ever held a coin that is worth next to nothing.
 - We found no study that shows whether alarm PINs keep people safer. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm changes nothing that a robber can see, and refuses nothing.
 - The place is where the phone is, not where you are. Indoors it can be off by more than it says.
 - The thief can still take the daily cap, every day, until the vault is frozen.

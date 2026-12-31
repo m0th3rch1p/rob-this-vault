@@ -41,7 +41,7 @@ await cp(at("sdk/README.md"), `${out}/README.md`);
 await writeFile(`${out}/package.json`, `${JSON.stringify({
   name: "rob-this-vault",
   version: sdk.version,
-  description: "They make you pay. The payment calls for help: a hidden alarm and a place inside an ordinary Stellar payment. And a daily limit for a smart wallet you already have. Testnet, unaudited.",
+  description: "They make you pay. The payment calls for help: a hidden alarm and a place inside an ordinary Stellar payment. And a daily limit for a smart wallet you already have. Unaudited.",
   keywords: ["stellar", "soroban", "smart-account", "wallet", "passkey", "security", "duress", "openzeppelin"],
   license: sdk.license,
   repository: { type: "git", url: `git+${root.repository}.git`, directory: "sdk" },

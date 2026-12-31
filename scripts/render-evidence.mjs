@@ -48,7 +48,7 @@ import { fileURLToPath } from "node:url";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const MAIN = "https://stellar.expert/explorer/public";
 const TARGETS = ["README.md", "docs/DEPLOYMENT.md", "docs/LATCH.md", "docs/STOLEN-PHONE.md", "docs/WHO-NEEDS-THIS.md", "examples/varial/README.md"];
-const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "census", "census-one", "any-wallet", "any-wallet-one", "varial", "copies", "market", "wallets", "mainnet", "mainnet-one", "mainnet-latch", "mainnet-contracts", "robbery", "people", "people-first", "people-last"];
+const SECTIONS = ["contracts", "pictures", "steps", "phone", "phone-alarm", "separate", "allowance", "forced", "latch-steps", "latch-one", "latch", "census", "census-one", "any-wallet", "any-wallet-one", "varial", "copies", "market", "wallets", "mainnet", "mainnet-one", "mainnet-latch", "mainnet-contracts", "robbery", "costs", "people", "people-first", "people-last"];
 
 const count = (n) => n.toLocaleString("en-US");
 const NUMBERS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -153,7 +153,7 @@ The wallet's own ${count(v.tests)} tests pass with the patch as they do without 
     if (!m) return missing("mainnet-one");
     if (!r) return `**The hidden alarm has run on Stellar's main network too.** A wallet with the unchanged program of Stellar's Smart Account Kit paid somebody twice: [this payment](${MAIN}/tx/${m.payments.pin}) is an ordinary one, and [this one](${MAIN}/tx/${m.payments.alarm}) calls for help from a park in Nairobi. It needs no contract of ours.`;
     const tx = robberyLink(r);
-    return `**Robbed on Stellar's main network too.** With play money: [our vault](${MAIN}/contract/${r.contracts.vault}) held 0.1 KALE, a coin worth next to nothing. The robber had the phone. ${tx("0.01 left at once", "The robber makes the owner pay 0.01: it goes at once")}, because small payments do. 0.04 ${tx("with the PIN", "0.04 with the everyday PIN: it waits for a day")} and 0.04 ${tx("with the alarm PIN", "0.04 with the alarm PIN: it waits for a day")} had to wait for a day, and only the sister's phone saw which one called for help, and from where. ${tx("One freeze", "The freeze, signed beforehand, is sent")} threw out both. ${tx("Two guardians", "Two of the three guardians move the vault to a new phone")} moved the vault to a new phone, and ${tx("that one pays again", "The new phone pays 0.005")}. The robber got 0.01.
+    return `**Robbed on Stellar's main network too.** With play money, and [a script of ours](scripts/mainnet-vault.ts) in every role: [our vault](${MAIN}/contract/${r.contracts.vault}) held 0.1 KALE, a coin worth next to nothing. The robber had the phone. ${tx("0.01 left at once", "The robber makes the owner pay 0.01: it goes at once")}, because small payments do. 0.04 ${tx("with the PIN", "0.04 with the everyday PIN: it waits for a day")} and 0.04 ${tx("with the alarm PIN", "0.04 with the alarm PIN: it waits for a day")} had to wait for a day, and only the sister's phone saw which one called for help, and from where. ${tx("One freeze", "The freeze, signed beforehand, is sent")} threw out both. ${tx("Two guardians", "Two of the three guardians move the vault to a new phone")} moved the vault to a new phone, and ${tx("that one pays again", "The new phone pays 0.005")}. The robber got 0.01.
 
 **Now it is your turn.** [A second vault](${MAIN}/contract/${r.contracts.open}) there is frozen, and its phone is still in the robber's hands. You have the key of that phone too: it is the SHA-256 of \`${r.phoneWords}\`. [Take the money](https://rob-this-vault.pages.dev/#rob), or run \`npx rob-this-vault\`. [Every step](docs/DEPLOYMENT.md#robbed-on-the-main-network).`;
   },
@@ -171,10 +171,20 @@ The wallet's own ${count(v.tests)} tests pass with the patch as they do without 
       contract("vault", "the vault that was robbed", "The vault"), contract("open", "the vault that you may rob", "A second vault, for everybody to rob"), contract("latch", "the latch", "The latch"),
       contract("keys", "software key verifier", "The contract that checks keys"), contract("passkeys", "passkey verifier", "The contract that checks passkeys")].join("\n");
   },
+  costs: ({ robbery: r }) => {
+    if (!r?.dollarsPerXlm) return "";
+    const steps = [...r.vault.steps, ...r.latch.steps];
+    const xlm = (stroops) => Number((stroops / 1e7).toPrecision(2));
+    const fee = (step) => steps.find((s) => s.step === step).fee;
+    const cents = (stroops) => (stroops / 1e7) * r.dollarsPerXlm * 100;
+    const payments = steps.filter((s) => s.tx && /^(The robber makes the owner pay|0\.04 with|The new phone pays)/.test(s.step)).map((s) => s.fee);
+    const most = cents(Math.max(...payments));
+    return `**What it costs.** The alarm costs nothing: the number is in the payment anyway. The rest are the network's fees, as we saw them [on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) on ${day(r.date)}: ${xlm(fee("The vault"))} XLM to make a vault, once (about ${Math.round(cents(fee("The vault")))} cents that day), ${xlm(Math.min(...payments))} to ${xlm(Math.max(...payments))} XLM for a payment (${most < 1 ? "less than a cent" : `up to ${Math.ceil(most)} cents`}), and ${xlm(fee("The owner puts the latch on, with one signature"))} XLM to put the latch on a wallet. The wallet's maker can pay them for its users, as [a free service](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) did for us.`;
+  },
   robbery: ({ robbery: r }) => {
     if (!r) return missing("robbery");
     const contract = (name, what, program = name) => `| ${what} | [\`${r.contracts[name]}\`](${MAIN}/contract/${r.contracts[name]}) | \`${r.programs[program]}\` |`;
-    const said = (steps) => ["| Step | What the network said |", "|---|---|", ...steps.map((s) => `| ${cell(s.step)} | ${s.tx ? `[${s.tx.slice(0, 8)}](${MAIN}/tx/${s.tx})` : `refused, #${s.refused}`} |`)].join("\n");
+    const said = (steps) => ["| Step | What the network said | Its fee in XLM |", "|---|---|---|", ...steps.map((s) => `| ${cell(s.step)} | ${s.tx ? `[${s.tx.slice(0, 8)}](${MAIN}/tx/${s.tx})` : `refused, #${s.refused}`} | ${s.fee ? (s.fee / 1e7).toFixed(4) : ""} |`)].join("\n");
     return [`| ${day(r.date)} | Address | Program |`, "|---|---|---|", contract("vault", "The vault"), contract("open", "The second vault, for everybody", "vault"), contract("keys", "What checks their keys"), contract("passkeys", "What checks their passkeys"),
       contract("latch", "The latch"), contract("wallet", "The wallet of another make"), "", "**The vaults**", "", said(r.vault.steps), "", "**The wallet with the latch**", "", said(r.latch.steps)].join("\n");
   },

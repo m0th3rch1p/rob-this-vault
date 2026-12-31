@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- *   npx rob-this-vault                     two payments, one of them calls for help; then rob a wallet on Stellar testnet, before the latch and after
+ *   npx rob-this-vault                     two payments, one of them calls for help; then rob our vault on Stellar's main network, and a wallet on testnet, before the latch and after
  *   npx rob-this-vault check <address>     how much could a thief take from this wallet? Mainnet or testnet, public data only
  *   npx rob-this-vault watch               guard a vault from this computer, or hear when another wallet calls for help: it asks for the link
  */
@@ -11,6 +11,7 @@ import { listenForCalls } from "./calls";
 import { readKey } from "./hidden-alarm";
 import { keepListening, keepWatch, readLink } from "./keep-watch";
 import { createLatchDemo, type LatchAction } from "./latch-demo";
+import { OPEN_VAULT, PHONE_WORDS, tryToRob, type RobId } from "./open-vault";
 import { placeText } from "./place";
 import { TWO_PAYMENTS, readPair } from "./two-payments";
 import { freezeAsHelper, isOurs, watchVault } from "./watch";
@@ -21,12 +22,12 @@ const say = (text = "") => console.log(text);
 const HELP = `How much could a thief with your unlocked phone take from your Stellar wallet?
 
   npx rob-this-vault check <address>   read a wallet's rules from the public ledger (G… or C…, mainnet or testnet)
-  npx rob-this-vault                   see two payments on the main network, one of which calls for help; then rob a wallet
-                                       on testnet, and that wallet again with a latch on it (about 90 seconds)
+  npx rob-this-vault                   see two payments on the main network, one of which calls for help; rob our vault there
+                                       with its stolen phone; then rob a wallet on testnet, without and with a latch (100 seconds)
   npx rob-this-vault watch             guard somebody's vault from this computer, or hear when another wallet calls for help;
                                        it asks for what they gave you
 
-It never asks for a secret key. Unaudited; the latch runs on testnet only.
+It never asks for a secret key. Unaudited: do not trust it with real money.
 https://github.com/m0th3rch1p/rob-this-vault`;
 
 async function check(address: string): Promise<number> {
@@ -69,6 +70,29 @@ async function lookAtTwo(): Promise<boolean> {
   }
 }
 
+const TRIES: Record<RobId, string> = {
+  send: "You send 0.01 to yourself", all: "You ask for all of it, for later", thaw: "You lift the freeze", helpers: "You put your friends in charge",
+};
+
+/** Nothing is sent: the network says what it would do. true: the money is still there. */
+async function robOurs(): Promise<boolean> {
+  say(`An alarm does not hold the money. A vault does. This one is on the main network too. Its phone was stolen, and the owner's sister froze it.
+We left it like that, for everybody. You have the phone too: its key is the SHA-256 of "${PHONE_WORDS}".
+https://stellar.expert/explorer/public/contract/${OPEN_VAULT.address}\n`);
+  let ways = 0;
+  try {
+    const { left } = await tryToRob((url, init) => fetch(url, init), ({ id, refused }) => {
+      if (!refused) ways += 1;
+      line(refused ? "REFUSED" : "done", TRIES[id], refused ? `the main network says #${refused.code} ${refused.name}` : "the main network would let this happen");
+    });
+    say(`         ${Number(left) / 1e7} KALE are still in it. That is play money, a coin worth next to nothing. The lock is the real one.\n`);
+  } catch {
+    say("The main network did not answer.\n");
+  }
+  if (ways) say("You found a way in. Please tell us: https://github.com/m0th3rch1p/rob-this-vault/issues\n");
+  return ways === 0;
+}
+
 const STORY: Array<[LatchAction, string, "accepted" | "refused"]> = [
   ["take-some", "The thief sends $30", "accepted"],
   ["attach", "The owner puts the latch on, with one signature", "accepted"],
@@ -84,9 +108,10 @@ const proofOf = (out: Outcome) => (out.status === "problem" ? out.detail : out.p
 
 async function rob(): Promise<number> {
   const told = await lookAtTwo();
+  const held = await robOurs();
   const memory = new Map<string, string>();
   const wallet = createLatchDemo({ storage: { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v), removeItem: (k) => void memory.delete(k) } });
-  say("An alarm does not hold the money. This does. Making a wallet on Stellar testnet with $100 in test dollars and one key.\nIt runs the exact program of real wallets on the main network.");
+  say("Now a wallet as most people have it. Making one on Stellar testnet, with $100 in test dollars and one key.\nIt runs the exact program of real wallets on the main network.");
   const failure = await wallet.create();
   if (failure) {
     say(`It did not work: ${proofOf(failure)}`);
@@ -103,7 +128,7 @@ async function rob(): Promise<number> {
   }
   const { view } = wallet.getState();
   say(odd ? `\n${odd} of ${STORY.length} steps did not end as expected.` : `\nThe thief had the same key all the time. Without the latch it could send everything. With it, ${money(view!.balanceCents)} is still there, and the key can send nothing.\nHow much could a thief take from your wallet? npx rob-this-vault check <address>`);
-  return odd || !told ? 1 : 0;
+  return odd || !told || !held ? 1 : 0;
 }
 
 /** With the time, and what is urgent with a sound. */

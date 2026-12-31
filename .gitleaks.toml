@@ -61,6 +61,14 @@ paths = ['''^testnet-deployment\.json$''']
 regexTarget = "secret"
 regexes = ['''^b0f087a62588277f3c51be0e47d4eb026456460914a841f990088573052945df$''']
 
+# No keys at all: the hashes of our two public key checkers, as the main network knows them. They stand after "keys" and "passkeys".
+[[allowlists]]
+description = "Hashes of our key checkers"
+condition = "AND"
+paths = ['''^mainnet-robbery\.json$''']
+regexTarget = "secret"
+regexes = ['''^(76dc90cda7b24de8060115c168efdcc3a9eb8e1ce552e8661e9d1b81ac943bf1|12b2f31cee89aa9f29c31a51e70837ba45159e8ffa6552ddff304c5a9f85aa70)$''']
+
 # No keys at all: the hashes of public programs. They stand after the name "Passkey Kit".
 [[allowlists]]
 description = "Hashes of wallet programs on the main network"

@@ -29,7 +29,7 @@ import { codeLedgerKey } from "../sdk/src/footprint";
 import { sendFreeze, signFreeze } from "../sdk/src/freeze";
 import { alarmNumber, alarmSight, carriesAlarm, placeIn, type ToSign } from "../sdk/src/hidden-alarm";
 import { latchCodeSigner, latchOn, type LatchSettings } from "../sdk/src/latch";
-import { TESTNET, TESTNET_NATIVE_CONTRACT } from "../sdk/src/network";
+import { MAINNET_READ, TESTNET, TESTNET_NATIVE_CONTRACT } from "../sdk/src/network";
 import { walletCall } from "../sdk/src/oz-account";
 import { ALARM_WORDS, OPEN_VAULT, PHONE_WORDS, tryToRob } from "../sdk/src/open-vault";
 import { encodePanicCode, panicSigner } from "../sdk/src/panic";
@@ -255,12 +255,22 @@ if (process.argv.includes("--publish")) {
   const start = (...names: string[]) => saved.steps.findIndex((s) => names.includes(s.step));
   const [first, second] = [start("The program of the vault", "The contract that checks keys"), start("The program of the latch", "The latch")];
   const file = rehearsal ? ".cache/rehearsal-robbery.json" : "mainnet-robbery.json";
+  /** With what the network charged for each. The free service paid it. */
+  const withFees = (steps: typeof saved.steps) => Promise.all(steps.map(async (s) => {
+    if (!s.tx) return s;
+    const { status, body } = await patiently(() => getJson((url, init) => fetch(url, init), `${bench.net.horizonUrl}/transactions/${s.tx}`));
+    if (status !== 200) throw new Error(`${s.step}: Horizon answers ${status}`);
+    return { ...s, fee: Number((body as { fee_charged: string }).fee_charged) };
+  }));
+  /** What somebody on Stellar's own exchange pays for an XLM right now, in real dollars. */
+  const { body: book } = await patiently(() => getJson((url, init) => fetch(url, init), `${MAINNET_READ.horizonUrl}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=USDC&buying_asset_issuer=${MAINNET_READ.dollar.issuer}&limit=1`));
+  const dollarsPerXlm = Number((book as { bids: Array<{ price: string }> }).bids[0]!.price);
   writeFileSync(new URL(`../${file}`, import.meta.url), `${JSON.stringify({
     note: "A robbery of our vault on Stellar's main network, and one of a wallet of another make with our latch on it. The money is KALE, a coin worth next to nothing. The stolen phone's two keys are no secret: each is the SHA-256 of the words here. The second vault still belongs to that phone, so everybody can try to rob it.",
     network: rehearsal ? "testnet" : "mainnet", date: new Date().toISOString().slice(0, 10), token, robber: robber.wallet.address,
     programs: { vault: VAULT, keys: SOFTWARE_VERIFIER, passkeys: PHONE_VERIFIER, latch: LATCH, wallet: PROGRAM }, contracts: { vault, open, keys: verifiers.p256, passkeys: verifiers.webauthn, latch, wallet: owner.wallet.address },
-    phoneWords: PHONE_WORDS, alarmWords: ALARM_WORDS, left: { vault: String(LEFT.vault), open: String(LEFT.open) }, place: PLACE, placeName: PLACE_NAME,
-    vault: { waits: DAY, steps: saved.steps.slice(first, second) }, latch: { waits: MINUTE, steps: saved.steps.slice(second) },
+    phoneWords: PHONE_WORDS, alarmWords: ALARM_WORDS, left: { vault: String(LEFT.vault), open: String(LEFT.open) }, dollarsPerXlm, place: PLACE, placeName: PLACE_NAME,
+    vault: { waits: DAY, steps: await withFees(saved.steps.slice(first, second)) }, latch: { waits: MINUTE, steps: await withFees(saved.steps.slice(second)) },
   }, null, 2)}\n`);
   console.log(`Written: ${file}`);
 }

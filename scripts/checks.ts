@@ -24,7 +24,8 @@ import { EXAMPLES } from "../web/src/examples";
 import { clues, guess, lookUp, shown, sorted, sleep, type Demands } from "./guess";
 import type { Robbery } from "./robberies";
 
-interface Step { step: string; expected?: "success" | "refused"; tx?: string; refused?: number }
+/** `fee`: what the network charged for it, in stroops. */
+interface Step { step: string; expected?: "success" | "refused"; tx?: string; refused?: number; fee?: number }
 interface Latched { program: string; wallet: string; steps: Step[] }
 /** Two payments of one wallet, with the PIN and with the alarm PIN, and what the alarm says. */
 interface Pair { wallet: string; pin: string; alarm: string; alarmKey: string; place: Place }
@@ -86,27 +87,31 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Whether the transaction reached the ledger, and whether it succeeded there. */
-async function onLedger(hash: string, horizon: string): Promise<boolean | null> {
+/** null: it never reached the ledger. */
+async function transactionAt(hash: string, horizon: string): Promise<{ successful: boolean; fee_charged: string } | null> {
   for (let tries = 0; tries < 5; tries++) {
     try {
       const response = await fetch(`${horizon}/transactions/${hash}`, { signal: AbortSignal.timeout(15_000) });
       if (response.status === 404) return null;
-      if (response.ok) return ((await response.json()) as { successful: boolean }).successful;
+      if (response.ok) return (await response.json()) as { successful: boolean; fee_charged: string };
     } catch { /* asked again */ }
     await sleep(1_000 * 2 ** tries);
   }
   throw new Error("Horizon does not answer. Try again in a few minutes.");
 }
 
-const withTx = (steps: Step[]) => steps.flatMap((s) => (s.tx ? [{ step: s.step, tx: s.tx, succeeds: s.expected !== "refused" }] : []));
+/** Whether the transaction reached the ledger, and whether it succeeded there. */
+const onLedger = async (hash: string, horizon: string): Promise<boolean | null> => (await transactionAt(hash, horizon))?.successful ?? null;
+
+const withTx = (steps: Step[]) => steps.flatMap((s) => (s.tx ? [{ step: s.step, tx: s.tx, fee: s.fee, succeeds: s.expected !== "refused" }] : []));
 
 async function transactions(check: Check, claim: string, steps: Step[], horizon = TESTNET.horizonUrl): Promise<void> {
   const wrong: string[] = [];
   const sent = withTx(steps);
-  await Promise.all(sent.map(async ({ step, tx, succeeds }) => {
-    const it = await inTurn(() => onLedger(tx, horizon));
-    if (it !== succeeds) wrong.push(`${step} (${tx.slice(0, 8)}) ${it === null ? "is not on the ledger" : it ? "succeeded" : "failed"}`);
+  await Promise.all(sent.map(async ({ step, tx, fee, succeeds }) => {
+    const it = await inTurn(() => transactionAt(tx, horizon));
+    if (it?.successful !== succeeds) wrong.push(`${step} (${tx.slice(0, 8)}) ${!it ? "is not on the ledger" : it.successful ? "succeeded" : "failed"}`);
+    else if (fee !== undefined && Number(it.fee_charged) !== fee) wrong.push(`${step} (${tx.slice(0, 8)}) cost ${it.fee_charged}, not ${fee}`);
   }));
   const rejected = sent.filter((s) => !s.succeeds).length;
   const outcome = rejected ? `: ${sent.length - rejected} succeeded, ${rejected} ${rejected === 1 ? "was" : "were"} rejected` : "";

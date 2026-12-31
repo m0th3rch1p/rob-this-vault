@@ -7,12 +7,13 @@ wallet that exists already, and see how much a thief with the unlocked phone cou
 
 ```sh
 npx rob-this-vault check <address>   # how much could a thief take? G… or C…, mainnet or testnet; public data only
-npx rob-this-vault                   # rob a wallet on testnet, put a latch on it, try again (about 90 seconds)
+npx rob-this-vault                   # see which of two payments calls for help, rob our vault on Stellar's main network, then a wallet on testnet, without and with a latch (100 seconds)
 npx rob-this-vault watch             # guard somebody's vault from this computer, or hear when any other wallet calls for help
 ```
 
-**Unaudited. Do not trust it with real money.** This version uses the vault and the latch on Stellar testnet. The code, the proofs
-and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.pages.dev).
+**Unaudited. Do not trust it with real money.** `TESTNET` has the addresses of the vault's parts and the latch there. On the
+main network there are [two vaults and a wallet with the latch](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/DEPLOYMENT.md#robbed-on-the-main-network), and everybody
+may rob one of them. The code, the proofs and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.pages.dev).
 
 ## Hide a call for help in a payment
 

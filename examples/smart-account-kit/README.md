@@ -32,7 +32,7 @@ In version 0.11.1 of the kit an app cannot choose the number. This example chang
 await kit.transfer(token, recipient, 10, { nonce: alarmNonce(alarmKey, networkPassphrase, place) });
 ```
 
-It is a proposal, not a part of the kit. No default changes. The kit's own tests pass with it, 703 of them, six new. [This payment on testnet](https://stellar.expert/explorer/testnet/tx/114271c9ce5650a31ad183443edafa296c1b09f6fbef025fd3263c4c3daa8ed8) was made that way, and `./demo.sh verify` reads the call for help in it. To try the patch, in this folder:
+It is not a part of the kit: [we asked its makers for it](https://github.com/stellar/smart-account-kit/issues/54) on 31 December 2026. No default changes. The kit's own tests pass with it, 703 of them, six new. [This payment on testnet](https://stellar.expert/explorer/testnet/tx/114271c9ce5650a31ad183443edafa296c1b09f6fbef025fd3263c4c3daa8ed8) was made that way, and `./demo.sh verify` reads the call for help in it. To try the patch, in this folder:
 
 ```sh
 git clone --branch v0.11.1 https://github.com/stellar/smart-account-kit kit && cd kit

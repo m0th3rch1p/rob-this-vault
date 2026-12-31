@@ -73,7 +73,7 @@ function Words() {
       <h2>Who else gets power over my wallet?</h2>
       <p>Only people you choose. You name two or three. Two of them together can give the wallet a new key when your phone is gone, after a wait of two days. None of them can send money. The latch itself cannot either: it only says no. It has no owner, no fee, and no way to change its code.</p>
       <h2>What it does not cover</h2>
-      <p>Tokens other than the one with the limit always wait. An app you allowed to spend before you added it still can. If your wallet has several rules, each one needs the latch. It is new and nobody has audited it, so it is on testnet only.</p>
+      <p>Tokens other than the one with the limit always wait. An app you allowed to spend before you added it still can. If your wallet has several rules, each one needs the latch. It is new and nobody has audited it, so this page only makes wallets on testnet.</p>
     </section>
   );
 }

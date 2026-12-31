@@ -1,6 +1,6 @@
 # Guide for judges and coding agents
 
-Testnet only, unaudited. No secrets are needed for anything on this page. Run commands from the repository root.
+Unaudited. The page works on testnet; [two vaults and a wallet](docs/DEPLOYMENT.md#robbed-on-the-main-network) are on the main network. No secrets are needed for anything on this page. Run commands from the repository root.
 
 ## Commands
 
@@ -9,7 +9,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
 | `npm ci && npm run typecheck && npm run lint && npm test` | Node 22.12+ | exit code 0, no failing tests | about 4 minutes after the install |
-| `npx rob-this-vault` | Node 20.19+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
+| `npx rob-this-vault` | Node 20.19+, internet | two payments on the main network, the second says `Help!`; four times `REFUSED` by the main network; then eight steps on testnet, each `done` or `REFUSED` as the story says, with explorer links | about 100 s |
 | `npx rob-this-vault check <address>` | Node 20.19+, internet | what one key could send at once, read from the public ledger | seconds |
 | `npx rob-this-vault watch` | Node 20.19+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
 | `./demo.sh watch` | Node 22.12+, internet | the same from this repository. Given any other wallet, an ordinary account or a smart wallet, and its alarm key, it prints `CALL FOR HELP` with the payment and the place, as soon as one calls | until you stop it |
@@ -70,6 +70,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | The public ledger does not show that the alarm PIN was used, until the vault is frozen | `./demo.sh verify` reads the 180 recorded payments again: with the vaults' keys all are told apart, and the program without them does no better than with swapped answers; at `/#spot` you can try two of them yourself (`web/test/spot.test.ts`); `npx tsx scripts/demands.ts` tries it with new vaults (about 2 minutes); `sdk/test/hidden-alarm.test.ts` has the numbers from [docs/HIDDEN-ALARM.md](docs/HIDDEN-ALARM.md) |
 | An alarm names the place of the phone, and only a helper's key reads it | `./demo.sh verify` reads the place out of every recorded alarm and compares it with where that phone was; `sdk/test/place.test.ts` (20,000 random places on the whole globe), `sdk/test/hidden-alarm.test.ts` (runs the Python from the document against the code); `/#spot` shows it with a link to the map |
 | A hidden alarm works on the main network, in a wallet that is not of our making | `./demo.sh verify` reads both payments there and tells them apart with the published key; `npx tsx scripts/mainnet.ts` makes a new wallet and pays again (about 15 minutes, costs nothing); [the steps](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) |
+| The vault and the latch hold on the main network too | `npx rob-this-vault`, or the button at `/#rob`, signs with the stolen phone's key and asks the main network; `./demo.sh verify` does that too and reads both robberies there; `npx tsx scripts/mainnet-vault.ts --rehearse` plays them on testnet (about seven minutes); `sdk/test/open-vault.test.ts`; [every step](docs/DEPLOYMENT.md#robbed-on-the-main-network) |
 | After a hidden alarm the vault freezes before the money can leave | `npx tsx push/test/live-guard.ts` on testnet (about 9 minutes); `push/test/guard.test.ts`. Without our service: `npx rob-this-vault watch` with a helper's link; `sdk/test/keep-watch.test.ts`, and `web/test/watch.test.ts` for the open page |
 | With nobody watching, the alarm PIN freezes the vault at once | `npx tsx scripts/forced.ts` on testnet (about 3 minutes) |
 | The game works while Stellar's own test servers are down | `WITHOUT=soroban-testnet.stellar.org,horizon-testnet.stellar.org node --import tsx web/test/live.ts browser` plays it in a browser that cannot find them (about 3 minutes); `sdk/test/spare.test.ts` |

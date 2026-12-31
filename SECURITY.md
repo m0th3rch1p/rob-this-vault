@@ -1,6 +1,8 @@
 # Security
 
-**This project is unaudited and runs on Stellar testnet only. Do not put real money in it.**
+**This project is unaudited. Do not put real money in it.**
+
+[One vault on Stellar's main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) is there for everybody to rob: the key of its stolen phone is public. Whatever you try with it hurts nobody.
 
 ## Reporting a problem
 

@@ -16,7 +16,8 @@ Stellar Hacks: Full Orbit ran from 14 December 2026. Its deadline was moved from
 | 27 December | Version 2: the specification, daily cap, delay queue, new veto rules, SDK and web app |
 | 28 December | Post-quantum backup keys, closed-page alerts, the alarm PIN |
 | 29 December | The latch, its proofs, and its runs on programs from mainnet. The alarm that hides inside a payment, and the guard that freezes the vault in time |
-| 30 December | The place of the phone inside the same number, and a hidden alarm on the main network |
+| 30 December | The place of the phone inside the same number, a hidden alarm on the main network, and the option for the Smart Account Kit |
+| 31 December | The vault and the latch robbed on the main network, and a vault there that everybody may rob |
 
 Version 2 starts from a copy of the version 1 vault contract and its client, both written in the week above. The daily cap, the delay queue, the narrowed owner permissions and the new veto rules are version 2.
 
