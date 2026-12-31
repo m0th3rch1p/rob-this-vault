@@ -102,3 +102,11 @@ condition = "AND"
 paths = ['''^testnet-deployment\.json$''']
 regexTarget = "secret"
 regexes = ['''^(08951cc03a0bfe987850e1a5e505a12cdb3083e1b1d05487143c1d07a91b29c3|943a059d3022bbdaf046135a84b8b3db686b0356fdebd8145e5cba1e74fdad07|74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604)$''']
+
+# Values that WalletConnect's own library made from the keys 0101… and 0707…, to hold ours against. They open nothing.
+[[allowlists]]
+description = "Reference values of the WalletConnect test"
+condition = "AND"
+paths = ['''^sdk/test/wallet-connect\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^(eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJkaWQ6a2V5Ono2TWt2RHFHVDU0Y1hlc1lHdkFCcEYxVWFwVk53akNxUmNhZmk0UHg2VGh2NVQzWiIsInN1YiI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJhdWQiOiJ3c3M6Ly9yZWxheS53YWxsZXRjb25uZWN0Lm9yZyIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MzEyMDAwfQ\.TyTsIFU95JoQaFjfzvO_S8manSvQ76BxHM8nDYhRPlrWNf_tWd5SLjnJzH-6EWORppWfoPX23UPSuYGNAYZMAw|a62680c8a122abf45b2e40f9b3a592a85ca5d93cd8301855d0caa319897f0c18|z6MkvDqGT54cXesYGvABpF1UapVNwjCqRcafi4Px6Thv5T3Z)$''']
