@@ -5,7 +5,7 @@ import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
-import { isNoise, skipped, test } from "./browser";
+import { copied, isNoise, skipped, test } from "./browser";
 import { FAST, ready, start } from "./harness";
 import { PANIC_CODE } from "./scripted-engine";
 
@@ -178,9 +178,7 @@ test("a helper's link: an alarm that nobody else sees, what to do about it, and 
     assert.equal(map.get("marker"), "-1.28943,36.81721");
     assert.ok(west < 36.81721 && east > 36.81721 && south < -1.28943 && north > -1.28943 && north - south < 0.02);
     await helper.getByRole("button", { name: "Hide the map" }).click();
-    await helper.getByRole("button", { name: "Copy for the police" }).click();
-    await helper.getByRole("button", { name: "Copied" }).waitFor();
-    assert.match(await helper.evaluate("navigator.clipboard.readText()"), /^TEST with play money\. Someone may be forcing a person to pay\. Their phone was at -1\.2894, 36\.8172, within about 100 metres, at \d\d? \w+,? (at )?\d\d:\d\d\. Map: https:\/\/www\.google\.com\/maps\/search\//);
+    assert.match(await copied(helper, "Copy for the police", "Copied"), /^TEST with play money\. Someone may be forcing a person to pay\. Their phone was at -1\.2894, 36\.8172, within about 100 metres, at \d\d? \w+,? (at )?\d\d:\d\d\. Map: https:\/\/www\.google\.com\/maps\/search\//);
     await stranger.evaluate("scriptedWatch.places = [{ lat: -1.28943, lon: 36.81721, within: 100, ago: 24 }]");
     await heading(stranger, "Nothing is leaving.");
     assert.doesNotMatch(await stranger.locator("body").innerText(), /alarm|helper|forcing|36\.8/i);

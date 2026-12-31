@@ -5,7 +5,7 @@ import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "playwright-core";
 import { audit } from "./audit";
-import { skipped, test } from "./browser";
+import { copied, skipped, test } from "./browser";
 import { FAST, ready, start } from "./harness";
 import { HELPER_CODES, PANIC_CODE } from "./scripted-engine";
 
@@ -77,8 +77,7 @@ for (const [width, height] of [[360, 740], [1440, 900]] as const) {
     await heading(phone, "Ask your guardians.");
     await phone.getByText("Send this link to guardians 1 and 3.").waitFor();
     const number = await phone.locator(".checknumber").innerText();
-    await press(phone, "Copy the guardian link");
-    const link = await phone.evaluate("navigator.clipboard.readText()") as string;
+    const link = await copied(phone, "Copy the guardian link", "Guardian link copied");
     assert.match(link, /#guardian\/scripted-request$/);
     await clean(phone, "waiting");
     await snap(phone, "3-waiting");
@@ -136,8 +135,7 @@ test("when the service is down, approvals travel by hand", async () => {
   await press(friend, "Approve");
   await friend.getByText("It could not be delivered by itself.").waitFor();
   await clean(friend, "by hand");
-  await press(friend, "Copy the approval");
-  const note = await friend.evaluate("navigator.clipboard.readText()") as string;
+  const note = await copied(friend, "Copy the approval", "Approval copied");
 
   await phone.bringToFront();
   await phone.getByText("Did a guardian send you a long text?").click();

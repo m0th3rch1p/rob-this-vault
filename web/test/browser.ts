@@ -54,6 +54,13 @@ const COPIED = `{
   if (write) Object.assign(navigator.clipboard, { writeText: async (text) => { await write(text); copied = text; }, readText: async () => copied });
 }`;
 
+/** Taps a button that copies, and reads what it has copied once it says `done`. */
+export async function copied(page: Page, button: string, done: string): Promise<string> {
+  await page.getByRole("button", { name: button }).click();
+  await page.getByRole("button", { name: done }).waitFor();
+  return page.evaluate("navigator.clipboard.readText()") as Promise<string>;
+}
+
 /** Chrome can play a phone with a fingerprint reader. In the others the live tests use the page's own way out, a browser key. */
 export const passkeys = !others[engine];
 

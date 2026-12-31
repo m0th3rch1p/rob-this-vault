@@ -9,7 +9,7 @@ import { encodeStrKey, toBase64Url, toHex } from "../../sdk/src/bytes";
 import { LEDGERS } from "../../sdk/src/calls";
 import { alarmSight } from "../../sdk/src/hidden-alarm";
 import { audit } from "./audit";
-import { isNoise, reload, skipped, test } from "./browser";
+import { copied, isNoise, reload, skipped, test } from "./browser";
 import { FAST, start } from "./harness";
 
 const SERVICE = "https://rob-this-vault-push.binasta.workers.dev";
@@ -98,8 +98,7 @@ for (const [what, address] of [["an ordinary account", ACCOUNT], ["another maker
       assert.equal(await page.getByRole("link", { name: "the payment that called" }).getAttribute("href"), `https://stellar.expert/explorer/testnet/tx/${hash}`);
       assert.deepEqual(((await page.evaluate("window.shown")) as string[]).map((s) => s.split(" | ")[0]), ["A payment calls for help"]);
       assert.equal(await page.getByRole("button", { name: /freeze/i }).count(), 0, "there is nothing to freeze");
-      await page.getByRole("button", { name: "Copy for the police" }).click();
-      assert.match(await page.evaluate("navigator.clipboard.readText()") as string, /^TEST with play money\. Someone may be forcing a person to pay\. Their phone was at -1\.2892, 36\.8169/);
+      assert.match(await copied(page, "Copy for the police", "Copied"), /^TEST with play money\. Someone may be forcing a person to pay\. Their phone was at -1\.2892, 36\.8169/);
       await clean(page, "alarm");
       await snap(page, "alarm");
       await page.clock.fastForward(25 * 3600_000);
@@ -125,8 +124,7 @@ test("on the main network the text for the police does not say that it is a test
   ledger.send(ACCOUNT, { alarm: PARK });
   await next();
   await page.getByText("Call the police and give them this place").waitFor();
-  await page.getByRole("button", { name: "Copy for the police" }).click();
-  assert.match(await page.evaluate("navigator.clipboard.readText()") as string, /^Someone may be forcing a person to pay\./);
+  assert.match(await copied(page, "Copy for the police", "Copied"), /^Someone may be forcing a person to pay\./);
   await clean(page, "main network");
 });
 

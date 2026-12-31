@@ -4,13 +4,12 @@
 //   npm run test:rescue -w web -- http://localhost:8788
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { passkeys } from "./browser";
+import { copied, passkeys } from "./browser";
 import { people } from "./live-people";
 
 const { person, problems, say, shot, close, failed } = await people("rescue");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name }).waitFor();
 const press = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).click();
-const copied = (page: Page) => page.evaluate("navigator.clipboard.readText()") as Promise<string>;
 
 try {
   const owner = await person("owner", "", true);
@@ -21,8 +20,7 @@ try {
   const codes = await owner.locator(".helper-code").allInnerTexts();
   assert.equal(codes.length, 4);
   const panic = (await owner.locator(".papercard .code").innerText()).replace(/\s+/g, "-");
-  await press(owner, "Copy the new-phone link");
-  const link = new URL(await copied(owner));
+  const link = new URL(await copied(owner, "Copy the new-phone link", "New-phone link copied"));
   const vault = link.hash.split("/")[1]!;
   await press(owner, "Hand the phone to the thief");
   await owner.locator('[data-action="queue-drain"]').click();
@@ -43,8 +41,7 @@ try {
   await press(phone, "Prepare the request");
   await heading(phone, "Ask your guardians.");
   const number = await phone.locator(".checknumber").innerText();
-  await press(phone, "Copy the guardian link");
-  const request = new URL(await copied(phone));
+  const request = new URL(await copied(phone, "Copy the guardian link", "Guardian link copied"));
   await shot(phone, "phone");
   for (const n of [1, 2]) {
     const guardian = await person(`guardian ${n + 1}`, request.hash);
