@@ -7,7 +7,7 @@ import { softwareSigner } from "../src/auth";
 import { backupKey } from "../src/backup";
 import { fromBase64, toBase64, toHex, utf8 } from "../src/bytes";
 import { constructorArgs, type VaultKey } from "../src/contract";
-import { signedBy } from "../src/hidden-alarm";
+import { signedBy } from "../src/signed";
 import { MAINNET_READ, TESTNET } from "../src/network";
 import { OPEN_VAULT, PHONE_WORDS, tryToRob, type RobAnswer } from "../src/open-vault";
 import type { FetchLike } from "../src/rpc";

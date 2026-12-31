@@ -5,7 +5,8 @@
  * own: its payments show in the events of the tokens that it sends, whatever tokens those are.
  */
 import { decodeStrKey, fromBase64, toBase64 } from "./bytes";
-import { alarmSight, carriesAlarm, placeIn, signedBy } from "./hidden-alarm";
+import { alarmSight, carriesAlarm, placeIn } from "./hidden-alarm";
+import { signedBy } from "./signed";
 import { MAINNET_READ, TESTNET, type VaultNetwork } from "./network";
 import type { Place } from "./place";
 import { Rpc, RpcFault, Unreachable, getJson, type FetchLike } from "./rpc";

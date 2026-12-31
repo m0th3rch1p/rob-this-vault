@@ -6,7 +6,7 @@
  */
 import { fromBase64 } from "./bytes";
 import type { VaultConfig } from "./contract";
-import { signedBy, type SignedPayment } from "./hidden-alarm";
+import { signedBy, type SignedPayment } from "./signed";
 import type { Rpc } from "./rpc";
 import { encodeAuthEntry, toNative, type ScVal } from "./xdr";
 

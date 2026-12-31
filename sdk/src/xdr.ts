@@ -1,7 +1,9 @@
 /**
- * The small part of Stellar XDR the vault needs (protocol 30, stellar-xdr 28).
- * Hand written so the web bundle needs no Stellar SDK, Buffer or polyfills.
- * Golden vectors produced by the Rust tests pin the encoding.
+ * The small part of Stellar XDR that we need (Protocol 30). It writes what the vault uses. It reads everything that can stand
+ * in an authorization, whoever made it, because an alarm that cannot be read is an alarm that nobody hears.
+ *
+ * Hand written so that the page needs no Stellar SDK, which alone is larger than the whole page. Vectors from the Rust tests
+ * pin the encoding, and sdk/compare holds it against Stellar's SDK, with random values of every kind that the SDK knows.
  */
 import { compareBytes, concat, decodeStrKey, encodeStrKey, utf8 } from "./bytes";
 
@@ -107,6 +109,7 @@ export type ScVal =
   | { t: "nonceKey"; v: bigint }
   | { t: "instanceKey" }
   | { t: "error"; type: number; code: number }
+  /** Read past, and not kept: `type` is its number in SCValType. */
   | { t: "other"; type: number };
 
 export const sc = {
@@ -137,14 +140,27 @@ export function writeAddress(w: XdrWriter, address: string): XdrWriter {
   throw new Error("not an account or contract address");
 }
 
-export function readAddress(r: XdrReader): string {
+/** null: an address that is neither an account nor a contract, such as one with a number in it (M…), which exchanges give out. */
+function readAnyAddress(r: XdrReader): string | null {
   const type = r.u32();
-  if (type === 0) {
-    r.u32();
-    return encodeStrKey("account", r.opaque(32));
+  switch (type) {
+    case 0:
+      r.u32();
+      return encodeStrKey("account", r.opaque(32));
+    case 1: return encodeStrKey("contract", r.opaque(32));
+    // An account and a contract with a number, a claimable balance, a liquidity pool.
+    case 2:
+    case 5: r.take(40); return null;
+    case 3: r.take(36); return null;
+    case 4: r.take(32); return null;
+    default: throw new Error(`unsupported address type ${type}`);
   }
-  if (type === 1) return encodeStrKey("contract", r.opaque(32));
-  throw new Error(`unsupported address type ${type}`);
+}
+
+export function readAddress(r: XdrReader): string {
+  const address = readAnyAddress(r);
+  if (address === null) throw new Error("not an account or contract address");
+  return address;
 }
 
 export function writeScVal(w: XdrWriter, val: ScVal): XdrWriter {
@@ -191,6 +207,9 @@ export function readScVal(r: XdrReader): ScVal {
     case 8: return { t: "u64", v: r.u64() };
     case 9: return { t: "u128", v: (r.u64() << 64n) | r.u64() };
     case 10: return { t: "i128", v: BigInt.asIntN(128, (r.u64() << 64n) | r.u64()) };
+    // 256 bits, with and without a sign.
+    case 11:
+    case 12: r.take(32); return { t: "other", type };
     case 13: return { t: "bytes", v: r.varOpaque() };
     case 14: return { t: "string", v: r.str() };
     case 15: return { t: "symbol", v: r.str() };
@@ -208,12 +227,13 @@ export function readScVal(r: XdrReader): ScVal {
       for (let i = 0; i < n; i++) v.push([readScVal(r), readScVal(r)]);
       return { t: "map", v };
     }
-    case 18: return { t: "address", v: readAddress(r) };
+    case 18: {
+      const v = readAnyAddress(r);
+      return v === null ? { t: "other", type } : { t: "address", v };
+    }
     case 19: {
       // ScContractInstance: executable then optional storage map.
-      const exec = r.u32();
-      if (exec === 0) r.opaque(32);
-      else if (exec !== 1) throw new Error("unsupported executable");
+      skipExecutable(r);
       if (r.u32() === 1) {
         const n = r.u32();
         for (let i = 0; i < n; i++) {
@@ -225,8 +245,19 @@ export function readScVal(r: XdrReader): ScVal {
     }
     case 20: return { t: "instanceKey" };
     case 21: return { t: "nonceKey", v: r.i64() };
+    case 22: r.varOpaque(); return { t: "other", type };
     default: throw new Error(`unsupported value type ${type}`);
   }
+}
+
+/** What a contract runs: a program, the network's own token, or whatever another contract names. */
+function skipExecutable(r: XdrReader): void {
+  const type = r.u32();
+  if (type === 0) r.opaque(32);
+  else if (type === 2) {
+    readAnyAddress(r);
+    r.varOpaque();
+  } else if (type !== 1) throw new Error("unsupported executable");
 }
 
 /** The first error in the diagnostic events that `wanted` accepts. */
@@ -356,12 +387,12 @@ function skipInvocation(r: XdrReader): void {
     // CreateContractArgs(V2): preimage, executable, (constructor args).
     const pre = r.u32();
     if (pre === 0) {
-      readAddress(r);
+      readAnyAddress(r);
       r.opaque(32);
     } else {
       readAsset(r);
     }
-    if (r.u32() === 0) r.opaque(32);
+    skipExecutable(r);
     if (type === 2) {
       const n = r.u32();
       for (let i = 0; i < n; i++) readScVal(r);
@@ -381,13 +412,24 @@ function readAsset(r: XdrReader): void {
   r.opaque(32);
 }
 
+/** The signatures of those who sign for somebody else, and of those who sign for them. */
+function skipDelegates(r: XdrReader): void {
+  for (let left = r.u32(); left > 0; left--) {
+    readAnyAddress(r);
+    readScVal(r);
+    skipDelegates(r);
+  }
+}
+
 export interface AddressCredentials {
-  /** 1 = address, 2 = address bound (protocol 23+). */
-  version: 1 | 2;
+  /** 2: what gets signed names the address too. 3: that, and somebody else may sign for it. Both came with Protocol 27. */
+  version: 1 | 2 | 3;
   address: string;
   nonce: bigint;
   signatureExpirationLedger: number;
   signature: ScVal;
+  /** With version 3: the raw list of those who sign for this address, carried unchanged. */
+  delegates?: Uint8Array;
 }
 
 export interface AuthEntry {
@@ -401,11 +443,16 @@ export function decodeAuthEntry(b: Uint8Array): AuthEntry {
   const r = new XdrReader(b);
   const type = r.u32();
   let credentials: AddressCredentials | null = null;
-  if (type === 1 || type === 2) {
+  if (type === 1 || type === 2 || type === 3) {
     const address = readAddress(r);
     const nonce = r.i64();
     const signatureExpirationLedger = r.u32();
     credentials = { version: type, address, nonce, signatureExpirationLedger, signature: readScVal(r) };
+    if (type === 3) {
+      const start = r.position();
+      skipDelegates(r);
+      credentials.delegates = r.slice(start);
+    }
   } else if (type !== 0) {
     throw new Error("unsupported credential type");
   }
@@ -422,6 +469,7 @@ export function encodeAuthEntry(e: AuthEntry): Uint8Array {
     w.u32(c.version);
     writeAddress(w, c.address).u64(c.nonce).u32(c.signatureExpirationLedger);
     writeScVal(w, c.signature);
+    if (c.version === 3) w.raw(c.delegates ?? new Uint8Array(4));
   }
   return w.raw(e.invocation).bytes();
 }

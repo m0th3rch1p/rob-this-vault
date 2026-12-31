@@ -13,6 +13,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 | `npx rob-this-vault check <address>` | Node 20.19+, internet | what one key could send at once, read from the public ledger | seconds |
 | `npx rob-this-vault watch` | Node 20.19+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
 | `./demo.sh watch` | Node 22.12+, internet | the same from this repository. Given any other wallet, an ordinary account or a smart wallet, and its alarm key, it prints `CALL FOR HELP` with the payment and the place, as soon as one calls | until you stop it |
+| `npm ci`, then `cd sdk/compare && npm install && npm test` | Node 22.12+ | `pass 9`, `fail 0`: our own encoding agrees with Stellar's SDK on random values | seconds after the install |
 | `cd examples/smart-account-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about a minute after the install |
 | `cd examples/passkey-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | under a minute after the install |
 | `cd examples/ordinary-account && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about 20 seconds after the install |
@@ -36,7 +37,7 @@ Times are from a developer machine and depend on the network. If the port is bus
 | `contracts/hybrid-verifier` | Checks the phone's P-256 key and the ML-DSA-65 backup keys; soroban-sdk 30, its own workspace |
 | `contracts/webauthn-verifier` | Checks passkey signatures |
 | `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
-| `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that |
+| `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that. `sdk/compare` holds our encoding against Stellar's SDK |
 | `web/` | The single-page app; static output in `web/dist` |
 | `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance. A part of its own (`src/calls.ts`) listens to all other wallets that hide the alarm |
 | `people/` | The test for people: two real payments, and one of them called for help. Which? A small page with a box for the answers, on an address of its own |

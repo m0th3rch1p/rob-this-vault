@@ -9,7 +9,9 @@ import { ChainProblem, TestnetChain, randomBytes, type ChainPort } from "./chain
 import type { VaultConfig } from "./contract";
 import type { Outcome, WatchAlert, WatchUpdate, WatchView } from "./engine-types";
 import { freezeBy, panicFreeze, signFreeze } from "./freeze";
-import { alarmSight, carriesAlarm, freezeAt, placeIn, type SignedPayment } from "./hidden-alarm";
+import { freezeAt } from "./freeze-at";
+import { alarmSight, carriesAlarm, placeIn } from "./hidden-alarm";
+import type { SignedPayment } from "./signed";
 import { TESTNET, type VaultNetwork } from "./network";
 import { placeText } from "./place";
 import { centsOf, queueItems } from "./queue-items";

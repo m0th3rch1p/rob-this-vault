@@ -37,8 +37,8 @@ export function networkId(passphrase: string): Uint8Array {
 export function signaturePayload(passphrase: string, credentials: AddressCredentials, invocation: Uint8Array): Uint8Array {
   const w = new XdrWriter();
   // EnvelopeType SOROBAN_AUTHORIZATION = 9, ..._WITH_ADDRESS = 10.
-  w.u32(credentials.version === 2 ? 10 : 9).opaque(networkId(passphrase)).u64(credentials.nonce).u32(credentials.signatureExpirationLedger);
-  if (credentials.version === 2) writeAddress(w, credentials.address);
+  w.u32(credentials.version === 1 ? 9 : 10).opaque(networkId(passphrase)).u64(credentials.nonce).u32(credentials.signatureExpirationLedger);
+  if (credentials.version !== 1) writeAddress(w, credentials.address);
   return sha256(w.raw(invocation).bytes());
 }
 

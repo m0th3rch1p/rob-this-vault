@@ -4,7 +4,8 @@
  * and then as the helper does.
  */
 import { fromBase64, fromHex, toHex } from "./bytes";
-import { alarmSight, carriesAlarm, placeIn, signedBy } from "./hidden-alarm";
+import { alarmSight, carriesAlarm, placeIn } from "./hidden-alarm";
+import { signedBy } from "./signed";
 import { MAINNET_READ } from "./network";
 import type { Place } from "./place";
 import { Unreachable, getJson, type FetchLike } from "./rpc";

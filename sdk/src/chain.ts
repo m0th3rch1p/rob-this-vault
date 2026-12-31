@@ -6,7 +6,7 @@ import {
 } from "./contract";
 import type { Outcome } from "./engine-types";
 import { contractErrorCode } from "./errors";
-import { signedSince, type Signed, type SignedPayment } from "./hidden-alarm";
+import { signedSince, type Signed, type SignedPayment } from "./signed";
 import { DOLLAR_DECIMALS, type VaultNetwork } from "./network";
 import { Rpc, Unreachable, getJson, type FetchLike } from "./rpc";
 import { ChannelsSponsor, LocalFeeSponsor, forgetfulKeyStore, sendWithFeeKey, type ChannelsKeyStore, type FeeSponsor } from "./sponsor";

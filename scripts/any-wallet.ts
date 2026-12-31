@@ -13,7 +13,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { signaturePayload } from "../sdk/src/auth";
 import { ed25519PublicKey, ed25519Sign } from "../sdk/src/ed25519";
-import { alarmNumber, alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
+import { alarmNumber, alarmSight, carriesAlarm, placeIn } from "../sdk/src/hidden-alarm";
+import { signedBy } from "../sdk/src/signed";
 import {
   TESTNET, TESTNET_NATIVE_CONTRACT, TestnetChain, concat, encodeInvocation, feeKeyFromSeed, fromBase64, p256RandomScalar, randomBytes, sc, signForWallet, softwareSigner, toBase64Url, toHex, tokenCalls, utf8,
   type AccountLibrary, type AddressCredentials, type AuthEntry, type InvokeContract, type ScVal,

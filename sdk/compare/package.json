@@ -1,0 +1,16 @@
+{
+  "name": "compare-with-stellar-sdk",
+  "private": true,
+  "description": "Compares our own XDR layer with Stellar's SDK, on random values.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --import tsx --test compare.test.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "overrides": {
+    "axios": "^1.22.0"
+  }
+}

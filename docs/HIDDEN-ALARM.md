@@ -55,6 +55,8 @@ That cuts the world into cells of 76 by 76 metres at the equator, narrower towar
 
 To look for an alarm, read the authorization entries of the wallet's transactions and work out the mark for `spare` 0 to 3. If one fits, it is an alarm, and the same XOR gives the place. A random number fits by chance about once in 8 million payments (4 in 2²⁵), so a false alarm is possible, and rare.
 
+Read every kind of entry that Stellar has, because an alarm in one that you cannot read is an alarm that nobody hears. Two are easy to miss: a payment to a customer of an exchange, whose address has a number in it (`M…`), and since Protocol 27 an entry that a delegate signs. Our reader knows them all, and [a test holds it against Stellar's SDK](TESTING.md).
+
 The same in Python, which a test runs against the TypeScript ([hidden-alarm.test.ts](../sdk/test/hidden-alarm.test.ts)):
 
 ```python
@@ -123,7 +125,7 @@ https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>
 The address is that of an ordinary account or of a smart wallet, on the main network or on testnet. The key has 43 characters (base64url) or 64 (hex). What stands behind the `#` stays in the browser: no server gets it.
 
 - **The page** reads what the wallet sends, every 10 seconds, and says which payment calls for help, and from where ([calls.ts](../sdk/src/calls.ts)). For an ordinary account it asks Horizon. For a smart wallet it reads the events of the tokens that it sends, whatever tokens those are.
-- **When the page is closed,** [our alert service](../push/README.md#wallets-that-are-not-our-vaults) listens for whoever asked it to. It gets the address and the sight and not the key, so its alert says that there is a call, and not from where.
+- **When the page is closed,** [our alert service](../push/README.md#wallets-that-are-not-our-vaults) listens for whoever asked it to. It gets the address and the sight and not the key, so its alert says that there is a call, and not from where. Ours is small: 60 such wallets, with 20 helpers each. A wallet with more people runs its own copy, on whatever plan it needs.
 - **Without our page and our service,** `./demo.sh watch` in this repository does the same in a terminal, and `listenForCalls` from the library does it in an app of your own.
 
 We tried it on testnet with an ordinary account, with the page closed. After the everyday PIN nothing came. After the alarm PIN the alert came within 11 seconds of the payment, four times of four (`npm run test:calls -w web`). The three examples, [an ordinary account](../examples/ordinary-account) and a wallet made with [each](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's kits, print such a link for the wallet that they have just made. And the page finds [the call that we made on the main network](DEPLOYMENT.md#a-hidden-alarm-on-the-main-network).

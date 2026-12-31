@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { networkId } from "../src/auth";
 import { concat, decodeStrKey, encodeStrKey, fromBase64, toBase64, toHex } from "../src/bytes";
-import { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeAt, freezeNumber, fromAccount, hideAlarm, placeIn, signedBy, signedSince, type ToSign } from "../src/hidden-alarm";
+import { freezeAt } from "../src/freeze-at";
+import { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, freezeNumber, fromAccount, hideAlarm, placeIn, type ToSign } from "../src/hidden-alarm";
+import { signedBy, signedSince } from "../src/signed";
 import { TESTNET } from "../src/network";
 import { packPlace, unpackPlace, type Place } from "../src/place";
 import { Rpc } from "../src/rpc";
@@ -214,6 +216,23 @@ const REAL = {
   envelope: "AAAAAgAAAQB2/eaRLtuBXwYksLk47x8Ze0vPKXz0N+IDYp7w87ca+qbpwvFDriVpAAAAZABjoXsAAAABAAAAAQAAAAAAAAAAAAAAAGs1idUAAAAAAAAAAQAAAAAAAAABAAAAAMqm4oBMkrwOcq9vwuo8Fefxuc0PqtmEqsMlUDYulfQ0AAAAAAAAAAAI8NGAAAAAAAAAAAFDriVpAAAAQPZPytavWCBN0eUJgq4FgXh97m1uMuOxy7C2NK81DW75MlKyWyLyCNe9s2NXd89llVQGpaD3NbFm2KJRgf7g1wA=",
   from: "GADCJMFZHDXR6GL3JPHSS7HUG7RAGYU66DZ3OGX2U3U4F4KDVYSWSCLZ", number: 8574262776814076255n,
 };
+
+/** Two transactions of one wallet that Stellar's SDK made (sdk/compare), each with an alarm by the key that is 32 times 9. */
+const FROM_THE_SDK = {
+  "to a customer of an exchange, whose address has a number in it":
+    "AAAAAgAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAGQAAAAAAAAACAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAABIAAAACAAAAAAAAAAftSSjGKNHCxurpAziQWZVhKVknOlxj+TY2wUYUrIc30QAAAAoAAAAAAAAAAAAAAAAyqfiAAAAAAQAAAAEAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQG2uqxEakdD0QBjLqAAAAABAAAAAAAAAAECAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgAAAAh0cmFuc2ZlcgAAAAMAAAASAAAAAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAAAEgAAAAIAAAAAAAAAB+1JKMYo0cLG6ukDOJBZlWEpWSc6XGP5NjbBRhSshzfRAAAACgAAAAAAAAAAAAAAADKp+IAAAAAAAAAAAAAAAAHRfZPKAAAAQHU15zCNb7de3iDSs3piSDEmZPLGUvAU+A6DGYrbO45AEi5u1phrFyn9BuQ0WNXcuuIos/7Mw8A3pkcSoqumTgk=",
+  "signed by a delegate, as Protocol 27 allows":
+    "AAAAAgAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAGQAAAAAAAAACAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAABIAAAAAAAAAAO1JKMYo0cLG6ukDOJBZlWEpWSc6XGP5NjbBRhSshzfRAAAACgAAAAAAAAAAAAAAADKp+IAAAAABAAAAAwAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBARylHuJwchpmAGMuoAAAAAEAAAABAAAAAQQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAADQAAACAFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQAAAAAAAAAAAAAAAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAACHRyYW5zZmVyAAAAAwAAABIAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEAAAASAAAAAAAAAADtSSjGKNHCxurpAziQWZVhKVknOlxj+TY2wUYUrIc30QAAAAoAAAAAAAAAAAAAAAAyqfiAAAAAAAAAAAAAAAAB0X2TygAAAEBLyKCUcg0CTCpGFS9L4qMsUlVF+uFHMHNbjU2kMsXSYstGCud/9kPt0GCkh6MZuTOju73hG7VCYbFPFVyRhJUL",
+};
+for (const [what, envelope] of Object.entries(FROM_THE_SDK)) {
+  test(`an alarm is found in a payment ${what}`, () => {
+    const [found, ...more] = signedBy(fromBase64(envelope), address(1));
+    const key = new Uint8Array(32).fill(9);
+    assert.ok(found && carriesAlarm(alarmSight(key), NETWORK, found));
+    assert.deepEqual([placeIn(key, NETWORK, found)?.lat.toFixed(3), placeIn(key, NETWORK, found)?.lon.toFixed(3), more], ["-1.289", "36.817", []]);
+    assert.ok(toHex(fromBase64(envelope)).includes(toHex(encodeAuthEntry(found))), "and it is written back as it was");
+  });
+}
 
 test("an ordinary account calls for help with the number in the address that it sends from", () => {
   const [real] = signedBy(fromBase64(REAL.envelope), REAL.from);

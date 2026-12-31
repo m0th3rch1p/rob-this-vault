@@ -5,7 +5,7 @@ import type { PendingRecovery, Queue, Rule, VaultConfig, VaultKey } from "../src
 import { createEngine, DEMO, type EngineDeps } from "../src/engine";
 import { signersOf } from "../src/freeze";
 import type { Outcome } from "../src/engine-types";
-import type { Signed, SignedPayment } from "../src/hidden-alarm";
+import type { Signed, SignedPayment } from "../src/signed";
 import { TESTNET, type VaultNetwork } from "../src/network";
 import { p256PublicKey } from "../src/p256";
 import { RecordStore, memoryStorage } from "../src/store";

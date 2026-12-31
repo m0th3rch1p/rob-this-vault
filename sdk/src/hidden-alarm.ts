@@ -11,15 +11,15 @@
  *   number  the mark, 25 bits        what the sight and the payment give, and nothing else
  *           the place, 39 bits       place.ts, under a mask that only the alarm key gives
  *
- * docs/HIDDEN-ALARM.md says the same for anybody who builds it into another wallet.
+ * docs/HIDDEN-ALARM.md says the same for anybody who builds it into another wallet. Nothing here talks to the network:
+ * signed.ts reads from the ledger what a wallet has signed.
  */
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { networkId } from "./auth";
-import { decodeStrKey, fromBase64, fromBase64Url, fromHex, toHex, utf8 } from "./bytes";
+import { fromBase64Url, fromHex, toHex, utf8 } from "./bytes";
 import { PLACE_BITS, packPlace, unpackPlace, type Place } from "./place";
-import type { Rpc } from "./rpc";
-import { XdrReader, XdrWriter, decodeAuthEntry, encodeAuthEntry, sc, toNative, writeAddress, type AuthEntry } from "./xdr";
+import { XdrWriter, decodeAuthEntry, encodeAuthEntry, writeAddress, type AuthEntry } from "./xdr";
 
 const LABEL = "rob-this-vault:hidden-alarm:v2";
 const MARK_BITS = 64n - PLACE_BITS;
@@ -29,12 +29,6 @@ const MARK_BITS = 64n - PLACE_BITS;
  * like an alarm once in 8 million payments.
  */
 const SPARES = 4;
-/** One question may cover about 10,000 ledgers: a longer one is cut short without a word. */
-const WINDOW = 9_000;
-const DAY = 17_280;
-const HOUR = 720;
-/** The vault's own news that something its owner signed has happened. */
-const SIGNED = new Set(["owner_spend", "transfer_queued", "change_queued"]);
 
 function from(alarmKey: Uint8Array, what: "sight" | "place"): Uint8Array {
   // A short key can be guessed, and then everybody can see the alarms.
@@ -155,86 +149,3 @@ export function placeIn(alarmKey: Uint8Array, passphrase: string, entry: AuthEnt
  */
 export const freezeNumber = (sight: Uint8Array, passphrase: string, signed: ToSign): bigint =>
   BigInt.asIntN(64, first(64n, sight, (w) => w.raw(utf8("freeze")).raw(covered(passphrase, signed))));
-
-/** The number in the address that an ordinary account sent this from, written like an entry. */
-function sentFrom(envelope: Uint8Array, address: string): AuthEntry[] {
-  const read = new XdrReader(envelope);
-  const account = () => ({ number: read.u32() === 0x100 ? read.u64() : null, key: toHex(read.take(32)) });
-  try {
-    let kind = read.u32();
-    // Somebody else pays the fee: the transaction is inside.
-    if (kind === 5) {
-      account();
-      read.u64();
-      kind = read.u32();
-    }
-    const { number, key } = account();
-    if (kind !== 2 || number === null || key !== toHex(decodeStrKey(address).payload)) return [];
-    read.u32(); // The fee.
-    const { expirationLedger, invocation } = fromAccount(address, read.u64());
-    return [{ credentials: { version: 1, address, nonce: BigInt.asIntN(64, number), signatureExpirationLedger: expirationLedger, signature: sc.void() }, invocation }];
-  } catch {
-    return [];
-  }
-}
-
-/** What one address signed inside a transaction, whatever envelope is around it. */
-export function signedBy(envelope: Uint8Array, address: string): AuthEntry[] {
-  const starts = [1, 2].map((version) => writeAddress(new XdrWriter().u32(version), address).bytes());
-  const found = sentFrom(envelope, address);
-  // XDR is made of whole four-byte words.
-  for (let at = 0; at + starts[0]!.length <= envelope.length; at += 4) {
-    if (!starts.some((start) => start.every((byte, i) => envelope[at + i] === byte))) continue;
-    try {
-      found.push(decodeAuthEntry(envelope.subarray(at)));
-    } catch {
-      // The same bytes in another place.
-    }
-  }
-  return found;
-}
-
-/** Something the owner signed, as the public ledger shows it. */
-export interface SignedPayment { txHash: string; ledger: number; entry: AuthEntry }
-export interface Signed {
-  payments: SignedPayment[];
-  /** The vault left a freeze meanwhile. An alarm from before that is over, and only later payments are listed. */
-  opened: boolean;
-  /** Everything up to this ledger has been looked at. */
-  lookedTo: number;
-}
-
-/** What the owner of a vault signed in these ledgers, oldest first. Stops after the ledger in which it has read `limit` transactions. */
-export async function signedSince(rpc: Rpc, vault: string, from: number, to: number, limit = 60): Promise<Signed> {
-  const out: Signed = { payments: [], opened: false, lookedTo: from - 1 };
-  const read = new Set<string>();
-  let ledger = 0;
-  for (let start = from; start <= to; start += WINDOW) {
-    const last = start + WINDOW > to;
-    const { events, latestLedger } = await rpc.events({ contract: vault, startLedger: start, ...(last ? {} : { endLedger: start + WINDOW }) });
-    for (const event of events) {
-      const name = event.topics[0]?.t === "symbol" ? event.topics[0].v : "";
-      if (name === "frozen_changed" && (toNative(event.value) as { frozen?: unknown } | null)?.frozen === false) {
-        out.payments = [];
-        out.opened = true;
-      }
-      if (!SIGNED.has(name) || read.has(event.txHash)) continue;
-      const { envelopeXdr } = read.size < limit || event.ledger === ledger ? await rpc.getTransaction(event.txHash) : {};
-      // Not there yet, or enough for now: the next look starts here again.
-      if (!envelopeXdr) return { ...out, lookedTo: event.ledger - 1 };
-      ledger = event.ledger;
-      read.add(event.txHash);
-      out.payments.push(...signedBy(fromBase64(envelopeXdr), vault).map((entry) => ({ txHash: event.txHash, ledger: event.ledger, entry })));
-    }
-    out.lookedTo = last ? latestLedger : start + WINDOW - 1;
-  }
-  return out;
-}
-
-/**
- * When to freeze after a hidden alarm, as a ledger number. Late, because everybody can see a freeze; but before
- * anything that waits can leave, and before the day's limit starts again. The last quarter of the wait, an hour at
- * most, is kept for trouble on the way.
- */
-export const freezeAt = (alarm: number, leaves: number[]): number =>
-  Math.min(...[alarm + DAY, ...leaves].map((end) => end - Math.min(HOUR, Math.ceil(Math.max(0, end - alarm) / 4))));

@@ -5,5 +5,9 @@ dist
 target
 contracts/*/test_snapshots
 
+# Each example takes the newest versions that fit, as a new wallet would.
+examples/*/package-lock.json
+sdk/compare/package-lock.json
+
 # What examples/varial/try.ts photographs.
 examples/varial/.pictures/

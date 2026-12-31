@@ -2,7 +2,8 @@
  * What anybody can read in the recorded demands, and the program that guesses from it which PIN was typed (demands.ts).
  * Nothing in here needs Node, so a browser can guess again too (checks.ts).
  */
-import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
+import { alarmSight, carriesAlarm, placeIn } from "../sdk/src/hidden-alarm";
+import { signedBy } from "../sdk/src/signed";
 import { TESTNET, decodeInvocation, fromBase64, fromHex, toNative } from "../sdk/src/index";
 import { packPlace, placeText, unpackPlace } from "../sdk/src/place";
 

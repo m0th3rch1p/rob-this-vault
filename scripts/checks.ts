@@ -11,7 +11,8 @@ import {
   toBase64, toHex, utf8, type AuthEntry, type VaultConfig,
 } from "../sdk/src/index";
 import { concat } from "../sdk/src/bytes";
-import { alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
+import { alarmSight, carriesAlarm, placeIn } from "../sdk/src/hidden-alarm";
+import { signedBy } from "../sdk/src/signed";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
 import { MAINNET_READ } from "../sdk/src/network";

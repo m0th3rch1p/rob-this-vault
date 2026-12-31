@@ -48,6 +48,8 @@ jobs:
             npm --prefix "examples/$example" install --no-audit --no-fund --no-save "$package"
             npm --prefix "examples/$example" run typecheck
           done
+      # Our own encoding, against Stellar's SDK.
+      - run: npm --prefix sdk/compare install --no-audit --no-fund && npm --prefix sdk/compare test
       - run: ./demo.sh --smoke
 
   browsers:

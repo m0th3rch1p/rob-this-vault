@@ -11,7 +11,9 @@
  */
 import { fromBase64Url, toHex } from "../../sdk/src/bytes";
 import { isSignedFreeze } from "../../sdk/src/freeze";
-import { carriesAlarm, freezeAt, signedSince } from "../../sdk/src/hidden-alarm";
+import { freezeAt } from "../../sdk/src/freeze-at";
+import { carriesAlarm } from "../../sdk/src/hidden-alarm";
+import { signedSince } from "../../sdk/src/signed";
 import { centsOf } from "../../sdk/src/queue-items";
 import type { Rpc } from "../../sdk/src/rpc";
 import { decodeAuthEntry, decodeInvocation, toNative, type AuthEntry } from "../../sdk/src/xdr";

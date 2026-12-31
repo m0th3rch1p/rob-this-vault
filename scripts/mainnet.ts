@@ -12,7 +12,8 @@
 import { writeFileSync } from "node:fs";
 import { fromBase64, fromHex } from "../sdk/src/bytes";
 import { tokenCalls } from "../sdk/src/contract";
-import { alarmNumber, alarmSight, carriesAlarm, placeIn, signedBy } from "../sdk/src/hidden-alarm";
+import { alarmNumber, alarmSight, carriesAlarm, placeIn } from "../sdk/src/hidden-alarm";
+import { signedBy } from "../sdk/src/signed";
 import { placeText } from "../sdk/src/place";
 import { DRY, KALE, MAINNET, PASSKEYS, PLACE, PLACE_NAME, PROGRAM, earn, kale, newSecret, workbench } from "./mainnet-tools";
 

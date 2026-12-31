@@ -37,4 +37,6 @@ The vault already assumes that someone else can sign with the phone's key, wheth
 | Protocol 30 `ml_dsa_65_verify` through `soroban-sdk` 30.1.0 (December 2026) | [contracts/hybrid-verifier](../contracts/hybrid-verifier) |
 | `stellar-cli` 30.1.0 (December 2026), pinned by digest | [scripts/Dockerfile](../scripts/Dockerfile) |
 
+**Why does the page not use Stellar's SDK?** The SDK alone is about 175 KB, compressed. Our whole page is about 120 KB, and a helper may open it on a slow phone while somebody is being robbed. So [xdr.ts](../sdk/src/xdr.ts) and [tx.ts](../sdk/src/tx.ts) read and write the part of Stellar's format that we need. A hand-written layer needs a judge from outside, and that is the SDK: [sdk/compare](../sdk/compare) holds ours against it on every push, with random values of every kind that it knows.
+
 **Why not `soroban-sdk` 30 everywhere?** The latest stable OpenZeppelin `stellar-accounts` (0.8.0) requires `^28`. Support for 30 exists only on OpenZeppelin's unreleased main branch, and a vault should not rest on unreleased code. Contracts built with 28 run on Protocol 30: every transaction linked here is from the live testnet.
