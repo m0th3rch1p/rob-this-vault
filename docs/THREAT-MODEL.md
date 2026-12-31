@@ -202,10 +202,12 @@ Its money rules are proven: `./demo.sh prove` checks seven statements about [rul
 |---|---|
 | The page is changed by somebody, or lies | It never has the wallet's key. It can ask the wallet to sign something else. The wallet shows the recipient and the sum under "Transaction details", so look there |
 | The wallet, or something between it and the page, gives back another payment | It is not sent. The page compares every byte, and checks the signature |
+| The relay between the page and a wallet app on a phone is bad, or somebody listens there | It passes on sealed messages, and can neither read nor change them. It sees that two sides talk and when, which is the same after either PIN. If it drops a message, nothing is sent. [Our side of it](../sdk/src/wallet-connect.ts) is one file, held against values made with WalletConnect's own library |
+| Somebody else scans the code on your screen before you do | The page shows their account instead of yours, and they are asked to sign with it. They cannot sign for yours. After five minutes, or once an app has answered, the code is of no use |
 | The network gives no answer | The page looks the payment up by its hash and never sends it twice. If it still does not know, it says so |
 | The recipient needs a memo, as exchanges do, or has no account yet | The page says so before it asks for a PIN |
 | Somebody opens the page on your computer and guesses your PIN | They still need your wallet to sign. There is no limit on guesses |
-| Somebody with developer tools reads the page's storage | They find no PIN and no alarm key as they are. But a PIN has only 10,000 values, so with patience they can try them all, and then they know both PINs and can read your calls for help. They cannot pay |
+| Somebody with developer tools reads the page's storage | They find no PIN and no alarm key as they are. But a PIN has only 10,000 values, so with patience they can try them all, and then they know both PINs and can read your calls for help. They cannot pay. They can also ask the wallet app that was connected here to sign something, and then it asks you |
 | They make you pay in the wallet itself, or on another page | No alarm goes out |
 
 It does not hold the money back: with either PIN, everything can leave at once.

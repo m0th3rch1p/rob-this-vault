@@ -1,12 +1,13 @@
 /**
- * The wallets that this page can ask to sign: the one installed in this browser, and one that the page plays itself for
- * whoever has none. Both get the same question, which is the bytes of an authorization, and answer it in a window of
+ * The wallets that this page can ask to sign: the one installed in this browser, the app on somebody's phone, and one that
+ * the page plays itself for whoever has none. All get the same question, which is the bytes of an authorization, and answer it in a window of
  * their own. Neither is told which PIN was typed.
  */
 import * as varial from "@stellar/varial-sdk";
 import { LEDGERS, SignerDeclined, TESTNET, XdrWriter, decodeStrKey, ed25519Sign, feeKeyFromSeed, fromBase64, fromHex, paymentHash, randomBytes, readPayment, softwareAccount, toBase64, toHex, type AccountKey, type LedgerName } from "@rob-this-vault/sdk";
+import { openPhoneApp, type PhoneApp } from "./phone-app";
 
-export type AppId = "installed" | "practice";
+export type AppId = "installed" | "phone" | "practice";
 export interface WalletApps {
   /** Whether a wallet in this browser answers. */
   installed(): Promise<boolean>;
@@ -18,6 +19,7 @@ export interface WalletApps {
   /** A whole transaction. The wallet shows its recipient and its sum. */
   signPayment(app: string, owner: string, where: LedgerName, xdr: string): Promise<string>;
   practice: PracticeWallet;
+  phone: PhoneApp;
 }
 
 /** What is on the practice wallet's window. `code`: all that a wallet can show of what it signs. */
@@ -89,12 +91,14 @@ export function openWalletApps(): WalletApps {
   const ask = (what: Asked["what"], owner: string, code: string | null, pays?: Asked["pays"]) => new Promise<void>((done, fail) => {
     show({ what, owner, code, ...(pays && { pays }), answer: (yes) => { show(null); if (yes) done(); else fail(new SignerDeclined(NO)); } });
   });
+  const phone = openPhoneApp(__WALLETCONNECT__);
   let own: ReturnType<typeof feeKeyFromSeed> | null = null;
   const practice = () => (own ??= feeKeyFromSeed(practiceSeed()));
   return {
     installed: () => installed.there().catch(() => false),
     async connect(app) {
       if (app === "installed") return installed.connect();
+      if (app === "phone") return (await phone.open()).owner;
       const { address } = await practice();
       await ask("connect", address, null);
       return address;
@@ -109,6 +113,7 @@ export function openWalletApps(): WalletApps {
     }),
     async open(app) {
       if (app === "practice") return { owner: await this.connect(app), where: "testnet" };
+      if (app === "phone") return phone.open();
       const { owner, passphrase } = await installed.open();
       const where = (["mainnet", "testnet"] as const).find((one) => LEDGERS[one].passphrase === passphrase);
       if (!where) throw new SignerDeclined("Your wallet is set to a network that this page does not know. Choose Main Net or Test Net in its settings, then try again.");
@@ -116,6 +121,7 @@ export function openWalletApps(): WalletApps {
     },
     async signPayment(app, owner, where, xdr) {
       if (app === "installed") return installed.signPayment(owner, LEDGERS[where].passphrase, xdr);
+      if (app === "phone") return phone.sign(owner, where, xdr);
       const it = readPayment(xdr);
       if (!it) throw new SignerDeclined("The practice wallet cannot read this payment. Nothing was sent.");
       await ask("pay", owner, null, { to: it.to, sum: `${it.amount} ${it.coin}` });
@@ -123,6 +129,7 @@ export function openWalletApps(): WalletApps {
       const { seed } = await practice();
       return toBase64(new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner).payload.slice(28)).varOpaque(await ed25519Sign(paymentHash(where, body), seed)).bytes());
     },
+    phone,
     practice: { asked: () => asked, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
   };
 }

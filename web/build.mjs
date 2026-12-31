@@ -111,6 +111,17 @@ export async function readPush(env = process.env) {
   return { url, key, ...(bot ? { bot } : {}) };
 }
 
+/**
+ * Our name at WalletConnect's relay, or null: then the page offers no wallet app on a phone. It is no secret, every page that
+ * uses it shows it. A copy of this project takes its own, free, from dashboard.reown.com: web/walletconnect.json or the environment.
+ */
+export async function readWalletConnect(env = process.env) {
+  const { ORBIT_WALLETCONNECT_ID: id } = { ...JSON.parse(await readFile(join(here, "walletconnect.json"), "utf8")), ...env };
+  if (!id) return null;
+  if (!/^[0-9a-f]{32}$/.test(id)) throw new Error("ORBIT_WALLETCONNECT_ID is not a project ID of dashboard.reown.com");
+  return id;
+}
+
 export async function buildWeb({ scripted = false, outdir = join(here, scripted ? "dist-scripted" : "dist"), evidenceRoot = undefined, push = undefined } = {}) {
   // Tests pass `push` themselves; the scripted page never picks one up from the environment.
   const alerts = push !== undefined ? push : scripted ? null : await readPush({ ...JSON.parse(await readFile(join(here, "push.json"), "utf8")), ...process.env });
@@ -119,8 +130,8 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
   const evidence = await readEvidence(evidenceRoot);
   const result = await build({
     absWorkingDir: here,
-    // The page "Check it yourself" is a file of its own, which main.tsx loads when somebody opens it.
-    entryPoints: { app: "src/main.tsx", proof: "src/proof-main.tsx" },
+    // The page "Check it yourself" and the way to a wallet app on a phone are files of their own, loaded when somebody opens them.
+    entryPoints: { app: "src/main.tsx", proof: "src/proof-main.tsx", phone: "src/phone-main.ts" },
     bundle: true,
     minify: true,
     format: "esm",
@@ -128,7 +139,7 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
     platform: "browser",
     jsx: "automatic",
     jsxImportSource: "preact",
-    define: { "process.env.NODE_ENV": '"production"', global: "globalThis", __EVIDENCE__: JSON.stringify(evidence), __PUSH__: JSON.stringify(alerts) },
+    define: { "process.env.NODE_ENV": '"production"', global: "globalThis", __EVIDENCE__: JSON.stringify(evidence), __PUSH__: JSON.stringify(alerts), __WALLETCONNECT__: JSON.stringify(await readWalletConnect()) },
     outdir,
     metafile: true,
     legalComments: "none",
@@ -151,7 +162,7 @@ export async function buildWeb({ scripted = false, outdir = join(here, scripted 
   const packed = async (name) => gzipSync(await readFile(join(outdir, name))).length;
   const gzip = await packed("app.js");
   await writeFile(join(here, scripted ? ".meta-scripted.json" : ".meta.json"), JSON.stringify(result.metafile));
-  return { outdir, gzip, proof: await packed("proof.js"), metafile: result.metafile };
+  return { outdir, gzip, proof: await packed("proof.js"), phone: await packed("phone.js"), metafile: result.metafile };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

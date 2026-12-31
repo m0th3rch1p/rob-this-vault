@@ -156,11 +156,12 @@ export function createSend(deps: SendDeps): SendPhone {
     if (coin === "USDC" && !theirs.balances.some((b) => b.asset_code === "USDC" && b.asset_issuer === DOLLAR[where].issuer && b.is_authorized !== false)) return no("That address does not take USDC.");
     return null;
   }
-  const guarded = async <T>(work: () => Promise<T>): Promise<T | Extract<Outcome, { status: "problem" }>> => {
+  const guarded = async <T>(where: Where, work: () => Promise<T>): Promise<T | Extract<Outcome, { status: "problem" }>> => {
     try {
       return await work();
     } catch (e) {
-      return problemFrom(e) as Extract<Outcome, { status: "problem" }>;
+      const found = problemFrom(e) as Extract<Outcome, { status: "problem" }>;
+      return where === "mainnet" ? { ...found, detail: found.detail.replace(/the Stellar test network/i, "Stellar’s main network") } : found;
     }
   };
 
@@ -199,7 +200,7 @@ export function createSend(deps: SendDeps): SendPhone {
     async create({ pin, alarm, app, owner, where }) {
       const wrong = pinTrouble(pin, alarm);
       if (wrong) return no(wrong);
-      return guarded(async () => {
+      return guarded(where, async () => {
         if (!await account(where, owner)) {
           if (where === "mainnet") return no("Your account is empty on the main network. Put a little XLM in it first, or set your wallet to Test Net.");
           // Test money. The answer does not matter: the next look says whether it came.
@@ -217,7 +218,7 @@ export function createSend(deps: SendDeps): SendPhone {
     },
     alarmSeed: () => handOver,
     forgetSeed: () => { handOver = null; },
-    check: (order) => (saved ? guarded(() => trouble({ ...order, to: order.to.trim() })) : Promise.resolve(no("Choose your two PINs first."))),
+    check: (order) => (saved ? guarded(saved.where, () => trouble({ ...order, to: order.to.trim() })) : Promise.resolve(no("Choose your two PINs first."))),
     async pay(typed, pin) {
       if (!saved) return no("Choose your two PINs first.") as SendAnswer;
       if (busy) return no("Wait for the payment before this one.") as SendAnswer;
@@ -227,7 +228,7 @@ export function createSend(deps: SendDeps): SendPhone {
       try {
         const opened = await openPin(box, pin);
         if (!opened) return { status: "wrong-pin" };
-        return await guarded<SendAnswer>(async () => {
+        return await guarded<SendAnswer>(where, async () => {
           // All of this is asked with either PIN. After the everyday one the place is thrown away.
           const [bad, mine, fee, place] = await Promise.all([trouble(order), account(where, owner), usualFee(where), deps.place?.().catch(() => null) ?? null]);
           if (bad) return bad as SendAnswer;

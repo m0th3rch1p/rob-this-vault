@@ -542,3 +542,6 @@ main.forced .how p + h2 { margin-top: 1rem; }
 .practicewallet dt { color: var(--quiet); }
 .practicewallet dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; text-align: right; }
 .practicewallet .foundbuttons .btn { flex: 1; }
+/* The window for a wallet app on a phone */
+.phonewindow .btn { width: 100%; text-align: center; }
+.phonewindow .qr { width: 100%; max-width: 18rem; margin-inline: auto; border-radius: .5rem; }

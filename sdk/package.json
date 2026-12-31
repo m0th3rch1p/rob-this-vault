@@ -5,13 +5,15 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./wallet-connect": "./src/wallet-connect.ts"
   },
   "scripts": {
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.5.2",
     "@noble/ed25519": "^3.3.0",
     "@noble/hashes": "^2.5.1",

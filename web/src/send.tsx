@@ -8,6 +8,7 @@ import { helperLink } from "./helper";
 import { PracticeWindow } from "./own";
 import { Button, Eyebrow, H1 } from "./parts";
 import { PinPad } from "./payphone";
+import { PhoneWindow } from "./phone-window";
 import { PinForm } from "./pins";
 import type { AppId, WalletApps } from "./wallet-apps";
 import { FORCED, OWN } from "./watch-link";
@@ -21,23 +22,25 @@ const NETWORK = { mainnet: "Stellar’s main network, with real money", testnet:
 function Start({ apps, where, busy, notice, onStart }: { apps: WalletApps; where: Where; busy: boolean; notice: string | null; onStart: (app: AppId, pin: string, alarm: string) => void }) {
   const [installed, setInstalled] = useState(false);
   useEffect(() => void apps.installed().then(setInstalled), [apps]);
+  const { offered, onThisPhone } = apps.phone;
+  // The likeliest first. Without a wallet at hand, that is the one that the page plays.
+  const ways = ([installed && "installed", offered && onThisPhone && "phone", "practice", offered && !onThisPhone && "phone"] as const).filter((way) => way !== false);
+  const label: Record<AppId, string> = { installed: "Use the wallet in this browser", phone: onThisPhone ? "Use my wallet app" : "Use the wallet app on my phone", practice: "Use a practice wallet" };
   return (
     <>
       <Eyebrow>For real payments, on Stellar’s main network too</Eyebrow>
       <H1>Pay from the wallet you have. One of two PINs calls for help.</H1>
       <p class="lede">You keep your wallet and your account. This page asks for a PIN before it asks your wallet to sign. After your alarm PIN, the same payment also carries a hidden call for help, and your sister sees it on her phone.</p>
-      <PinForm<AppId> where={where} demo={false} enter={installed ? "installed" : "practice"} ready={!busy} onStart={onStart}>
+      <PinForm<AppId> where={where} demo={false} enter={ways[0]!} ready={!busy} onStart={onStart}>
         {(start) => (
           <>
-            <button type="submit" class="btn primary" aria-disabled={busy || undefined}>{busy ? "Asking your wallet…" : installed ? "Use the wallet in this browser" : "Use a practice wallet"}</button>
-            {installed && <Button kind="quiet" onClick={() => start("practice")}>Use a practice wallet instead</Button>}
+            <button type="submit" class="btn primary" aria-disabled={busy || undefined}>{busy ? "Asking your wallet…" : label[ways[0]!]}</button>
+            {ways.slice(1).map((way) => <Button key={way} kind="quiet" onClick={() => start(way)}>{label[way]}</Button>)}
           </>
         )}
       </PinForm>
       <div role="alert">{notice && <div class="problem"><p>{notice}</p></div>}</div>
-      {installed
-        ? <p class="small">If your wallet is set to Main Net, the payments are real. Set it to Test Net to try this with test money.</p>
-        : <p class="small">No wallet answers in this browser, so the page plays one, with test money. With <a href="https://varialwallet.com/" target="_blank" rel="noreferrer">Varial</a> (formerly Freighter) in a browser on a computer, it uses that.</p>}
+      <p class="small">If your wallet is set to Main Net, the payments are real. Set it to Test Net to try this with test money. The practice wallet always uses test money{installed ? "." : <>. For the others you need <a href="https://varialwallet.com/" target="_blank" rel="noreferrer">Varial</a> (formerly Freighter), in this browser{offered ? " or on your phone" : " on a computer"}.</>}</p>
     </>
   );
 }
@@ -202,6 +205,7 @@ export function SendPage({ phone, apps, where }: SendPort) {
         <Words />
       </main>
       <PracticeWindow wallet={apps.practice} />
+      <PhoneWindow phone={apps.phone} />
       <footer class="honesty">
         <p>No contract of ours, no custody. This page is unaudited.</p>
         <p><a href="/">What is this?</a></p>

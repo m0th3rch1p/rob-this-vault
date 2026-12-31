@@ -1,3 +1,5 @@
+/** Our name at WalletConnect's relay, or null in a build without one: then the page does not offer the wallet app on a phone. */
+declare const __WALLETCONNECT__: string | null;
 /** The closed-page alert service, or null in a build without one. */
 declare const __PUSH__: { url: string; key: string; bot?: string } | null;
 declare const __EVIDENCE__: {

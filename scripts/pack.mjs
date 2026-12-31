@@ -38,6 +38,7 @@ for (const file of await readdir(`${out}/types`)) if (!needed.has(file.replace(/
 
 for (const file of ["LICENSE", "NOTICE"]) await cp(at(file), `${out}/${file}`);
 await cp(at("sdk/README.md"), `${out}/README.md`);
+const used = (await Promise.all((await readdir(`${out}/dist`)).map((file) => readFile(`${out}/dist/${file}`, "utf8")))).join("\n");
 await writeFile(`${out}/package.json`, `${JSON.stringify({
   name: "rob-this-vault",
   version: sdk.version,
@@ -54,6 +55,7 @@ await writeFile(`${out}/package.json`, `${JSON.stringify({
   exports: { ".": { types: "./types/package.d.ts", default: "./dist/index.js" }, "./package.json": "./package.json" },
   types: "./types/package.d.ts",
   files: ["dist", "types", "NOTICE"],
-  dependencies: sdk.dependencies,
+  // Only what is used in here. The way to a wallet app on a phone is for our page, and needs one more.
+  dependencies: Object.fromEntries(Object.entries(sdk.dependencies).filter(([name]) => used.includes(`"${name}`))),
 }, null, 2)}\n`);
 console.log(`rob-this-vault ${sdk.version} is in sdk/npm`);

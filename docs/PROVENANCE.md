@@ -31,11 +31,12 @@ The code and documents were written with AI coding assistants (Claude), directed
 |---|---|---|
 | OpenZeppelin `stellar-accounts` 0.8.0 | Signers, context rules, secp256r1 and WebAuthn verification | MIT |
 | `soroban-sdk` 28.0.0 and 30.1.0, `stellar-cli` 30.1.0 | Contracts and builds | Apache-2.0 |
-| `@noble/curves`, `@noble/hashes`, `@noble/ed25519`, `@noble/post-quantum` | Keys and signatures in the client | MIT |
+| `@noble/curves`, `@noble/hashes`, `@noble/ed25519`, `@noble/post-quantum`, `@noble/ciphers` | Keys, signatures and sealed messages in the client | MIT |
 | RustCrypto `p256` | Signing in contract tests | Apache-2.0 or MIT |
 | [Kani](https://github.com/model-checking/kani) | Proofs of the latch's rules | MIT or Apache-2.0 |
 | Five wallet programs from mainnet, by other authors | Fetched by hash to test the latch on; not part of this repository | Not stated on the ledger |
 | Preact | Web interface | MIT |
+| uqr | Draws the code that a wallet app's camera reads | MIT |
 | Archivo, Courier Prime (via Fontsource) | Self-hosted fonts | SIL OFL 1.1 |
 | esbuild, TypeScript, tsx, Playwright | Build and test only | MIT or Apache-2.0 |
 

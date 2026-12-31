@@ -1,7 +1,7 @@
 // People with a browser profile of their own, for the tests that run on a real page and the test network.
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import type { BrowserContext, Page } from "playwright-core";
+import type { BrowserContext, BrowserContextOptions, Page } from "playwright-core";
 import push from "../push.json";
 import { isNoise, launchBrowser, passkeys } from "./browser";
 
@@ -41,8 +41,8 @@ export async function people(prefix: string) {
       for (const [i, context] of browser.contexts().entries()) await context.pages()[0]?.screenshot({ path: `${shots}${prefix}-failed-${i}.png` });
     },
     /** `passkey`: Chrome's virtual authenticator answers every prompt. */
-    async person(name: string, path: string, passkey = false): Promise<Page> {
-      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] });
+    async person(name: string, path: string, passkey = false, device: BrowserContextOptions = {}): Promise<Page> {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ["clipboard-read", "clipboard-write"], ...device });
       await useService(context);
       const page = await context.newPage();
       page.setDefaultTimeout(150_000);

@@ -5,7 +5,13 @@ import { after, before, describe } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { TESTNET, alarmSight, carriesAlarm, placeIn, readKey, readPayment } from "../../sdk/src/index";
+import { decodeStrKey, fromBase64, toBase64 } from "../../sdk/src/bytes";
+import { ed25519Sign } from "../../sdk/src/ed25519";
+import { paymentHash } from "../../sdk/src/send";
 import { signedBy } from "../../sdk/src/signed";
+import { feeKeyFromSeed } from "../../sdk/src/tx";
+import { XdrWriter } from "../../sdk/src/xdr";
+import { relay, walletApp, type Plays } from "../../sdk/test/relay";
 import { audit } from "./audit";
 import { skipped, test } from "./browser";
 import { start } from "./harness";
@@ -20,11 +26,11 @@ const typePin = async (page: Page, pin: string) => { for (const digit of pin) aw
 const FRIEND = "GAIRISXKPLOWZBMFRPU5XRGUUX3VMA3ZEWKBM5MSNRU3CHV6P4PYZ74D";
 
 /** Horizon, as far as this page asks it. An account is there once friendbot has been asked, and FRIEND always is. */
-async function open(width: number, options: { geolocation?: boolean } = {}) {
-  const context = await site.browser.newContext({ viewport: { width, height: 800 }, reducedMotion: "reduce", ...(options.geolocation && { geolocation: { latitude: -1.2921, longitude: 36.8219, accuracy: 15 }, permissions: ["geolocation"] }) });
+async function open(width: number, options: { geolocation?: boolean; userAgent?: string; there?: string } = {}) {
+  const context = await site.browser.newContext({ viewport: { width, height: 800 }, reducedMotion: "reduce", ...(options.userAgent && { userAgent: options.userAgent }), ...(options.geolocation && { geolocation: { latitude: -1.2921, longitude: 36.8219, accuracy: 15 }, permissions: ["geolocation"] }) });
   context.setDefaultTimeout(12_000);
   await context.addInitScript("globalThis.__name = (f) => f");
-  const there = new Set([FRIEND]);
+  const there = new Set([FRIEND, options.there ?? FRIEND]);
   const posted: string[] = [];
   const cors = { "access-control-allow-origin": "*" };
   await context.route(`${TESTNET.friendbotUrl}/**`, async (route) => {
@@ -48,11 +54,20 @@ async function open(width: number, options: { geolocation?: boolean } = {}) {
       },
     });
   });
+  // WalletConnect's relay is played too, in this process.
+  const on = relay();
+  await context.routeWebSocket(/^wss:\/\/relay\.walletconnect\.org/, (socket) => {
+    const line = on.dial(socket.url());
+    line.onmessage = ({ data }) => socket.send(String(data));
+    line.onclose = () => void socket.close();
+    socket.onMessage((data) => line.send(String(data)));
+    socket.onClose(() => line.close());
+  });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${site.url}/#send`);
-  return { page, errors, posted, close: () => context.close() };
+  return { page, errors, posted, on, close: () => context.close() };
 }
 const begin = async (page: Page) => {
   await page.getByLabel("Your PIN", { exact: true }).fill("4821");
@@ -125,6 +140,94 @@ describe("paying from the wallet you have", { concurrency: 2, timeout: 90_000 },
       await page.reload();
       await heading(page, "Pay from your wallet");
       assert.equal(await page.getByRole("link", { name: "Open her page" }).count(), 0);
+      assert.deepEqual(errors, []);
+      await close();
+    });
+  }
+
+  for (const [device, width, userAgent] of [["phone", 360, "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"], ["computer", 1280, undefined]] as const) {
+    test(`with a wallet app, the page open on a ${device}: the same after both PINs, and a no in the app sends nothing`, async () => {
+      const key = await feeKeyFromSeed(crypto.getRandomValues(new Uint8Array(32)));
+      const { page, errors, posted, on, close } = await open(width, { there: key.address, ...(userAgent && { userAgent }) });
+      const asks = page.getByRole("dialog");
+      const asked: string[] = [];
+      let give!: () => void;
+      let says: "yes" | "no" = "yes";
+      const plays: Plays = {
+        accounts: [`stellar:testnet:${key.address}`],
+        // A link that no browser leaves for by itself, so that this one stays here.
+        metadata: { name: "Varial", redirect: { universal: "https://app.example/open" } },
+        async answer(xdr) {
+          asked.push(xdr);
+          await new Promise<void>((done) => { give = done; });
+          if (says === "no") return { error: { code: 5000, message: "User rejected the request" } };
+          const body = fromBase64(xdr).slice(4, -4);
+          const signature = await ed25519Sign(paymentHash("testnet", body), key.seed);
+          return { result: { signedXDR: toBase64(new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(key.address).payload.slice(28)).varOpaque(signature).bytes()) } };
+        },
+      };
+      await page.getByLabel("Your PIN", { exact: true }).fill("4821");
+      await page.getByLabel("Your alarm PIN").fill("9053");
+      await press(page, device === "phone" ? "Use my wallet app" : "Use the wallet app on my phone");
+      await asks.getByRole("button", { name: "Copy the code" }).waitFor();
+      assert.equal(await asks.getByRole("img").count(), device === "phone" ? 0 : 1, "a picture for its camera, or a link");
+      assert.deepEqual(await audit(page, true), []);
+      await page.screenshot({ path: `${shots}${width}-send-app-1-connect.png` });
+      const invited = on.kept.length;
+      const code = device === "phone" ? decodeURIComponent((await asks.getByRole("link", { name: "Open Varial" }).getAttribute("href"))!.split("uri=")[1]!) : null;
+      if (device === "computer") {
+        // Cancel, and again: a second code.
+        await press(page, "Cancel");
+        await page.getByText("You said no in your wallet. Nothing was sent.").waitFor();
+        await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { document.title = text; } } }); });
+        await press(page, "Use the wallet app on my phone");
+        await press(page, "Copy the code");
+        await asks.getByRole("button", { name: "Code copied" }).waitFor();
+        assert.ok(on.kept.length > invited);
+      }
+      walletApp(on, code ?? await page.title(), plays);
+      await heading(page, "Pay from your wallet");
+      const link = (await page.getByRole("link", { name: "Open her page" }).getAttribute("href"))!;
+      const [, owner, alarmKey] = /#watch\/(G[A-Z2-7]{55})\/([\w-]{43})$/.exec(link)!;
+      assert.equal(owner, key.address);
+      await press(page, "She has it. Hide it here");
+      await phone(page).evaluate((frame) => { frame.style.borderRadius = "0"; });
+      const pay = async (pin: string) => {
+        const before = asked.length;
+        await page.getByLabel("To", { exact: true }).fill(FRIEND);
+        await page.getByLabel("Sum").fill("12.5");
+        await press(page, "Go on");
+        await typePin(page, pin);
+        await asks.getByRole("heading", { name: "Confirm in your wallet app" }).waitFor();
+        while (asked.length === before) await page.waitForTimeout(20);
+        const picture = await asks.screenshot({ animations: "disabled" });
+        assert.equal(await asks.getByRole("link", { name: "Open Varial" }).count(), device === "phone" ? 1 : 0);
+        return picture;
+      };
+      says = "no";
+      await pay("9053");
+      give();
+      await phone(page).getByText("You said no in your wallet. Nothing was sent.").waitFor();
+      await press(page, "Back");
+      assert.deepEqual(posted, []);
+      says = "yes";
+      const seen: Array<{ windows: Buffer; words: string }> = [];
+      for (const pin of ["4821", "9053"]) {
+        const windows = await pay(pin);
+        if (pin === "9053") { assert.deepEqual(await audit(page, true), []); await page.screenshot({ path: `${shots}${width}-send-app-2-confirm.png` }); }
+        // The phone cut the line while its owner was in the app.
+        on.cut();
+        give();
+        await phone(page).getByText("Sent", { exact: true }).waitFor();
+        seen.push({ windows, words: await page.locator("main").innerText() });
+        await press(page, "Done");
+      }
+      assert.equal(seen[0]!.words, seen[1]!.words);
+      assert.ok(apart(seen[0]!.windows, seen[1]!.windows) <= 16);
+      const sight = alarmSight(readKey(alarmKey!)!);
+      assert.deepEqual(posted.map((xdr) => signedBy(xdr, owner!).filter((entry) => carriesAlarm(sight, TESTNET.passphrase, entry)).length), [0, 1]);
+      assert.deepEqual(posted.map((xdr) => readPayment(xdr)), Array(2).fill({ from: owner, to: FRIEND, amount: "12.5", coin: "XLM" }));
+      assert.equal(asked.length, 3, "each question once, although the line broke");
       assert.deepEqual(errors, []);
       await close();
     });

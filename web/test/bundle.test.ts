@@ -16,7 +16,7 @@ const read = async (dir: string) =>
 test("the production build has no scripted engine and stays small", async () => {
   const out = await mkdtemp(join(web, ".meta-build-"));
   try {
-    const { metafile, gzip, proof } = await buildWeb({ outdir: out });
+    const { metafile, gzip, proof, phone } = await buildWeb({ outdir: out });
     const inputs = Object.keys(metafile.inputs);
     assert.deepEqual(inputs.filter((path) => /(^|\/)test\//.test(path) && !path.includes("node_modules")), []);
     assert.ok(inputs.some((path) => path.endsWith("sdk/src/engine.ts")), "the real engine is bundled");
@@ -24,6 +24,7 @@ test("the production build has no scripted engine and stays small", async () => 
     for (const marker of [SENTINEL, PANIC_CODE, "scripted", "example.invalid"]) assert.ok(!text.includes(marker), `found ${marker}`);
     assert.ok(gzip < 150 * 1024, `${gzip} bytes of gzipped JavaScript`);
     assert.ok(proof < 75 * 1024, `${proof} more for whoever opens the page "Check it yourself"`);
+    assert.ok(phone < 40 * 1024, `${phone} more for whoever uses a wallet app on a phone`);
     // That page gets every record there is, as it is in the repository.
     const there = await Promise.all(Object.entries(RECORDS).map(async ([name, file]) => [name, await readFile(join(web, "..", file), "utf8").catch(() => null)] as const));
     assert.deepEqual(JSON.parse(await readFile(join(out, "records.json"), "utf8")), Object.fromEntries(there.flatMap(([name, text]) => (text ? [[name, JSON.parse(text)]] : []))));
@@ -49,7 +50,7 @@ test("nothing is loaded from another origin, and the policy limits connections",
   // A map, which a helper can ask for.
   assert.deepEqual(headers.match(/(?<=[ ;](frame|child)-src )[^;]+/g), ["https://www.openstreetmap.org"]);
   const hosts = headers.match(/connect-src ([^;]+)/)![1]!.split(" ").filter((h) => h !== "'self'");
-  assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://horizon.stellar.org", "https://mainnet.sorobanrpc.com", "https://rob-this-vault-push.binasta.workers.dev", "https://rpc.lightsail.network", "https://soroban-rpc.testnet.stellar.gateway.fm", "https://soroban-testnet.stellar.org"]);
+  assert.deepEqual(hosts.sort(), ["https://channels.openzeppelin.com", "https://friendbot.stellar.org", "https://horizon-testnet.stellar.org", "https://horizon.stellar.org", "https://mainnet.sorobanrpc.com", "https://rob-this-vault-push.binasta.workers.dev", "https://rpc.lightsail.network", "https://soroban-rpc.testnet.stellar.gateway.fm", "https://soroban-testnet.stellar.org", "wss://relay.walletconnect.org"]);
   const html = await readFile(join(web, "public/index.html"), "utf8");
   assert.doesNotMatch(html, /(src|href)="https?:/);
 });
