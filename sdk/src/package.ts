@@ -11,7 +11,7 @@ export { WALLET_PROGRAMS, signForWallet, type AccountLibrary, type SmartWallet }
 
 // An alarm that hides in the number of a payment, with the place where the phone is. For any account whose signer picks the nonce,
 // and for ordinary accounts, which can send from an address with a number in it.
-export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn, type ToSign } from "./hidden-alarm";
+export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn, readKey, type AnyEntry, type ToSign } from "./hidden-alarm";
 export { signedBy } from "./signed";
 export { mapLink, placeText, type Place } from "./place";
 // The helper's side of it: which payments of a wallet call for help?

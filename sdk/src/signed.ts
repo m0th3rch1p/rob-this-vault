@@ -35,8 +35,10 @@ function sentFrom(envelope: Uint8Array, address: string): AuthEntry[] {
  * What one address signed inside a transaction, whatever envelope is around it. It looks for the entries themselves and
  * does not decode everything before them, on purpose: a part that a later version of Stellar's format brings must not hide
  * an alarm. Bytes that only look like an entry do no harm, because without the sight nobody can give them the mark.
+ * `xdr`: the bytes, or base64 as Horizon and the RPC servers give it.
  */
-export function signedBy(envelope: Uint8Array, address: string): AuthEntry[] {
+export function signedBy(xdr: Uint8Array | string, address: string): AuthEntry[] {
+  const envelope = typeof xdr === "string" ? fromBase64(xdr) : xdr;
   const starts = [1, 2, 3].map((version) => writeAddress(new XdrWriter().u32(version), address).bytes());
   const found = sentFrom(envelope, address);
   // XDR is made of whole four-byte words.

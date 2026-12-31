@@ -56,8 +56,12 @@ export interface ToSign { address: string; expirationLedger: number; invocation:
  */
 export const fromAccount = (address: string, sequence: bigint): ToSign => ({ address, expirationLedger: 0, invocation: new XdrWriter().u64(sequence).bytes() });
 
-const covered = (passphrase: string, { address, expirationLedger, invocation }: ToSign): Uint8Array =>
-  writeAddress(new XdrWriter().opaque(networkId(passphrase)), address).u32(expirationLedger).raw(invocation).bytes();
+/** Wrong here, the alarm would be made and nobody could hear it, or the payment would fail after the alarm PIN only. */
+function covered(passphrase: string, { address, expirationLedger, invocation }: ToSign): Uint8Array {
+  if (/^\w*$/.test(passphrase)) throw new Error(`"${passphrase}" is not the passphrase of a network. One is "Test SDF Network ; September 2015".`);
+  if (!Number.isInteger(expirationLedger) || expirationLedger < 0 || expirationLedger > 0xffff_ffff) throw new Error(`${expirationLedger} is not the number of a ledger.`);
+  return writeAddress(new XdrWriter().opaque(networkId(passphrase)), address).u32(expirationLedger).raw(invocation).bytes();
+}
 
 /** The first `bits` of HMAC(key, parts). */
 function first(bits: bigint, key: Uint8Array, write: (w: XdrWriter) => XdrWriter): bigint {
@@ -71,6 +75,7 @@ const mask = (alarmKey: Uint8Array, payment: Uint8Array, spare: number): bigint 
 
 /** The number for a payment that calls for help. Never the same `spare` twice for one payment: see `alarmNumbers`. */
 export function alarmNumber(alarmKey: Uint8Array, passphrase: string, signed: ToSign, place: Place | null = null, spare = 0): bigint {
+  if (!Number.isInteger(spare) || spare < 0 || spare >= SPARES) throw new Error(`A payment has ${SPARES} numbers, 0 to ${SPARES - 1}. Nobody would look for number ${spare}.`);
   const payment = covered(passphrase, signed);
   const hidden = packPlace(place) ^ mask(alarmKey, payment, spare);
   return BigInt.asIntN(64, (mark(alarmSight(alarmKey), payment, spare, hidden) << PLACE_BITS) | hidden);
@@ -80,12 +85,13 @@ export function alarmNumber(alarmKey: Uint8Array, passphrase: string, signed: To
 const given = new Map<string, number>();
 
 /**
- * For a wallet whose authorization entries another library makes: the same entry, as XDR, with an alarm inside.
- * Sign it afterwards, and only up to that ledger, because a signature covers both. The same payment again gets another
- * number by itself. `spare` picks one of the four, for a program that keeps count on its own.
+ * For a wallet whose authorization entries another library makes: the same entry with an alarm inside, as XDR.
+ * Sign it afterwards, and only up to that ledger, because a signature covers both. The same payment again, up to the same
+ * ledger, gets another number by itself, up to four times. After that it is random and calls nobody, so call this once
+ * for each payment that you send. `spare` picks one of the four, for a program that keeps count on its own.
  */
-export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: string, expirationLedger: number, place: Place | null = null, spare?: number): Uint8Array {
-  const { credentials, invocation } = decodeAuthEntry(entry);
+export function hideAlarm(entry: AnyEntry, alarmKey: Uint8Array, passphrase: string, expirationLedger: number, place: Place | null = null, spare?: number): Uint8Array {
+  const { credentials, invocation } = read(entry);
   if (!credentials) throw new Error(NO_NUMBER);
   const signed = { address: credentials.address, expirationLedger, invocation };
   const nonce = spare === undefined ? alarmNumbers(alarmKey, passphrase, given, place)(signed) : alarmNumber(alarmKey, passphrase, signed, place, spare);
@@ -94,8 +100,9 @@ export function hideAlarm(entry: Uint8Array, alarmKey: Uint8Array, passphrase: s
 
 /**
  * Picks the numbers of one phone. What it has used is kept in memory only: on the phone it would be a trace. Two numbers
- * under one mask would show how far apart their places are, so each payment gets a spare only once. Should all be used,
- * the next number is random: stopping there would make the phone look different.
+ * under one mask would show how far apart their places are, so each payment gets a spare only once. Should all four be
+ * used, the next number is random and calls nobody: stopping there would make the phone look different. The next ledger
+ * begins anew, because the signature is then good for one ledger more.
  */
 export function alarmNumbers(alarmKey: Uint8Array, passphrase: string, used: Map<string, number>, place: Place | null = null): (signed: ToSign) => bigint {
   return (signed) => {
@@ -107,14 +114,21 @@ export function alarmNumbers(alarmKey: Uint8Array, passphrase: string, used: Map
   };
 }
 
+/** As this library reads an entry, as XDR, or as an object of Stellar's SDK. Before its version 17 the method had another name. */
+export type AnyEntry = AuthEntry | Uint8Array | { toXdr(): Uint8Array } | { toXDR(): Uint8Array };
+const read = (entry: AnyEntry): AuthEntry => {
+  if (entry instanceof Uint8Array) return decodeAuthEntry(entry);
+  if ("toXdr" in entry) return decodeAuthEntry(entry.toXdr());
+  return "toXDR" in entry ? decodeAuthEntry(entry.toXDR()) : entry;
+};
+
 /**
- * The same for a wallet library that asks for the number, once for each entry that it signs: as XDR, or as an object of
- * Stellar's SDK. The entry has to say already until when the signature is good. Keep `used` for as long as the app runs.
+ * The same for a wallet library that asks for the number, once for each entry that it signs. The entry has to say already until when the signature is good. Keep `used` for as long as the app runs.
  */
-export function alarmNonce(alarmKey: Uint8Array, passphrase: string, place: Place | null = null, used = new Map<string, number>()): (entry: Uint8Array | { toXdr(): Uint8Array }) => bigint {
+export function alarmNonce(alarmKey: Uint8Array, passphrase: string, place: Place | null = null, used = new Map<string, number>()): (entry: AnyEntry) => bigint {
   const next = alarmNumbers(alarmKey, passphrase, used, place);
   return (entry) => {
-    const { credentials, invocation } = decodeAuthEntry(entry instanceof Uint8Array ? entry : entry.toXdr());
+    const { credentials, invocation } = read(entry);
     if (!credentials) throw new Error(NO_NUMBER);
     return next({ address: credentials.address, expirationLedger: credentials.signatureExpirationLedger, invocation });
   };
@@ -129,14 +143,14 @@ function spareIn(sight: Uint8Array, payment: Uint8Array, number: bigint): number
   return null;
 }
 
-export function carriesAlarm(sight: Uint8Array, passphrase: string, entry: AuthEntry): boolean {
-  const signed = signedIn(entry);
+export function carriesAlarm(sight: Uint8Array, passphrase: string, entry: AnyEntry): boolean {
+  const signed = signedIn(read(entry));
   return !!signed && spareIn(sight, covered(passphrase, signed), signed.number) !== null;
 }
 
 /** Where the phone was. null: this is no alarm, or the phone did not know. */
-export function placeIn(alarmKey: Uint8Array, passphrase: string, entry: AuthEntry): Place | null {
-  const signed = signedIn(entry);
+export function placeIn(alarmKey: Uint8Array, passphrase: string, entry: AnyEntry): Place | null {
+  const signed = signedIn(read(entry));
   if (!signed) return null;
   const payment = covered(passphrase, signed);
   const spare = spareIn(alarmSight(alarmKey), payment, signed.number);

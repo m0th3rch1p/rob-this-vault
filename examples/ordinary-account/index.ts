@@ -24,7 +24,7 @@ const alarmKey = randomBytes(32); // shared with a helper beforehand
 const place = { lat: -1.2892, lon: 36.8169, within: 20 }; // from navigator.geolocation, or null
 const until = Math.floor(Date.now() / 1000) + 300;
 
-/** What the number is made for: this account, and the sequence number of its transaction. It never uses one twice. */
+/** What the number is made for: this account, and the sequence number of its transaction. It never uses one twice. Written out here; from version 0.1.4 on the library has it as `fromAccount`, and `signedBy` reads it back. */
 function madeFor(address: string, sequence: string): ToSign {
   const bytes = Buffer.alloc(8);
   bytes.writeBigInt64BE(BigInt(sequence));

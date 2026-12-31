@@ -28,20 +28,21 @@ and [our patch](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/
 ```ts
 import { alarmNonce, alarmNumbers, alarmSight, carriesAlarm, hideAlarm, listenForCalls, placeIn, signedBy } from "rob-this-vault";
 
-// alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within }, or null if the phone does not know.
+// alarmKey: 32 random bytes, shared with a helper beforehand. place: { lat, lon, within: metres }, or null if the phone does not know.
 // Ask for the place with either PIN, or the question gives the alarm away.
 
 // On the phone, after the alarm PIN, in place of the random nonce:
 const next = alarmNumbers(alarmKey, networkPassphrase, used, place);   // used: a Map for this phone, in memory only
 const nonce = next({ address, expirationLedger, invocation });
 
-// Or, when another library makes the authorization entries (XDR in, XDR out; sign it afterwards):
+// Or, when another library makes the authorization entries (XDR or an object of Stellar's SDK in, XDR out; sign it afterwards).
+// Call it once for each payment that you send: the same payment up to the same ledger has four such numbers, and a fifth calls nobody.
 const entry = hideAlarm(entryXdr, alarmKey, networkPassphrase, expirationLedger, place);
 
 // Or, when that library asks for the number, as Stellar's Smart Account Kit does with our patch (examples/smart-account-kit):
 await kit.transfer(token, recipient, 10, { nonce: alarmNonce(alarmKey, networkPassphrase, place, used) });
 
-// On the helper's phone, for a transaction of that wallet:
+// On the helper's phone, for a transaction of that wallet (bytes, or base64 as Horizon and the RPC servers give it):
 for (const entry of signedBy(envelopeXdr, address)) {
   if (carriesAlarm(alarmSight(alarmKey), networkPassphrase, entry)) alert(placeIn(alarmKey, networkPassphrase, entry));
 }

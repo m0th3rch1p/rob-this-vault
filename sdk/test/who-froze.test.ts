@@ -7,6 +7,7 @@ import { Rpc } from "../src/rpc";
 import { frozenBy } from "../src/who-froze";
 import { XdrWriter, encodeAuthEntry, encodeInvocation, sc, writeScVal, type AuthEntry, type ScVal } from "../src/xdr";
 
+const TESTNET = "Test SDF Network ; September 2015";
 const VAULT = encodeStrKey("contract", new Uint8Array(32).fill(5));
 const NOW = 6_491_868;
 const CARD = Uint8Array.from({ length: 65 }, (_, i) => i + 1);
@@ -16,7 +17,7 @@ const SEED = new Uint8Array(32).fill(3);
 const signed = { address: VAULT, expirationLedger: NOW + 100, invocation: encodeInvocation({ contract: VAULT, fn: "set_frozen", args: [sc.bool(true)] }) };
 /** As the phone signs it: the number says where it is. */
 const freeze = (key: Uint8Array): AuthEntry => ({
-  credentials: { version: 1, address: VAULT, nonce: alarmNumber(SEED, "test", signed, { lat: 1, lon: 2, within: 10 }), signatureExpirationLedger: signed.expirationLedger, signature: sc.bytes(key) },
+  credentials: { version: 1, address: VAULT, nonce: alarmNumber(SEED, TESTNET, signed, { lat: 1, lon: 2, within: 10 }), signatureExpirationLedger: signed.expirationLedger, signature: sc.bytes(key) },
   invocation: signed.invocation,
 });
 
@@ -62,7 +63,7 @@ test("who made the freeze the vault is in now", async () => {
   for (const [what, history, want] of answers) {
     const found = await server(history).ask();
     assert.equal(found && found !== null ? true : found, want, what);
-    if (found) assert.deepEqual([found.entry.invocation, placeIn(SEED, "test", found.entry)?.within], [signed.invocation, 100], what);
+    if (found) assert.deepEqual([found.entry.invocation, placeIn(SEED, TESTNET, found.entry)?.within], [signed.invocation, 100], what);
   }
 });
 

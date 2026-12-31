@@ -39,7 +39,8 @@ test("how close it says it is includes its own rounding, and never flatters", ()
 
 test("nonsense from a phone is no place, never a wrong one", () => {
   const good = { lat: 1, lon: 2, within: 3 };
-  for (const bad of [null, { ...good, lat: NaN }, { ...good, lat: 90.1 }, { ...good, lat: -91 }, { ...good, lon: 180.5 }, { ...good, lon: Infinity }, { ...good, within: NaN }, { ...good, within: -1 }, { ...good, within: Infinity }]) {
+  const untyped = [{ ...good, lat: null }, { ...good, lat: "", lon: "" }, { ...good, lat: "1" }, { latitude: 1, longitude: 2, accuracy: 3 }, {}] as unknown as Array<typeof good>;
+  for (const bad of [...untyped, null, { ...good, lat: NaN }, { ...good, lat: 90.1 }, { ...good, lat: -91 }, { ...good, lon: 180.5 }, { ...good, lon: Infinity }, { ...good, within: NaN }, { ...good, within: -1 }, { ...good, within: Infinity }]) {
     assert.equal(unpackPlace(packPlace(bad)), null, JSON.stringify(bad));
   }
 });

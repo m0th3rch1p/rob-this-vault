@@ -128,6 +128,22 @@ test("a wallet that hides an alarm in the same payment again gets another number
   assert.equal(later.credentials!.nonce, alarmNumber(key, NETWORK, toSign({ expirationLedger: 6_500_101 }), PARK, 0), "another payment starts from the first");
 });
 
+test("a mistake that would leave the alarm unheard, or would make only the alarm's payment fail, is an error at once", () => {
+  const made = encodeAuthEntry(entry(77n));
+  for (const ledger of [-1, Number.NaN, 1.5, 2 ** 32 + 100, undefined as unknown as number]) assert.throws(() => hideAlarm(made, KEY, NETWORK, ledger), /not the number of a ledger/, String(ledger));
+  for (const spare of [-1, 4, 7, 0.5]) assert.throws(() => hideAlarm(made, KEY, NETWORK, 6_500_100, PARK, spare), /has 4 numbers/, String(spare));
+  for (const name of ["testnet", "mainnet", "PUBLIC", ""]) assert.throws(() => hideAlarm(made, KEY, name, 6_500_100), /not the passphrase of a network/, name);
+});
+
+test("an entry is read as XDR, as this library has it, and as an object of Stellar's SDK, old or new", () => {
+  const xdr = hideAlarm(encodeAuthEntry(entry(77n)), KEY, NETWORK, 6_500_100, PARK);
+  for (const same of [xdr, decodeAuthEntry(xdr), { toXdr: () => xdr }, { toXDR: () => xdr }]) {
+    assert.ok(carriesAlarm(SIGHT, NETWORK, same));
+    assert.deepEqual(placeIn(KEY, NETWORK, same), SEEN);
+    assert.equal(carriesAlarm(SIGHT, NETWORK, hideAlarm(same, new Uint8Array(32).fill(9), NETWORK, 6_500_100)), false);
+  }
+});
+
 test("an alarm key that is too short to be a secret is turned away", () => {
   for (const key of [0, 16, 31, 33].map((n) => crypto.getRandomValues(new Uint8Array(n)))) {
     assert.throws(() => alarmSight(key), /32 random bytes/);
@@ -193,7 +209,7 @@ test("the same payment from two places does not show how far apart they are", ()
 test("the number of a freeze that is signed in advance belongs to one sight, and is never an alarm", () => {
   const nonce = freezeNumber(SIGHT, NETWORK, toSign());
   assert.equal(nonce, freezeNumber(SIGHT, NETWORK, toSign()));
-  for (const other of [freezeNumber(alarmSight(new Uint8Array(32)), NETWORK, toSign()), freezeNumber(SIGHT, "other", toSign()), freezeNumber(SIGHT, NETWORK, toSign({ expirationLedger: 1 }))]) assert.notEqual(nonce, other);
+  for (const other of [freezeNumber(alarmSight(new Uint8Array(32)), NETWORK, toSign()), freezeNumber(SIGHT, "Another network ; 2026", toSign()), freezeNumber(SIGHT, NETWORK, toSign({ expirationLedger: 1 }))]) assert.notEqual(nonce, other);
   assert.equal(carriesAlarm(SIGHT, NETWORK, entry(nonce)), false);
 });
 
@@ -204,6 +220,7 @@ test("what an address signed is found in a plain transaction and in a fee bump, 
   const tx = { source: key.address, sequence: 7n, fee: 100, validUntil: 0, operation: { type: "invoke" as const, host: hostInvoke(pay(850_000_000n)), auth: [other, mine].map(encodeAuthEntry) } };
   for (const envelope of [unsignedEnvelope(tx), (await feeBumpEnvelope(NETWORK, tx, 1_000n, key)).envelope]) {
     const found = signedBy(envelope, VAULT);
+    assert.deepEqual(signedBy(toBase64(envelope), VAULT), found, "as a server gives it");
     assert.deepEqual(found.map((e) => e.credentials!.nonce), [11n]);
     assert.equal(toHex(found[0]!.invocation), toHex(mine.invocation));
   }

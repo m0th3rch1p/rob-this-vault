@@ -19,8 +19,10 @@ const OFF = 54;
 const WITHIN = [100, 1_000, 10_000];
 const NOWHERE = BigInt(WITHIN.length) << 37n;
 
+/** What is no place counts as "the phone did not know": an error here would stop the payment, and show the robber that something is different. */
 export function packPlace(place: Place | null): bigint {
-  if (!place || !(Math.abs(place.lat) <= 90 && Math.abs(place.lon) <= 180 && place.within >= 0)) return NOWHERE;
+  // Not every caller has a compiler: null and "" would count as 0, which is a real place.
+  if (!place || ![place.lat, place.lon, place.within].every(Number.isFinite) || Math.abs(place.lat) > 90 || Math.abs(place.lon) > 180 || place.within < 0) return NOWHERE;
   const sure = WITHIN.findIndex((metres) => place.within + OFF <= metres);
   // Too rough to send anybody there.
   if (sure < 0) return NOWHERE;
