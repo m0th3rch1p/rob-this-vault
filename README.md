@@ -24,14 +24,6 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 **Now it is your turn.** [A second vault](https://stellar.expert/explorer/public/contract/CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2) there is frozen, and its phone is still in the robber's hands. You have the key of that phone too: it is the SHA-256 of `rob this vault: the key of the stolen phone`. [Take the money](https://rob-this-vault.pages.dev/#rob), or run `npx rob-this-vault`. [Every step](docs/DEPLOYMENT.md#robbed-on-the-main-network).
 <!-- END:evidence-mainnet-one -->
 
-<!-- BEGIN:evidence-any-wallet-one -->
-**It can go into the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. We made a wallet with each of them and paid twice. [Every time, one of the two payments called for help](docs/DEPLOYMENT.md#the-alarm-in-other-wallets). A wallet's contract needs no change for that, because it never sees the number. Its app makes one call more.
-
-**And in ordinary accounts, without any contract.** Most accounts on Stellar are of that kind. There the number stands in [the address that a payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account). We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it has an alarm password: it made [this payment](https://stellar.expert/explorer/testnet/tx/4bbff1fbdd0f10de35c139c086aeb997e70f529988f899dcdbe65503caa60fa6) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/fc2a84f898c18b0e5ad02b92f37a9ac5526ca133575d55f1ef5afbd9713fce21), which calls for help, after the alarm password. The wallet's own 4,598 tests pass with it.
-
-There the alarm brings help. It saves money only where a payment also has to wait: in our vault, or in a smart wallet with [the latch](docs/LATCH.md).
-<!-- END:evidence-any-wallet-one -->
-
 ## How it works
 
 1. **The phone alone can send $15 a day.** More at once is <!-- TX:Thief takes $85|refused -->[refused](https://stellar.expert/explorer/testnet/tx/7599f2fad4810dd64d16aa783ed0e4be3fc4673eb9e1db9dc6ef789a93d68199)<!-- /TX -->. It has to be announced and <!-- TX:Thief queues the $85|waits -->[waits](https://stellar.expert/explorer/testnet/tx/01c25557ccb278ed56099d938181016494daaf3131fdc4c9fadf66d0d00e5a5e)<!-- /TX --> about a day, with either PIN, so a wait gives nothing away. (In the demo it is 10 minutes.)
@@ -40,6 +32,17 @@ There the alarm brings help. It saves money only where a payment also has to wai
 4. **You get the vault back.** A recovery key, or 2 of 3 guardians, <!-- TX:The new key finishes the recovery|move it to a new phone -->[move it to a new phone](https://stellar.expert/explorer/testnet/tx/dcf838015bfe5208bda294d271838b5ca93f99c9ffc18b1a3724dae0d0d1239c)<!-- /TX -->. The thief <!-- TX:The thief cannot veto it|cannot cancel that -->[cannot cancel that](https://stellar.expert/explorer/testnet/tx/753b795bf36d9a3828a9957a9d6d468d7a739429806205d7f8f8c783d0520320)<!-- /TX -->. [What a thief can try with your unlocked phone](docs/STOLEN-PHONE.md), with a transaction for each.
 
 It is a smart account, built on OpenZeppelin's. The page makes its vaults on Stellar's test network. **Unaudited. Do not put real money in it.**
+
+## What if they do not let you go?
+
+Money that waits has a dangerous side. Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). A limit alone leaves you in their hands, and nobody knows. That is what the alarm is for.
+
+- **Somebody knows from the first payment on:** that you are being forced, and where the phone is. If they take you along and make you pay again, your sister sees the new place. Her page tells her to call the police, and not to call you.
+- **They have something to leave with.** $15 goes through at once. The rest looks as if it were on its way, for 23 hours: if your sister does not freeze the vault before, our service does it only in the last hour.
+- **Your sister may be asleep.** The alert comes again after 2, 10 and 30 minutes, and [on Telegram](push/README.md#ringing-on-telegram) it rings for 10 minutes. The freeze in the last hour needs nobody.
+- **We do not know whether that makes a robbery safer.** Nobody has measured it. If they still hold you when the money does not come, it can go badly. What the alarm adds is a day in which somebody is looking for you.
+
+[Seven hard questions about alarm PINs](docs/ALARM-PIN.md#good-questions), from people in Kenya, with our answers.
 
 ## Can the robber tell?
 
@@ -52,7 +55,7 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 | A program that compares 780 things about every payment, from its fee to its last byte | Nothing: it was right 109 times of 180. By pure chance it gets 56 to 115 |
 | Your sister, with her key | Right 180 times of 180, and the right place in every alarm |
 
-`./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared, and seven hard questions about alarm PINs](docs/ALARM-PIN.md).
+`./demo.sh verify` works that out again from the public ledger. Other alarm PINs open a decoy wallet or freeze the real one at once. A decoy has to look lived in, and a freeze is public at that moment. [Everything we compared](docs/ALARM-PIN.md).
 
 ## Who it is for, and why they would use it
 
@@ -73,22 +76,21 @@ Why they would use it:
 
 <!-- END:evidence-people-first -->
 
-- **People who use wallets ask for it.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). One asks for a silent call to the police. In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
-- **People switch such limits on.** More than 5 million customers of the Brazilian bank Nubank [have activated a mode](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes) in which they cap their own payments away from a Wi-Fi they trust, the bank said in February 2026. There the bank enforces the cap. Here a contract does, whatever the phone says.
-- **It has helped people, at that bank.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
-- **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", a prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) in 2023 (our translation). Here it is written only after the alarm PIN, and only the people you chose can read it.
-- **Wallets are told to add it.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before. It asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
-- **A limit alone can make you a hostage.** Kidnappers "will sometimes hold the victim longer to avoid exceeding the daily limit", says [a 2025 paper](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). So a wallet that makes money wait should also call for help.
+- **People who use wallets ask for it.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
+- **At the bank that has it, it has helped people.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
+- **People switch limits on.** More than 5 million customers of the Brazilian bank Nubank [have switched on a mode](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes) that caps their payments away from a Wi-Fi they trust, the bank said in February 2026.
+- **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", a prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) in 2023 (our translation).
+- **Wallets are told to add it.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before, and asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 
 <!-- BEGIN:evidence-people-last -->
 **Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
 <!-- END:evidence-people-last -->
 
 <!-- BEGIN:evidence-census-one -->
-**On Stellar, one key is enough.** On 30 December 2026 we went through every smart wallet on the main network, 17,280 of them, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: 10,730 of them lie unused in the network's archive, and all together hold 14,387 USDC and 20,039 XLM. The alarm works in ordinary accounts too, and Stellar counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived). [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
+**On Stellar, one key is enough.** On 30 December 2026 we went through all 17,280 smart wallets on the main network, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: all together hold 14,387 USDC and 20,039 XLM. [How we counted](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
 
-**Who would pay for it: the wallet's maker, not the person who is robbed.** That is a guess from what others did, and nobody has agreed to pay us. Discovery Bank gives its panic code to customers who keep [R5,000 or more](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers) with the bank. We read that as a reason to keep money there. A wallet that wanted to sell its duress PIN to subscribers [took that off its list](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). So the library is free, and the makers of wallets for savings and for money from abroad are the first we want to win. It costs them one call in their app and [an alert service](push/README.md#limits) of their own. Ours, for 200 vaults and 60 other wallets, runs on Cloudflare's free plan. The next plan starts at [$5 a month](https://developers.cloudflare.com/workers/platform/pricing/). How many wallets that carries we have not measured.
+**Who would pay for it: the wallet's maker, not the person who is robbed.** That is a guess from what others did, and nobody has agreed to pay us. Discovery Bank gives its panic code to customers who keep [R5,000 or more](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers) with the bank. We read that as a reason to keep money there. A wallet that wanted to sell its duress PIN to subscribers [took that off its list](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it). So the library is free, and we want to win the makers of savings wallets first.
 
 [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
@@ -101,14 +103,18 @@ Why they would use it:
 const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration, place);
 ```
 
-**A wallet made with either of Stellar's own kits can do that today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in one to two minutes. For the first kit we also wrote [an option that makes it shorter](examples/smart-account-kit#the-option-that-the-kit-lacks), as a patch: `kit.transfer(token, recipient, 10, { nonce })`. The kit's own tests pass with it, and on 31 December 2026 [we asked the kit's makers to take it](https://github.com/stellar/smart-account-kit/issues/54).
+<!-- BEGIN:evidence-any-wallet-one -->
+**It can go into the wallets that people have.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. [The alarm worked in all of them](docs/DEPLOYMENT.md#the-alarm-in-other-wallets), as they are: a wallet's contract never sees the number. Its app makes one call more.
 
-**An ordinary account needs only Stellar's own SDK:** [the example](examples/ordinary-account) takes 20 seconds. Its money leaves at once, but help is called. [Our patch for Varial](examples/varial) shows it in a whole wallet, with the page where you set the alarm password.
+**It can go into ordinary accounts too, without any contract,** and most accounts on Stellar are of that kind: [how](docs/HIDDEN-ALARM.md#in-an-ordinary-account), and [an example](examples/ordinary-account) of 20 seconds. We tried it in Stellar's own browser wallet, Varial (Freighter before). With [our patch](examples/varial) it made [this payment](https://stellar.expert/explorer/testnet/tx/4bbff1fbdd0f10de35c139c086aeb997e70f529988f899dcdbe65503caa60fa6) after the usual password, and [this one](https://stellar.expert/explorer/testnet/tx/fc2a84f898c18b0e5ad02b92f37a9ac5526ca133575d55f1ef5afbd9713fce21), which calls for help, after an alarm password. The wallet's own 4,598 tests pass with it.
+<!-- END:evidence-any-wallet-one -->
 
-**You do not have to build the helper's side.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed. On testnet the alert came within 11 seconds of the payment, four times of four. Our service is a small one, for 60 such wallets. Yours runs [the same code](push/README.md#wallets-that-are-not-our-vaults) for as many as it has.
+**With either of Stellar's own kits it works today, with the kit as it is:** the [Smart Account Kit](examples/smart-account-kit) or [Passkey Kit](examples/passkey-kit). Each example makes a wallet on testnet and pays with a robber watching, in one to two minutes. On 31 December 2026 [we asked the makers of the first](https://github.com/stellar/smart-account-kit/issues/54) for [an option that makes it one line](examples/smart-account-kit#the-option-that-the-kit-lacks).
+
+**You do not have to build the helper's side.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed: on testnet within 11 seconds of the payment, four times of four. Our service is a small one, for 60 such wallets, on Cloudflare's free plan. Yours runs [the same code](push/README.md#wallets-that-are-not-our-vaults) for as many as it has.
 
 <!-- BEGIN:evidence-wallets -->
-An alarm only saves money that waits. If a smart wallet sends everything at once, its owner adds a limit, a wait and a freeze with one signature, and the money stays where it is. We call that [the latch](docs/LATCH.md). We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it. It has [run on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) too, on a wallet with the unchanged program of Stellar's Smart Account Kit.
+**An alarm only saves money that waits.** [The latch](docs/LATCH.md) adds a limit, a wait and a freeze to a smart wallet, with one signature of its owner, and the money stays where it is. We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it. It has [run on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) too, on a wallet with the unchanged program of Stellar's Smart Account Kit.
 <!-- END:evidence-wallets -->
 
 <!-- BEGIN:evidence-costs -->
@@ -171,20 +177,6 @@ npm ci && npm test      # the 442 tests of the app, the library and the alert se
 
 ## Contracts
 
-On testnet:
-
-<!-- BEGIN:evidence-contracts -->
-| Contract | Id or wasm hash | Put there in |
-|---|---|---|
-| smart vault code | `dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b` | [6f82c755](https://stellar.expert/explorer/testnet/tx/6f82c7552c87ab5495422dc32ee3bb239081757237aa6be686144d2887c2844a) |
-| passkey verifier | [`CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW`](https://stellar.expert/explorer/testnet/contract/CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW) | [b1d723f3](https://stellar.expert/explorer/testnet/tx/b1d723f34ef249048b061da724a66011f8f4af927e69aede41a0ef03fe0d138e) |
-| software key verifier (P-256 and ML-DSA-65) | [`CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4`](https://stellar.expert/explorer/testnet/contract/CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4) | [2512b62b](https://stellar.expert/explorer/testnet/tx/2512b62b9b14170a47212c2127a310f9ded81f529b0e1e2d81c97d9f3ee7b862) |
-| test dollar (USDC) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | not ours: Circle's, for tests |
-| the latch | [`CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH`](https://stellar.expert/explorer/testnet/contract/CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH)<br>`9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af` | [07b305a3](https://stellar.expert/explorer/testnet/tx/07b305a3840c24d1dd01f5223560bc9d8059919783b0c6ec9de729eb109871c0) |
-| vault: demo | [`CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5`](https://stellar.expert/explorer/testnet/contract/CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5) | [7859a5d9](https://stellar.expert/explorer/testnet/tx/7859a5d9517595b100ca5cc4bc7093dfbcdfa92c56ff33df38dd8fae8bb1a6f6) |
-| vault: production | [`CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY`](https://stellar.expert/explorer/testnet/contract/CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY) | [e0ecae67](https://stellar.expert/explorer/testnet/tx/e0ecae67589428c079fc2be08c0a7db49521aea6c58aa5851139a67e2928886c) |
-<!-- END:evidence-contracts -->
-
 <!-- BEGIN:evidence-mainnet-contracts -->
 On the main network, with the same hashes:
 
@@ -198,6 +190,22 @@ On the main network, with the same hashes:
 | software key verifier | [`CBWC663SFXGVWCGIZHK3DF6I6VMWHXIYGYWPCOBVQFU3NELK5DRHXFLG`](https://stellar.expert/explorer/public/contract/CBWC663SFXGVWCGIZHK3DF6I6VMWHXIYGYWPCOBVQFU3NELK5DRHXFLG) | [349a2103](https://stellar.expert/explorer/public/tx/349a2103d897b28d912b1d5f23c633bf65a2320d47951a291b8f3f5620e90f08) |
 | passkey verifier | [`CBGWAFBE52TNINZXXJ7XBDCUTQRJLCFY62Q2672ZIP3KDPVEMVGPMDT2`](https://stellar.expert/explorer/public/contract/CBGWAFBE52TNINZXXJ7XBDCUTQRJLCFY62Q2672ZIP3KDPVEMVGPMDT2) | [90a9ea66](https://stellar.expert/explorer/public/tx/90a9ea66309f10a8bd238d81274c4b8b52cba78085787b659f216e8de4ac0290) |
 <!-- END:evidence-mainnet-contracts -->
+
+<details><summary><b>On testnet, with the same hashes</b></summary>
+
+<!-- BEGIN:evidence-contracts -->
+| Contract | Id or wasm hash | Put there in |
+|---|---|---|
+| smart vault code | `dc9273f3a97a1c11e1620d4c157db97410074f0f1ca645c31c941521364a410b` | [6f82c755](https://stellar.expert/explorer/testnet/tx/6f82c7552c87ab5495422dc32ee3bb239081757237aa6be686144d2887c2844a) |
+| passkey verifier | [`CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW`](https://stellar.expert/explorer/testnet/contract/CCPVK2R5MOFGIGZMQDIXJHJAVGT325VAHTLYMZYL5KEOBGX6BODYXZFW) | [b1d723f3](https://stellar.expert/explorer/testnet/tx/b1d723f34ef249048b061da724a66011f8f4af927e69aede41a0ef03fe0d138e) |
+| software key verifier (P-256 and ML-DSA-65) | [`CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4`](https://stellar.expert/explorer/testnet/contract/CAVTLGW43OLUEZ6B3JVG47UHMMADRWKGVOWS6WPUYRJOHDOFT5DY36V4) | [2512b62b](https://stellar.expert/explorer/testnet/tx/2512b62b9b14170a47212c2127a310f9ded81f529b0e1e2d81c97d9f3ee7b862) |
+| test dollar (USDC) | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | not ours: Circle's, for tests |
+| the latch | [`CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH`](https://stellar.expert/explorer/testnet/contract/CCAVCLXBMQE335W63JFKGQ5DDG4NELTVP53QMP5L55ADP4ZPXRDY4SSH)<br>`9082c1c01bba724201791d82983ee43b84c0a92d874f9794247153026a7045af` | [07b305a3](https://stellar.expert/explorer/testnet/tx/07b305a3840c24d1dd01f5223560bc9d8059919783b0c6ec9de729eb109871c0) |
+| vault: demo | [`CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5`](https://stellar.expert/explorer/testnet/contract/CD65L2FQNSAIAMFC45YLHHGLHLJ4XAKFNZWVNJVPAOQSH2ZHFY7IXQP5) | [7859a5d9](https://stellar.expert/explorer/testnet/tx/7859a5d9517595b100ca5cc4bc7093dfbcdfa92c56ff33df38dd8fae8bb1a6f6) |
+| vault: production | [`CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY`](https://stellar.expert/explorer/testnet/contract/CDLV2HPXQH37RUYXTLXSHAG5JUYSIERKCPN3J4ZA7YT6ZTQCFZKYQLGY) | [e0ecae67](https://stellar.expert/explorer/testnet/tx/e0ecae67589428c079fc2be08c0a7db49521aea6c58aa5851139a67e2928886c) |
+<!-- END:evidence-contracts -->
+
+</details>
 
 [Every recorded step, with its transaction](docs/DEPLOYMENT.md). These tables are filled from `testnet-deployment.json` by a script; nothing in them is typed by hand.
 
