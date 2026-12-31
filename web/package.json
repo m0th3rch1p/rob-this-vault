@@ -13,6 +13,7 @@
     "test:calls": "node --import tsx test/live-calls.ts",
     "test:forced": "node --import tsx test/live-forced.ts",
     "test:own": "node --import tsx test/live-own.ts",
+    "test:send": "node --import tsx test/live-send.ts",
     "test:rescue": "node --import tsx test/live-rescue.ts",
     "typecheck": "tsc -p tsconfig.json"
   },

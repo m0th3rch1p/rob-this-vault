@@ -9,7 +9,8 @@ const HOME = /The payment calls for help/;
 const DOORS = [
   ["Pay with a robber watching", "#forced"],
   ["Try to spot the alarm", "#spot"],
-  ["Keep it, and give your savings an alarm", "#own"],
+  ["Pay from it, with an alarm PIN", "#send"],
+  ["Use it for savings that wait", "#own"],
   ["Protect a smart wallet", "#latch"],
   ["Check your own wallet", "#check"],
   ["Check all of it in your browser", "#proof"],

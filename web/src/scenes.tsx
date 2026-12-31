@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import type { ActionId, EngineState, SetupStep } from "@rob-this-vault/sdk";
 import { CodeField } from "./code-field";
 import { CopyButton } from "./copy-link";
-import { FORCED, LATCH, OWN, ROB, SPOT, rescueLink, watchLink } from "./watch-link";
+import { FORCED, LATCH, OWN, ROB, SEND, SPOT, rescueLink, watchLink } from "./watch-link";
 import { CHOICES, RULES, SETUP, about, bytesOf, itemLabel, ledger, money, moneyFirst, verdict } from "./copy";
 import { StolenPhone } from "./stolen-phone";
 import { START_CENTS, accepted, nextForThief, queuedTransfer, stolenCents } from "./story";
@@ -145,9 +145,10 @@ export function Opening({ ctx }: { ctx: Ctx }) {
       </section>
       <section class="yours">
         <h2>And the wallet you already have?</h2>
-        {census && <p>There are {ledger(census.wallets)} smart wallets on Stellar’s main network{census.asleep * 2 > census.wallets && ", most of them unused so far"}.{census.alarm && <> The hidden alarm works in {Math.floor((100 * census.alarm) / census.wallets)} of 100 as they are: we tried it in the programs that they run.</>}{ordinary && <> It works without a contract, too: <a href={ordinary} target="_blank" rel="noreferrer">this payment</a> by an ordinary account calls for help.</>} But an alarm needs money that waits. In all but {census.readable - census.oneKey} of the {ledger(census.readable)} that we could read, one key can send everything at once.</p>}
+        {census && <p>There are {ledger(census.wallets)} smart wallets on Stellar’s main network{census.asleep * 2 > census.wallets && ", most of them unused so far"}.{census.alarm && <> The hidden alarm works in {Math.floor((100 * census.alarm) / census.wallets)} of 100 as they are: we tried it in the programs that they run.</>}{ordinary && <> It works without a contract, too: <a href={ordinary} target="_blank" rel="noreferrer">this payment</a> by an ordinary account calls for help.</>} But an alarm calls for help and does not hold the money. In all but {census.readable - census.oneKey} of the {ledger(census.readable)} that we could read, one key can send everything at once.</p>}
         <nav class="doors" aria-label="For your own wallet">
-          <a class="choice" href={OWN}><span class="choice-label">Keep it, and give your savings an alarm</span><span class="choice-hint">Your wallet app opens savings that wait. No update, nothing to install.</span></a>
+          <a class="choice" href={SEND}><span class="choice-label">Pay from it, with an alarm PIN</span><span class="choice-hint">For real payments too, on Stellar’s main network. Your wallet stays as it is.</span></a>
+          <a class="choice" href={OWN}><span class="choice-label">Use it for savings that wait</span><span class="choice-hint">With test money for now. A payment waits for a day, and your sister can stop it.</span></a>
           <a class="choice" href={LATCH}><span class="choice-label">Protect a smart wallet</span><span class="choice-hint">Adds a daily limit, a wait and a freeze. Your money stays where it is.</span></a>
           <a class="choice" href="#check"><span class="choice-label">Check your own wallet</span><span class="choice-hint">How much could a thief take from it?</span></a>
         </nav>

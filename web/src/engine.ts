@@ -3,6 +3,7 @@ import { createForced, createLatched, createSavings, freezeAsHelper, freezeHeld,
 import { guardAt } from "./helper";
 import { openWalletApps } from "./wallet-apps";
 import { openWhere } from "./where";
+export { openSend } from "./open-send";
 export { checkWallet, createRobberyEngine as createEngine, freezeAsHelper, freezeHeld, freezeWithCode, guardPass, openGuardian, listenForCalls, looksSecret, openRescue, readHeld, watchVault } from "@rob-this-vault/sdk";
 /** The phone with two PINs, and the watcher that sees it only through the public network. */
 export function openForced() {

@@ -4,7 +4,7 @@ import { amount, explain, type Outcome, type WalletCheck } from "@rob-this-vault
 import { ledger, problemText } from "./copy";
 import { EXAMPLES } from "./examples";
 import { Button, Eyebrow, H1 } from "./parts";
-import { CHECK, LATCH, ROB } from "./watch-link";
+import { CHECK, LATCH, ROB, SEND } from "./watch-link";
 
 export interface CheckPort {
   checkWallet: (address: string, where?: { only: "testnet" }) => Promise<WalletCheck | Extract<Outcome, { status: "problem" }>>;
@@ -100,6 +100,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
               <li>Can you stop it without the phone, and get the money back?</li>
             </ol>
             {say?.fix && <p class="lede"><a href={LATCH}>{say.fix} Try it on testnet.</a></p>}
+            {found.address.startsWith("G") && <p class="lede"><a href={SEND}>Pay from this account with an alarm PIN.</a> It does not hold the money back, but somebody gets to know.</p>}
             <p><a href={`/${ROB}`}>See a vault that answers yes to all three. Try to rob it.</a></p>
           </section>
         )}

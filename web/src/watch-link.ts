@@ -7,6 +7,8 @@ export const FORCED = "#forced";
 export const LATCH = "#latch";
 /** The wallet somebody has already, with an alarm. */
 export const OWN = "#own";
+/** A payment from that wallet, for real. */
+export const SEND = "#send";
 export const SPOT = "#spot";
 /** The claims, checked in the reader's browser. */
 export const PROOF = "#proof";

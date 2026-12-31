@@ -6,7 +6,7 @@ import { Button } from "./parts";
 import type { Where } from "./where";
 
 /** Which place the alarm names. The browser asks for it here, on a normal day, and never in front of a robber. */
-export function WhereChoice({ where }: { where: Where }) {
+export function WhereChoice({ where, demo = true }: { where: Where; /** In a demo the alarm names a park. In a real payment it names the real place, or none. */ demo?: boolean }) {
   const [real, setReal] = useState(where.real());
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState(false);
@@ -25,16 +25,16 @@ export function WhereChoice({ where }: { where: Where }) {
   };
   return (
     <div class="wherechoice">
-      <p><strong>The alarm also says where you are.</strong> {real ? "It will name the place of this phone. Only your sister’s key can read it." : "In this demo it names a park in Nairobi."}</p>
-      <Button kind="quiet" onClick={() => void change()}>{asking ? "Asking your browser…" : real ? "Name the park instead" : "Use my real place"}</Button>
-      <div role="status">{refused && <p class="small">Your browser did not give a place. The alarm will name the park.</p>}</div>
+      <p><strong>{demo ? "The alarm also says where you are." : "Shall the alarm say where you are?"}</strong> {real ? `It will name the place of this ${demo ? "phone" : "device"}. Only your sister’s key can read it.` : demo ? "In this demo it names a park in Nairobi." : "Now it only says that you need help."}</p>
+      <Button kind="quiet" onClick={() => void change()}>{asking ? "Asking your browser…" : real ? (demo ? "Name the park instead" : "Do not say where I am") : demo ? "Use my real place" : "Say where I am"}</Button>
+      <div role="status">{refused && <p class="small">Your browser did not give a place. {demo ? "The alarm will name the park." : "The alarm will only say that you need help."}</p>}</div>
     </div>
   );
 }
 
 /** `enter`: what the Enter key starts. `children`: the buttons, each with its own way to start. */
-export function PinForm<How>({ where, enter, ready, onStart, children }: {
-  where: Where; enter: How; ready: boolean; onStart: (how: How, pin: string, alarm: string) => void; children: (start: (how: How) => void) => ComponentChildren;
+export function PinForm<How>({ where, demo, enter, ready, onStart, children }: {
+  where: Where; demo?: boolean; enter: How; ready: boolean; onStart: (how: How, pin: string, alarm: string) => void; children: (start: (how: How) => void) => ComponentChildren;
 }) {
   const [pin, setPin] = useState("");
   const [alarm, setAlarm] = useState("");
@@ -62,7 +62,7 @@ export function PinForm<How>({ where, enter, ready, onStart, children }: {
       </div>
       <div role="alert">{trouble && <p class="field-error">{trouble}</p>}</div>
       <Button kind="quiet" onClick={() => { const two = randomPins(randomBytes); setPin(two.pin); setAlarm(two.alarm); setTrouble(null); }}>Pick two for me</Button>
-      <WhereChoice where={where} />
+      <WhereChoice where={where} demo={demo} />
       {children(start)}
     </form>
   );

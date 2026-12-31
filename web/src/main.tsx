@@ -3,17 +3,18 @@ import { useState } from "preact/hooks";
 import { App } from "./app";
 import { Calls } from "./calls";
 import { CheckPage } from "./check";
-import { banner, checkWallet, createEngine, freezeAsHelper, freezeHeld, freezeWithCode, guardPass, listenForCalls, looksSecret, openForced, openGuardian, openLatch, openRescue, openSavings, readHeld, watchVault } from "./engine";
+import { banner, checkWallet, createEngine, freezeAsHelper, freezeHeld, freezeWithCode, guardPass, listenForCalls, looksSecret, openForced, openGuardian, openLatch, openRescue, openSavings, openSend, readHeld, watchVault } from "./engine";
 import { ForcedPage } from "./forced";
 import { openWatchLink } from "./helper";
 import { GuardianPage } from "./guardian";
 import { LatchPage } from "./latch";
 import { OwnPage } from "./own";
 import { RescuePage } from "./rescue";
+import { SendPage } from "./send";
 import { SpotPage } from "./spot";
 import { ignoreStrayClicks } from "./stray";
 import { Watch } from "./watch";
-import { CHECK, FORCED, GUARDIAN, LATCH, OWN, PROOF, RESCUE, ROB, SPOT, WATCH } from "./watch-link";
+import { CHECK, FORCED, GUARDIAN, LATCH, OWN, PROOF, RESCUE, ROB, SEND, SPOT, WATCH } from "./watch-link";
 import "./styles.css";
 
 const root = document.getElementById("app")!;
@@ -41,6 +42,8 @@ if (location.hash === FORCED) {
   render(<>{strip}<ForcedPage {...openForced()} /></>, root);
 } else if (location.hash === OWN) {
   render(<>{strip}<OwnPage {...openSavings()} /></>, root);
+} else if (location.hash === SEND) {
+  render(<>{strip}<SendPage {...openSend()} /></>, root);
 } else if (location.hash === LATCH) {
   render(<>{strip}<LatchPage demo={openLatch()} /></>, root);
 } else if (location.hash === SPOT && __EVIDENCE__.spot) {
@@ -63,7 +66,7 @@ if (location.hash === FORCED) {
   render(<>{strip}<Watched {...openWatchLink(watched)} /></>, root);
 }
 // Which page is shown depends on the fragment. A link to another page only changes that, and so do "back" and a link pasted here.
-const kind = () => ["#check", FORCED, ROB, OWN, LATCH, SPOT, PROOF, WATCH, RESCUE, GUARDIAN].find((one) => location.hash.startsWith(one));
+const kind = () => ["#check", FORCED, ROB, OWN, SEND, LATCH, SPOT, PROOF, WATCH, RESCUE, GUARDIAN].find((one) => location.hash.startsWith(one));
 const shown = kind();
 history.replaceState("seen", "");
 addEventListener("hashchange", () => {

@@ -101,4 +101,4 @@ description = "Alarm keys of the unchanged browser wallet"
 condition = "AND"
 paths = ['''^testnet-deployment\.json$''']
 regexTarget = "secret"
-regexes = ['''^(08951cc03a0bfe987850e1a5e505a12cdb3083e1b1d05487143c1d07a91b29c3|74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604)$''']
+regexes = ['''^(08951cc03a0bfe987850e1a5e505a12cdb3083e1b1d05487143c1d07a91b29c3|943a059d3022bbdaf046135a84b8b3db686b0356fdebd8145e5cba1e74fdad07|74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604)$''']

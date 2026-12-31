@@ -27,7 +27,7 @@ const short = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)
 const SISTER = "orbit-sister:savings";
 
 /** Stands in for the window of a wallet extension. It is told what those are told, and shows no more than they can. */
-function PracticeWindow({ wallet }: { wallet: PracticeWallet }) {
+export function PracticeWindow({ wallet }: { wallet: PracticeWallet }) {
   const [asked, setAsked] = useState(() => wallet.asked());
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => wallet.subscribe(() => setAsked(wallet.asked())), [wallet]);
@@ -38,10 +38,12 @@ function PracticeWindow({ wallet }: { wallet: PracticeWallet }) {
   return (
     <dialog ref={box} class="practicewallet" aria-labelledby="practice" onCancel={(e) => { e.preventDefault(); asked.answer(false); }}>
       <p class="small">Practice wallet</p>
-      <h2 id="practice">{asked.what === "connect" ? "Show this website your account?" : "Confirm the signature"}</h2>
+      <h2 id="practice">{asked.what === "connect" ? "Show this website your account?" : asked.what === "pay" ? "Confirm the payment" : "Confirm the signature"}</h2>
       <dl>
         <div><dt>Website</dt><dd>{location.host}</dd></div>
         <div><dt>Account</dt><dd>{short(asked.owner)}</dd></div>
+        {asked.pays && <div><dt>Pays</dt><dd>{asked.pays.sum}</dd></div>}
+        {asked.pays && <div><dt>To</dt><dd class="raw">{short(asked.pays.to)}</dd></div>}
         {asked.code && <div><dt>Asks for</dt><dd>__check_auth</dd></div>}
         {asked.code && <div><dt>Code</dt><dd class="raw">{asked.code.slice(0, 16)}…</dd></div>}
       </dl>

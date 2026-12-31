@@ -4,7 +4,7 @@
  * their own. Neither is told which PIN was typed.
  */
 import * as varial from "@stellar/varial-sdk";
-import { SignerDeclined, TESTNET, feeKeyFromSeed, fromBase64, fromHex, randomBytes, softwareAccount, toBase64, toHex, type AccountKey } from "@rob-this-vault/sdk";
+import { LEDGERS, SignerDeclined, TESTNET, XdrWriter, decodeStrKey, ed25519Sign, feeKeyFromSeed, fromBase64, fromHex, paymentHash, randomBytes, readPayment, softwareAccount, toBase64, toHex, type AccountKey, type LedgerName } from "@rob-this-vault/sdk";
 
 export type AppId = "installed" | "practice";
 export interface WalletApps {
@@ -13,11 +13,15 @@ export interface WalletApps {
   /** The account that the person picks. Fails with words for them. */
   connect(app: AppId): Promise<string>;
   keyIn(app: string, owner: string): AccountKey;
+  /** For real payments: the account, and the network that the wallet is set to. */
+  open(app: AppId): Promise<{ owner: string; where: LedgerName }>;
+  /** A whole transaction. The wallet shows its recipient and its sum. */
+  signPayment(app: string, owner: string, where: LedgerName, xdr: string): Promise<string>;
   practice: PracticeWallet;
 }
 
 /** What is on the practice wallet's window. `code`: all that a wallet can show of what it signs. */
-export interface Asked { what: "connect" | "sign"; owner: string; code: string | null; answer(yes: boolean): void }
+export interface Asked { what: "connect" | "sign" | "pay"; owner: string; code: string | null; pays?: { to: string; sum: string }; answer(yes: boolean): void }
 export interface PracticeWallet {
   asked(): Asked | null;
   subscribe(listener: () => void): () => void;
@@ -32,19 +36,28 @@ const installed = {
   async there(): Promise<boolean> {
     return !!(await varial.isConnected()).isConnected;
   },
-  async connect(): Promise<string> {
+  async open(): Promise<{ owner: string; passphrase: string }> {
     const { address, error } = await varial.requestAccess();
     const no = wrong(error);
     if (no || !address) throw no ?? new SignerDeclined(NO);
-    const { networkPassphrase } = await varial.getNetwork();
-    if (networkPassphrase !== TESTNET.passphrase) throw new SignerDeclined("Your wallet is set to another network. Choose Test Net in its settings, then try again. This page uses play money only.");
-    return address;
+    return { owner: address, passphrase: (await varial.getNetwork()).networkPassphrase };
+  },
+  async connect(): Promise<string> {
+    const { owner, passphrase } = await installed.open();
+    if (passphrase !== TESTNET.passphrase) throw new SignerDeclined("Your wallet is set to another network. Choose Test Net in its settings, then try again. This page uses play money only.");
+    return owner;
   },
   async sign(address: string, preimage: Uint8Array): Promise<Uint8Array> {
     const { signedAuthEntry, error } = await varial.signAuthEntry(toBase64(preimage), { networkPassphrase: TESTNET.passphrase, address });
     const no = wrong(error);
     if (no || !signedAuthEntry) throw no ?? new SignerDeclined(NO);
     return fromBase64(signedAuthEntry);
+  },
+  async signPayment(address: string, networkPassphrase: string, xdr: string): Promise<string> {
+    const { signedTxXdr, error } = await varial.signTransaction(xdr, { networkPassphrase, address });
+    const no = wrong(error);
+    if (no || !signedTxXdr) throw no ?? new SignerDeclined(NO);
+    return signedTxXdr;
   },
 };
 
@@ -73,11 +86,11 @@ export function openWalletApps(): WalletApps {
     asked = next;
     for (const tell of listeners) tell();
   };
-  const ask = (what: Asked["what"], owner: string, code: string | null) => new Promise<void>((done, fail) => {
-    show({ what, owner, code, answer: (yes) => { show(null); if (yes) done(); else fail(new SignerDeclined(NO)); } });
+  const ask = (what: Asked["what"], owner: string, code: string | null, pays?: Asked["pays"]) => new Promise<void>((done, fail) => {
+    show({ what, owner, code, ...(pays && { pays }), answer: (yes) => { show(null); if (yes) done(); else fail(new SignerDeclined(NO)); } });
   });
-  let own: Promise<AccountKey> | null = null;
-  const practice = () => (own ??= feeKeyFromSeed(practiceSeed()).then(softwareAccount));
+  let own: ReturnType<typeof feeKeyFromSeed> | null = null;
+  const practice = () => (own ??= feeKeyFromSeed(practiceSeed()));
   return {
     installed: () => installed.there().catch(() => false),
     async connect(app) {
@@ -91,9 +104,25 @@ export function openWalletApps(): WalletApps {
       async sign(preimage) {
         if (app === "installed") return installed.sign(address, preimage);
         await ask("sign", address, toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage)))));
-        return (await practice()).sign(preimage);
+        return softwareAccount(await practice()).sign(preimage);
       },
     }),
+    async open(app) {
+      if (app === "practice") return { owner: await this.connect(app), where: "testnet" };
+      const { owner, passphrase } = await installed.open();
+      const where = (["mainnet", "testnet"] as const).find((one) => LEDGERS[one].passphrase === passphrase);
+      if (!where) throw new SignerDeclined("Your wallet is set to a network that this page does not know. Choose Main Net or Test Net in its settings, then try again.");
+      return { owner, where };
+    },
+    async signPayment(app, owner, where, xdr) {
+      if (app === "installed") return installed.signPayment(owner, LEDGERS[where].passphrase, xdr);
+      const it = readPayment(xdr);
+      if (!it) throw new SignerDeclined("The practice wallet cannot read this payment. Nothing was sent.");
+      await ask("pay", owner, null, { to: it.to, sum: `${it.amount} ${it.coin}` });
+      const body = fromBase64(xdr).slice(4, -4);
+      const { seed } = await practice();
+      return toBase64(new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner).payload.slice(28)).varOpaque(await ed25519Sign(paymentHash(where, body), seed)).bytes());
+    },
     practice: { asked: () => asked, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
   };
 }

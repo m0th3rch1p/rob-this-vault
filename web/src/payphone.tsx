@@ -16,7 +16,7 @@ type Screen =
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-function PinPad({ cents, wrong, onDone, onBack }: { cents: number; wrong: boolean; onDone: (pin: string) => void; onBack: () => void }) {
+export function PinPad({ sum, wrong, onDone, onBack }: { sum: string; wrong: boolean; onDone: (pin: string) => void; onBack: () => void }) {
   const [typed, setTyped] = useState("");
   /** What has been typed so far, at once: two quick keys can come before the screen is drawn again. */
   const now = useRef("");
@@ -37,7 +37,7 @@ function PinPad({ cents, wrong, onDone, onBack }: { cents: number; wrong: boolea
         else return;
         e.preventDefault();
       }}>
-      <p class="pay-sum">Send {money(cents)}</p>
+      <p class="pay-sum">Send {sum}</p>
       <p class="pay-note" role="status">{wrong && !typed ? "Wrong PIN. Try again." : "Enter your PIN"}</p>
       <p class="dots" role="img" aria-label={`${typed.length} of 4 digits`}>{[0, 1, 2, 3].map((i) => <span key={i} class={i < typed.length ? "on" : ""} />)}</p>
       <div class="keys">
@@ -76,7 +76,7 @@ export function PayPhone({ view, pay, sums = [ALL, LITTLE], title = "Your phone,
     <section class="device phone payphone" aria-label="Your phone">
       <p class="device-top">{title}</p>
       {screen.is === "pin" ? (
-        <PinPad key={String(screen.wrong)} cents={screen.cents} wrong={screen.wrong} onDone={(pin) => void send(screen.cents, pin)} onBack={() => setScreen({ is: "home" })} />
+        <PinPad key={String(screen.wrong)} sum={money(screen.cents)} wrong={screen.wrong} onDone={(pin) => void send(screen.cents, pin)} onBack={() => setScreen({ is: "home" })} />
       ) : screen.is === "sending" ? (
         <div class="pay-one" role="status">
           <p class="pay-sum">{money(screen.cents)}</p>

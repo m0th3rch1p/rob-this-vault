@@ -523,6 +523,15 @@ main.forced .how p + h2 { margin-top: 1rem; }
 .tries .no { color: var(--red); }
 .tries .yes { color: var(--frost); }
 .latch .how p + h2 { margin-top: 1rem; }
+/* A payment from somebody's own wallet */
+.sendform { display: flex; flex-direction: column; gap: .75rem; flex: 1; padding-top: .75rem; }
+.sendform > div, .sendform p { width: 100%; max-width: none; }
+.sendform label { font-weight: 700; display: block; }
+.sendform textarea { resize: none; }
+.sendform textarea, .sendform input, .sendform select { width: 100%; font: inherit; font-size: 1.0625rem; padding: .5rem .6rem; border: 2px solid var(--line); border-radius: .25rem; background: transparent; color: inherit; overflow-wrap: anywhere; }
+.sendform select option { color: #111; background: #fff; }
+.sendform .two { display: grid; grid-template-columns: 2fr 1fr; gap: .75rem; }
+.sendform .btn.primary { margin-top: auto; width: 100%; }
 /* A wallet that the page plays, for whoever has none */
 .practicewallet { width: min(24rem, calc(100vw - 2rem)); margin: auto; padding: 1.1rem 1.2rem 1.2rem; border: 0; border-radius: 1rem; background: #1b1f2a; color: #f4f4f6; --fg: #f4f4f6; --quiet: #b9bdc9; --line: #434959; --btn-bg: #f4f4f6; --btn-fg: #1b1f2a; --focus: #ffd54a; }
 .practicewallet[open] { display: flex; flex-direction: column; gap: .8rem; }

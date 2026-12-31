@@ -10,6 +10,7 @@ import { ERROR_NAMES, type RobAnswer } from "@rob-this-vault/sdk";
 const query = new URLSearchParams(location.search);
 const number = (name: string) => (query.has(name) ? Number(query.get(name)) : undefined);
 
+export { openSend } from "../src/open-send";
 export const banner: string | null = `${SENTINEL}. Nothing on this page is real.`;
 
 export function createEngine() {

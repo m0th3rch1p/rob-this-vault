@@ -7,12 +7,18 @@
 
 ## As it is
 
+**A payment from your own account.** The wallet shows this after either PIN, under "Transaction details". The number that calls for help is not there:
+
+<img src="send-wallet.png" width="420" alt="Varial's window: Transaction Details. Destination GASH…6FX6, Token Code XLM, Amount 15.0000000 XLM, Fees 0.01 XLM.">
+
+**Savings that wait:**
+
 | The wallet asks, after either PIN | The page says, after either PIN | Your sister's phone, after the alarm PIN |
 |---|---|---|
 | <img src="own-wallet.png" width="330" alt="Varial's window: Confirm Authorizations, with the wallet, the network Test Net, and __check_auth"> | <img src="own-phone.png" width="180" alt="The page says: $85, waiting. More than today's limit. It leaves in about 24 hours."> | <img src="own-sister.png" width="180" alt="The helper's page says: A payment calls for help. Someone may be forcing the owner to pay. Their phone was at -1.2892, 36.8169."> |
 
 <!-- BEGIN:evidence-unchanged -->
-**A page that asks for a payment.** From [this ordinary account](https://stellar.expert/explorer/testnet/account/GD2MUL77ZZAC6UBWNAGBLKZUXDRYZKG3CZQSVQKSDF5UOOT6QSEEIT7Y) the wallet signed [15 XLM](https://stellar.expert/explorer/testnet/tx/ed5e3663a561edc10418e0368f229caa4028e3343dac5bdca80abb1856f76026), and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/a85fc0d4fd5f9dfcc8b1b0c77bfdfd5524946cd2b8f8c1a4644b295d5d9d590d) from Uhuru Park, Nairobi. Its window was the same picture both times, byte for byte. The money left at once.
+**Our page [Pay from the wallet you have](https://rob-this-vault.pages.dev/#send).** From [this ordinary account](https://stellar.expert/explorer/testnet/account/GCULRVPJBZSO42Q4PEETQHP3QS5GASHC5Z4TUPOBLF5ZIDZVSSYF4TR5) the wallet signed [15 XLM](https://stellar.expert/explorer/testnet/tx/97e167231dd95f5c9f030905ded6dc6b8214c998bb1bc428d3e88fb7afe24fe1), and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/aeb5322bbeeb462556a457e444a39fbcfea5d23bc77501ff08824d562fd1f4a6) from Uhuru Park, Nairobi. Its window was the same picture both times, byte for byte, and the page said the same. The money left at once. The page works on the main network too. Set to that, the wallet connected and the page looked for its account there; we have no money there to pay with.
 
 **Our page [Keep your wallet](https://rob-this-vault.pages.dev/#own).** The same account is the only key of [these savings](https://stellar.expert/explorer/testnet/contract/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3). [$85 after the usual PIN](https://stellar.expert/explorer/testnet/tx/8dc98905dcdc47501f05f8a0a7f628cd9d5f9670a5702dad296238e417d19983) and [$85 after the alarm PIN](https://stellar.expert/explorer/testnet/tx/f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29) both had to wait a day. The wallet's window and the page showed the same pictures both times. A sister in another browser, who has only her link, read the place and [froze the savings](https://stellar.expert/explorer/testnet/tx/0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee). All $100 are still there.
 
@@ -21,14 +27,14 @@ Both alarm keys are in `testnet-deployment.json` on purpose, so that `./demo.sh 
 
 What it does not do:
 
-- **The usual money in the wallet stays unprotected.** Whoever holds your unlocked wallet can send all of it at once. The page is for savings next to it.
-- **No alarm goes out if they do not use the page.** The robber can take the same wallet to another website. The daily limit and the wait still hold there, because they are in the contract that holds the savings. But only a payment prepared by a page or an app that knows the alarm key can call for help.
-- **The wallet's window does not show the sum.** It shows a code that stands for the payment. The sum is on our page.
+- **The usual money in the wallet is not held back.** Whoever holds your unlocked wallet can send all of it at once. The first page calls for help when that happens on it. The second one is for savings next to it.
+- **No alarm goes out if they do not use our pages.** The robber can take the same wallet to another website. For the savings the daily limit and the wait still hold there, because they are in the contract. But only a payment prepared by a page or an app that knows the alarm key can call for help.
+- **For the savings, the wallet's window does not show the sum.** It shows a code that stands for the payment, and the sum is on our page. For a payment from your own account it shows both the sum and the recipient, under "Transaction details".
 - **Nothing freezes by itself.** Your sister does it with her link, or anybody with your paper code. If nobody does, the payment leaves after a day.
 - **What is frozen on our page stays frozen.** The contract lets your wallet and one of two helpers open the savings again, and the two helpers can give them a new key. The page is for trying it, with test money: it throws the helpers' keys away.
 - **The page has the alarm key.** Somebody with the browser's developer tools can find it there. It can freeze the savings, and cannot move money.
 
-Repeat it: build the wallet as [below](#repeat-it), without the line `git apply`, and run `npx tsx examples/varial/unchanged.ts ../freighter/extension/build` (about three minutes). It makes a new wallet, new savings and new payments on testnet, plays the sister in a second browser, and ends with "Every step went as expected."
+Repeat it: build the wallet as [below](#repeat-it), without the line `git apply`, and run `npx tsx examples/varial/unchanged.ts ../freighter/extension/build` (about four minutes; `PART=ordinary`, `savings` or `main` runs one part). It makes a new wallet, new savings and new payments on testnet, plays the sister in a second browser, connects once with the wallet set to the main network, and ends with "Every step went as expected."
 
 ## With the patch
 

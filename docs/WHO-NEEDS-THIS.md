@@ -103,7 +103,7 @@ What these numbers do not say:
 
 We have not talked to either company, and none of them knows us. We cannot see which of Crossmint's wallets belong to MoneyGram's customers, and 40 reports in a year are few for a city of that size.
 
-**And a person can start alone.** [Our page](https://rob-this-vault.pages.dev/#own) makes savings that open with [the browser wallet they already have](../examples/varial), and no company has to agree. It is on testnet, because nobody has audited it.
+**And a person can start alone, today.** On [our page](https://rob-this-vault.pages.dev/#send) they pay from [the browser wallet they already have](../examples/varial#as-it-is), with real money if they want, and one of two PINs calls for help. No company has to agree. It does not hold the money back. [Savings that wait](https://rob-this-vault.pages.dev/#own) do, and the same wallet opens them, but they are on testnet, because nobody has audited the contract.
 
 ## What is missing in the wallets that exist
 
@@ -115,6 +115,6 @@ Two things, and both can be added:
 ## What we do not know
 
 - Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
-- Whether wallet makers will add it. None has so far. It does not wait for them: [our page works with a wallet as it is](../examples/varial#as-it-is). A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is, and [an ordinary account](../examples/ordinary-account) needs no kit. For [Stellar's own browser wallet](../examples/varial#with-the-patch) we also wrote an alarm password, as a patch that its makers have not seen yet. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
+- Whether wallet makers will add it. None has so far. It does not wait for them: [our pages work with a wallet as it is](../examples/varial#as-it-is), and [one of them](https://rob-this-vault.pages.dev/#send) with real money. Nobody has paid with real money there yet, as far as we know. A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is, and [an ordinary account](../examples/ordinary-account) needs no kit. For [Stellar's own browser wallet](../examples/varial#with-the-patch) we also wrote an alarm password, as a patch that its makers have not seen yet. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
 - Who would pay for it. We think the wallet's maker, as a reason to keep savings in that wallet. We have asked nobody for money, and the one wallet we know of that wanted to charge its users for a duress mode gave that up. The library is free.
 - How many people would use it in a wallet. The bank publishes no numbers. The requests to wallets show that people ask, not how many.

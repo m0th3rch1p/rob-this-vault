@@ -194,6 +194,22 @@ What it does not do:
 
 Its money rules are proven: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). Six of them hold for every possible input. The seventh, the whole sum over any 24 hours, is tried for any three payments; that it holds for more follows from the first three. The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](LATCH.md).
 
+## The page for payments from an ordinary account
+
+[Pay from the wallet you have](https://rob-this-vault.pages.dev/#send) works with real money, so this is what can go wrong there. The code is [send.ts](../sdk/src/send.ts), and [its tests](../sdk/test/send.test.ts) play each of these cases.
+
+| What happens | What follows |
+|---|---|
+| The page is changed by somebody, or lies | It never has the wallet's key. It can ask the wallet to sign something else. The wallet shows the recipient and the sum under "Transaction details", so look there |
+| The wallet, or something between it and the page, gives back another payment | It is not sent. The page compares every byte, and checks the signature |
+| The network gives no answer | The page looks the payment up by its hash and never sends it twice. If it still does not know, it says so |
+| The recipient needs a memo, as exchanges do, or has no account yet | The page says so before it asks for a PIN |
+| Somebody opens the page on your computer and guesses your PIN | They still need your wallet to sign. There is no limit on guesses |
+| Somebody with developer tools reads the page's storage | They find no PIN and no alarm key as they are. But a PIN has only 10,000 values, so with patience they can try them all, and then they know both PINs and can read your calls for help. They cannot pay |
+| They make you pay in the wallet itself, or on another page | No alarm goes out |
+
+It does not hold the money back: with either PIN, everything can leave at once.
+
 ## Not audited
 
 No third party has reviewed the contracts, the SDK or the web app. Tests show the cases we thought of. See [SECURITY.md](../SECURITY.md) to report one we did not.
