@@ -32,7 +32,7 @@ export interface Scripted extends RobberyEngine {
 
 export function createScriptedEngine(storage: Storage, options: ScriptOptions = {}): Scripted {
   const { stepMs = 900, actionMs = 700, ledgerMs = 5000 } = options;
-  const empty = (): EngineState => ({ phase: "empty", setup: [], vault: null, panicCode: null, helperCodes: null, busy: null, attempts: [], connection: "ok" });
+  const empty = (): EngineState => ({ phase: "empty", kind: null, setup: [], vault: null, panicCode: null, helperCodes: null, busy: null, attempts: [], connection: "ok" });
   let failOnce = options.fail;
   let problem: Extract<Outcome, { status: "problem" }>["reason"] | null = null;
   let stored: { state: EngineState; offset: number } | null = null;
@@ -153,7 +153,7 @@ export function createScriptedEngine(storage: Storage, options: ScriptOptions = 
         return { status: "problem", reason: "cancelled", detail: "NotAllowedError", retryable: true };
       }
       const from = Math.max(0, state.setup.findIndex((s) => s.status !== "done"));
-      state = { ...state, phase: "creating" };
+      state = { ...state, phase: "creating", kind };
       for (let i = from; i < STEPS.length; i++) {
         state.setup = setup(i);
         emit();

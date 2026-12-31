@@ -226,8 +226,10 @@ export function Watch({ address, port, push = null, helper = null, noVault }: {
   const stale = !!view && (!!problem || now - view.checkedAt > STALE_MS);
   const mode = view ? modeOf(view, seen) : null;
   const alarm = mode === "leaving" || mode === "changing" || mode === "taken" || mode === "hidden" || mode === "forced";
-  const headline = notVault ? "This link is not a vault." : !view ? (problem ? "Cannot check right now." : "Checking the vault…") : stale && !alarm ? "Cannot check right now." : HEADLINE[mode!];
-  const tone = notVault || !view || (stale && !alarm) ? "unknown" : alarm ? "alarm" : mode === "calm" ? "calm" : "cold";
+  /** Somebody who trusts a calm page here would never see the hidden alarm. */
+  const misfit = !!helper && !!view && !view.helper;
+  const headline = misfit && mode === "calm" ? "Your link is out of date." : notVault ? "This link is not a vault." : !view ? (problem ? "Cannot check right now." : "Checking the vault…") : stale && !alarm ? "Cannot check right now." : HEADLINE[mode!];
+  const tone = notVault || !view || (misfit && mode === "calm") || (stale && !alarm) ? "unknown" : alarm ? "alarm" : mode === "calm" ? "calm" : "cold";
 
   useEffect(() => {
     document.documentElement.dataset.time = "day";
@@ -251,6 +253,7 @@ export function Watch({ address, port, push = null, helper = null, noVault }: {
         <div role="status" aria-live="assertive">
           <h1 tabIndex={-1}>{headline}</h1>
         </div>
+        {misfit && <p class="stale" role="alert">The key in your link does not fit this vault any more, so you would not see a hidden alarm. Ask the owner for a new link.</p>}
         {notVault && <p class="lede">Ask the person who sent it to copy the link again.</p>}
         {!notVault && !view && problem && <p class="lede">{problem.reason === "offline" ? "You are offline." : "The test network did not answer."} This page keeps trying.</p>}
         {stale && (
@@ -268,7 +271,7 @@ export function Watch({ address, port, push = null, helper = null, noVault }: {
                 {helps ? <p class="ask">Is this the owner? If you are not sure, freeze the vault.</p> : (
                   <>
                     <p class="ask">Is this you? If it is not, enter the panic code.</p>
-                    <p class="small">No code? Call the owner now.</p>
+                    <p class="small">No code? Find the owner, but do not call them.</p>
                   </>
                 )}
               </section>
@@ -315,7 +318,6 @@ export function Watch({ address, port, push = null, helper = null, noVault }: {
             </dl>
             <Notifications {...alerts} button="Notify me when something changes" />
             {push?.bot && <Ring push={push} address={address} helper={helps ? helper : null} ready={asked} key={String(helps)} />}
-            {helper && !helps && <p class="small" role="alert">The key in your link does not fit this vault any more. Ask the owner for a new link, or you will not see a hidden alarm.</p>}
             <p class="small">
               Checked at {new Date(view.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.{" "}
               <a href={view.explorerUrl} target="_blank" rel="noreferrer">This vault on the network explorer</a>

@@ -198,8 +198,8 @@ test("a helper's link: an alarm that nobody else sees, what to do about it, and 
   await sister.evaluate(`localStorage["orbit-helper:${address}"] = "${KEY}"`);
   await sister.addInitScript("addEventListener('DOMContentLoaded', () => { if (window.scriptedWatch) scriptedWatch.misfit = true; })");
   await sister.reload();
-  await sister.getByText("The key in your link does not fit this vault any more.").waitFor();
-  await heading(sister, "Nothing is leaving.");
+  await sister.getByText("The key in your link does not fit this vault any more").waitFor();
+  await heading(sister, "Your link is out of date.");
   await clean(sister, "misfit");
 });
 

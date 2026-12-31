@@ -41,6 +41,8 @@ export interface Attempt { id: string; action: ActionId; actor: Actor; at: numbe
 
 export interface EngineState {
   phase: "empty" | "creating" | "ready";
+  /** The kind of key that this vault is made with, also after the page was closed in the middle. */
+  kind: OwnerKind | null;
   setup: Array<{ step: SetupStep; status: "waiting" | "active" | "done" | "failed" }>;
   vault: VaultView | null;
   /** On the victim's paper card: 7 groups of 4 characters, short enough to type. The card also shows the vault address. */

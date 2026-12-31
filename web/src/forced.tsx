@@ -193,6 +193,8 @@ function Limits() {
  * phone only: the owner's phone hands it over once, right after the vault is made.
  */
 const SISTER = "orbit-sister:";
+/** In place of an address, as long as the vault is being made. */
+const MAKING = "making";
 const hersFor = {
   read(address: string): Uint8Array | null {
     try {
@@ -241,8 +243,9 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
   const address = vault?.address;
   useEffect(() => {
     if (!address) return;
-    const seed = phone.alarmSeed();
+    const seed = phone.alarmSeed() ?? hersFor.read(MAKING);
     if (seed) hersFor.keep(address, seed);
+    hersFor.forget(MAKING);
     setHers(seed ?? hersFor.read(address));
   }, [address]);
   // Somebody has to be watching before the alarm can hide. Until the service has said yes, the phone freezes at once.
@@ -277,6 +280,10 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
 
   const stage = vault ? "robbery" : state.phase === "creating" && (busy || phone.hasPins()) ? "creating" : "pins";
   useEffect(() => {
+    const seed = phone.alarmSeed();
+    if (stage === "creating" && seed) hersFor.keep(MAKING, seed);
+  }, [stage]);
+  useEffect(() => {
     document.documentElement.dataset.time = stage === "robbery" ? "night" : "day";
     document.title = "They make you pay. Rob This Vault";
     if (stage !== "pins") {
@@ -306,7 +313,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
     else setNotice(out.status === "problem" ? problemText(out) : "The vault did not open. Try again.");
   };
   const startOver = async () => {
-    if (address) hersFor.forget(address);
+    for (const kept of [address, MAKING]) if (kept) hersFor.forget(kept);
     where.useExample();
     await phone.reset();
     setHers(null);
@@ -353,7 +360,7 @@ export function ForcedPage({ phone, watchVault, freezeAsHelper, guard, where }: 
           <p class="lede">It is real, on the Stellar test network, so it takes a moment.</p>
           <SetupSteps setup={state.setup} />
           {notice && <div class="problem"><p>{notice}</p></div>}
-          {!busy && <Button onClick={() => void create(kind.current)}>Resume setup</Button>}
+          {!busy && <Button onClick={() => void create(state.kind ?? kind.current)}>Resume setup</Button>}
           <Limits />
         </main>
       )}

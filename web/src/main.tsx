@@ -10,6 +10,7 @@ import { GuardianPage } from "./guardian";
 import { LatchPage } from "./latch";
 import { RescuePage } from "./rescue";
 import { SpotPage } from "./spot";
+import { ignoreStrayClicks } from "./stray";
 import { Watch } from "./watch";
 import { CHECK, FORCED, GUARDIAN, LATCH, PROOF, RESCUE, ROB, SPOT, WATCH } from "./watch-link";
 import "./styles.css";
@@ -34,6 +35,7 @@ function Watched({ address, helper }: ReturnType<typeof openWatchLink>) {
   return <Watch address={address} helper={helper} port={port} push={__PUSH__} noVault={helper ? () => setOther(true) : undefined} />;
 }
 
+ignoreStrayClicks();
 if (location.hash === FORCED) {
   render(<>{strip}<ForcedPage {...openForced()} /></>, root);
 } else if (location.hash === LATCH) {

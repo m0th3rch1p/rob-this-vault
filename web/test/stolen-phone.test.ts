@@ -40,7 +40,7 @@ const says = (page: Page, text: string | RegExp) => page.locator(".stolen [role=
 for (const [width, height] of [[320, 640], [360, 740], [1440, 900]] as const) {
   test(`at ${width}: one tap tries four ways to the money, and it stays`, async () => {
     const page = await open("?actionMs=30", width, height);
-    await says(page, "Its stolen phone is yours now.");
+    await says(page, "You have the key of its stolen phone.");
     assert.deepEqual(await audit(page, true), [], "before");
     await page.locator("#rob").screenshot({ path: `${shots}${width}-stolen-1-before.png` });
     await take(page);

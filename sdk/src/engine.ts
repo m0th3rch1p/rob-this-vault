@@ -85,6 +85,7 @@ export function createEngine(deps: EngineDeps): RobberyEngine {
     const r = store.get();
     return {
       phase: !r ? "empty" : ready(r) ? "ready" : "creating",
+      kind: r?.kind ?? null,
       setup: r || activeStep || failedStep ? STEPS.map((step) => ({
         step,
         status: r?.done.includes(step) ? "done" : step === activeStep ? "active" : step === failedStep ? "failed" : "waiting",

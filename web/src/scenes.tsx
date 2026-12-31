@@ -147,7 +147,7 @@ export function Opening({ ctx }: { ctx: Ctx }) {
         <h2>And the wallet you already have?</h2>
         {census && <p>There are {ledger(census.wallets)} smart wallets on Stellar’s main network{census.asleep * 2 > census.wallets && ", most of them unused so far"}.{census.alarm && <> The hidden alarm works in {Math.floor((100 * census.alarm) / census.wallets)} of 100 as they are: we tried it in the programs that they run.</>}{ordinary && <> It works without a contract, too: <a href={ordinary} target="_blank" rel="noreferrer">this payment</a> by an ordinary account calls for help.</>} But an alarm needs money that waits. In all but {census.readable - census.oneKey} of the {ledger(census.readable)} that we could read, one key can send everything at once.</p>}
         <nav class="doors" aria-label="For your own wallet">
-          <a class="choice" href={LATCH}><span class="choice-label">Protect the wallet you have</span><span class="choice-hint">Adds these rules. Your money stays put.</span></a>
+          <a class="choice" href={LATCH}><span class="choice-label">Protect the wallet you have</span><span class="choice-hint">Adds a daily limit, a wait and a freeze. Your money stays where it is.</span></a>
           <a class="choice" href="#check"><span class="choice-label">Check your own wallet</span><span class="choice-hint">How much could a thief take from it?</span></a>
         </nav>
       </section>
@@ -182,7 +182,7 @@ export function SetupSteps({ setup, children }: { setup: EngineState["setup"]; c
 
 export function Creating({ ctx }: { ctx: Ctx }) {
   const running = ctx.busy === "create";
-  const kind = ctx.memory.kind ?? "passkey";
+  const kind = ctx.state.kind ?? ctx.memory.kind ?? "passkey";
   return (
     <div class="creating">
       <H1>Building your vault</H1>

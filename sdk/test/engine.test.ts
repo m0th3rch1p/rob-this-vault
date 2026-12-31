@@ -29,6 +29,7 @@ for (const failing of ["account", "outfit", "deploy", "get_config", "send"]) {
     assert.equal(first.engine.getState().setup.filter((s) => s.status === "failed").length, 1);
     // A reload: a new engine over the same storage.
     const second = harness({ chain, storage: first.storage });
+    assert.equal(second.engine.getState().kind, "browser-key", "the page can go on with the same kind of key");
     assert.equal((await second.engine.create("browser-key")).status, "accepted");
     assert.equal(chain.log.filter((l) => l === "deploy").length, failing === "deploy" ? 2 : 1);
     assert.equal([...chain.balances.values()][0], DEMO.balance);

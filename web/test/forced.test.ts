@@ -375,6 +375,30 @@ describe("paying with a robber watching", { concurrency: 3, timeout: 120_000 }, 
     await page.context().close();
   });
 
+  test("a setup that was closed in the middle goes on with the kind of key that was chosen", async () => {
+    const page = await open(360, 740, FAST);
+    await control(page, 'c.ledger.failures.set("account", 9)');
+    await page.getByLabel("Your PIN").fill(PIN);
+    await page.getByLabel("Your alarm PIN").fill(ALARM);
+    await press(page, "No passkey? Use a browser key");
+    await page.getByRole("button", { name: "Resume setup" }).waitFor();
+    await page.reload();
+    await press(page, "Resume setup");
+    await heading(page, "“Send me everything.”");
+    assert.equal(await page.evaluate("scriptedForced.prompts"), 0);
+    // The second tap of a double tap is not the first digit of the PIN.
+    await page.getByRole("button", { name: /^Send \$85/ }).dblclick();
+    await page.getByRole("img", { name: "0 of 4 digits" }).waitFor();
+    await type(page, PIN);
+    await sister(page, "Money is leaving.");
+    await press(page, "Done");
+    // Her phone still has its key, although the page was loaded again before there was a vault.
+    await press(page, /^Send \$85/);
+    await type(page, ALARM);
+    await sister(page, "The alarm PIN was used.");
+    await page.context().close();
+  });
+
   test("without passkeys a browser key works, a failed step can be resumed, and starting over asks for new PINs", async () => {
     const page = await open(360, 740, `${FAST}&nopasskey`);
     await page.getByRole("button", { name: "Create the vault with a browser key" }).waitFor();

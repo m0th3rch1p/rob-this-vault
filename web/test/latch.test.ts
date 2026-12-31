@@ -21,6 +21,15 @@ describe("the latch", { concurrency: 2, timeout: 90_000 }, () => {
   });
   after(async () => site?.stop());
 
+  test("the second click of a double click presses nothing that has come there meanwhile", async () => {
+    const page = await site.browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(`${site.url}/${FAST}#latch`);
+    await page.getByRole("button", { name: "Make a wallet to try it on" }).dblclick();
+    await heading(page, "Someone has your unlocked phone.");
+    assert.equal(new URL(page.url()).hash, "#latch");
+    await page.close();
+  });
+
   for (const width of [360, 1280]) {
     test(`an ordinary wallet before and after one signature, ${width}px`, async () => {
       const context = await site.browser.newContext({ viewport: { width, height: 800 } });
