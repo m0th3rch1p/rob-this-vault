@@ -39,7 +39,7 @@ function PinPad({ cents, wrong, onDone, onBack }: { cents: number; wrong: boolea
       }}>
       <p class="pay-sum">Send {money(cents)}</p>
       <p class="pay-note" role="status">{wrong && !typed ? "Wrong PIN. Try again." : "Enter your PIN"}</p>
-      <p class="dots" aria-label={`${typed.length} of 4 digits`}>{[0, 1, 2, 3].map((i) => <span key={i} class={i < typed.length ? "on" : ""} />)}</p>
+      <p class="dots" role="img" aria-label={`${typed.length} of 4 digits`}>{[0, 1, 2, 3].map((i) => <span key={i} class={i < typed.length ? "on" : ""} />)}</p>
       <div class="keys">
         {KEYS.map((k) => <button key={k} type="button" onClick={() => add(k)}>{k}</button>)}
         <button type="button" class="word" onClick={onBack}>Back</button>

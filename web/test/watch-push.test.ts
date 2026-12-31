@@ -87,6 +87,16 @@ async function watching(options: { userAgent?: string; script?: string; width?: 
 const clean = async (page: Page, where: string) => assert.deepEqual(await audit(page, true), [], where);
 const snap = (page: Page, name: string) => page.screenshot({ path: `${shots}${page.viewportSize()!.width}-watch-${name}.png`, fullPage: true });
 const paths = () => sent.map((s) => s.path);
+/** `ask` makes the page ask the service, `times` times over. Its clock moves on only between two questions: a jump in the middle of one would end it. */
+async function asks(page: Page, times: number, ask: () => Promise<void>): Promise<void> {
+  const answer = () => page.waitForResponse((response) => response.request().method() === "POST");
+  let next = answer();
+  await ask();
+  for (let left = times - 1; await next, left > 0; left--) {
+    next = answer();
+    await page.clock.fastForward(8_000);
+  }
+}
 const drain = async (sister: Page) => {
   await owner.locator('[data-action="queue-drain"]').click();
   await sister.getByRole("heading", { level: 1, name: "Money is leaving." }).waitFor();
@@ -229,11 +239,10 @@ test("a browser that its own push service does not know yet gets its alerts some
   const { sister } = await watching();
   await sister.clock.install();
   service = 502;
-  await sister.getByRole("button", { name: BUTTON }).click();
-  while (sent.length < 3) await sister.clock.fastForward(3_000);
+  await asks(sister, 3, () => sister.getByRole("button", { name: BUTTON }).click());
   assert.equal(await sister.getByRole("button", { name: "Turning alerts on…" }).count(), 1);
   service = 200;
-  while (sent.length < 4) await sister.clock.fastForward(4_000);
+  await asks(sister, 1, () => sister.clock.fastForward(8_000));
   await sister.getByText(CLOSED).waitFor();
   assert.equal(new Set(sent.map((s) => JSON.stringify(s))).size, 1, "the same question every time");
 });
@@ -252,9 +261,8 @@ test("a test alert can be asked for, and is not called sent when it was not", as
   await sister.clock.install();
   service = 502;
   sent = [];
-  await sister.getByRole("button", { name: "Send a test alert" }).click();
-  await sister.getByRole("button", { name: "Sending…" }).waitFor();
-  for (const no = sister.getByText("Not sent.", { exact: true }); !(await no.count());) await sister.clock.fastForward(8_000);
+  await asks(sister, 7, () => sister.getByRole("button", { name: "Send a test alert" }).click());
+  await sister.getByText("Not sent.", { exact: true }).waitFor();
   assert.equal(sent.length, 7, "it has tried for a while");
 });
 

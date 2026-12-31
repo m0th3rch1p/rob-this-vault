@@ -1,7 +1,25 @@
-// A small accessibility audit that runs in the page: names, headings, ids, target sizes, contrast, overflow.
+/**
+ * Can everybody use this screen? Two checks that run in the page: ours, for names, headings, ids, target sizes, contrast and
+ * overflow, and axe-core, the checker that most accessibility tools are built on, for WCAG 2.2 A and AA and its own best practices.
+ */
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import type { Page } from "playwright-core";
 
-export function audit(page: Page, touch: boolean): Promise<string[]> {
+const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+
+export const audit = async (page: Page, touch: boolean): Promise<string[]> => [...await ours(page, touch), ...await axes(page)];
+
+/** Once nothing fades in any more: until then its contrast is too low. The banner that only the test build has is left out. */
+async function axes(page: Page): Promise<string[]> {
+  await page.waitForFunction(() => document.getAnimations().every((one) => one.playState !== "running" || one.effect?.getComputedTiming().iterations === Infinity));
+  if (!await page.evaluate("Boolean(window.axe)")) await page.evaluate(AXE);
+  return page.evaluate(`axe.run({ exclude: [[".devbanner"]] }, { runOnly: ${JSON.stringify(RULES)}, resultTypes: ["violations"] }).then((found) =>
+    found.violations.flatMap((rule) => rule.nodes.map((node) => rule.id + ": " + rule.help + ": " + node.html.slice(0, 120))))`);
+}
+
+function ours(page: Page, touch: boolean): Promise<string[]> {
   return page.evaluate((touch) => {
     const found: string[] = [];
     const visible = (el: Element) => {

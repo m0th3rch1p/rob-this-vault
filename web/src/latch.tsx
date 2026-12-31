@@ -35,7 +35,7 @@ function Verdict({ view }: { view: LatchView }) {
   return (
     <section class={`answer ${bad ? "is-bad" : ""}`} aria-labelledby="verdict">
       <p>{money(view.balanceCents)} in the wallet. How much could a thief take now?</p>
-      <h2 id="verdict" role="status">{bad ? "Everything. At once." : view.frozen ? "Nothing. It is frozen." : `At most ${money(view.atOnceCents)} at once.`}</h2>
+      <h2 id="verdict" aria-live="polite" aria-atomic="true">{bad ? "Everything. At once." : view.frozen ? "Nothing. It is frozen." : `At most ${money(view.atOnceCents)} at once.`}</h2>
       <p class="small">
         <a href={`${CHECK}${view.address}`} target="_blank" rel="noreferrer">Ask our wallet check</a>. It knows only the address.
       </p>
