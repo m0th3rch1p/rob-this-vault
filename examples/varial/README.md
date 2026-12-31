@@ -20,21 +20,40 @@
 <!-- BEGIN:evidence-unchanged -->
 **Our page [Pay from the wallet you have](https://rob-this-vault.pages.dev/#send).** From [this ordinary account](https://stellar.expert/explorer/testnet/account/GCULRVPJBZSO42Q4PEETQHP3QS5GASHC5Z4TUPOBLF5ZIDZVSSYF4TR5) the wallet signed [15 XLM](https://stellar.expert/explorer/testnet/tx/97e167231dd95f5c9f030905ded6dc6b8214c998bb1bc428d3e88fb7afe24fe1), and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/aeb5322bbeeb462556a457e444a39fbcfea5d23bc77501ff08824d562fd1f4a6) from Uhuru Park, Nairobi. Its window was the same picture both times, byte for byte, and the page said the same. The money left at once. The page works on the main network too. Set to that, the wallet connected and the page looked for its account there. We have not paid there yet.
 
+**Varial's app on a phone.** Version 1.33.30 from the Play Store, on a phone with Android 15 and with a new account. With our page open in Chrome on the same phone it signed [1 XLM](https://stellar.expert/explorer/testnet/tx/84ebd431e53d92a832357486f6c87f23bb7e9bbdceb44d0908a876a12f66de17) and [1 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/94a06320480a360188873411073d5d79658481a398749f656344735beb308956). With the page open on a computer it signed [1 XLM](https://stellar.expert/explorer/testnet/tx/65731a984177c56260a9c5ed657aeed3562afeddf3452687763e744779fae2dd) and [1 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/8ad9a336a227f15f7ef046a242acb3cd6fa24a3e7eebb3ec961c4cf609ff81fd) from Uhuru Park, Nairobi. A script tapped the phone and compared the app's screens: the same words after both PINs, because the app allows no pictures. After "Cancel" in the app nothing was sent. The page and the app talk over WalletConnect ([our side of it](../../sdk/src/wallet-connect.ts)). All of this was on testnet. Set to the main network, the app asked whether to connect and [warned about our page](#the-warning-on-the-main-network), and we stopped there.
+
 **Our page [Keep your wallet](https://rob-this-vault.pages.dev/#own).** The same account is the only key of [these savings](https://stellar.expert/explorer/testnet/contract/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3). [$85 after the usual PIN](https://stellar.expert/explorer/testnet/tx/8dc98905dcdc47501f05f8a0a7f628cd9d5f9670a5702dad296238e417d19983) and [$85 after the alarm PIN](https://stellar.expert/explorer/testnet/tx/f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29) both had to wait a day. The wallet's window and the page showed the same pictures both times. A sister in another browser, who has only her link, read the place and [froze the savings](https://stellar.expert/explorer/testnet/tx/0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee). All $100 are still there.
 
-Both alarm keys are in `testnet-deployment.json` on purpose, so that `./demo.sh verify` and [the helper's page](https://rob-this-vault.pages.dev/#watch/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3/74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604) can read the calls.
+The alarm keys are in `testnet-deployment.json` on purpose, so that `./demo.sh verify` and [the helper's page](https://rob-this-vault.pages.dev/#watch/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3/74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604) can read the calls.
 <!-- END:evidence-unchanged -->
 
 What it does not do:
 
 - **The usual money in the wallet is not held back.** Whoever holds your unlocked wallet can send all of it at once. The first page calls for help when that happens on it. The second one is for savings next to it.
 - **No alarm goes out if they do not use our pages.** The robber can take the same wallet to another website. For the savings the daily limit and the wait still hold there, because they are in the contract. But only a payment prepared by a page or an app that knows the alarm key can call for help.
+- **On the main network the wallet warns about our page:** [see below](#the-warning-on-the-main-network).
 - **For the savings, the wallet's window does not show the sum.** It shows a code that stands for the payment, and the sum is on our page. For a payment from your own account it shows both the sum and the recipient, under "Transaction details".
 - **Nothing freezes by itself.** Your sister does it with her link, or anybody with your paper code. If nobody does, the payment leaves after a day.
 - **What is frozen on our page stays frozen.** The contract lets your wallet and one of two helpers open the savings again, and the two helpers can give them a new key. The page is for trying it, with test money: it throws the helpers' keys away.
 - **The page has the alarm key.** Somebody with the browser's developer tools can find it there. It can freeze the savings, and cannot move money.
 
 Repeat it: build the wallet as [below](#repeat-it), without the line `git apply`, and run `npx tsx examples/varial/unchanged.ts ../freighter/extension/build` (about four minutes; `PART=ordinary`, `savings` or `main` runs one part). It makes a new wallet, new savings and new payments on testnet, plays the sister in a second browser, connects once with the wallet set to the main network, and ends with "Every step went as expected."
+
+### The warning on the main network
+
+Set to Main Net, Varial asks a company, Blockaid, about every website before it connects. About our page its app says "This site was flagged as malicious", and offers "Connect anyway". The extension [asks the same place](https://github.com/stellar/freighter/blob/5.55.0/extension/src/popup/helpers/blockaid.ts). On Test Net neither of them asks.
+
+We wanted to know why, and let the app connect to other addresses, on 1 January 2027 with version 1.33.30:
+
+| Address | What the app says |
+|---|---|
+| `rob-this-vault.pages.dev`, our page, which was still closed to strangers | flagged as malicious |
+| `qzxw-9481-page.pages.dev`, `.netlify.app` and `.vercel.app`: made up, there is no such page | flagged as malicious |
+| `m0th3rch1p.github.io`: ours, and empty | flagged as malicious |
+| `qzxw-9481-page.com`: made up | flagged as suspicious |
+| `stellar.org`, `example.com` | nothing |
+
+Every free address that we tried got the warning, also those without any page behind them. So we think that it is about the address, and not about what is on the page. We do not know the scanner's rules, and we have not asked its maker to look at our page yet. It is still right to be careful: a warning like this one is what protects people from pages that steal. Look at [what our page can and cannot do](../../docs/THREAT-MODEL.md#the-page-for-payments-from-an-ordinary-account), or try it on Test Net.
 
 ## With the patch
 

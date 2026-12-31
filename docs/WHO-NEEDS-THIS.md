@@ -103,7 +103,7 @@ What these numbers do not say:
 
 We have not talked to either company, and none of them knows us. We cannot see which of Crossmint's wallets belong to MoneyGram's customers, and 40 reports in a year are few for a city of that size.
 
-**And a person can start alone, today.** On [our page](https://rob-this-vault.pages.dev/#send) they pay from [the browser wallet they already have](../examples/varial#as-it-is) or from a wallet app on their phone, with real money if they want, and one of two PINs calls for help. No company has to agree. It does not hold the money back. [Savings that wait](https://rob-this-vault.pages.dev/#own) do, and the same wallet opens them, but they are on testnet, because nobody has audited the contract.
+**And a person can start alone, today.** On [our page](https://rob-this-vault.pages.dev/#send) they pay from [the wallet they already have](../examples/varial#as-it-is), in a browser or in its app on their phone, with real money if they want, and one of two PINs calls for help. No company has to agree. But on the main network the wallet [warns about our page](../examples/varial#the-warning-on-the-main-network) today, as it does about other free addresses, and many people will rightly stop there. It does not hold the money back. [Savings that wait](https://rob-this-vault.pages.dev/#own) do, and the same wallet opens them, but they are on testnet, because nobody has audited the contract.
 
 ## What is missing in the wallets that exist
 

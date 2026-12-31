@@ -1697,6 +1697,20 @@
       "alarm": "f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29",
       "freeze": "0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee",
       "alarmKey": "74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604"
+    },
+    "app": {
+      "version": "1.33.30",
+      "wallet": "GB6MSHYS32H6LU5MGFETZAQNRZH26DBZVE3PW2EWTKZC2S7LPX6B2EUR",
+      "onPhone": {
+        "pin": "84ebd431e53d92a832357486f6c87f23bb7e9bbdceb44d0908a876a12f66de17",
+        "alarm": "94a06320480a360188873411073d5d79658481a398749f656344735beb308956",
+        "alarmKey": "255ea190e98f81a6d367e2487ceee447227422539c30f7b0dc00df22d7276913"
+      },
+      "besideComputer": {
+        "pin": "65731a984177c56260a9c5ed657aeed3562afeddf3452687763e744779fae2dd",
+        "alarm": "8ad9a336a227f15f7ef046a242acb3cd6fa24a3e7eebb3ec961c4cf609ff81fd",
+        "alarmKey": "2520af0cbb6bea950420d6a42e1290db38f796815894384fa6647a5186ee2643"
+      }
     }
   }
 }

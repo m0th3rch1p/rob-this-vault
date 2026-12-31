@@ -110,3 +110,11 @@ condition = "AND"
 paths = ['''^sdk/test/wallet-connect\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^(eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJkaWQ6a2V5Ono2TWt2RHFHVDU0Y1hlc1lHdkFCcEYxVWFwVk53akNxUmNhZmk0UHg2VGh2NVQzWiIsInN1YiI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIiLCJhdWQiOiJ3c3M6Ly9yZWxheS53YWxsZXRjb25uZWN0Lm9yZyIsImlhdCI6MTc2NzIyNTYwMCwiZXhwIjoxNzY3MzEyMDAwfQ\.TyTsIFU95JoQaFjfzvO_S8manSvQ76BxHM8nDYhRPlrWNf_tWd5SLjnJzH-6EWORppWfoPX23UPSuYGNAYZMAw|a62680c8a122abf45b2e40f9b3a592a85ca5d93cd8301855d0caa319897f0c18|z6MkvDqGT54cXesYGvABpF1UapVNwjCqRcafi4Px6Thv5T3Z)$''']
+
+# The alarm keys that our page made for the two runs with Varial's app on a phone. They can read these alarms, and nothing else.
+[[allowlists]]
+description = "Alarm keys of the unchanged wallet app on a phone"
+condition = "AND"
+paths = ['''^testnet-deployment\.json$''']
+regexTarget = "secret"
+regexes = ['''^(255ea190e98f81a6d367e2487ceee447227422539c30f7b0dc00df22d7276913|2520af0cbb6bea950420d6a42e1290db38f796815894384fa6647a5186ee2643)$''']

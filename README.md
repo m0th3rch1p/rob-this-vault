@@ -16,13 +16,15 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 
 ## Use it today
 
-**[Pay from the wallet you have](https://rob-this-vault.pages.dev/#send), on Stellar's main network.** You need a wallet app on your phone that speaks WalletConnect, or Stellar's own wallet, [Varial](https://varialwallet.com/) (Freighter before), in the browser of a computer. It stays as it is, and so does your account.
+**[Pay from the wallet you have](https://rob-this-vault.pages.dev/#send), on Stellar's main network.** You need Stellar's own wallet, [Varial](https://varialwallet.com/) (Freighter before): its app on your phone, or its extension in the browser of a computer. It stays as it is, and so does your account.
 
 1. You choose two PINs, and the page shows a link. You give that to your sister, once.
 2. From then on you pay from this page, in XLM or USDC: a PIN here, then "Confirm" in your wallet.
 3. After the alarm PIN, her page shows that somebody forces you, and where you are if you allowed that. She can get an alert when it is closed.
 
 There is no contract of ours in it, and we never hold your money. It calls for help and does not hold the money back: that leaves at once, with either PIN. **So far we have paid with test money only,** and nobody outside has checked the page. If somebody makes you pay in the wallet itself, no alarm goes out.
+
+**On the main network, Varial warns about our page: "This site was flagged as malicious".** Its scanner says that of made-up addresses on free hosts too: [what we tried](examples/varial#the-warning-on-the-main-network). We have not asked them to look at ours yet. On testnet it does not scan, so try it there first, and do not go past such a warning only because we say so.
 
 **[Check your wallet](https://rob-this-vault.pages.dev/#check).** How much could somebody take who has it open in front of them? This needs only your public address, on the main network too.
 
@@ -31,7 +33,7 @@ There is no contract of ours in it, and we never hold your money. It calls for h
 **You make a wallet?** [The alarm is one call](#put-it-in-your-own-wallet) between making a payment and signing it. Then it works wherever your users pay, on their phones too.
 
 <!-- BEGIN:evidence-unchanged-one -->
-**You can keep the wallet you have.** We ran both pages with Stellar's own browser wallet, Varial (Freighter before), as its makers wrote it, on testnet. It paid [15 XLM](https://stellar.expert/explorer/testnet/tx/97e167231dd95f5c9f030905ded6dc6b8214c998bb1bc428d3e88fb7afe24fe1) and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/aeb5322bbeeb462556a457e444a39fbcfea5d23bc77501ff08824d562fd1f4a6), and its window was the same picture, byte for byte. It also opened [savings that wait](https://stellar.expert/explorer/testnet/contract/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3): [the $85 after the alarm PIN](https://stellar.expert/explorer/testnet/tx/f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29) did not leave, and a sister in another browser [froze them](https://stellar.expert/explorer/testnet/tx/0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee). Its maker has nothing to add. [How to repeat it, and what it does not protect](examples/varial).
+**You can keep the wallet you have.** We ran both pages with Stellar's own browser wallet, Varial (Freighter before), as its makers wrote it, on testnet. It paid [15 XLM](https://stellar.expert/explorer/testnet/tx/97e167231dd95f5c9f030905ded6dc6b8214c998bb1bc428d3e88fb7afe24fe1) and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/aeb5322bbeeb462556a457e444a39fbcfea5d23bc77501ff08824d562fd1f4a6), and its window was the same picture, byte for byte. Its app on a phone did the same: [1 XLM](https://stellar.expert/explorer/testnet/tx/84ebd431e53d92a832357486f6c87f23bb7e9bbdceb44d0908a876a12f66de17), and [1 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/94a06320480a360188873411073d5d79658481a398749f656344735beb308956). The browser wallet also opened [savings that wait](https://stellar.expert/explorer/testnet/contract/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3): [the $85 after the alarm PIN](https://stellar.expert/explorer/testnet/tx/f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29) did not leave, and a sister in another browser [froze them](https://stellar.expert/explorer/testnet/tx/0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee). Its maker has nothing to add. [How to repeat it, and what it does not protect](examples/varial).
 <!-- END:evidence-unchanged-one -->
 
 ## Who it is for, and why they would use it
@@ -174,14 +176,14 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, on every push. Six hold for every possible input | No payment takes a day over the limit, and nothing leaves a frozen wallet. The seventh tries any three payments in a row |
-| App, library and alert service | 504 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 507 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults: a payment of $10 and five ways to the rest, in a different order each time | The $10 went through, because it fits into the $15 a day. The other $90 stayed in every vault |
 | [On Stellar's main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) | The vault, and a wallet of another make with the latch, each robbed there with a coin that is worth next to nothing | The robber got 0.01 of 0.1 KALE, which fits into the daily limit |
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
 
 ```sh
-npm ci && npm test      # the 504 tests of the app, the library and the alert service: about 4 minutes
+npm ci && npm test      # the 507 tests of the app, the library and the alert service: about 4 minutes
 ./demo.sh contracts     # the 172 tests of the contracts, in Docker: 10 minutes or more the first time
 ./demo.sh prove         # the 7 proofs, in Docker: about 8 minutes the first time
 ```
@@ -192,7 +194,7 @@ npm ci && npm test      # the 504 tests of the app, the library and the alert se
 
 - The vault and the latch are unaudited. On the main network we have robbed one vault and one wallet, and left another vault there for everybody, all with a coin that is worth next to nothing. The physical phone, the 100 robberies, and every payment from an ordinary account are on testnet.
 - It is new. No wallet maker has built it in yet, and only a few people outside this project have tried it.
-- With a wallet you already have, only payments made on our pages call for help, and only the savings wait. Its usual money leaves at once. For the savings you need the wallet's extension, so a browser on a computer. For payments a wallet app on a phone is enough: the page reaches it over WalletConnect. We tried that way on testnet with WalletConnect's own library [in the place of the app](web/test/live-phone.ts), and not with the app of a wallet maker yet.
+- With a wallet you already have, only payments made on our pages call for help, and only the savings wait. Its usual money leaves at once. For the savings you need the wallet's extension, so a browser on a computer. Payments work with Varial's app on a phone too, over WalletConnect. We have tried no other maker's app.
 - The page for payments with real money has no audit either. It holds no money and no key of your wallet, and it sends nothing but the payment that you asked for: [the check](sdk/src/send.ts), and [its tests](sdk/test/send.test.ts).
 - Nobody has measured whether alarm PINs make robberies safer. That is why this one changes nothing that a robber can see, and refuses nothing.
 - Somebody has to act on a hidden alarm: your sister, our small alert service, or any computer that runs `npx rob-this-vault watch`. If all of them fail for the whole wait, the money leaves. If nobody watches from the start, the alarm PIN freezes the vault at once, and everyone can look that up. The phone asks the service about once a day whether it watches, so a service that has just failed is noticed late.

@@ -44,7 +44,7 @@ interface Recorded {
   passkeyKit?: Pair;
   ordinary?: Pair;
   varial?: Omit<Pair, "place"> & { version: string };
-  unchanged?: { place: Place; ordinary: Omit<Pair, "place">; savings: { wallet: string; usual: string; alarm: string; freeze: string; alarmKey: string } };
+  unchanged?: { place: Place; ordinary: Omit<Pair, "place">; savings: { wallet: string; usual: string; alarm: string; freeze: string; alarmKey: string }; app?: { version: string; wallet: string } & Record<"onPhone" | "besideComputer", Pick<Pair, "pin" | "alarm" | "alarmKey">> };
   anyWallet?: Pick<Pair, "alarmKey" | "place"> & { wallets: Array<Pick<Pair, "wallet" | "pin" | "alarm"> & { maker: string; program: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
@@ -254,7 +254,7 @@ async function varial(check: Check, { wallet, pin, alarm, alarmKey }: NonNullabl
 }
 
 /** The same wallet without any patch: it signs what a page asks. Once for its own account, and once for savings that wait: examples/varial/unchanged.ts. */
-async function unchanged(check: Check, { place, ordinary: own, savings }: NonNullable<Recorded["unchanged"]>): Promise<void> {
+async function unchanged(check: Check, { place, ordinary: own, savings, app }: NonNullable<Recorded["unchanged"]>): Promise<void> {
   const [first, second, frozen, left, code] = await Promise.all([
     twoPayments(own.wallet, own.pin, own.alarm, fromHex(own.alarmKey)),
     twoPayments(savings.wallet, savings.usual, savings.alarm, fromHex(savings.alarmKey)),
@@ -265,6 +265,10 @@ async function unchanged(check: Check, { place, ordinary: own, savings }: NonNul
   check("Stellar's own browser wallet, as its makers wrote it, signed two equal payments for a page, and only one calls for help", first.at === placeText(place), first.says, txAt(own.alarm));
   check("It opened savings that wait: one of two equal payments calls for help, a sister froze them, and all the money is still there",
     second.at === placeText(place) && code === true && !!frozen?.frozenBy && left >= 100_0000000n, `${second.says}; ${Number(left) / 1e7} dollars in it`, contractAt(savings.wallet));
+  if (!app) return;
+  const [here, beside] = await Promise.all([app.onPhone, app.besideComputer].map((two) => twoPayments(app.wallet, two.pin, two.alarm, fromHex(two.alarmKey))));
+  check("Its app on a phone, as it is in the store, signed two equal payments for a page on the same phone, and only one calls for help", here!.calls, here!.says, txAt(app.onPhone.alarm));
+  check("And two for a page on a computer beside it", beside!.at === placeText(place), beside!.says, txAt(app.besideComputer.alarm));
 }
 
 /** One payment that Stellar's Smart Account Kit made with our patch: examples/smart-account-kit. */
