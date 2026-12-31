@@ -171,6 +171,8 @@ function Limits() {
     <section class="how">
       <h2>What if they want something now?</h2>
       <p>A small payment really arrives with either PIN, so they have something to walk away with: $15 a day at most.</p>
+      <h2>What if they do not let you go?</h2>
+      <p>A limit alone would leave you in their hands, and nobody would know. With the alarm your sister knows it from the first payment on, and each further payment brings the new place. That gives people a day to look for you.</p>
       <h2>What if they know about alarm PINs?</h2>
       <p>Then they can ask for both, and still cannot tell which is which: not on the screen, and not on the public ledger. And the real one gets them $15 today, not your savings. The alarm PIN is there to bring help, not to save the money.</p>
       <h2>Who learns where you are?</h2>

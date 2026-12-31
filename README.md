@@ -136,7 +136,7 @@ const hidden = hideAlarm(entry.toXdr(), alarmKey, networkPassphrase, expiration,
 ## How to run it
 
 ```sh
-npx rob-this-vault   # no clone: shows which of two payments calls for help, robs our vault on the main network, then a wallet on testnet, before and after it is protected
+npx rob-this-vault   # no clone: finds the alarm, robs our vault, then a wallet with and without the latch
 ./demo.sh            # the page on your own computer: http://localhost:8788
 ./demo.sh verify     # checks our evidence against the public ledger
 ```
