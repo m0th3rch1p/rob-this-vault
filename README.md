@@ -203,7 +203,7 @@ npm ci && npm test      # the 483 tests of the app, the library and the alert se
 
 ## Contracts
 
-**The code on the ledger is this source.** On every push, GitHub builds our four programs from this repository, the vault, the latch and the two that check keys, and compares them with the hashes on the main network: [the script](scripts/verify.sh).
+**The code on the ledger is this source.** On every push, GitHub builds our four programs from this repository, the vault, the latch and the two that check keys, and compares them with the hashes on the main network: [the script](scripts/verify.sh). An outside service, [Soroban Verifier](https://sv.blocksmith.co), did the same on 31 December 2026 and got the same programs: [the vault](https://results.sv.blocksmith.co/reports/21e51a20040e74ebab7ffd3ed19d73c6f4f3a4b3447b80d3b5f076e65274070d.json), [the latch](https://results.sv.blocksmith.co/reports/1dc89e3290b2517434cfa8d62c05247f3a50fe21d275a5317f126cdd747e334e.json), [the checker of software keys](https://results.sv.blocksmith.co/reports/bb9c8020ff7a2396ebc12e8e56b8589bac0f5b1ec47a61cd4b20315b3ebac6e2.json) and [the checker of passkeys](https://results.sv.blocksmith.co/reports/08d3e087d796de9291090d6507126eca4d28979d3438011d0c14d28b345831b7.json). It says nothing about whether the code is safe.
 
 <!-- BEGIN:evidence-mainnet-contracts -->
 On the main network:
