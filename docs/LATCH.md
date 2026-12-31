@@ -16,6 +16,8 @@ We fetched the programs of real wallets on mainnet by their hash, put the same b
 On the main network it went on [a wallet with the unchanged program of Stellar's Smart Account Kit](https://stellar.expert/explorer/public/contract/CCPX3JZ5CMNCROK3YXHH2SRYRRQG7IIEF2TFWZL2CS7P2GG7VL3MKL3S). Before that, [0.03 KALE left at once](https://stellar.expert/explorer/public/tx/d31801fb8d651360e9d37fb62a7b9f635b1cc7b50b069414f8fe0f0796dc78a1). The owner signed [once](https://stellar.expert/explorer/public/tx/a8f54a92082f51beb52d837048d81368677ebbaf04f49807e6d5c460da6167bc). Then the robber got [0.01](https://stellar.expert/explorer/public/tx/c19add8fa9f97180d48d7c3651c3e4f5cd842cc8fd0ef670c196c94591f84a10), [the next 0.05](https://stellar.expert/explorer/public/tx/d79e338a219ace169815dd3024048f73b0b4c5492efa00b8a765641dfa244337) had to wait, and [a code from a piece of paper](https://stellar.expert/explorer/public/tx/5d6ec48e3398b450e3f09b62e7a9744523ecf080f15937b4518d56ee4b7c9729) threw them out.
 <!-- END:evidence-mainnet-latch -->
 
+**Your wallet is an ordinary account?** Then it cannot carry the latch, but it can be the key of a smart wallet that does. [Our page](https://rob-this-vault.pages.dev/#own) makes one for savings, and [Stellar's own browser wallet](../examples/varial#as-it-is) opened it as it is, with one confirmation for each payment.
+
 The latch knows one token, every rule of the wallet needs it, and allowances given earlier still count. [All its limits](THREAT-MODEL.md#the-latch).
 
 ## In code

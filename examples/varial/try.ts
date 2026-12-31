@@ -8,72 +8,31 @@
  * It needs a Chromium: npx playwright-core install chromium
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
-import { chromium, type Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { TESTNET, alarmSight, carriesAlarm, feeKeyFromSeed, randomBytes, signedBy } from "../../sdk/src/package";
 import { apart } from "../../web/test/pixels";
+import { PASSWORD, json, openSettings, openWallet, standIn } from "./wallet";
 
-const HORIZON = "https://horizon-testnet.stellar.org";
 /** Chromium draws a rounded corner a little differently now and then: we saw 10 of 255. */
 const SAME = 16;
 const HELPER_PAGE = "https://rob-this-vault.pages.dev/#watch/";
-const PASSWORD = "Usual-password-1";
 const ALARM = "Alarm-password-2";
 const pictures = fileURLToPath(new URL("./.pictures/", import.meta.url));
-const json = async (path: string): Promise<any> => (await fetch(HORIZON + path)).json();
 const say = (line: string): void => console.log(line);
 
-/**
- * Varial asks a server of its own for balances, and hands it the payments. That server is not ours to use. So this one
- * stands in for it here: it gives what Horizon says, and passes every payment on to Horizon as it is.
- */
-const server = createServer(async (request, response) => {
-  const answer = (body: unknown, status = 200): void => {
-    response.writeHead(status, { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "content-type": "application/json" });
-    response.end(JSON.stringify(body));
-  };
-  const url = request.url ?? "";
-  if (request.method === "OPTIONS") return answer({});
-  if (url.includes("/submit-tx")) {
-    let body = "";
-    for await (const part of request) body += part;
-    const sent = await fetch(`${HORIZON}/transactions`, { method: "POST", body: new URLSearchParams({ tx: JSON.parse(body).signed_xdr }) });
-    return answer(await sent.json(), sent.status);
-  }
-  if (url.includes("/rpc-health")) return answer({ status: "healthy" });
-  const account = /\/account-balances\/(G[A-Z2-7]{55})/.exec(url)?.[1];
-  if (!account) return answer({});
-  const { balances } = await json(`/accounts/${account}`);
-  const total = balances?.find((one: any) => one.asset_type === "native")?.balance;
-  answer({
-    balances: total ? { native: { token: { type: "native", code: "XLM" }, total, available: total, sellingLiabilities: "0", buyingLiabilities: "0", minimumBalance: "1" } } : {},
-    isFunded: Boolean(total), subentryCount: 0, error: { horizon: null, soroban: null },
-  });
-}).listen(3002);
+const server = standIn();
 
 if (!process.argv[2]) {
   say("Standing in for the wallet's server on http://localhost:3002. Ctrl+C stops it.");
   await new Promise(() => {});
 }
-const extension = resolve(process.argv[2]!);
-const context = await chromium.launchPersistentContext("", {
-  headless: false, viewport: { width: 360, height: 600 }, colorScheme: "dark", reducedMotion: "reduce",
-  args: ["--headless=new", "--disable-gpu", `--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
-});
+const { context, page } = await openWallet(process.argv[2]!, { width: 360, height: 600 });
 mkdirSync(pictures, { recursive: true });
 // The fee that the network suggests changes from one ledger to the next, whatever the password. Here it stands still.
 const fees = await json("/fee_stats");
 await context.route("**/fee_stats", (route) => route.fulfill({ json: fees, headers: { "access-control-allow-origin": "*" } }));
 try {
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-  const home = `chrome-extension://${worker.url().split("/")[2]}/index.html`;
-  // A wallet that was just installed opens a page of its own.
-  const welcome = (one: Page): boolean => one.url().startsWith(home);
-  const page = context.pages().find(welcome) ?? await context.waitForEvent("page", welcome);
-  page.setDefaultTimeout(45_000);
-  await makeWallet(page, home);
   const account = (await page.evaluate(() => (globalThis as any).chrome.storage.session.get("session-store"))
     .then((store: any) => JSON.parse(store["session-store"]).session.publicKey)) as string;
   say(`A new wallet on testnet: ${account}`);
@@ -113,28 +72,6 @@ try {
   server.close();
 }
 
-async function makeWallet(page: Page, home: string): Promise<void> {
-  await page.getByText("Create new wallet").click();
-  await page.locator("#new-password-input").fill(PASSWORD);
-  await page.locator("#confirm-password-input").fill(PASSWORD);
-  await page.locator("#termsOfUse-input").check({ force: true });
-  await page.getByText("Confirm").click();
-  await page.getByText("Show recovery phrase").click();
-  const words = await page.getByTestId("word").allInnerTexts();
-  await page.getByTestId("display-mnemonic-phrase-next-btn").click({ force: true });
-  // A phrase can have the same word twice.
-  for (const word of words) await page.getByLabel(word, { exact: true }).and(page.locator(":not(:checked)")).first().check({ force: true });
-  await page.getByTestId("display-mnemonic-phrase-confirm-btn").click();
-  await page.getByText("You’re all set!").waitFor();
-  await page.goto(`${home}#/`);
-  await openSettings(page);
-  await page.getByTestId("settings-network-link").click();
-  await page.getByTestId("network-settings-select").selectOption("Test Net");
-  await page.goto(`${home}#/`);
-  await page.getByRole("button", { name: "Fund with Friendbot" }).click();
-  await page.getByTestId("account-assets").waitFor();
-}
-
 /** The screen once nothing on it moves any more: the wallet's sheets slide in. */
 async function still(page: Page): Promise<Buffer> {
   let picture = await page.screenshot({ caret: "hide" });
@@ -145,11 +82,6 @@ async function still(page: Page): Promise<Buffer> {
     picture = next;
   }
   return picture;
-}
-
-async function openSettings(page: Page): Promise<void> {
-  await page.getByTestId("account-chip").click();
-  await page.getByTestId("account-sheet-settings").click();
 }
 
 async function setAlarmPassword(page: Page): Promise<string> {

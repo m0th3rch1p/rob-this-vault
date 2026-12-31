@@ -186,6 +186,12 @@ What it does not do:
 - **The wallet needs `add_policy` and `execute`.** Announcing goes through `execute`. Without it, the latch would hold everything over the daily amount for good. Our code checks before it asks for a signature.
 - **The wallet can no longer create contracts in its own name.** The latch always refuses that.
 
+**When an ordinary account is the key** ([our page](https://rob-this-vault.pages.dev/#own) does this with a browser wallet), the same table holds: the account can do what "the wallet's key" can do, from any website. Three things are different:
+
+- The alarm key is a second paper code. Whoever has it can freeze the savings and read the calls for help. The phone keeps it, so a thief with the open phone and developer tools can find it. They can freeze the savings with it, which only hurts them.
+- The browser wallet shows a code instead of the sum and the recipient. A page that lies could have another payment signed. It still gets no more than the daily amount at once, and the rest waits in public.
+- The usual money of that account has none of this protection.
+
 Its money rules are proven: `./demo.sh prove` checks seven statements about [rules.rs](../contracts/latch/src/rules.rs) with [Kani](https://github.com/model-checking/kani). Six of them hold for every possible input. The seventh, the whole sum over any 24 hours, is tried for any three payments; that it holds for more follows from the first three. The proofs do not cover the code around those rules, which reads the call, the time and the storage. That part has tests, also on the exact programs that wallets run on mainnet and on [copies of those wallets](LATCH.md).
 
 ## Not audited

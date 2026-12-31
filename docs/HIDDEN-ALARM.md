@@ -110,9 +110,10 @@ For the alarm key above, the account `GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAU
 - **It costs nothing more.** The fee is the usual 0.00001 XLM. Whoever sends money back to the M address sends it to the same account.
 - **It gives away the app, not the PIN.** Hardly anybody sends from such an address today: of 5,000 transactions in a row on the main network, on 30 December 2026, five did, all from the same account. So a robber who knows this page knows that the wallet may have an alarm PIN, and the contract of our vault tells them that too. Which PIN was typed, neither shows.
 - **The money is gone.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place.
+- **The wallet does not have to know.** A page that prepares the payment can put the number in, and the wallet signs it. [Stellar's own browser wallet](../examples/varial#as-it-is) did that as it is, and showed the same window with and without the call.
 - **Not in contract calls.** There [the network refuses an M address](https://developers.stellar.org/docs/build/guides/transactions/pooled-accounts-muxed-accounts-memos) as the sender. They have the number of the authorization.
 
-[The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK. With [our patch](../examples/varial), Stellar's own browser wallet has an alarm password that does the same.
+[The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK. With [our patch](../examples/varial#with-the-patch), Stellar's own browser wallet has an alarm password that does the same for payments made in the wallet.
 
 ## The helper's side, for any wallet
 

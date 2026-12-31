@@ -16,6 +16,7 @@ const records = Object.fromEntries(files.flatMap(([name, file]) => (existsSync(f
 async function main(): Promise<void> {
   console.log("Reading Stellar's public servers. No keys are used and nothing is sent.");
   const count = { PASS: 0, FAIL: 0 };
+  let silent = 0;
   const running = checksOf(records).map(({ about, run }) => {
     const lines: string[] = [];
     const done = run((claim, holds, detail = "") => {
@@ -29,13 +30,18 @@ async function main(): Promise<void> {
   });
   let title = "";
   for (const { about, done, lines } of running) {
-    await done;
+    const lost = await done.then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e)));
     if (about !== title) console.log(`\n${about}`);
     title = about;
     for (const line of lines) console.log(line);
+    if (lost) {
+      silent += 1;
+      console.log(`NO ANSWER from Stellar's public servers for the rest of this part: ${lost}`);
+    }
   }
   console.log(`\n${count.PASS} passed, ${count.FAIL} failed`);
-  process.exitCode = count.FAIL ? 1 : 0;
+  if (silent) console.log(`${silent} ${silent === 1 ? "part was" : "parts were"} not checked to the end, because the connection was lost. That says nothing about the claims. Please run it again.`);
+  process.exitCode = count.FAIL || silent ? 1 : 0;
 }
 
 main().catch((e) => {

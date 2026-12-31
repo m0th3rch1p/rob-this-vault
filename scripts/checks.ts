@@ -44,6 +44,7 @@ interface Recorded {
   passkeyKit?: Pair;
   ordinary?: Pair;
   varial?: Omit<Pair, "place"> & { version: string };
+  unchanged?: { place: Place; ordinary: Omit<Pair, "place">; savings: { wallet: string; usual: string; alarm: string; freeze: string; alarmKey: string } };
   anyWallet?: Pick<Pair, "alarmKey" | "place"> & { wallets: Array<Pick<Pair, "wallet" | "pin" | "alarm"> & { maker: string; program: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
@@ -65,9 +66,20 @@ export type Check = (claim: string, holds: boolean, detail?: string, url?: strin
 /** Claims that are looked up together. `about`: the title they stand under. */
 export interface Part { about: string; run: (check: Check) => Promise<void> }
 
-const rpc = new Rpc(TESTNET.rpcUrl, (url, init) => fetch(url, init));
+/** Nothing here is sent, so a question whose answer got lost on the way is asked again. */
+const ask: typeof fetch = async (url, init) => {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await fetch(url, init);
+    } catch (e) {
+      if (tries === 3 || init?.signal?.aborted) throw e;
+      await sleep(700 * 2 ** tries);
+    }
+  }
+};
+const rpc = new Rpc(TESTNET.rpcUrl, ask);
 /** Only reads are made with it: the key is thrown away and never funded. */
-const chain = new TestnetChain({ net: TESTNET, fetch: (url, init) => fetch(url, init), feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)) });
+const chain = new TestnetChain({ net: TESTNET, fetch: ask, feeKey: () => feeKeyFromSeed(new Uint8Array(32).fill(1)) });
 const txAt = (hash: string, net: { explorer: string } = TESTNET) => `${net.explorer}/tx/${hash}`;
 const contractAt = (address: string, net: { explorer: string } = TESTNET) => `${net.explorer}/${address.startsWith("G") ? "account" : "contract"}/${address}`;
 
@@ -177,7 +189,7 @@ function onAPhone({ phone, phoneAlarm }: Recorded): Step[] | undefined {
 /** Two payments there, from a wallet that runs the program of Stellar's Smart Account Kit. Only one of them calls for help. */
 async function mainnet(check: Check, { program, wallet, robber, alarmKey, place, steps, payments, numbers }: Mainnet): Promise<void> {
   await transactions(check, "Two payments there by a wallet that is not of our making", steps, MAINNET_READ.horizonUrl);
-  const runs = await new Rpc(MAINNET_READ.rpcUrls[0], (url, init) => fetch(url, init)).contractCode(wallet);
+  const runs = await new Rpc(MAINNET_READ.rpcUrls[0], ask).contractCode(wallet);
   check("That wallet runs the program of Stellar's Smart Account Kit", runs === program, runs?.slice(0, 8), contractAt(wallet, MAINNET_READ));
   const { at, says, numbers: found } = await twoPayments(wallet, payments.pin, payments.alarm, fromHex(alarmKey), MAINNET_READ);
   check("Both payments ask for the same amount to the same address, and only the one with the alarm PIN calls for help",
@@ -190,7 +202,7 @@ async function robbedOnMainnet(check: Check, { network, token, robber, left: atT
   // The rehearsal of that run is on testnet.
   const net = network === "mainnet" ? { ...MAINNET_READ, rpcUrl: MAINNET_READ.rpcUrls[0], spareRpcUrl: MAINNET_READ.rpcUrls[1] } : TESTNET;
   await transactions(check, "The two robberies on Stellar's main network", [...ours.steps, ...theirs.steps], net.horizonUrl);
-  const there = new Rpc(net.rpcUrl, withSpare((url, init) => fetch(url, init), net));
+  const there = new Rpc(net.rpcUrl, withSpare(ask, net));
   const names = Object.keys(contracts);
   const run = await Promise.all(names.map((name) => there.contractCode(contracts[name]!)));
   check("Our contracts there run the same programs as on testnet, and the wallet runs that of Stellar's Smart Account Kit",
@@ -205,7 +217,7 @@ async function robbedOnMainnet(check: Check, { network, token, robber, left: atT
 
   for (const [name, why] of [["open", REFUSED], ["vault", { send: 3002, all: 3002, thaw: 3002, helpers: 3002 }]] as const) {
     const answers: RobAnswer[] = [];
-    const { left } = await tryToRob((url, init) => fetch(url, init), (answer) => answers.push(answer), { ...OPEN_VAULT, address: contracts[name]!, robber }, net);
+    const { left } = await tryToRob(ask, (answer) => answers.push(answer), { ...OPEN_VAULT, address: contracts[name]!, robber }, net);
     check(name === "open" ? "The phone of the second vault there is stolen, and its key still owns the vault. We signed four ways to the money with it, just now, and the network refused each" : "The first vault there has moved to a new phone. The key of the stolen one is worth nothing now",
       answers.length === 4 && answers.every(({ id, refused }) => refused?.code === why[id]) && left >= BigInt(atTheEnd[name]), `${answers.map(({ id, refused }) => `${id} #${refused?.code}`).join(", ")}; ${Number(left) / 1e7} KALE in it`, contractAt(contracts[name]!, net));
   }
@@ -239,6 +251,20 @@ async function ordinary(check: Check, { wallet, pin, alarm, alarmKey, place }: N
 async function varial(check: Check, { wallet, pin, alarm, alarmKey }: NonNullable<Recorded["varial"]>): Promise<void> {
   const { calls, says } = await twoPayments(wallet, pin, alarm, fromHex(alarmKey));
   check("Stellar's own browser wallet, with our patch, made two equal payments, and only the one after the alarm password calls for help", calls, says, txAt(alarm));
+}
+
+/** The same wallet without any patch: it signs what a page asks. Once for its own account, and once for savings that wait: examples/varial/unchanged.ts. */
+async function unchanged(check: Check, { place, ordinary: own, savings }: NonNullable<Recorded["unchanged"]>): Promise<void> {
+  const [first, second, frozen, left, code] = await Promise.all([
+    twoPayments(own.wallet, own.pin, own.alarm, fromHex(own.alarmKey)),
+    twoPayments(savings.wallet, savings.usual, savings.alarm, fromHex(savings.alarmKey)),
+    readLatch(rpc, TESTNET.contracts.latch, savings.wallet),
+    chain.dollars(savings.wallet),
+    onLedger(savings.freeze, TESTNET.horizonUrl),
+  ]);
+  check("Stellar's own browser wallet, as its makers wrote it, signed two equal payments for a page, and only one calls for help", first.at === placeText(place), first.says, txAt(own.alarm));
+  check("It opened savings that wait: one of two equal payments calls for help, a sister froze them, and all the money is still there",
+    second.at === placeText(place) && code === true && !!frozen?.frozenBy && left >= 100_0000000n, `${second.says}; ${Number(left) / 1e7} dollars in it`, contractAt(savings.wallet));
 }
 
 /** One payment that Stellar's Smart Account Kit made with our patch: examples/smart-account-kit. */
@@ -353,7 +379,7 @@ export function checksOf({ deployment: recorded, ...rest }: Records): Part[] {
         ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
       ]))),
     ...parts("On Stellar's main network", of(rest.robbery, robbedOnMainnet), of(rest.alarm, mainnet)),
-    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.varial, varial), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
+    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.varial, varial), of(recorded.unchanged, unchanged), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
     ...parts("The vault",
       story("A whole robbery, and the recovery of the vault", recorded.steps),
       story("A recovery between separate people", separate?.steps),

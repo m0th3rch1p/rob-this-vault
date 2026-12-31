@@ -1676,5 +1676,27 @@
         "alarm": "b973e9eee09a0248c6d4408d184416772f1c2e91f593ea01ee89abaa105fb43d"
       }
     ]
+  },
+  "unchanged": {
+    "version": "5.55.0",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "placeName": "Uhuru Park, Nairobi",
+    "ordinary": {
+      "wallet": "GD2MUL77ZZAC6UBWNAGBLKZUXDRYZKG3CZQSVQKSDF5UOOT6QSEEIT7Y",
+      "pin": "ed5e3663a561edc10418e0368f229caa4028e3343dac5bdca80abb1856f76026",
+      "alarm": "a85fc0d4fd5f9dfcc8b1b0c77bfdfd5524946cd2b8f8c1a4644b295d5d9d590d",
+      "alarmKey": "08951cc03a0bfe987850e1a5e505a12cdb3083e1b1d05487143c1d07a91b29c3"
+    },
+    "savings": {
+      "wallet": "CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3",
+      "usual": "8dc98905dcdc47501f05f8a0a7f628cd9d5f9670a5702dad296238e417d19983",
+      "alarm": "f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29",
+      "freeze": "0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee",
+      "alarmKey": "74214242bb290673028a3711a784c8453327ceae86b8c83861922e448384b604"
+    }
   }
 }

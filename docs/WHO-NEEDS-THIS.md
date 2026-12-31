@@ -75,13 +75,13 @@ People do switch such limits on. The Brazilian bank Nubank has had a "street mod
 <!-- BEGIN:evidence-census -->
 **One key is enough to empty almost every smart wallet on Stellar.** On 30 December 2026 the main network had 182,843 contracts, and 17,280 of them were smart wallets: contracts that decide themselves whose signature they accept. We could read the rules of 15,535. **In 15,512 of those, one key can send everything at once, with no limit and no wait. 23 ask for a second one.**
 
-| The program | Smart wallets | Awake | We could read | One key is enough | More are needed |
-|---|---|---|---|---|---|
-| Made with OpenZeppelin's library | 6,174 | 4,462 | 6,159 | 6,136 | 23 |
-| Passkey Kit | 6,423 | 263 | 6,005 | 6,005 | 0 |
-| Crossmint | 2,114 | 1,213 | 2,114 | 2,114 | 0 |
-| Meridian Pay | 1,257 | 0 | 1,257 | 1,257 | 0 |
-| Others, whose source we do not have | 1,312 | 612 | 0 | 0 | 0 |
+| The program | Smart wallets | Awake | USDC in them | We could read | One key is enough | More are needed |
+|---|---|---|---|---|---|---|
+| Made with OpenZeppelin's library | 6,174 | 4,462 | 3,929 | 6,159 | 6,136 | 23 |
+| Passkey Kit | 6,423 | 263 | 685 | 6,005 | 6,005 | 0 |
+| Crossmint | 2,114 | 1,213 | 9,438 | 2,114 | 2,114 | 0 |
+| Meridian Pay | 1,257 | 0 | 0 | 1,257 | 1,257 | 0 |
+| Others, whose source we do not have | 1,312 | 612 | 333 | 0 | 0 | 0 |
 
 What these numbers do not say:
 
@@ -93,7 +93,21 @@ What these numbers do not say:
 `npx tsx scripts/census.ts` counts again, and [GitHub's computer counted these](https://github.com/m0th3rch1p/rob-this-vault/actions/runs/52745754041). It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger 66268095). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.
 <!-- END:evidence-census -->
 
-So two things are missing in the wallets that exist, and both can be added to them:
+## Where we would start
+
+**With people who keep dollars in an app for money from abroad.** MoneyGram's app gives people in Colombia and El Salvador a dollar balance on Stellar ([The Paypers, April 2026](https://thepaypers.com/crypto-web3-and-cbdc/news/moneygram-stellar-extend-partnership-to-scale-stablecoin-utility-in-latam)). Its wallets are made by Crossmint ([Crossmint](https://crossmint.com/case-study/powering-moneygrams-stablecoin-app)), and it is meant for people who ["hold their savings in a dollar-backed stablecoin"](https://thefintechtimes.com/moneygram-partners-with-crossmint-to-launch-stablecoin-powered-cross-border-payments/). Three things meet there:
+
+- **The robbery exists, and has a name.** In the *paseo millonario* somebody gets into a taxi, is held for hours, driven around the city and made to empty their accounts. In Bogotá 40 cases were reported in 2025, after 8 the year before. "No todas las víctimas denuncian", not all victims report it, says the same article ([Vanguardia, March 2026](https://www.vanguardia.com/colombia/2026/03/01/victimas-retenidas-y-cuentas-vaciadas-el-paseo-millonario-vuelve-a-atemorizar-a-los-colombianos/)).
+- **The dollars are there.** In our count above, Crossmint's wallets are 12 of 100, and hold 66 of 100 USDC in smart wallets.
+- **One company can switch it on.** The alarm works in [the three programs that nine of ten of its wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), as they are. What is missing is one call in the app, a second PIN, and [the alert service](../push/README.md#wallets-that-are-not-our-vaults). The wait and the freeze would need a change of the wallet: [the latch](LATCH.md) fits OpenZeppelin's programs only.
+
+We have not talked to either company, and none of them knows us. We cannot see which of Crossmint's wallets belong to MoneyGram's customers, and 40 reports in a year are few for a city of that size.
+
+**And a person can start alone.** [Our page](https://rob-this-vault.pages.dev/#own) makes savings that open with [the browser wallet they already have](../examples/varial), and no company has to agree. It is on testnet, because nobody has audited it.
+
+## What is missing in the wallets that exist
+
+Two things, and both can be added:
 
 - **The call for help.** [We tried it in the twelve programs that most of these wallets run](DEPLOYMENT.md#the-alarm-in-other-wallets), and it works in all of them as they are. It works in [ordinary accounts](HIDDEN-ALARM.md#in-an-ordinary-account) too, which have no contract, and that is most of Stellar: it counts [10.7 million active accounts](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived). [The helper's page and the alerts](HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) are ready for all of them.
 - **Money that waits.** One signature puts a daily limit, a wait and a freeze on a wallet made with OpenZeppelin's library: [the latch](LATCH.md).
@@ -101,6 +115,6 @@ So two things are missing in the wallets that exist, and both can be added to th
 ## What we do not know
 
 - Whether alarm PINs keep people safer. We found no study that shows it. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm here changes nothing that a robber can see, and refuses nothing.
-- Whether wallet makers will add it. None has so far. A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is, and [an ordinary account](../examples/ordinary-account) needs no kit. For [Stellar's own browser wallet](../examples/varial) we wrote an alarm password, as a patch that its makers have not seen yet. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
+- Whether wallet makers will add it. None has so far. It does not wait for them: [our page works with a wallet as it is](../examples/varial#as-it-is). A wallet made with [either](../examples/smart-account-kit) [of](../examples/passkey-kit) Stellar's own kits can do it today, with the kit as it is, and [an ordinary account](../examples/ordinary-account) needs no kit. For [Stellar's own browser wallet](../examples/varial#with-the-patch) we also wrote an alarm password, as a patch that its makers have not seen yet. An [option that makes it shorter](../examples/smart-account-kit#the-option-that-the-kit-lacks) is written and tested, but it is not part of a kit.
 - Who would pay for it. We think the wallet's maker, as a reason to keep savings in that wallet. We have asked nobody for money, and the one wallet we know of that wanted to charge its users for a duress mode gave that up. The library is free.
 - How many people would use it in a wallet. The bank publishes no numbers. The requests to wallets show that people ask, not how many.
