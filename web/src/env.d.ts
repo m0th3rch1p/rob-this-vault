@@ -1,8 +1,8 @@
 /** The closed-page alert service, or null in a build without one. */
 declare const __PUSH__: { url: string; key: string; bot?: string } | null;
 declare const __EVIDENCE__: {
-  /** Every smart wallet on the main network. See scripts/census.ts. `alarm`: how many run a program that the alarm was tried in. See scripts/any-wallet.ts. */
-  census: { date: string; wallets: number; readable: number; oneKey: number; alarm: number | null } | null;
+  /** Every smart wallet on the main network. See scripts/census.ts. `asleep`: unused for so long that the network has put them away. `alarm`: how many run a program that the alarm was tried in. See scripts/any-wallet.ts. */
+  census: { date: string; wallets: number; asleep: number; readable: number; oneKey: number; alarm: number | null } | null;
   /** A payment on testnet by an ordinary account, without any contract, that calls for help. See examples/ordinary-account. */
   ordinary: string | null;
   latch: { url: string; date: string; wallets: number; oneKey: number; held: number } | null;

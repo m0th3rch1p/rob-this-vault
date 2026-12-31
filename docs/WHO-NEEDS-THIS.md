@@ -68,7 +68,7 @@ CertiK verified [52 violent attacks on people who hold crypto in the first half 
 
 "They will sometimes hold the victim longer to avoid exceeding the daily limit and try the transactions the next day", says [a 2025 paper on express kidnappings](https://www.acigjournal.com/The-Role-of-Cybersecurity-in-Addressing-Express-Kidnappings-Challenges-and-Innovative,210222,0,2.html). In South Africa people are held "over a number of hours or even a day or two", says the [Institute for Security Studies](https://www.timeslive.co.za/news/south-africa/2026-03-23-hijackers-force-banking-app-transfers-in-rising-crime-trend/). So a wallet that makes money wait should also call for help, and say where from.
 
-People do switch such limits on: more than [5 million customers of the Brazilian bank Nubank](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes) have a mode that caps payments away from a Wi-Fi they trust. There a bank enforces the rule. Here a contract does, whatever the phone says.
+People do switch such limits on. The Brazilian bank Nubank has had a "street mode" since 2022: the customer names the Wi-Fi networks to trust, and sets the most that can be paid anywhere else. In February 2026 it was ["já ativada por mais de 5 milhões de clientes"](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes), already activated by more than 5 million customers. There a bank enforces the cap. Here a contract does, whatever the phone says.
 
 ## And on Stellar
 

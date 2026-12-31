@@ -55,7 +55,8 @@ jobs:
   browsers:
     name: the pages in ${{ matrix.engine }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # About 5 minutes. When Ubuntu's mirror is slow, what WebKit needs has taken 19 minutes to arrive.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

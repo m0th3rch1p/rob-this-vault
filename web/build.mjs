@@ -62,7 +62,7 @@ export async function readEvidence(root = resolve(here, "..")) {
     code, production, links, highlights: robbery ? pick(MAIN_HIGHLIGHTS, robbery.vault.steps, MAIN_EXPLORER) : highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
     alarm: main && { number: main.numbers.alarm, url: `${MAIN_EXPLORER}/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
     open: robbery && { url: `${MAIN_EXPLORER}/contract/${robbery.contracts.open}`, coins: Number(robbery.left.open) / 1e7 },
-    census: census && { date: census.closed, wallets: census.wallets, readable: census.wallets - census.notRead, oneKey: census.oneKey, alarm: tried && reach(census, tried) },
+    census: census && { date: census.closed, wallets: census.wallets, asleep: census.asleep, readable: census.wallets - census.notRead, oneKey: census.oneKey, alarm: tried && reach(census, tried) },
     ordinary,
     latch: latchId && copies && { url: `${EXPLORER}/contract/${latchId}`, date: copies.date, wallets: copies.wallets, oneKey: copies.oneKeyCanEmpty, held: copies.robbedWithoutAndHeldWithTheLatch },
   };

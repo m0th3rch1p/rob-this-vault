@@ -69,7 +69,7 @@ test("evidence links come from the published deployment file, and only from it",
     }));
     assert.equal((await readEvidence(root)).latch, null, "without the count there is nothing to say about it");
     assert.equal((await readEvidence(root)).ordinary, `https://stellar.expert/explorer/testnet/tx/${"f".repeat(64)}`, "the one that calls for help");
-    await writeFile(join(root, "mainnet-census.json"), JSON.stringify({ closed: "2026-12-30T11:49:07Z", wallets: 10, notRead: 1, oneKey: 8, makers: [{ mostCommon: { aa: 5, bb: 2 } }, { mostCommon: { cc: 1 } }] }));
+    await writeFile(join(root, "mainnet-census.json"), JSON.stringify({ closed: "2026-12-30T11:49:07Z", wallets: 10, asleep: 6, notRead: 1, oneKey: 8, makers: [{ mostCommon: { aa: 5, bb: 2 } }, { mostCommon: { cc: 1 } }] }));
     await writeFile(join(root, "mainnet-copies.json"), JSON.stringify({ date: "2026-12-29", wallets: 7, oneKeyCanEmpty: 6, robbedWithoutAndHeldWithTheLatch: 5 }));
     await writeFile(join(root, "mainnet-robbery.json"), JSON.stringify({ left: { open: "500000" }, contracts: { open: id("F") }, vault: { steps: [{ step: "The freeze, signed beforehand, is sent", tx: "c".repeat(64) }] } }));
     const onMain = await readEvidence(root);
@@ -78,7 +78,7 @@ test("evidence links come from the published deployment file, and only from it",
     await rm(join(root, "mainnet-robbery.json"));
     const { production, links, highlights, latch, census } = await readEvidence(root);
     assert.deepEqual([latch.url.endsWith(id("E")), latch.date, latch.wallets, latch.oneKey, latch.held], [true, "2026-12-29", 7, 6, 5]);
-    assert.deepEqual(census, { date: "2026-12-30T11:49:07Z", wallets: 10, readable: 9, oneKey: 8, alarm: 6 }, "with the programs that the alarm was tried in");
+    assert.deepEqual(census, { date: "2026-12-30T11:49:07Z", wallets: 10, asleep: 6, readable: 9, oneKey: 8, alarm: 6 }, "with the programs that the alarm was tried in");
     assert.ok(production.endsWith(id("D")));
     assert.deepEqual(links.map((l: { label: string }) => l.label), ["A vault like yours, with demo delays", "A vault with real delays: 24 and 48 hours", "Passkey verifier contract"]);
     assert.deepEqual(highlights.map((h: { stamp: string }) => h.stamp), ["Refused"], "only steps that passed and have a transaction");
