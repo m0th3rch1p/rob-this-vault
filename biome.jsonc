@@ -1,0 +1,27 @@
+{
+  // The linter for TypeScript, JavaScript and CSS: npm run lint. Rust has clippy, in scripts/verify.sh.
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!**/*.svg"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // TypeScript checks every index here (noUncheckedIndexedAccess), so a "!" is how we say that one is there.
+        "noNonNullAssertion": "off",
+        // The style sheet is in the order of the screens.
+        "noDescendingSpecificity": "off"
+      },
+      "a11y": {
+        // axe-core looks at every screen as it is drawn: web/test/audit.ts. A fieldset cannot be laid out like the PIN pad.
+        "useSemanticElements": "off"
+      }
+    }
+  },
+  "overrides": [
+    // Answers of servers, and of Playwright.
+    { "includes": ["**/test/**", "examples/**"], "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } } }
+  ]
+}

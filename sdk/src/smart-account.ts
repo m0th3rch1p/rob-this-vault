@@ -81,7 +81,7 @@ export async function readAccountRules(rpc: Rpc, account: string, latch: string 
     if (next >= MAX_RULES) return null;
     const ids = Array.from({ length: Math.min(8, total - found.length) }, () => next++);
     const got = await Promise.all(ids.map((id) => read(rpc, account, "get_context_rule", [sc.u32(id)])));
-    got.forEach((g, i) => g && found.push({ id: ids[i]!, rule: g.value as Fields, ledger: g.ledger }));
+    for (const [i, g] of got.entries()) if (g) found.push({ id: ids[i]!, rule: g.value as Fields, ledger: g.ledger });
   }
   const active = found.filter(({ rule, ledger }) => typeof rule.valid_until !== "number" || rule.valid_until >= ledger);
   return Promise.all(active.map(async ({ id, rule }): Promise<AccountRule> => {

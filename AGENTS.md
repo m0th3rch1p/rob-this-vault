@@ -8,7 +8,7 @@ Testnet only, unaudited. No secrets are needed for anything on this page. Run co
 |---|---|---|---|
 | `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
-| `npm ci && npm run typecheck && npm test` | Node 22.12+ | exit code 0, no failing tests | about 4 minutes after the install |
+| `npm ci && npm run typecheck && npm run lint && npm test` | Node 22.12+ | exit code 0, no failing tests | about 4 minutes after the install |
 | `npx rob-this-vault` | Node 20.19+, internet | eight steps, each `done` or `REFUSED` as the story says, with explorer links | about 90 s |
 | `npx rob-this-vault check <address>` | Node 20.19+, internet | what one key could send at once, read from the public ledger | seconds |
 | `npx rob-this-vault watch` | Node 20.19+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |

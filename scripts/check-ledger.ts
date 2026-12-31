@@ -30,7 +30,8 @@ async function main(): Promise<void> {
   let title = "";
   for (const { about, done, lines } of running) {
     await done;
-    if (about !== title) console.log(`\n${title = about}`);
+    if (about !== title) console.log(`\n${about}`);
+    title = about;
     for (const line of lines) console.log(line);
   }
   console.log(`\n${count.PASS} passed, ${count.FAIL} failed`);

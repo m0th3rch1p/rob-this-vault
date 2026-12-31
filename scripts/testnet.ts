@@ -16,9 +16,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
-  AUTH_LIFETIME_LEDGERS, DEMO, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
+  DEMO, P256_N, RecordStore, Rpc, STROOPS_PER_CENT, TESTNET, TestnetChain,
   authPayloadScVal, diagnosticSignatureFailure, fromBase64, codeLedgerKey, constructorArgs, contractErrorCode, contractIdFor, createEngine,
-  encodeInvocation, extendEntry, feeKeyFromSeed, fromHex, hostCreateContract, hostInvoke, hostUploadWasm, memoryStorage,
+  extendEntry, feeKeyFromSeed, fromHex, hostCreateContract, hostUploadWasm, memoryStorage,
   backupKey, backupSigner, panicSigner, p256PublicKey, p256RandomScalar, p256Sign, randomNonce, recoveryChallenge, sendWithFeeKey, signCall, simulateCall,
   softwareSigner, toHex, toNative, tokenCalls, unsignedEnvelope, utf8, vaultCalls, waitForTransaction,
   type ActionId, type AuthEntry, type ChainPort, type EngineDeps, type FeeKey, type InvokeContract, type Operation,

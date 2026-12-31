@@ -47,7 +47,7 @@ test("the Python in the document gives the same numbers, for any payment and any
   });
   // What the document calls the payment: network, address, expiry and call.
   const payment = (signed: ToSign) => toHex(concat(networkId(NETWORK), writeAddress(new XdrWriter(), signed.address).u32(signed.expirationLedger).raw(signed.invocation).bytes()));
-  const code = `${DOC.match(/```python\n([^]*?)```/)![1]}
+  const code = `${DOC.match(/```python\n([\s\S]*?)```/)![1]}
 import json, sys
 for key, payment, place, spare in json.load(sys.stdin): print(number(bytes.fromhex(key), bytes.fromhex(payment), place, spare))`;
   const { stdout, stderr } = spawnSync("python3", ["-I", "-c", code], {

@@ -26,7 +26,7 @@ export function SpotPage({ spot }: { spot: Spot }) {
   const [score, setScore] = useState({ played: 0, right: 0 });
   const game = spot.games[at]!;
   const read = picked === null ? null : game.payments.map((p) => readWith(game, p));
-  const calls = (i: number) => !!read?.[i]!.alarm;
+  const calls = (i: number) => !!read?.[i]?.alarm;
 
   const screen = `${at}.${picked}`;
   const last = useRef(screen);

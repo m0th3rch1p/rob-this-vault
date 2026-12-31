@@ -41,14 +41,14 @@ function crc12(bits: number[]): number {
 }
 
 const bitsOf = (value: number, width: number): number[] => Array.from({ length: width }, (_, i) => (value >> (width - 1 - i)) & 1);
-const valueOf = (bits: number[]): number => bits.reduce((v, b) => (v << 1) | b, 0);
+const numberOf = (bits: number[]): number => bits.reduce((v, b) => (v << 1) | b, 0);
 
 export function encodePanicCode(seed: Uint8Array): string {
   if (seed.length !== PANIC_SEED_BYTES) throw new Error("invalid panic code seed");
   const data = [...seed].flatMap((byte) => bitsOf(byte, 8));
   const bits = [...data, ...bitsOf(crc12(data), CHECK_BITS)];
   let text = "";
-  for (let i = 0; i < bits.length; i += 5) text += ALPHABET[valueOf(bits.slice(i, i + 5))];
+  for (let i = 0; i < bits.length; i += 5) text += ALPHABET[numberOf(bits.slice(i, i + 5))];
   return text.match(/.{4}/g)!.join("-");
 }
 
@@ -62,6 +62,6 @@ export function decodePanicCode(code: string, noun = "panic code"): Uint8Array {
     return bitsOf(value, 5);
   });
   const data = bits.slice(0, SEED_BITS);
-  if (crc12(data) !== valueOf(bits.slice(SEED_BITS))) throw new Error(`The ${noun} has a typing mistake.`);
-  return Uint8Array.from({ length: PANIC_SEED_BYTES }, (_, i) => valueOf(data.slice(i * 8, i * 8 + 8)));
+  if (crc12(data) !== numberOf(bits.slice(SEED_BITS))) throw new Error(`The ${noun} has a typing mistake.`);
+  return Uint8Array.from({ length: PANIC_SEED_BYTES }, (_, i) => numberOf(data.slice(i * 8, i * 8 + 8)));
 }

@@ -59,7 +59,7 @@ export async function readEvidence(root = resolve(here, "..")) {
   // Written by scripts/census.ts, copies.ts, demands.ts, robberies.ts, mainnet.ts and mainnet-vault.ts.
   const [census, copies, demands, robbed, main, robbery] = await Promise.all(["mainnet-census.json", "mainnet-copies.json", "testnet-demands.json", "testnet-robberies.json", "mainnet-alarm.json", "mainnet-robbery.json"].map(read));
   return {
-    code, production, links, highlights: robbery ? pick(MAIN_HIGHLIGHTS, robbery.vault.steps, MAIN_EXPLORER) : highlights, spot: demands && readDemands(demands), robberies: robbed && robbed.robberies.length,
+    code, production, links, highlights: robbery ? pick(MAIN_HIGHLIGHTS, robbery.vault.steps, MAIN_EXPLORER) : highlights, spot: demands && readDemands(demands), robberies: robbed?.robberies.length ?? null,
     alarm: main && { number: main.numbers.alarm, url: `${MAIN_EXPLORER}/tx/${main.payments.alarm}`, place: `${main.place.lat}, ${main.place.lon}`, name: main.placeName },
     open: robbery && { url: `${MAIN_EXPLORER}/contract/${robbery.contracts.open}`, coins: Number(robbery.left.open) / 1e7 },
     census: census && { date: census.closed, wallets: census.wallets, asleep: census.asleep, readable: census.wallets - census.notRead, oneKey: census.oneKey, alarm: tried && reach(census, tried) },

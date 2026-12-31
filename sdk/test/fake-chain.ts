@@ -209,7 +209,10 @@ export function harness(options: { chain?: FakeChain; storage?: Storage; passkey
   const deps: EngineDeps = {
     net: NET, chain, store: new RecordStore(storage),
     passkeys: options.passkeys ?? fakePasskeys(),
-    random: (n) => Uint8Array.from({ length: n }, () => (seed = (seed * 31 + 7) % 251) + 1),
+    random: (n) => Uint8Array.from({ length: n }, () => {
+      seed = (seed * 31 + 7) % 251;
+      return seed + 1;
+    }),
     now: () => 1_000,
     schedule: () => () => {},
   };

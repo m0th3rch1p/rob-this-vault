@@ -26,7 +26,7 @@ export function queuedTransfer(state: EngineState): QueueItem | undefined {
 /** The queued $85 has passed its delay and nothing has stopped it: the thief may collect. */
 export function drainMatured(state: EngineState): boolean {
   const vault = state.vault;
-  if (!vault || vault.freeze !== "none" || vault.originalOwnerRevoked) return false;
+  if (vault?.freeze !== "none" || vault.originalOwnerRevoked) return false;
   const queued = queuedTransfer(state);
   return !!queued && queued.executableAtLedger <= vault.latestLedger;
 }

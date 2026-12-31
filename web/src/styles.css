@@ -120,7 +120,7 @@ a.btn { text-decoration: none; }
 .evidence a { display: inline-block; padding-block: .6rem; }
 .evidence .highlights + p { margin-top: .75rem; }
 .evidence p a { display: inline; }
-.highlights { display: grid !important; gap: .5rem !important; margin-block: .6rem .25rem; }
+ul.highlights { display: grid; gap: .5rem; margin-block: .6rem .25rem; }
 .highlights a { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; height: 100%; width: 100%; padding: .7rem .8rem; background: var(--surface); border: 1px solid var(--line); text-decoration: none; font-size: .9375rem; line-height: 1.3; }
 .highlights a span:last-child { text-decoration: underline; text-underline-offset: .18em; }
 
@@ -339,6 +339,7 @@ textarea[aria-invalid="true"] { border-width: 4px; border-style: dashed; }
 }
 @media (max-height: 30rem) { .bar { position: static; } }
 @media (prefers-reduced-motion: reduce) {
+  /* biome-ignore lint/complexity/noImportantStyles: whoever asked for less motion comes before every other rule */
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 

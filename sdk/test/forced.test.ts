@@ -13,7 +13,7 @@ import { RecordStore, memoryStorage } from "../src/store";
 import { feeKeyFromSeed } from "../src/tx";
 import { Unreachable } from "../src/rpc";
 import { PasskeyCancelled } from "../src/webauthn";
-import { FakeChain, Ledger, fakePasskeys, harness } from "./fake-chain";
+import { type FakeChain, Ledger, fakePasskeys, harness } from "./fake-chain";
 
 const PIN = "2580";
 const ALARM = "7319";

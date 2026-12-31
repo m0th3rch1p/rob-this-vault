@@ -26,7 +26,7 @@ function TwoPhones() {
         <div class="handset">
           <p class="handset-amount">Help!</p>
           <p class="handset-state">I am here</p>
-          <svg viewBox="0 0 120 84"><path class="street" d="M-4 30 124 12M-4 66 124 52M28 -4 40 88M84 -4 92 88" /><path class="pin" d="M61 62c-1-9-13-14-13-25a13 13 0 0 1 26 0c0 11-12 16-13 25z" /><circle cx="61" cy="37" r="5" /></svg>
+          <svg viewBox="0 0 120 84" aria-hidden="true"><path class="street" d="M-4 30 124 12M-4 66 124 52M28 -4 40 88M84 -4 92 88" /><path class="pin" d="M61 62c-1-9-13-14-13-25a13 13 0 0 1 26 0c0 11-12 16-13 25z" /><circle cx="61" cy="37" r="5" /></svg>
           <p class="handset-note">-1.2892, 36.8169</p>
         </div>
       </figure>

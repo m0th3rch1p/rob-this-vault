@@ -65,7 +65,7 @@ test("a push service's answer decides what happens, and redirects are not follow
   const vapid = await loadVapid(await vapidSecret(), "https://example.org");
   const { subscription } = await device("https://fcm.googleapis.com/x");
   const seen: RequestInit[] = [];
-  const answer = (status: number) => deliver(async (_url, init) => (seen.push(init), { status }), vapid, subscription, { kind: "frozen" }, 0);
+  const answer = (status: number) => deliver(async (_url, init) => { seen.push(init); return { status }; }, vapid, subscription, { kind: "frozen" }, 0);
   const results = [];
   for (const status of [201, 200, 404, 410, 413, 301, 400, 403, 429, 500]) results.push(await answer(status));
   assert.deepEqual(results, ["sent", "sent", "gone", "gone", "drop", "retry", "retry", "retry", "retry", "retry"]);

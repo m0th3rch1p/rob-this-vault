@@ -39,7 +39,7 @@ const SIGNATURE = 3_309;
 const APPROVAL = 2 + PUBLIC_KEY + SIGNATURE;
 
 const number = (value: bigint, bytes: number) => Uint8Array.from({ length: bytes }, (_, i) => Number((value >> BigInt(8 * (bytes - 1 - i))) & 0xffn));
-const valueOf = (bytes: Uint8Array) => bytes.reduce((v, b) => (v << 8n) | BigInt(b), 0n);
+const numberOf = (bytes: Uint8Array) => bytes.reduce((v, b) => (v << 8n) | BigInt(b), 0n);
 
 function requestBytes(r: RescueRequest): Uint8Array {
   const pair = PAIRS.findIndex(([i, j]) => i === r.pair[0] && j === r.pair[1]);
@@ -64,10 +64,13 @@ export function decodeRequest(text: string): RescueRequest {
   const pair = PAIRS[b[2] ?? -1];
   if (b.length <= HEAD || b.length > HEAD + MAX_PROOF || b[0] !== VERSION || !kind || !pair) throw bad();
   let at = 3;
-  const take = (n: number) => b.slice(at, at += n);
+  const take = (n: number) => {
+    at += n;
+    return b.slice(at - n, at);
+  };
   return {
     vault: encodeStrKey("contract", take(32)), newOwner: { kind, publicKey: take(65) }, pair,
-    nonce: BigInt.asIntN(64, valueOf(take(8))), expirationLedger: Number(valueOf(take(4))), epoch: take(32), proof: take(b.length),
+    nonce: BigInt.asIntN(64, numberOf(take(8))), expirationLedger: Number(numberOf(take(4))), epoch: take(32), proof: take(b.length),
   };
 }
 
@@ -84,7 +87,7 @@ const STRETCH = 1 << 16;
 export function checkNumber(r: Pick<RescueRequest, "vault" | "newOwner">): string {
   let h = sha256(concat(utf8("orbit-rescue-check-v1"), decodeStrKey(r.vault).payload, Uint8Array.of(KEY_KIND[r.newOwner.kind]), r.newOwner.publicKey));
   for (let i = 0; i < STRETCH; i++) h = sha256(h);
-  return String(valueOf(h.slice(0, 16)) % 10n ** 12n).padStart(12, "0").match(/.{4}/g)!.join(" ");
+  return String(numberOf(h.slice(0, 16)) % 10n ** 12n).padStart(12, "0").match(/.{4}/g)!.join(" ");
 }
 
 export const rescueCall = (r: RescueRequest): InvokeContract =>

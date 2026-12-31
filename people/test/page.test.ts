@@ -36,7 +36,10 @@ async function watchPhone(page: Page): Promise<void> {
       const phone = document.querySelector<HTMLElement>(".payphone");
       const turn = document.querySelector("h1")?.textContent ?? "";
       if (!phone || !turn.startsWith("Payment")) return;
-      const list = (seen[Number(turn.split(" ")[1]) - 1] ??= []);
+      const which = Number(turn.split(" ")[1]) - 1;
+      const list = seen[which] ?? [];
+      seen[which] = list;
+      // biome-ignore lint/performance/useDomNodeTextContent: only what somebody can see counts
       const text = `${phone.innerText.replace(/\s+/g, " ")} ${phone.querySelectorAll(".dots .on").length}`;
       if (list.at(-1) !== text) list.push(text);
     }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });

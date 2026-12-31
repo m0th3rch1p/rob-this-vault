@@ -8,7 +8,7 @@ Node 22.12 or newer. Docker for the contracts.
 
 ```sh
 npm ci
-npm run typecheck && npm test && npm run build
+npm run typecheck && npm run lint && npm test && npm run build
 ./demo.sh contracts
 node scripts/check-repo.mjs
 ```

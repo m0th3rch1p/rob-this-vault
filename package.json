@@ -20,6 +20,7 @@
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
     "test": "npm test --workspaces --if-present",
+    "lint": "npx --yes @biomejs/biome@2.6.12 lint",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p scripts/tsconfig.json",
     "demo": "npm run build && npm run dev",
     "testnet": "tsx scripts/testnet.ts"

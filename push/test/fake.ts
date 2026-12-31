@@ -2,7 +2,7 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { authDigest, boundPayload, signaturePayload } from "../../sdk/src/auth";
 import { BACKUP_CONTEXT, backupKey } from "../../sdk/src/backup";
-import { concat, fromBase64, fromBase64Url, toBase64, toBase64Url, toHex, utf8 } from "../../sdk/src/bytes";
+import { concat, fromBase64Url, toBase64, toBase64Url, toHex, utf8 } from "../../sdk/src/bytes";
 import type { ChainPort } from "../../sdk/src/chain";
 import { vaultCalls } from "../../sdk/src/contract";
 import { signFreeze } from "../../sdk/src/freeze";
@@ -131,7 +131,8 @@ export class FakeRpc {
     const signed = { address, expirationLedger: this.ledger + 100, invocation };
     const nonce = alarm ? alarmNumber(vault.alarmSeed!, NET.passphrase, signed, { lat: -1.2894, lon: 36.8172, within: 20 }) : crypto.getRandomValues(new BigInt64Array(1))[0]!;
     const auth = encodeAuthEntry({ credentials: { version: 1, address, nonce, signatureExpirationLedger: signed.expirationLedger, signature: sc.void() }, invocation });
-    (vault.signed ??= []).push({ ledger: this.ledger + 1, event: at ? "transfer_queued" : "owner_spend", envelope: concat(new Uint8Array(40), auth, new Uint8Array(12)) });
+    vault.signed ??= [];
+    vault.signed.push({ ledger: this.ledger + 1, event: at ? "transfer_queued" : "owner_spend", envelope: concat(new Uint8Array(40), auth, new Uint8Array(12)) });
     if (at) vault.transfers = [...vault.transfers, { id: vault.signed.length, cents, at }];
     else vault.cents -= cents;
   }

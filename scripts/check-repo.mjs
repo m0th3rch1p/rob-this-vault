@@ -210,7 +210,7 @@ function selfTest() {
     ["path leaves the repository", "a.ts", `import x from "${"../".repeat(3)}outside.js";`],
     ["broken relative link", "a.md", "[x](./nope" + ".md)"],
     ["link to a section that is not there", "a.md", "# One\n\n[x](#two)"],
-    ["is not in our evidence files", "a.md", "https://stellar.expert/explorer/testnet/tx/" + "a".repeat(64)],
+    ["is not in our evidence files", "a.md", `https://stellar.expert/explorer/testnet/tx/${"a".repeat(64)}`],
     ["unfilled fact", "a.md", "<!-- FI" + "LL:live-url -->"],
     ["license is", "package.json", '{ "license": "MIT" }'],
   ];

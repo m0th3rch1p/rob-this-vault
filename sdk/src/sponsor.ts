@@ -8,7 +8,7 @@
 import { fromBase64, toBase64, toHex } from "./bytes";
 import { contractErrorCode } from "./errors";
 import type { VaultNetwork } from "./network";
-import { Rpc, Unreachable, fetchJson, getJson, type FetchLike, type Simulation } from "./rpc";
+import { type Rpc, Unreachable, fetchJson, getJson, type FetchLike, type Simulation } from "./rpc";
 import { feeBumpEnvelope, signedEnvelope, unsignedEnvelope, type FeeKey, type Operation, type TxInput } from "./tx";
 import { decodeAuthEntry } from "./xdr";
 
@@ -92,7 +92,7 @@ export async function buildSigned(
   let sorobanData: Uint8Array | undefined;
   let op = operation;
   if (operation.type === "invoke") {
-    let sim = await rpc.simulate(unsignedEnvelope({ ...base, fee, operation }));
+    const sim = await rpc.simulate(unsignedEnvelope({ ...base, fee, operation }));
     if (sim.error) return { error: sim.error };
     if (operation.auth.length === 0) {
       // Deployments and payments from the fee account: the transaction signature authorizes

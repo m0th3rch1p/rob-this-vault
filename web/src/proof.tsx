@@ -66,7 +66,7 @@ export function ProofPage({ load }: { load: () => Promise<Part[]> }) {
           {stuck && <div class="problem"><p>For the rest there was no answer from Stellar’s servers.</p></div>}
           {lost && <div class="problem"><p>The list of claims did not load.</p></div>}
         </div>
-        {stuck && <Button kind="secondary" onClick={() => parts.forEach((part, i) => part.state === "stuck" && void ask(part, i))}>Ask again</Button>}
+        {stuck && <Button kind="secondary" onClick={() => { for (const [i, part] of parts.entries()) if (part.state === "stuck") void ask(part, i); }}>Ask again</Button>}
         {lost && <Button kind="secondary" onClick={() => void start()}>Try again</Button>}
         <div class="sides">
           {[titles.slice(0, half), titles.slice(half)].map((side, i) => (

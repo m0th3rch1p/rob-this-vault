@@ -60,7 +60,7 @@ test("a link inside the first page does not load it again", async () => {
     await heading(page).waitFor();
     await page.evaluate(() => Object.assign(globalThis, { sameLoad: true }));
     for (const hash of ["#main", ""]) {
-      await (hash ? page.evaluate(() => void (location.hash = "#main")) : page.goBack());
+      await (hash ? page.evaluate(() => location.assign("#main")) : page.goBack());
       await until(`the address ends with ${hash || "nothing"}`, async () => new URL(page.url()).hash === hash);
     }
     await new Promise((done) => setTimeout(done, 300));

@@ -37,7 +37,7 @@ test("the same signed bytes are offered again only when the server was busy", as
   assert.equal(bodies[0], bodies[1]);
 
   let calls = 0;
-  const refusing = new Rpc("http://rpc.invalid", async () => ({ ok: true, status: 200, json: async () => (calls++, { error: { message: "invalid params" } }) }));
+  const refusing = new Rpc("http://rpc.invalid", async () => ({ ok: true, status: 200, json: async () => { calls++; return { error: { message: "invalid params" } }; } }));
   await assert.rejects(refusing.send(new Uint8Array(1)), RpcFault);
   assert.equal(calls, 1);
 });

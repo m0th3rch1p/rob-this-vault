@@ -157,10 +157,15 @@ if (Number(process.versions.node.split(".")[0]) < 20) {
   say(`This needs Node 20.19 or newer. Here is ${process.version}.`);
   process.exit(2);
 }
+/** 0: that is what was asked for. 2: nobody knows this command. */
+function help(asked: string): number {
+  say(HELP);
+  return ["help", "--help", "-h"].includes(asked) ? 0 : 2;
+}
 const [command, address, ...rest] = process.argv.slice(2);
 process.exitCode = command === undefined ? await rob()
   : command === "check" && address ? await check([address, ...rest].join(" "))
     : command === "watch" ? await guard(address)
-      : (say(HELP), command === "help" || command === "--help" || command === "-h" ? 0 : 2);
+      : help(command);
 // The network client keeps connections open.
 process.exit();

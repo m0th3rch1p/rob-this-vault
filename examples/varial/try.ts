@@ -89,7 +89,8 @@ try {
   for (const password of [PASSWORD, ALARM]) {
     const look = async (name: string): Promise<void> => {
       const picture = await still(page);
-      (seen[name] ??= []).push(picture);
+      seen[name] ??= [];
+      seen[name].push(picture);
       writeFileSync(`${pictures}${name}-${password === PASSWORD ? "usual" : "alarm"}.png`, picture);
     };
     await unlock(page, password, look);
@@ -99,7 +100,7 @@ try {
 
   const { _embedded: { records } } = await json(`/accounts/${account}/transactions?order=desc&limit=2`);
   const calls = records.reverse().map((tx: any) => signedBy(Buffer.from(tx.envelope_xdr, "base64"), account).some((entry) => carriesAlarm(alarmSight(Buffer.from(alarmKey, "hex")), TESTNET.passphrase, entry)));
-  records.forEach((tx: any, i: number) => say(`${calls[i] ? "CALLS FOR HELP" : "nothing       "}  ${TESTNET.explorer}/tx/${tx.hash}`));
+  for (const [i, tx] of records.entries()) say(`${calls[i] ? "CALLS FOR HELP" : "nothing       "}  ${TESTNET.explorer}/tx/${tx.hash}`);
   const different = Object.entries(seen).filter(([, [one, other]]) => apart(one!, other!) > SAME).map(([name]) => name);
   say(different.length ? `These screens differ: ${different.join(", ")}` : `The robber saw the same ${Object.keys(seen).length} pictures both times: ${Object.keys(seen).join(", ")}.`);
   say(`Its helper's page: ${HELPER_PAGE}${account}/${alarmKey}`);

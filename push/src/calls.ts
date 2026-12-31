@@ -63,7 +63,8 @@ export class Calls {
 
   private keys(): Promise<Vapid | null> {
     const { privateKey, subject } = this.deps.secrets;
-    return (this.vapid ??= privateKey && subject ? loadVapid(privateKey, subject).catch(() => null) : Promise.resolve(null));
+    this.vapid ??= privateKey && subject ? loadVapid(privateKey, subject).catch(() => null) : Promise.resolve(null);
+    return this.vapid;
   }
 
   private records(): Promise<Map<string, WalletRecord>> {

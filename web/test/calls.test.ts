@@ -94,7 +94,7 @@ for (const [what, address] of [["an ordinary account", ACCOUNT], ["another maker
       await heading(page, "A payment calls for help.");
       const first = (await page.getByText("Do not call or message their phone.").boundingBox())!;
       assert.ok(first.y + first.height <= height, `the first advice is on the first screen: ${first.y + first.height}`);
-      assert.match(await page.locator(".found").innerText(), /^Their phone was at\s*-1\.2892, 36\.8169[^]*just now, within about 100 metres\./);
+      assert.match(await page.locator(".found").innerText(), /^Their phone was at\s*-1\.2892, 36\.8169[\s\S]*just now, within about 100 metres\./);
       assert.equal(await page.getByRole("link", { name: "the payment that called" }).getAttribute("href"), `https://stellar.expert/explorer/testnet/tx/${hash}`);
       assert.deepEqual(((await page.evaluate("window.shown")) as string[]).map((s) => s.split(" | ")[0]), ["A payment calls for help"]);
       assert.equal(await page.getByRole("button", { name: /freeze/i }).count(), 0, "there is nothing to freeze");

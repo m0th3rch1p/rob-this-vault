@@ -53,7 +53,7 @@ async function freeze() {
 describe("the story", () => {
   test("opening to ending, with an audit at every beat", async () => {
     await fresh();
-    await page.goto(app.url + "?stepMs=400&actionMs=60&ledgerMs=600000");
+    await page.goto(`${app.url}?stepMs=400&actionMs=60&ledgerMs=600000`);
     await heading(HOME);
     await clean("opening");
     await button("Create the vault with a passkey").click();
@@ -194,7 +194,7 @@ describe("the story", () => {
 describe("failure states", () => {
   test("passkey cancelled: said plainly, browser key offered", async () => {
     await fresh();
-    await page.goto(app.url + FAST + "&fail=passkey");
+    await page.goto(`${app.url}${FAST}&fail=passkey`);
     await button("Create the vault with a passkey").click();
     await page.getByRole("heading", { name: "Setup did not finish" }).waitFor();
     await page.getByText("The passkey prompt was closed or ran out of time.").first().waitFor();
@@ -205,7 +205,7 @@ describe("failure states", () => {
 
   test("no passkey support: the browser key is the way in", async () => {
     await fresh();
-    await page.goto(app.url + FAST + "&nopasskey");
+    await page.goto(`${app.url}${FAST}&nopasskey`);
     await button("Create the vault with a browser key").click();
     await heading("Your vault is ready");
   });
@@ -213,7 +213,7 @@ describe("failure states", () => {
   for (const [step, words] of [["deploy", "The test network did not answer."], ["add-dollars", "The test-money tap is busy."]] as const) {
     test(`setup fails at ${step} and resumes, also after a reload`, async () => {
       await fresh();
-      await page.goto(app.url + FAST + `&fail=${step}`);
+      await page.goto(`${app.url}${FAST}&fail=${step}`);
       await button("Create the vault with a passkey").click();
       await page.locator(".problem").getByText(words).waitFor();
       await clean("setup failed");
@@ -309,7 +309,11 @@ describe("failure states", () => {
         field.focus();
         setTimeout(() => (document.body.dataset.kept = String(document.activeElement === field)), 1500);
       };
-      new MutationObserver((_, o) => document.querySelector("#panic") && (o.disconnect(), type())).observe(document.body, { childList: true, subtree: true });
+      new MutationObserver((_, o) => {
+        if (!document.querySelector("#panic")) return;
+        o.disconnect();
+        type();
+      }).observe(document.body, { childList: true, subtree: true });
     });
     await button("Switch to the victim").click();
     await page.locator("body[data-kept]").waitFor();
@@ -474,7 +478,7 @@ describe("layout", () => {
 
 test("a wait names what is being tried and never shows the previous answer as pending", async () => {
   await fresh();
-  await page.goto(app.url + "?stepMs=60&actionMs=1500&ledgerMs=600000");
+  await page.goto(`${app.url}?stepMs=60&actionMs=1500&ledgerMs=600000`);
   await button("Create the vault with a passkey").click();
   await button("Hand the phone to the thief").click();
   await page.locator('[data-action="buy-coffee"]').click();
@@ -492,7 +496,7 @@ test("a wait names what is being tried and never shows the previous answer as pe
 
 test("the welcome back line leaves at the next action", async () => {
   await fresh();
-  await page.goto(app.url + "?stepMs=60&actionMs=60&ledgerMs=600000");
+  await page.goto(`${app.url}?stepMs=60&actionMs=60&ledgerMs=600000`);
   await button("Create the vault with a passkey").click();
   await button("Hand the phone to the thief").click();
   await pick("buy-coffee", "Paid");

@@ -8,7 +8,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
   LEDGERS_PER_DAY, Rpc, TESTNET, TestnetChain, checkWallet, codeLedgerKey, feeKeyFromSeed, fromBase64, fromHex, instanceLedgerKey, isBackupKey, liveUntil,
-  toBase64, toHex, utf8, type AuthEntry, type VaultConfig,
+  toBase64, toHex, utf8, type VaultConfig,
 } from "../sdk/src/index";
 import { concat } from "../sdk/src/bytes";
 import { alarmSight, carriesAlarm, placeIn } from "../sdk/src/hidden-alarm";

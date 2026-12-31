@@ -98,8 +98,9 @@ export function createLatchDemo(options: { storage: KeyValue; fetch?: FetchLike 
   async function look(): Promise<LatchView> {
     const { wallet, on } = await cast();
     const [held, latch] = await Promise.all([chain.dollars(wallet.address), on.state()]);
-    const left = latch ? await on.left() : held;
-    return { address: wallet.address, balanceCents: centsOf(held), atOnceCents: centsOf(left < held ? left : held), latched: latch !== null, frozen: latch !== null && latch.frozenBy !== null };
+    let atOnce = latch ? await on.left() : held;
+    if (atOnce > held) atOnce = held;
+    return { address: wallet.address, balanceCents: centsOf(held), atOnceCents: centsOf(atOnce), latched: latch !== null, frozen: latch !== null && latch.frozenBy !== null };
   }
   const guarded = async <T>(work: () => Promise<T>): Promise<T | Extract<Outcome, { status: "problem" }>> => {
     try {

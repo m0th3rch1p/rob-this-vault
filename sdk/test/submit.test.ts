@@ -7,7 +7,7 @@ import { softwareSigner } from "../src/auth";
 import { toBase64, encodeStrKey } from "../src/bytes";
 import { tokenCalls, vaultCalls } from "../src/contract";
 import { TESTNET } from "../src/network";
-import { Rpc, Unreachable, type FetchLike, type Simulation } from "../src/rpc";
+import { type Rpc, Unreachable, type FetchLike, type Simulation } from "../src/rpc";
 import { ChannelsSponsor, type FeeSponsor, type SubmitResult } from "../src/sponsor";
 import { submitCall, type LedgerDeps, type SignedCall } from "../src/submit";
 import { feeKeyFromSeed, hostInvoke, unsignedEnvelope } from "../src/tx";
@@ -40,7 +40,7 @@ function errorEvent(code: number): string {
 }
 
 const sponsor = (name: string, result: SubmitResult, log: string[] = []): FeeSponsor => ({
-  name, submit: async () => (log.push(name), result),
+  name, submit: async () => { log.push(name); return result; },
 });
 
 interface Script {
@@ -65,7 +65,7 @@ async function deps(script: Script, sponsors: FeeSponsor[]): Promise<LedgerDeps 
       return { used: script.nonceUsed ?? false, latestLedger: 501 };
     },
     account: async () => ({ sequence: 1n, balance: 100_000_000n }),
-    send: async () => (state.sent++, { status: "PENDING", hash: "", latestLedger: 500 }),
+    send: async () => { state.sent++; return { status: "PENDING", hash: "", latestLedger: 500 }; },
   } as unknown as Rpc;
   return Object.assign(state, {
     rpc, net: TESTNET, sponsors, feeKey: async () => key, now: () => 0,
@@ -158,7 +158,7 @@ test("a transaction that failed for another reason is not offered as proof", asy
 
 test("a passkey refusal asks once and sends nothing", async () => {
   let prompts = 0;
-  const passkey = { kind: "webauthn" as const, publicKey: softwareSigner(new Uint8Array(32).fill(5)).publicKey, sign: async () => (prompts++, new Uint8Array(8)) };
+  const passkey = { kind: "webauthn" as const, publicKey: softwareSigner(new Uint8Array(32).fill(5)).publicKey, sign: async () => { prompts++; return new Uint8Array(8); } };
   const d = await deps({ simulate: () => refusal }, []);
   const out = await submitCall(d, { ...call, signers: [passkey], twins: [vaultCalls(vault).setFrozen(true)] });
   assert.equal(out.status === "refused" && out.proof.kind, "simulation");

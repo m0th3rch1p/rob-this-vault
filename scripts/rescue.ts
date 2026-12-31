@@ -59,7 +59,7 @@ done("Two guardians approve separately and recovery starts", await newPhone.send
 done("The thief cannot veto it", await oldPhone.attempt("thief-veto"), 137);
 for (;;) {
   const view = good(await newPhone.look()) as RescueView;
-  if (view.recovery && view.recovery.mine && view.latestLedger > view.recovery.executableAtLedger) break;
+  if (view.recovery?.mine && view.latestLedger > view.recovery.executableAtLedger) break;
   await pause(4_000);
 }
 done("The new key finishes the recovery", await newPhone.finish());

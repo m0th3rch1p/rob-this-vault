@@ -111,11 +111,18 @@ test("a signature that fails because the epoch changed is retried once and is ne
     let bumped = 1;
     const bump = () => { chain.epoch = new Uint8Array(32).fill(++bumped); };
     // Changed between the read and the submission.
-    chain.answer = () => (bumped === 1 ? (bump(), failure) : accepted);
+    chain.answer = () => {
+      if (bumped !== 1) return accepted;
+      bump();
+      return failure;
+    };
     assert.equal((await engine.attempt("buy-coffee")).status, "accepted");
     assert.equal(chain.calls.length, 2);
     // Still moving after the retry.
-    chain.answer = () => (bump(), failure);
+    chain.answer = () => {
+      bump();
+      return failure;
+    };
     const out = await engine.attempt("buy-coffee");
     assert.equal(out.status === "problem" && out.reason, "rpc");
     assert.equal(chain.calls.length, 4);

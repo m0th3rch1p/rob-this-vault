@@ -52,7 +52,10 @@ test("secrets are recognised, and never leave the device", async () => {
   for (const text of [secret, secret.toLowerCase(), ` ${secret}\n`, `my key: ${secret}`, phrase, `${phrase} ${phrase}`]) assert.ok(looksSecret(text), text);
   for (const text of [G, "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75", "", "hello"]) assert.ok(!looksSecret(text), text);
   const asked: string[] = [];
-  const fetch = async (url: string) => (asked.push(url), { ok: true, status: 404, json: async () => ({}) });
+  const fetch = async (url: string) => {
+    asked.push(url);
+    return { ok: true, status: 404, json: async () => ({}) };
+  };
   for (const text of [secret, phrase, "hello", `${G}A`]) assert.equal((await checkWallet(text, { fetch }) as { status?: string }).status, "problem");
   assert.deepEqual(asked, []);
 });

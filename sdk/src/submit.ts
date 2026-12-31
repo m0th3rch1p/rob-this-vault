@@ -13,7 +13,7 @@ import { addReadOnly, instanceLedgerKey } from "./footprint";
 import type { ToSign } from "./hidden-alarm";
 import type { VaultNetwork } from "./network";
 import { PasskeyCancelled } from "./webauthn";
-import { Rpc, RpcFault, Unreachable, type Simulation } from "./rpc";
+import { type Rpc, RpcFault, Unreachable, type Simulation } from "./rpc";
 import { signedBy } from "./signed";
 import type { FeeSponsor, SubmitResult } from "./sponsor";
 import { hostInvoke, signedEnvelope, unsignedEnvelope, type FeeKey } from "./tx";

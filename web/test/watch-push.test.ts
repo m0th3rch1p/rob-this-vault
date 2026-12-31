@@ -92,9 +92,11 @@ async function asks(page: Page, times: number, ask: () => Promise<void>): Promis
   const answer = () => page.waitForResponse((response) => response.request().method() === "POST");
   let next = answer();
   await ask();
-  for (let left = times - 1; await next, left > 0; left--) {
+  await next;
+  for (let left = times - 1; left > 0; left--) {
     next = answer();
     await page.clock.fastForward(8_000);
+    await next;
   }
 }
 const drain = async (sister: Page) => {
@@ -295,7 +297,9 @@ testInChrome("the real service worker shows a push with no page involved", async
   const trace: unknown[] = [];
   const failed: string[] = [];
   devtools.on("ServiceWorker.workerRegistrationUpdated", (e) => e.registrations.forEach((r) => { known.set(r.registrationId, !r.isDeleted); trace.push([Date.now(), r.registrationId, r.isDeleted]); }));
-  devtools.on("ServiceWorker.workerVersionUpdated", (e) => e.versions.forEach((v) => trace.push([Date.now(), v.registrationId, v.status, v.runningStatus])));
+  devtools.on("ServiceWorker.workerVersionUpdated", (e) => {
+    for (const v of e.versions) trace.push([Date.now(), v.registrationId, v.status, v.runningStatus]);
+  });
   devtools.on("ServiceWorker.workerErrorReported", (e) => failed.push(e.errorMessage.errorMessage));
   await devtools.send("ServiceWorker.enable");
   const deliver = async () => {
@@ -341,7 +345,7 @@ test("a helper's page gives the alert service what it needs to guard the vault, 
   await sister.getByText("You are the helper of someone’s vault.").waitFor();
   const ring = sister.getByRole("link", { name: "Ring me on Telegram" });
   await sister.locator(`a[href="https://t.me/StandInBot?start=${"ab".repeat(16)}"]`).waitFor();
-  assert.deepEqual([posts("/guard").at(0), posts("/chat-code").at(0)], [{ vault: address, sight, freeze: "BwcH".repeat(13) + "Bw" }, { vault: address, sight }]);
+  assert.deepEqual([posts("/guard").at(0), posts("/chat-code").at(0)], [{ vault: address, sight, freeze: `${"BwcH".repeat(13)}Bw` }, { vault: address, sight }]);
   assert.ok(sent.findIndex((s) => s.path === "/guard") < sent.findIndex((s) => s.path === "/chat-code"), "a code is only for a vault that is guarded");
   assert.ok(!(await ring.getAttribute("href"))!.includes(KEY));
   await sister.getByRole("button", { name: BUTTON }).click();

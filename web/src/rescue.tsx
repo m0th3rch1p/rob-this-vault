@@ -169,18 +169,16 @@ export function RescuePage({ address, rescue }: { address: string; rescue: Rescu
           <>
             <H1>{state.approved.length === 2 ? "Both said yes." : "Ask your guardians."}</H1>
             {state.approved.length < 2 && (
-              <>
-                <ol class="steps">
-                  <li>
-                    <p>Send this link to guardians {state.request.pair[0] + 1} and {state.request.pair[1] + 1}.</p>
-                    <CopyButton text={guardianLink(state.request.link)} label="Copy the guardian link" done="Guardian link copied" kind="primary" />
-                  </li>
-                  <li>
-                    <p>Call them, and read them this number. It proves that the link is yours.</p>
-                    <p class="checknumber">{state.request.check}</p>
-                  </li>
-                </ol>
-              </>
+              <ol class="steps">
+                <li>
+                  <p>Send this link to guardians {state.request.pair[0] + 1} and {state.request.pair[1] + 1}.</p>
+                  <CopyButton text={guardianLink(state.request.link)} label="Copy the guardian link" done="Guardian link copied" kind="primary" />
+                </li>
+                <li>
+                  <p>Call them, and read them this number. It proves that the link is yours.</p>
+                  <p class="checknumber">{state.request.check}</p>
+                </li>
+              </ol>
             )}
             <ul class="answers" aria-live="polite">
               {state.request.pair.map((n) => {

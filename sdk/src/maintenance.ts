@@ -1,7 +1,7 @@
 /** Chores for whoever publishes the contracts: paying rent and reading how long it lasts. */
 import { fromBase64, toBase64, toHex } from "./bytes";
 import type { VaultNetwork } from "./network";
-import { Rpc } from "./rpc";
+import type { Rpc } from "./rpc";
 import { waitForTransaction } from "./sponsor";
 import { feeBumpEnvelope, signedEnvelope, unsignedEnvelope, type FeeKey } from "./tx";
 import { XdrWriter } from "./xdr";

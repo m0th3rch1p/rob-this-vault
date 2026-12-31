@@ -134,7 +134,8 @@ export class Hub {
 
   private keys(): Promise<Vapid | null> {
     const { privateKey, subject } = this.deps.secrets;
-    return (this.vapid ??= privateKey && subject ? loadVapid(privateKey, subject).catch(() => null) : Promise.resolve(null));
+    this.vapid ??= privateKey && subject ? loadVapid(privateKey, subject).catch(() => null) : Promise.resolve(null);
+    return this.vapid;
   }
 
   private records(): Promise<Map<string, VaultRecord>> {
@@ -305,7 +306,7 @@ export class Hub {
     if (!await stands()) return false;
     const now = await this.read(vault);
     if (now === undefined) return null;
-    if (!now || now.freeze !== "none") return false;
+    if (now?.freeze !== "none") return false;
     return this.locked(async () => {
       const record = await stands();
       if (!record || record.state.epoch !== now.epoch || record.state.alarmKey !== now.alarmKey) return false;

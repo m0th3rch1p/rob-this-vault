@@ -34,7 +34,7 @@ function ours(page: Page, touch: boolean): Promise<string[]> {
     // The test build hides a leftover note: its banner takes over that element. The noscript next to it stays in both.
     if (document.querySelector("#app > noscript, .stuck")) found.push("index.html left something beside the page");
     const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
-    ids.filter((id, i) => ids.indexOf(id) !== i).forEach((id) => found.push(`duplicate id ${id}`));
+    for (const id of ids.filter((one, i) => ids.indexOf(one) !== i)) found.push(`duplicate id ${id}`);
     if (document.documentElement.scrollWidth > innerWidth) found.push(`horizontal scroll by ${document.documentElement.scrollWidth - innerWidth}px`);
     if (document.querySelectorAll(".btn.primary:not([aria-disabled])").length > 1) found.push("more than one filled button");
 
