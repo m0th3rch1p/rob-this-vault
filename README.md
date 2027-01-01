@@ -131,12 +131,13 @@ Timelocks alone carry a physical-safety risk: express kidnappers *"will sometime
 All four screenshots come from a single Stellar testnet run: [$85 queued with the normal PIN](https://stellar.expert/explorer/testnet/tx/04125e2c4ba140598764eb6a9595ab7cd8b247bbc0cf4a9c0c1e87684c2defc0), [$85 queued with the duress PIN](https://stellar.expert/explorer/testnet/tx/67730a32e3e0f28294cd4fd4c8b6b32ebe1bc14b72c9fce6a8a764edbf421efa), and [the contact's freeze transaction](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473) before either matured. Demo vaults use a 10-minute timelock instead of 24 hours. The first two screenshots are identical byte-for-byte.
 <!-- END:evidence-pictures -->
 
-We executed 180 $85 transfers across 36 testnet vaults (randomized normal vs. duress PIN) and tested distinguishability at three layers:
+We executed 180 $85 transfers across 36 testnet vaults (randomized normal vs. duress PIN) and checked from four sides whether anybody can tell the PINs apart:
 
 | Observer | Outcome |
 |---|---|
 | Over-the-shoulder attacker | Identical text, byte-for-byte identical pixels, identical WebAuthn biometric prompts, and identical geolocation permission timing |
 | 780-feature XDR & timing classifier (`scripts/guess.ts`) | **109 / 180** accuracy — within chance: shuffled labels score **56–115 / 180**, and 109 or more in 34 of 200 shuffles. The range is wide because the five payments of one vault are not independent |
+| The first 18 people who took our online test: the app's screens and real waiting times of two recorded payments | 13 picked the one with the duress PIN; guessing gives 9 on average. Chance alone gives 13 or more about 1 time in 20, so this is too few people to settle it, and not proof that nobody can tell |
 | Emergency contact holding `alarmKey` | **180 / 180** accuracy, recovering exact test coordinates on every duress transaction |
 
 Two observable side effects remain by design:
