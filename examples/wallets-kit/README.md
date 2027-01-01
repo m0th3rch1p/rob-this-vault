@@ -3,7 +3,7 @@
 Apps on Stellar do not hold their users' keys. They ask a wallet to sign, and most do that through one library, [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit). Its makers name Stellar's Laboratory, Blend and FxDAO among those who use it. So an app can do it with one line around its list of wallets and a PIN window of its own, and no wallet has to change:
 
 ```ts
-import { alarmPins, helperLink, withAlarm } from "rob-this-vault"; // from version 0.1.6 on
+import { alarmPins, helperLink, withAlarm } from "rob-this-vault"; // version 0.1.6 or newer
 
 const pins = alarmPins(localStorage);
 
@@ -13,7 +13,7 @@ StellarWalletsKit.init({
 });
 ```
 
-`askPin` opens your app's own PIN window, and `place` says where the device is. The rest of the app stays as it is: it calls `signTransaction` as before. After the alarm PIN, what the wallet signs carries [a hidden call for help](../../docs/HIDDEN-ALARM.md#in-an-ordinary-account).
+`askPin` opens your app's own PIN window, and `place` says where the device is. If npm shows [an older version](https://www.npmjs.com/package/rob-this-vault), take it from this repository, as [app.ts](app.ts) does. The rest of the app stays as it is: it calls `signTransaction` as before. After the alarm PIN, what the wallet signs carries [a hidden call for help](../../docs/HIDDEN-ALARM.md#in-an-ordinary-account).
 
 Once, on a normal day, your user chooses two PINs and gives somebody a link:
 

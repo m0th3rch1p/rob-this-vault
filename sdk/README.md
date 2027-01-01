@@ -66,7 +66,7 @@ A service that should see alarms but not places gets only `alarmSight(alarmKey)`
 
 ## An alarm PIN in front of other people's wallets
 
-From version 0.1.6 on. For an app that asks wallets to sign, with Stellar Wallets Kit or any other module that has a `signTransaction` as SEP-43 writes it:
+In version 0.1.6 or newer, and in the repository. For an app that asks wallets to sign, with Stellar Wallets Kit or any other module that has a `signTransaction` as SEP-43 writes it:
 
 ```ts
 import { alarmPins, helperLink, withAlarm } from "rob-this-vault";

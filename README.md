@@ -2,7 +2,9 @@
 
 **A second PIN for your wallet, for when somebody makes you pay.**
 
-You type the alarm PIN. The payment is made as always: your phone shows the same screen, and on the public ledger it looks like any other payment. But it carries a call for help, and the place you are at. Your sister's phone shows both.
+You type the alarm PIN. The payment is made as always: your phone shows the same screen, and the public ledger does not show which PIN it was. But it carries a call for help, and the place you are at if you allowed that. Your sister's phone shows both.
+
+**It works today with Stellar's own wallet, as it is, when you pay from our page.** Makers of other wallets and apps can build it in.
 
 **[Pay with a robber watching](https://rob-this-vault.blackcat.co.ke/#forced)** (2 minutes, no account, no wallet) · **[Rob our vault on Stellar's main network](https://rob-this-vault.blackcat.co.ke/#rob)** (5 seconds: it is frozen, and you get the key of the stolen phone) · **[Can you spot the alarm?](https://rob-this-vault.blackcat.co.ke/#spot)** (20 seconds) · **[Check what we claim](https://rob-this-vault.blackcat.co.ke/#proof)** (half a minute) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
 
@@ -25,35 +27,22 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 There is no contract of ours in it, and we never hold your money.
 
 <!-- BEGIN:evidence-paid-one -->
-**It has run with real money, in Stellar's own wallet as its makers wrote it.** On 1 January 2027, on the main network:
-
-| | After the PIN | After the alarm PIN |
-|---|---|---|
-| Varial's app on a phone | [0.5 XLM](https://stellar.expert/explorer/public/tx/943d701e0afd4b952cc125703d070629b9011b95f54cb29972ba66655b49627d). Her page stayed silent | [0.5 XLM](https://stellar.expert/explorer/public/tx/f645fefd0e759d59716f7959aa2d3688da4bb1463bc6b5d71325fab0f06aace8). **Her page called for help** |
-| Varial in a browser | [0.1 XLM](https://stellar.expert/explorer/public/tx/c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08). Her page stayed silent | [0.1 XLM](https://stellar.expert/explorer/public/tx/47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0). **Her page called for help**, with the place: our example, a park in Nairobi |
-
-Both alarms arrived, and there was no false one. The wallet showed the same after either PIN. Both accounts are ours, and as far as we know nobody else has paid there yet. [All of it](examples/varial#with-real-money).
+**It has run with real money, in Stellar's own wallet as its makers wrote it.** On 1 January 2027, on the main network, we paid 0.5 XLM twice from Varial's app on a phone, and 0.1 XLM twice from Varial in a browser. After the PIN her page stayed silent ([phone](https://stellar.expert/explorer/public/tx/943d701e0afd4b952cc125703d070629b9011b95f54cb29972ba66655b49627d), [browser](https://stellar.expert/explorer/public/tx/c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08)). After the alarm PIN **it called for help** ([phone](https://stellar.expert/explorer/public/tx/f645fefd0e759d59716f7959aa2d3688da4bb1463bc6b5d71325fab0f06aace8), [browser](https://stellar.expert/explorer/public/tx/47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0)). The wallet showed the same each time. Both accounts are ours, and as far as we know nobody else has paid there yet. [All of it](examples/varial#with-real-money).
 <!-- END:evidence-paid-one -->
 
 **[Check your wallet](https://rob-this-vault.blackcat.co.ke/#check).** How much could somebody take who has it open in front of them? This needs only your public address, on the main network too.
 
-**What it cannot do.** This page calls for help, and does not hold the money back: that leaves at once, with either PIN. If they make you pay in the wallet itself, no alarm goes out. For Varial we wrote an alarm password [as a patch](examples/varial#with-the-patch), which has not been proposed to its makers yet. The page has had no outside review.
+**What it does, and what it does not.** With the alarm PIN your payment goes through as usual, and your sister is alerted. That money is gone. Only the savings and the vault in the table below hold money back. A payment that you make inside the wallet itself, and not from this page, calls nobody. The page has had no outside review.
 
-**What you get depends on where your money is.** Where it waits, a big payment of your own waits for a day too, so that part is for savings.
+**The alarm can save the money too, if it lies where it has to wait.** A big payment of your own waits for a day there as well, so that part is for savings.
 
 | Your money is in | Runs on | The alarm calls for help | It also saves the money | What it takes |
 |---|---|---|---|---|
 | [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page, or in an app that [adds it](examples/wallets-kit) | no: everything can leave at once | Varial, as it is |
 | [Savings that your wallet opens](https://rob-this-vault.blackcat.co.ke/#own) | testnet only, until it is audited | yes, when you pay on our page | yes: more than $15 waits for a day | nothing from the wallet's maker |
 | [Our vault](https://rob-this-vault.blackcat.co.ke/#forced) | testnet. [On the main network](#how-the-vault-works) with play money only until it is audited | yes | yes, in the same way | a new wallet |
-| A smart wallet that you have | the main network and testnet | yes | no: one key sends everything at once | one call in its app |
-| A smart wallet with [the latch](docs/LATCH.md) | testnet. [On the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) with play money only until it is audited | yes | yes, in the same way | one call in its app, one signature by its owner |
 
-**You make a wallet?** [The alarm is one call](#put-it-in-your-own-wallet) between making a payment and signing it. Then it works wherever your users pay, on their phones too.
-
-<!-- BEGIN:evidence-wallets-kit-one -->
-**You make an app? You can put an alarm PIN in front of other people's wallets,** with one line around the list of wallets and a PIN window of your own. Apps on Stellar ask wallets to sign through [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit), which was downloaded [137,899 times](https://api.npmjs.org/downloads/point/2026-12-01:2026-12-30/@creit.tech/stellar-wallets-kit) in December. [With our `withAlarm`](examples/wallets-kit), [Varial](https://stellar.expert/explorer/testnet/tx/be8f2a9f37f8adf09ee7aa7319862784b40298a0e3967a7c325ee33cfc7e30d8), [xBull](https://stellar.expert/explorer/testnet/tx/820bd79d781b5711c4b80a08b2f0ea78ef5bf2e6f6ac202f536f6551716686f7) and [Albedo](https://stellar.expert/explorer/testnet/tx/f8e45203c2333bdc4ea7857017157735c92039f5381a68ea6ceaa2aa19be2268) signed a call for help on testnet, each as its makers wrote it. We have not tried the kit's other wallets. Nobody uses this yet: we wrote it on 1 January, and its makers do not know about it.
-<!-- END:evidence-wallets-kit-one -->
+**You make a wallet or an app?** [Here is what you add](#put-it-in-your-own-wallet): one call, and then the alarm works wherever your users pay.
 
 <!-- BEGIN:evidence-unchanged-one -->
 **The same wallet, unchanged, also opens savings that wait,** with test money. From [these](https://stellar.expert/explorer/testnet/contract/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3) the [$85 after the alarm PIN](https://stellar.expert/explorer/testnet/tx/f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29) did not leave, and a sister in another browser [froze them](https://stellar.expert/explorer/testnet/tx/0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee). [How to repeat it, and what it does not protect](examples/varial).
@@ -74,33 +63,37 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 
 **It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo.
 
-**We would start with people who keep dollars in an app for money from abroad,** like [MoneyGram's in Colombia and El Salvador](https://thepaypers.com/crypto-web3-and-cbdc/news/moneygram-stellar-extend-partnership-to-scale-stablecoin-utility-in-latam). In Bogotá 40 people reported in 2025 that they were driven around and made to empty their accounts, after 8 the year before ([Vanguardia](https://www.vanguardia.com/colombia/2026/03/01/victimas-retenidas-y-cuentas-vaciadas-el-paseo-millonario-vuelve-a-atemorizar-a-los-colombianos/)). Our alarm works in the program of that app's wallets as it is, tried on testnet. The app would have to make the call, and we have not asked its maker yet. Our wait and freeze do not fit that program yet. [Why there, and what we have not asked yet](docs/WHO-NEEDS-THIS.md#where-we-would-start).
+**A bank already gives it to its customers.** With the [panic code](https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer) of South Africa's Discovery Bank, the app "behaves as normal" while the bank gets "your live location". It "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
 
-**A bank can hide a panic code, because its records are private. On a public ledger everybody can look.** With the [panic code](https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer) of South Africa's Discovery Bank, the app "behaves as normal" while the bank gets "your live location". A wallet has no bank behind it, and a robber can look up what it did. So we put the alarm inside the payment itself. We looked for another wallet that does this and found none.
+**A bank can hide that, because its records are private. On a public ledger everybody can look.** A wallet has no bank behind it, and a robber can look up what it did. So we put the alarm inside the payment itself. We looked for another wallet that does this and found none.
+
 <!-- BEGIN:evidence-people-first -->
 
 <!-- END:evidence-people-first -->
 
+- **People switch such limits on.** More than 5 million customers of the Brazilian bank Nubank [have activated a mode](https://nu.com/pt/sala-de-imprensa/consumidores/carnaval-seguro-pioneiro-modo-rua-do-nubank-ja-protege-mais-de-5-milhoes-de-clientes) in which they cap their own payments away from a Wi-Fi they trust, the bank said in February 2026. There the bank enforces the cap. Here a contract does, whatever the phone says.
 - **People who use wallets ask for a second PIN.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it), none of them on Stellar. In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
-- **One journalist has heard that it helps.** The bank's panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
+- **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", a prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) in 2023 (our translation).
 - **Wallets are told to hold money back.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before, and asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 
+**We would start with people who keep dollars in an app for money from abroad,** like [MoneyGram's in Colombia and El Salvador](https://thepaypers.com/crypto-web3-and-cbdc/news/moneygram-stellar-extend-partnership-to-scale-stablecoin-utility-in-latam). In Bogotá 40 people reported in 2025 that they were driven around and made to empty their accounts, after 8 the year before ([Vanguardia](https://www.vanguardia.com/colombia/2026/03/01/victimas-retenidas-y-cuentas-vaciadas-el-paseo-millonario-vuelve-a-atemorizar-a-los-colombianos/)). That app's wallet program carries our alarm unchanged, tried on testnet. The app needs one call more, and we have not asked its maker yet. Our wait and freeze do not fit that program so far. [Why there, and what we have not asked yet](docs/WHO-NEEDS-THIS.md#where-we-would-start).
+
 <!-- BEGIN:evidence-people-last -->
-**Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Grace was not sure about feeling safe while lying to thieves.
+**Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One of them, Marl, wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers". Another, Grace, was not sure about feeling safe while lying to thieves.
 <!-- END:evidence-people-last -->
 
 <!-- BEGIN:evidence-census-one -->
-**On Stellar, one key is enough.** On 30 December 2026 we went through all 17,280 smart wallets on the main network, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: most of them lie unused so far. [How we counted, and how much they hold](docs/WHO-NEEDS-THIS.md#and-on-stellar).
+**On Stellar, one key is enough.** On 30 December 2026 we went through all 17,280 smart wallets on the main network, and could read the rules of 15,535. 23 of those ask for a second key. In the other 15,512, one key sends everything, at once. It is early: most of them lie unused so far. [How we counted, and how much they hold](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
 
-**Who would pay for it: the wallet's maker, not the person who is robbed.** [Discovery Bank does it that way](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers). We want to win the makers of savings wallets first. None has agreed yet, and the library is free. [Whom we would ask next, and what each would have to do](docs/WHO-NEEDS-THIS.md#whom-we-would-ask-next). [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
+**Who would pay for it: the wallet's maker, as a reason for people to keep their savings there.** [Discovery Bank gives it to its customers](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers). We want to win the makers of savings wallets first. None has agreed yet. Our library costs them nothing. What costs is the work in their app, and an alert service of their own. [Whom we would ask next, and what each would have to do](docs/WHO-NEEDS-THIS.md#whom-we-would-ask-next). [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
 ## How the vault works
 
 **The robber gets $15 that day. Anything more waits for a day,** with either PIN, so the wait gives nothing away. Before the day is over, your sister freezes the vault with one tap, or our alert service does it in the last hour. So one of the two has to be there. If nobody is watching, the alarm PIN freezes the vault at once, and everyone can look that up.
 
 1. **The phone alone can send $15 a day.** More is <!-- TX:Thief takes $85|refused -->[refused](https://stellar.expert/explorer/testnet/tx/7599f2fad4810dd64d16aa783ed0e4be3fc4673eb9e1db9dc6ef789a93d68199)<!-- /TX -->. It has to be announced, and <!-- TX:Thief queues the $85|waits -->[waits](https://stellar.expert/explorer/testnet/tx/01c25557ccb278ed56099d938181016494daaf3131fdc4c9fadf66d0d00e5a5e)<!-- /TX --> about a day. (In the demo, 10 minutes.)
-2. **The alarm is a number that is there anyway.** Every payment by a smart wallet on Stellar carries 64 bits that wallets pick at random. After the alarm PIN, 25 of them are the alarm and 39 are the phone's place, encrypted so that all 64 still look random. Only the key on your sister's phone reads them. (An ordinary account has no such number. There it stands [in the address that the payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account).) The phone sends nothing else, so whoever blocks the alarm blocks the payment too. [The method, with numbers to test against](docs/HIDDEN-ALARM.md).
+2. **The alarm is a number that is there anyway.** Every payment by a smart wallet on Stellar carries 64 bits that wallets pick at random. After the alarm PIN, 25 of them are the alarm and 39 are the phone's place, encrypted so that all 64 still look random. Only the key on your sister's phone reads them. (An ordinary account has no such number. There it stands [in the address that the payment comes from](docs/HIDDEN-ALARM.md#in-an-ordinary-account).) There is no second message, so whoever blocks the alarm blocks the payment too. [The method, with numbers to test against](docs/HIDDEN-ALARM.md).
 3. **Help is called, and the vault freezes.** Your sister sees the alarm on a map and <!-- TX:The sister freezes the vault in the pictures|freezes the vault -->[freezes the vault](https://stellar.expert/explorer/testnet/tx/c599c08fb061630c5944ddc69bfd06469e3b912d006c51aa00093289278df473)<!-- /TX -->. If she does not, our [alert service](push) <!-- TX:The alert service freezes the vault|does it -->[does it](https://stellar.expert/explorer/testnet/tx/40e609557b91151656b6083c04cc33a5ecb15d7f89f129b31956e6da7cc94902)<!-- /TX --> an hour before the money can leave. If nobody is watching, the alarm PIN <!-- TX:Alarm PIN: the vault is frozen right after|freezes it at once -->[freezes it at once](https://stellar.expert/explorer/testnet/tx/38f486f598578b9b5cbbda31b69e37a7cc0f13b09ed42d2440b2d67ea22f97c2)<!-- /TX -->. A freeze throws away everything that waits.
 4. **You get the vault back.** A recovery key, or 2 of 3 guardians, <!-- TX:The new key finishes the recovery|move it to a new phone -->[move it to a new phone](https://stellar.expert/explorer/testnet/tx/dcf838015bfe5208bda294d271838b5ca93f99c9ffc18b1a3724dae0d0d1239c)<!-- /TX -->. If the vault was frozen first, the thief <!-- TX:The thief cannot veto it|cannot cancel that -->[cannot cancel that](https://stellar.expert/explorer/testnet/tx/753b795bf36d9a3828a9957a9d6d468d7a739429806205d7f8f8c783d0520320)<!-- /TX -->. [What a thief can try with your unlocked phone](docs/STOLEN-PHONE.md), with a transaction for each.
 
@@ -141,6 +134,16 @@ The test is our own, and `./demo.sh verify` works it out again from the public l
 
 ## Put it in your own wallet
 
+| You make | You add | The alarm | The money can wait too |
+|---|---|---|---|
+| An app that asks other wallets to sign | [one line and a PIN window](examples/wallets-kit) | in payments from your app | no |
+| A wallet for ordinary accounts | [one call](examples/ordinary-account), or for Varial [our patch](examples/varial#with-the-patch), which its makers have not seen yet | in every payment | no |
+| A smart wallet | one call, as below | in every payment | yes, with [the latch](docs/LATCH.md): one signature by the owner. Unaudited, so with test money only |
+
+<!-- BEGIN:evidence-wallets-kit-one -->
+**An app can put it in front of other people's wallets,** with one line around its list of wallets and a PIN window of its own. Apps on Stellar ask wallets to sign through [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit), which was downloaded [137,899 times](https://api.npmjs.org/downloads/point/2026-12-01:2026-12-30/@creit.tech/stellar-wallets-kit) in December. [With our `withAlarm`](examples/wallets-kit), [Varial](https://stellar.expert/explorer/testnet/tx/be8f2a9f37f8adf09ee7aa7319862784b40298a0e3967a7c325ee33cfc7e30d8), [xBull](https://stellar.expert/explorer/testnet/tx/820bd79d781b5711c4b80a08b2f0ea78ef5bf2e6f6ac202f536f6551716686f7) and [Albedo](https://stellar.expert/explorer/testnet/tx/f8e45203c2333bdc4ea7857017157735c92039f5381a68ea6ceaa2aa19be2268) signed a call for help on testnet, each as its makers wrote it. We have not tried the kit's other wallets. Nobody uses this yet: we wrote it on 1 January, and its makers do not know about it.
+<!-- END:evidence-wallets-kit-one -->
+
 `npm install rob-this-vault`. The alarm is one change between making a payment and signing it:
 
 ```ts
@@ -159,7 +162,7 @@ listenForCalls(address, alarmKey, (heard) => { if (heard.status === "ok") for (c
 ```
 
 <!-- BEGIN:evidence-any-wallet-one -->
-**The wallets that people have can carry it.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. [The alarm worked in all of them](docs/DEPLOYMENT.md#the-alarm-in-other-wallets), on testnet and as they are: a wallet's contract never sees the number. Its app has to make one call more, or the page that prepares the payment.
+**The wallets that people have can carry it.** 87 of 100 smart wallets on Stellar's main network run one of twelve programs. [The alarm worked in all twelve programs](docs/DEPLOYMENT.md#the-alarm-in-other-wallets), on testnet and as they are: a wallet's contract never sees the number. Its app has to make one call more, or the page that prepares the payment.
 
 **It goes into ordinary accounts too, without any contract,** and most accounts on Stellar are of that kind: [how](docs/HIDDEN-ALARM.md#in-an-ordinary-account), and [an example](examples/ordinary-account) of 20 seconds. [Our patch](examples/varial#with-the-patch) gives Varial an alarm password of its own, for the payments that you make in it: [this one](https://stellar.expert/explorer/testnet/tx/fc2a84f898c18b0e5ad02b92f37a9ac5526ca133575d55f1ef5afbd9713fce21) calls for help. The wallet's own 4,598 tests pass with it.
 <!-- END:evidence-any-wallet-one -->
@@ -192,7 +195,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 
 | | How | Result |
 |---|---|---|
-| The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
+| The five contracts: the four on the main network, and the checker of post-quantum backup keys, on testnet | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, on every push. Six hold for every possible input | No payment takes a day over the limit, and nothing leaves a frozen wallet. The seventh tries any three payments in a row |
 | App, library and alert service | 515 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
@@ -213,9 +216,9 @@ npm ci && npm test      # the 515 tests of the app, the library and the alert se
 
 - The vault and the latch are unaudited. On the main network we have robbed one vault and one wallet, and left another vault there for everybody, all with a coin that is worth next to nothing. The physical phone with our vault and the 100 robberies are on testnet. With an ordinary account we have made four small payments of real money, between two accounts of ours.
 - It is new. No wallet maker has built it in yet, and only a few people outside this project have tried it.
-- With a wallet you already have, only payments made on our pages call for help, and only the savings wait. Its usual money leaves at once. For the savings you need the wallet's extension, so a browser on a computer. Payments work with Varial's app on a phone too, over WalletConnect. We have tried no other maker's app.
+- With a wallet you already have, only payments made on our pages call for help, or in an app that adds the alarm, and we know of none yet. Only the savings wait. Its usual money leaves at once. For the savings you need the wallet's extension, so a browser on a computer. Payments work with Varial's app on a phone too, over WalletConnect. We have tried no other maker's app.
 - The page for payments with real money has no audit either. It holds no money and no key of your wallet, and it sends nothing but the payment that you asked for: [the check](sdk/src/send.ts), and [its tests](sdk/test/send.test.ts).
-- Nobody has measured whether alarm PINs make robberies safer. That is why this one changes nothing that a robber can see, and refuses nothing.
+- Nobody has measured whether alarm PINs make robberies safer. That is why this one refuses nothing, and changes nothing on the phone or in the payment. What a robber can see is the freeze. It comes hours later if somebody watches the vault, and at once if nobody does.
 - Somebody has to act on a hidden alarm: your sister, our small alert service, or any computer that runs `npx rob-this-vault watch`. If all of them fail for the whole wait, the money leaves. If nobody watches from the start, the alarm PIN freezes the vault at once, and everyone can look that up. The phone asks the service about once a day whether it watches, so a service that has just failed is noticed late.
 - The $15 is per day. Until the vault is frozen, a thief can take it again every day.
 - Choose guardians who would never help a thief. One of them, together with your stolen phone, can take the vault. [Every combination of stolen keys](docs/THREAT-MODEL.md#two-credentials-compromised).

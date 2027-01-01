@@ -7,7 +7,7 @@ This describes the version 2 vault in `contracts/smart-vault`. The design is fro
 ## Honest limits
 
 - Unaudited. On the main network it has only ever held a coin that is worth next to nothing.
-- We found no study that shows whether alarm PINs keep people safer. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm changes nothing that a robber can see, and refuses nothing.
+- We found no study that shows whether alarm PINs keep people safer. A [2010 report by the staff of the US FTC](https://www.ftc.gov/node/47107) on emergency PINs for cash machines found that none had been put to use, and warned that they may even increase the danger. That is why the alarm changes nothing on the phone or in the payment, and refuses nothing. What a robber can see is the freeze. It comes hours later if somebody watches the vault, and at once if nobody does.
 - The place is where the phone is, not where you are. Indoors it can be off by more than it says.
 - The thief can still take the daily cap, every day, until the vault is frozen.
 - If nobody notices the theft for the length of the delay, the queued transfer goes through.
