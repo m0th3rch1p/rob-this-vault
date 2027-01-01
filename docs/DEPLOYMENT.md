@@ -322,6 +322,12 @@ Of the last two, the first cost more, because it also paid for storing the recei
 
 The alarm key of this wallet is in `mainnet-alarm.json` on purpose, so that everybody can read the alarm: `./demo.sh verify` does. From an empty `.cache`, `npx tsx scripts/mainnet.ts` does it all again with new wallets (about 15 minutes).
 
+## What it costs
+
+<!-- BEGIN:evidence-costs -->
+The alarm adds no fee. The rest are the network's fees, as we saw them [on the main network](#robbed-on-the-main-network) on 31 December 2026: 1.6 XLM to make a vault, once (about 17 cents that day), 0.02 to 0.064 XLM for a payment (less than a cent), and 0.21 XLM to put the latch on a wallet. The wallet's maker can pay them for its users, as [a free service](#a-hidden-alarm-on-the-main-network) did for us.
+<!-- END:evidence-costs -->
+
 ## The alarm in other wallets
 
 A wallet's program gets the hash of what was signed, and never the number in it. So the alarm should work in every smart wallet on Stellar, whoever made it. We tried that with the most common programs of four makers. The script fetches each of them from the main network by its hash, makes a new wallet with it on testnet, and pays the same person twice, 15 XLM each time: once with the everyday PIN, once with the alarm PIN. Then only the shared key can tell the two payments apart, and it reads the place out of the second.
