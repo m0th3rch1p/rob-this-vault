@@ -17,6 +17,12 @@ We went through each of them in the source. **We found no mistake behind any, an
 | Enhancement | A change without an event | 23 | They all write one, in a function that they call. The scanner does not follow that call |
 | Enhancement | Not the newest version of Soroban's SDK | 4 | True. We use version 28, because OpenZeppelin's account library needs it |
 
+## Known holes in the libraries
+
+Scout has a list of these too, but it could not read it: its log says "Failed to load vulnerability database". So we asked [OSV](https://osv.dev), which has the same reports, about every library in our lock files, on 1 January 2027. Two have a known hole: crypto-bigint 0.5.5 ([RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html)) and curve25519-dalek 4.1.3 ([RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html)). Neither is in a contract: `cargo tree --target wasm32v1-none -e normal -i crypto-bigint@0.5.5` finds nothing, and the same goes for the other.
+
+One library in the four older contracts has notes of the kind "unsound", with no known attack: heapless 0.8.0. It comes with Soroban's SDK 28, so every contract made with that version has it.
+
 ## Do it again
 
 GitHub runs it after every change to a contract: "security scanner" under Actions, about 15 minutes. [The script](../scripts/scout.sh) repairs the scanner's image first, which could not build itself any more on that day, and says how. Then [a second script](../scripts/scout.mjs) compares what it finds with [the list of what we have looked at](../contracts/scout.json), and fails at anything new.
