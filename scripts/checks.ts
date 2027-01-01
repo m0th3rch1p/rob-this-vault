@@ -57,9 +57,9 @@ interface Robbed {
 }
 
 /** Real payments on our page with Stellar's own wallet as its makers wrote it, from one account of ours to another. */
-interface PaidWith { version: string; from: string; to: string; sum: string; pin: string; alarm: string; alarmKey: string; place?: Place }
+interface PaidWith { version: string; from: string; to: string; sum: string; coin?: "XLM" | "USDC"; pin: string; alarm: string; alarmKey: string; place?: Place }
 /** `withoutPin`: one more payment by the browser's account, which was not made on our page. */
-interface Paid { phone: PaidWith; browser: PaidWith & { withoutPin: string } }
+interface Paid { phone: PaidWith; browser: PaidWith & { withoutPin: string }; dollars?: PaidWith }
 
 /** The records, and the file of each. Only the first has to be there. */
 export interface Records { paid?: Paid; deployment: Recorded; robberies?: { robberies: Robbery[]; unfinished: unknown[] }; demands?: Demands; alarm?: Mainnet; robbery?: Robbed }
@@ -203,26 +203,30 @@ async function mainnet(check: Check, { program, wallet, robber, alarmKey, place,
 }
 
 /** What each side of a payment of XLM got or gave, as the ledger tells it. */
-async function moved(tx: string): Promise<{ from: string; to: string; amount: string } | null> {
+async function moved(tx: string): Promise<{ from: string; to: string; amount: string; coin: "XLM" | "USDC" } | null> {
   const answer = await ask(`${MAINNET_READ.horizonUrl}/transactions/${tx}/payments`);
-  const found = (await answer.json() as { _embedded?: { records: Array<{ type: string; from: string; to: string; amount: string; asset_type: string }> } })._embedded?.records ?? [];
+  const found = (await answer.json() as { _embedded?: { records: Array<{ type: string; from: string; to: string; amount: string; asset_type: string; asset_code?: string; asset_issuer?: string }> } })._embedded?.records ?? [];
   const [one] = found;
-  return found.length === 1 && one!.type === "payment" && one!.asset_type === "native" ? one! : null;
+  if (found.length !== 1 || one!.type !== "payment") return null;
+  const { code, issuer } = MAINNET_READ.dollar;
+  const coin = one!.asset_type === "native" ? "XLM" : one!.asset_code === code && one!.asset_issuer === issuer ? "USDC" : null;
+  return coin && { ...one!, coin };
 }
 
 /** Real money, paid on our page with Stellar's own wallet app as it is in the store. */
-async function paidForReal(check: Check, { phone, browser }: Paid): Promise<void> {
-  const one = async (claim: string, { from, to, sum, pin, alarm, alarmKey, place }: PaidWith): Promise<void> => {
+async function paidForReal(check: Check, { phone, browser, dollars }: Paid): Promise<void> {
+  const one = async (claim: string, { from, to, sum, coin = "XLM", pin, alarm, alarmKey, place }: PaidWith): Promise<void> => {
     const [{ calls, at, says }, ...both] = await Promise.all([twoPayments(from, pin, alarm, fromHex(alarmKey), MAINNET_READ), moved(pin), moved(alarm)]);
-    check(claim, calls && at === (place ? placeText(place) : null) && both.every((it) => !!it && it.from === from && it.to === to && Number(it.amount) === Number(sum)), says, txAt(alarm, MAINNET_READ));
+    check(claim, calls && at === (place ? placeText(place) : null) && both.every((it) => !!it && it.from === from && it.to === to && it.coin === coin && Number(it.amount) === Number(sum)), says, txAt(alarm, MAINNET_READ));
   };
   await one(`Two real payments of ${phone.sum} XLM with Stellar's own wallet app on a phone, and only the one after the alarm PIN calls for help`, phone);
   await one(`And two of ${browser.sum} XLM with the same wallet in a browser`, browser);
+  if (dollars) await one(`And two of ${dollars.sum} USDC, Circle's own, with the wallet in the browser`, dollars);
   const typedNone = await Promise.all([browser.withoutPin, browser.pin, browser.alarm].map(async (tx) => {
     const { envelope_xdr: envelope, source_account: source } = await (await ask(`${MAINNET_READ.horizonUrl}/transactions/${tx}`)).json() as { envelope_xdr: string; source_account: string };
     return withoutPin(fromBase64(envelope), browser.from, source);
   }));
-  check("That account also paid once without our page, and the ledger shows that no PIN was typed for it", typedNone.join() === "true,false,false", "one of its three", txAt(browser.withoutPin, MAINNET_READ));
+  check("That account also paid once without our page, and the ledger shows that no PIN was typed for it", typedNone.join() === "true,false,false", "one of three", txAt(browser.withoutPin, MAINNET_READ));
 }
 
 const REFUSED = { send: 107, all: 107, thaw: 3002, helpers: 107 } as const;

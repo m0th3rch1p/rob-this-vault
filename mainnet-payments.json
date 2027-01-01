@@ -24,5 +24,21 @@
       "within": 20
     },
     "placeName": "Uhuru Park, Nairobi"
+  },
+  "dollars": {
+    "version": "5.55.0",
+    "from": "GDYFANA2L3DT2TIKHUS22V7VHWV47DHZNFVSNPAEU6QUOEU2OSP27ART",
+    "to": "GB6MSHYS32H6LU5MGFETZAQNRZH26DBZVE3PW2EWTKZC2S7LPX6B2EUR",
+    "coin": "USDC",
+    "sum": "0.02",
+    "pin": "6b29d5ff7fdf221ddc0f01d82dc9c79d59bdce43cd7638a0300c72a57598eebf",
+    "alarm": "7c53580250a9a6c15979e7adb75fa32981e029bccd55387c956a6d50d8c9f1b7",
+    "alarmKey": "360ff3c3b9aade07c8896938af97577fa8356afb89f3661f071b00a968b1032f",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "placeName": "Uhuru Park, Nairobi"
   }
 }

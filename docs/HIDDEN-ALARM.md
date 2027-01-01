@@ -128,7 +128,7 @@ It needs nothing from the wallet: the account can be any one on the main network
 - **What gets past it.** A permission that somebody else sends in for the account: it is inside another person's transaction and has a number of its own, which every wallet picks at random. And whoever has the secret words *and* knows this project can write a number by hand. It then looks like a payment with the usual PIN.
 - **A smart wallet does not show it.** All its payments have a number, with a PIN and without.
 
-Checked on real payments: one of our accounts on the main network paid three times on 1 January 2027, [once without our page](https://stellar.expert/explorer/public/tx/ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe), once with the PIN and once with the alarm PIN. Only the first is in the list, and `./demo.sh verify` looks that up. On testnet [a live test](../web/test/live-send.ts) pays in all three ways. Her page showed the payment without a PIN 7 and 8 seconds later. With the page closed, the alert came after 19 seconds, in the one time that we tried.
+Checked on three real payments that one of our accounts made on the main network on 1 January 2027: [once without our page](https://stellar.expert/explorer/public/tx/ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe), once with the PIN and once with the alarm PIN. Only the first is in the list, and `./demo.sh verify` looks that up. On testnet [a live test](../web/test/live-send.ts) pays in all three ways. Her page showed the payment without a PIN 7 and 8 seconds later. With the page closed, the alert came after 19 seconds, in the one time that we tried.
 
 ## The helper's side, for any wallet
 
