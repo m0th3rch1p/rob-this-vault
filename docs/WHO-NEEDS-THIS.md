@@ -107,15 +107,15 @@ We have not talked to either company, and none of them knows us. We cannot see w
 
 ## Whom we would ask next
 
-We have asked one of them so far: on 31 December 2026 [the makers of the Smart Account Kit](https://github.com/stellar/smart-account-kit/issues/54). The others do not know about us.
+So far we have written to one maker, on 31 December 2026: [the Smart Account Kit](https://github.com/stellar/smart-account-kit/issues/54). Those in this table do not know about us.
 
 | Who | Why they | What they would have to do | What is ready |
 |---|---|---|---|
-| **Stellar Wallets Kit** (Creit Tech) | One library through which many apps ask wallets to sign, so one addition reaches them all | Name the add-on in their documentation, or take it over | [The add-on](../examples/wallets-kit), tried with three of its wallets |
+| **Stellar Wallets Kit** (Creit Tech) | One library through which many apps ask wallets to sign, so one addition reaches them all | Name the add-on in their documentation, or take it over. They have taken [wallet modules](https://github.com/Creit-Tech/Stellar-Wallets-Kit/pull/125) from others | [The add-on](../examples/wallets-kit), tried with three of its wallets |
 | **Varial** (Stellar Development Foundation) | The alarm would also work for payments made in the wallet itself | Review a patch | [The patch](../examples/varial#with-the-patch). The wallet's own tests pass with it |
 | **MoneyGram's app** and **Crossmint**, who makes its wallets | Dollar savings in cities where people are held and made to pay, as above | One call in the app, and a second PIN | [The alarm in the three programs](DEPLOYMENT.md#the-alarm-in-other-wallets) that nine of ten of its wallets run |
 | **Wallets that join Onafriq** | It is [taking on wallet providers](https://techmoran.com/2026/12/16/onafriq-stellar-partner-to-bring-usdc-cash-outs-to-african-mobile-money-and-bank-accounts/) who let people turn USDC on Stellar into mobile money, and expects the first payments in early 2027. Then dollars on a phone become cash in minutes, also for a robber | Build the alarm in before that starts | [The library](../sdk), and examples for three kinds of wallet |
-| **Rescue.co** in Kenya | Somebody has to come. Bolt's app there [already sends a rider's exact place](https://techtrendske.co.ke/2026/12/10/bolt-links-emergency-assist-to-rescue-co-as-kenyas-road-deaths-rise/) to its dispatch centre, and from there to emergency services or private security | Take a call for help from an app that is not Bolt | [The alert service](../push) hears a call within about 20 seconds, and wakes the sister's phone. Only her page knows the place. A dispatcher would need the same key as she has |
+| **Rescue.co** and **AURA** in Kenya | Somebody has to come. Bolt's app there [already sends a rider's exact place](https://techtrendske.co.ke/2026/12/10/bolt-links-emergency-assist-to-rescue-co-as-kenyas-road-deaths-rise/) to Rescue.co's dispatch centre, and from there to emergency services or private security. AURA [connects people with security and medical responders](https://www.standardmedia.co.ke/health/tech-innovation/article/2001558173/tech-driven-emergency-response-gains-ground-as-platform-targets-gaps-in-public-system) near them, and works with Uber and Glovo | Take a call for help from a money app | [The alert service](../push) hears a call within about 20 seconds, and wakes the sister's phone. Only her page knows the place. A dispatcher would need the same key as she has |
 
 ## What is missing in the wallets that exist
 
