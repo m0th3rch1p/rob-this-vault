@@ -17,16 +17,16 @@ export async function liveUntil(rpc: Rpc, key: Uint8Array): Promise<{ until: num
 }
 
 /**
- * Extend one entry to `days` from now. Returns what it cost in stroops, or null where the price
+ * Extend entries to `days` from now, all in one transaction. Returns what it cost in stroops, or null where the price
  * is above `maxStroops` and nothing was sent.
  */
 export async function extendEntry(
-  rpc: Rpc, net: VaultNetwork, payer: FeeKey, ledgerKey: Uint8Array, days: number, maxStroops: number,
+  rpc: Rpc, net: VaultNetwork, payer: FeeKey, ledgerKeys: Uint8Array[], days: number, maxStroops: number,
 ): Promise<number | null> {
   const account = await rpc.account(payer.address);
   if (!account) throw new Error("the paying account does not exist");
-  // Footprint: read this one entry, write nothing.
-  const footprint = new XdrWriter().u32(0).u32(1).raw(ledgerKey).u32(0).u32(0).u32(0).u32(0).u64(0n).bytes();
+  // Footprint: read these entries, write nothing.
+  const footprint = ledgerKeys.reduce((w, key) => w.raw(key), new XdrWriter().u32(0).u32(ledgerKeys.length)).u32(0).u32(0).u32(0).u32(0).u64(0n).bytes();
   const base = {
     source: payer.address, sequence: account.sequence + 1n, validUntil: Math.floor(Date.now() / 1000) + 180,
     operation: { type: "extend" as const, ledgers: days * LEDGERS_PER_DAY },

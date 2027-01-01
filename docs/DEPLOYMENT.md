@@ -430,9 +430,9 @@ Delays are set at deployment and cannot be changed. `get_config` reports `produc
 
 ## Keeping it alive
 
-Soroban archives contract code and entries whose rent has run out. `extend_ttl` on a vault is open to anyone. Whoever published the contracts keeps the shared wasm code paid:
+Soroban archives contract code and entries whose rent has run out. `extend_ttl` on a vault is open to anyone. Whoever published the contracts keeps the shared wasm code paid. The script takes every contract that our records name, also the wallets of other makers that `./demo.sh verify` looks at. On 1 January 2027 we paid for 120 days or more:
 
 ```sh
-npx tsx scripts/extend.ts              # show how long everything published stays paid
+npx tsx scripts/extend.ts              # show what runs out first
 npx tsx scripts/extend.ts --days 60    # extend what has less than 60 days left
 ```

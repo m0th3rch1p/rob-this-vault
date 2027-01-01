@@ -48,7 +48,7 @@ No wallet, no account, nothing to install.
 
 | | Today |
 |---|---|
-| Real money | Four payments, two with each PIN, 1.2 XLM in all, between two accounts of ours. Varial signed them, two in its phone app and two in a browser. [A fifth payment, of 2.1 XLM](https://stellar.expert/explorer/public/tx/ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe), we made without our page: it is the only one that shows as "Used without a PIN" |
+| Real money | Four payments, two with each PIN, 1.2 XLM in all, between two accounts of ours. Varial signed them, two in its phone app and two in a browser. [A fifth payment, of 2.1 XLM](https://stellar.expert/explorer/public/tx/ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe), we made without our page: it is the only one that shows as "Used without a PIN". The page takes USDC too, but on the main network we have paid only XLM so far |
 | In wallets and apps of others | **Nobody has built it in yet.** The library is [on npm](https://www.npmjs.com/package/rob-this-vault). On testnet an app with [our add-on](examples/wallets-kit) sent the alarm through Varial, xBull and Albedo |
 | People | Three people outside this project have tried it, with test money. As far as we know, nobody else has paid with it |
 | A review by somebody else | **None.** Not of the page, not of the library, not of the contracts |

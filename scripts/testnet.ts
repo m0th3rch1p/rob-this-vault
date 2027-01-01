@@ -506,7 +506,7 @@ async function main(): Promise<void> {
   if (publishing) {
     const rpc = new Rpc(net.rpcUrl, (url, init) => fetch(url, init));
     const payer = await feeKeyFromSeed(storedSeed("deployer"));
-    const cost = await extendEntry(rpc, net, payer, codeLedgerKey(fromHex(net.contracts.vaultWasmHash)), 45, 50_000_000_000);
+    const cost = await extendEntry(rpc, net, payer, [codeLedgerKey(fromHex(net.contracts.vaultWasmHash))], 45, 50_000_000_000);
     console.log(cost === null ? "  the vault code was not extended: too expensive today" : `  vault code paid for 45 days (${xlm(cost)} XLM)`);
   }
 
