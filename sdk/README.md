@@ -11,7 +11,12 @@ npx rob-this-vault                   # see which of two payments calls for help,
 npx rob-this-vault watch             # guard somebody's vault from this computer, or hear when any other wallet calls for help
 ```
 
-**Unaudited. Do not trust it with real money.** `TESTNET` has the addresses of the vault's parts and the latch there. On the
+**All of it is unaudited, and it has run with real money in one part only.**
+
+- **The alarm in a payment:** it needs no contract and holds no money. From ordinary accounts we have made [four small payments of real money](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/varial#with-real-money) on the main network, between two accounts of ours, and two of them call for help.
+- **The vault and the latch:** these contracts hold money back. On the main network they have only held a coin that is worth next to nothing. **Do not trust them with real money.**
+
+`TESTNET` has the addresses of the vault's parts and the latch there. On the
 main network there are [two vaults and a wallet with the latch](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/DEPLOYMENT.md#robbed-on-the-main-network), and everybody
 may rob one of them. The code, the proofs and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.blackcat.co.ke).
 

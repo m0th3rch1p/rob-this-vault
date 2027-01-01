@@ -27,7 +27,7 @@ const HELP = `How much could a thief with your unlocked phone take from your Ste
   npx rob-this-vault watch             guard somebody's vault from this computer, or hear when another wallet calls for help;
                                        it asks for what they gave you
 
-It never asks for a secret key. Unaudited: do not trust it with real money.
+It never asks for a secret key. Unaudited: do not trust the vault or the latch with real money.
 https://github.com/m0th3rch1p/rob-this-vault`;
 
 async function check(address: string): Promise<number> {
