@@ -126,3 +126,11 @@ condition = "AND"
 paths = ['''^mainnet-payments\.json$''']
 regexTarget = "secret"
 regexes = ['''^(57a2574857a565b0d0b6e40a45410032e652560e7fa2dddeb9d89809c2e2cde3|c746c5a7089fa356985328fb17812ee8b6217b48e6f317f9e331fef7449a2860)$''']
+
+# The alarm keys of the three test wallets in examples/wallets-kit. They cannot sign for those wallets: they can only read the alarm.
+[[allowlists]]
+description = "Alarm keys of the wallets in the kit"
+condition = "AND"
+paths = ['''^testnet-deployment\.json$''']
+regexTarget = "secret"
+regexes = ['''^(e68d680d4a7b3d75219f6cb5359e9714ae9d5cffca7cc7122c5555ecf6c5f2b2|4eb7f7850e5419f423d36208087df7bd7c70f6e303e8fe0f8d7d8772d52fe760|43688b60e7c495fcd3990fc788d84b2980984f9f4dd1ad7b2f7e8af939bc343e)$''']

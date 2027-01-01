@@ -21,7 +21,7 @@ try {
   await writeFile(join(folder, "package.json"), JSON.stringify({ name: "somebody-elses-app", private: true, type: "module" }));
   npm("install", `./${filename}`);
   await writeFile(join(folder, "use.ts"), `
-import { TESTNET, WALLET_PROGRAMS, alarmNonce, alarmNumber, explain, hideAlarm, latchCodeSigner, latchOn, latchParams, randomBytes, softwareSigner, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
+import { TESTNET, WALLET_PROGRAMS, alarmNonce, alarmNumber, alarmPins, explain, hideAlarm, latchCodeSigner, latchOn, latchParams, randomBytes, softwareSigner, withAlarm, type LatchState, type Outcome, type SmartWallet, type TestnetChain, type WalletCheck } from "rob-this-vault";
 export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise<[Outcome, LatchState | null]> {
   const latch = latchOn(chain, TESTNET.contracts.latch, wallet);
   const codes = [latchCodeSigner(randomBytes(16)).publicKey];
@@ -30,6 +30,9 @@ export async function protect(chain: TestnetChain, wallet: SmartWallet): Promise
 /** For wallets that sign and send with another library. */
 export const settings = (): Uint8Array => latchParams({ token: TESTNET.dollar.contract, daily: 1n, delayLedgers: 17_280, codes: [], helpers: [] });
 export const alarmed = (entry: Uint8Array): Uint8Array => hideAlarm(entry, new Uint8Array(32), TESTNET.passphrase, 1, { lat: 1, lon: 2, within: 3 });
+/** A wallet module as Stellar Wallets Kit has them. */
+class Module { productId = "one"; async signTransaction(xdr: string, options?: { networkPassphrase?: string; address?: string; path?: string }) { return { signedTxXdr: xdr + (options?.path ?? "") }; } }
+export const wallet: Module = withAlarm(new Module(), { pins: alarmPins({ getItem: () => null, setItem: () => {}, removeItem: () => {} }), askPin: async () => null });
 /** The option that our patch adds to the Smart Account Kit. */
 export const option: { nonce: (entry: { toXdr(): Uint8Array }) => bigint | Promise<bigint> } = { nonce: alarmNonce(new Uint8Array(32), TESTNET.passphrase) };
 const found: WalletCheck = { address: "", network: "mainnet", explorerUrl: "", verdict: { kind: "one-key", keys: 1 }, holdings: [], smart: false, latchSignatures: null, poolShares: false };

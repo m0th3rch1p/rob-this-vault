@@ -1712,5 +1712,39 @@
         "alarmKey": "2520af0cbb6bea950420d6a42e1290db38f796815894384fa6647a5186ee2643"
       }
     }
+  },
+  "walletsKit": {
+    "version": "2.8.0",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "wallets": [
+      {
+        "name": "Varial",
+        "version": "5.55.0",
+        "wallet": "GBNLRVI3UHK6FNM6IVEPXBYHM75XX7JUXBTUPQ26GWLYL42XGEQU5KN6",
+        "pin": "49d89ddd889031e08bcd3c5f08d7653261ab5952897fe001c26b9938cd88f360",
+        "alarm": "be8f2a9f37f8adf09ee7aa7319862784b40298a0e3967a7c325ee33cfc7e30d8",
+        "alarmKey": "e68d680d4a7b3d75219f6cb5359e9714ae9d5cffca7cc7122c5555ecf6c5f2b2"
+      },
+      {
+        "name": "xBull",
+        "version": "1.40.0",
+        "wallet": "GB6MHDFTLP3JHOHHCHK7G24KTCCRI7D7XSVNPFNFBHJWMACGRWBGZ2SG",
+        "pin": "b81c74850214063f04185846df454cc09b64ff9cabc46eeb776ae694226faca6",
+        "alarm": "820bd79d781b5711c4b80a08b2f0ea78ef5bf2e6f6ac202f536f6551716686f7",
+        "alarmKey": "4eb7f7850e5419f423d36208087df7bd7c70f6e303e8fe0f8d7d8772d52fe760"
+      },
+      {
+        "name": "Albedo",
+        "version": "1.4.0",
+        "wallet": "GCFU22V5UK7UIBWCMCJS2EASKFQ6LZJZ4I57PN5IMLMZVCUXYDUWHCTV",
+        "pin": "b4b8d51dd71bfd4fb60d17a485eb49b3c415dfc0ef20417a83ef5706045765ce",
+        "alarm": "f8e45203c2333bdc4ea7857017157735c92039f5381a68ea6ceaa2aa19be2268",
+        "alarmKey": "43688b60e7c495fcd3990fc788d84b2980984f9f4dd1ad7b2f7e8af939bc343e"
+      }
+    ]
   }
 }

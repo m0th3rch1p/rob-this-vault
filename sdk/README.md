@@ -64,6 +64,21 @@ You can also leave the helper's side to us. Show the owner this link to give awa
 A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
 [HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).
 
+## An alarm PIN in front of other people's wallets
+
+From version 0.1.6 on. For an app that asks wallets to sign, with Stellar Wallets Kit or any other module that has a `signTransaction` as SEP-43 writes it:
+
+```ts
+import { alarmPins, helperLink, withAlarm } from "rob-this-vault";
+
+const pins = alarmPins(localStorage);
+const modules = defaultModules().map((wallet) => withAlarm(wallet, { pins, askPin, place }));
+const link = helperLink(address, await pins.choose(pin, alarmPin));   // once, for somebody your user trusts
+```
+
+Payments and everything else that an account sends without a contract then ask for a PIN first. Contract calls go through as before, without an alarm.
+Varial, xBull and Albedo signed that way on testnet, as they are: [the example](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/wallets-kit), and what it does not do.
+
 ## Savings that a wallet app opens as it is
 
 From version 0.1.5 on. The account in your user's wallet app is the only key of a smart wallet that has the latch from its first

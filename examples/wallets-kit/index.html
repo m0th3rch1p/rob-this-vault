@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An app with an alarm PIN</title>
+<style>
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; padding: 0 1rem; color: #1b1b1b; background: #fff }
+  form, dialog form { display: grid; gap: .75rem }
+  label { display: grid; gap: .25rem }
+  input, button { font: inherit; padding: .6rem .7rem; border: 1px solid #767676; border-radius: .4rem }
+  button { background: #1b1b1b; color: #fff; cursor: pointer }
+  dialog { border: 1px solid #767676; border-radius: .6rem; width: min(20rem, 90vw) }
+  dialog::backdrop { background: #0008 }
+  output, a { overflow-wrap: anywhere }
+  [hidden] { display: none }
+</style>
+<h1>An app with an alarm PIN</h1>
+<p>Test money only. The wallet that you choose stays as it is, and does not learn which PIN you typed.</p>
+
+<form id="pins">
+  <h2>1. Choose two PINs</h2>
+  <label>Your PIN <input name="pin" inputmode="numeric" autocomplete="off" maxlength="4" required></label>
+  <label>Your alarm PIN <input name="alarm" inputmode="numeric" autocomplete="off" maxlength="4" required></label>
+  <button type="submit">Choose a wallet</button>
+</form>
+
+<section id="helper" hidden>
+  <h2>2. Send this to somebody you trust</h2>
+  <p><a href="#helper" target="_blank" rel="noreferrer">Their page</a> shows when you call for help, and where you are. This app cannot show the link again.</p>
+</section>
+
+<form id="pay" hidden>
+  <h2>3. Pay</h2>
+  <label>To <input name="to" autocomplete="off" spellcheck="false" required></label>
+  <label>XLM <input name="amount" inputmode="decimal" autocomplete="off" required></label>
+  <button type="submit">Pay</button>
+</form>
+<p><output id="said"></output></p>
+
+<dialog id="ask">
+  <form method="dialog">
+    <label><span>Your PIN</span> <input name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" required></label>
+    <button type="submit" value="ok">Go on</button>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</html>

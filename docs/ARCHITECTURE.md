@@ -45,6 +45,7 @@ The vault already assumes that someone else can sign with the phone's key, wheth
 | Smart Account Kit 0.11.1 (December 2026) | [examples/smart-account-kit](../examples/smart-account-kit): the latch and the hidden alarm in a wallet made with the kit, and a patch for the option that the kit lacks |
 | Passkey Kit 0.20.1 (November 2026) | [examples/passkey-kit](../examples/passkey-kit): the hidden alarm in a wallet made with the kit, as it is |
 | Stellar SDK for JavaScript 16.4.1 | [examples/ordinary-account](../examples/ordinary-account): the hidden alarm in an account without any contract |
+| Stellar Wallets Kit 2.8.0 (October 2026) | [examples/wallets-kit](../examples/wallets-kit): an alarm PIN in front of every wallet that an app asks to sign |
 | Varial 5.55.0, before: Freighter (December 2026) | [examples/varial](../examples/varial): our patch that gives Stellar's own browser wallet an alarm password |
 | Reflector price feed (SEP-40) | [contracts/smart-vault/src/oracle.rs](../contracts/smart-vault/src/oracle.rs): an allowance key pays only while the dollar token is worth about a dollar. Contract and testnet run only, not in the game |
 | Protocol 30 `ml_dsa_65_verify` through `soroban-sdk` 30.1.0 (December 2026) | [contracts/hybrid-verifier](../contracts/hybrid-verifier) |

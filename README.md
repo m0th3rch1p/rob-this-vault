@@ -43,13 +43,17 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 
 | Your money is in | Runs on | The alarm calls for help | It also saves the money | What it takes |
 |---|---|---|---|---|
-| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page | no: everything can leave at once | Varial, as it is |
+| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page, or in an app with [our line](examples/wallets-kit) | no: everything can leave at once | Varial, as it is |
 | [Savings that your wallet opens](https://rob-this-vault.blackcat.co.ke/#own) | testnet only, until it is audited | yes, when you pay on our page | yes: more than $15 waits for a day | nothing from the wallet's maker |
 | [Our vault](https://rob-this-vault.blackcat.co.ke/#forced) | testnet. [On the main network](#how-the-vault-works) with play money only until it is audited | yes | yes, in the same way | a new wallet |
 | A smart wallet that you have | the main network and testnet | yes | no: one key sends everything at once | one call in its app |
 | A smart wallet with [the latch](docs/LATCH.md) | testnet. [On the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) with play money only until it is audited | yes | yes, in the same way | one call in its app, one signature by its owner |
 
 **You make a wallet?** [The alarm is one call](#put-it-in-your-own-wallet) between making a payment and signing it. Then it works wherever your users pay, on their phones too.
+
+<!-- BEGIN:evidence-wallets-kit-one -->
+**You make an app? One line puts an alarm PIN in front of other people's wallets.** Apps on Stellar ask wallets to sign through [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit), which was downloaded [137,899 times](https://api.npmjs.org/downloads/point/2026-12-01:2026-12-30/@creit.tech/stellar-wallets-kit) in December. [With our `withAlarm`](examples/wallets-kit), [Varial](https://stellar.expert/explorer/testnet/tx/be8f2a9f37f8adf09ee7aa7319862784b40298a0e3967a7c325ee33cfc7e30d8), [xBull](https://stellar.expert/explorer/testnet/tx/820bd79d781b5711c4b80a08b2f0ea78ef5bf2e6f6ac202f536f6551716686f7) and [Albedo](https://stellar.expert/explorer/testnet/tx/f8e45203c2333bdc4ea7857017157735c92039f5381a68ea6ceaa2aa19be2268) signed a call for help on testnet, each as its makers wrote it. The kit's other wallets get the same line, and we have not tried them. None of the makers has asked for it.
+<!-- END:evidence-wallets-kit-one -->
 
 <!-- BEGIN:evidence-unchanged-one -->
 **The same wallet, unchanged, also opens savings that wait,** with test money. From [these](https://stellar.expert/explorer/testnet/contract/CCMBPDU5QDX3IJMC6W7NBDSTJ2PH2LD74BETDE3SBMRLDRWG3Q43WAI3) the [$85 after the alarm PIN](https://stellar.expert/explorer/testnet/tx/f7abe542f6bb5d1df1f9e81fa06c5c6c64c0732d6943a20ef98bd4a5da5d8f29) did not leave, and a sister in another browser [froze them](https://stellar.expert/explorer/testnet/tx/0eee510b143791cc70f03f2d4cce12ee2fdc8cf585272e51b5a76c8bfc0c4fee). [How to repeat it, and what it does not protect](examples/varial).
@@ -190,7 +194,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 |---|---|---|
 | The five contracts | 172 tests, which reach 98% of the lines | We put 540 mistakes in on purpose. The tests notice 538, and the other two change nothing |
 | The money rules of [the latch](docs/LATCH.md) | 7 proofs with Kani, on every push. Six hold for every possible input | No payment takes a day over the limit, and nothing leaves a frozen wallet. The seventh tries any three payments in a row |
-| App, library and alert service | 507 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
+| App, library and alert service | 515 tests. The pages are played in Chrome, Firefox and Safari's engine | They hold with refusals and lost connections too |
 | [A physical phone](docs/DEPLOYMENT.md#the-alarm-pin-on-a-physical-phone) | A vault with a real fingerprint, then both PINs. Then eight alarms with the page closed | The same screen in every pixel. Each alarm arrived, 6 to 17 seconds after the payment |
 | All of it, on testnet | A script robbed 100 vaults: a payment of $10 and five ways to the rest, in a different order each time | The $10 went through, because it fits into the $15 a day. The other $90 stayed in every vault |
 | [On Stellar's main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) | The vault, and a wallet of another make with the latch, each robbed there with a coin that is worth next to nothing | The robber got 0.01 of 0.1 KALE, which fits into the daily limit |
@@ -198,7 +202,7 @@ Needs Node 22.12 or newer and an internet connection, on Linux or macOS. No acco
 | Every morning | GitHub robs a new vault, and types an alarm PIN in another | The second badge |
 
 ```sh
-npm ci && npm test      # the 507 tests of the app, the library and the alert service: about 4 minutes
+npm ci && npm test      # the 515 tests of the app, the library and the alert service: about 4 minutes
 ./demo.sh contracts     # the 172 tests of the contracts, in Docker: 10 minutes or more the first time
 ./demo.sh prove         # the 7 proofs, in Docker: about 8 minutes the first time
 ```

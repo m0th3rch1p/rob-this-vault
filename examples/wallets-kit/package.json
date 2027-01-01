@@ -1,0 +1,23 @@
+{
+  "name": "alarm-pin-for-every-wallet-in-the-kit",
+  "private": true,
+  "description": "An app with Stellar Wallets Kit, where every wallet gets an alarm PIN that hides a call for help in the transaction.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node serve.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "@stellar/stellar-sdk": "^17.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.12.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}

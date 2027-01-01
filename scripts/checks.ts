@@ -45,6 +45,7 @@ interface Recorded {
   ordinary?: Pair;
   varial?: Omit<Pair, "place"> & { version: string };
   unchanged?: { place: Place; ordinary: Omit<Pair, "place">; savings: { wallet: string; usual: string; alarm: string; freeze: string; alarmKey: string }; app?: { version: string; wallet: string } & Record<"onPhone" | "besideComputer", Pick<Pair, "pin" | "alarm" | "alarmKey">> };
+  walletsKit?: { version: string; place: Place; wallets: Array<Omit<Pair, "place"> & { name: string; version: string }> };
   anyWallet?: Pick<Pair, "alarmKey" | "place"> & { wallets: Array<Pick<Pair, "wallet" | "pin" | "alarm"> & { maker: string; program: string }> };
   latch?: { wallets: Latched[]; besideAPolicy?: Array<Latched & { policy: string; policyCode: string }> };
   history?: Step[];
@@ -293,6 +294,12 @@ async function unchanged(check: Check, { place, ordinary: own, savings, app }: N
   check("And two for a page on a computer beside it", beside!.at === placeText(place), beside!.says, txAt(app.besideComputer.alarm));
 }
 
+/** Two payments by each of these wallets, as their makers wrote them, in an app with Stellar Wallets Kit: examples/wallets-kit. */
+async function walletsKit(check: Check, { place, wallets }: NonNullable<Recorded["walletsKit"]>): Promise<void> {
+  const two = await Promise.all(wallets.map(({ wallet, pin, alarm, alarmKey }) => twoPayments(wallet, pin, alarm, fromHex(alarmKey))));
+  for (const [i, { name, alarm }] of wallets.entries()) check(`${name}, unchanged, signed two equal payments for an app with Stellar Wallets Kit, and only one calls for help`, two[i]!.at === placeText(place), two[i]!.says, txAt(alarm));
+}
+
 /** One payment that Stellar's Smart Account Kit made with our patch: examples/smart-account-kit. */
 async function patchedKit(check: Check, { wallet, tx, alarmKey, place }: NonNullable<Recorded["patchedKit"]>): Promise<void> {
   const [[made], succeeded] = await Promise.all([lookUp({ rounds: [{ tx }] }), onLedger(tx, TESTNET.horizonUrl)]);
@@ -405,7 +412,7 @@ export function checksOf({ deployment: recorded, ...rest }: Records): Part[] {
         ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
       ]))),
     ...parts("On Stellar's main network", of(rest.robbery, robbedOnMainnet), of(rest.alarm, mainnet), of(rest.paid, paidForReal)),
-    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.varial, varial), of(recorded.unchanged, unchanged), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
+    ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.varial, varial), of(recorded.unchanged, unchanged), of(recorded.walletsKit, walletsKit), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
     ...parts("The vault",
       story("A whole robbery, and the recovery of the vault", recorded.steps),
       story("A recovery between separate people", separate?.steps),

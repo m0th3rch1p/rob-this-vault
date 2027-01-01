@@ -56,7 +56,7 @@ jobs:
       # The examples, with the package as this commit builds it, not as npm has it.
       - run: |
           package="$PWD/$(npm pack ./sdk/npm --silent)"
-          for example in smart-account-kit passkey-kit ordinary-account; do
+          for example in smart-account-kit passkey-kit ordinary-account wallets-kit; do
             npm --prefix "examples/$example" install --no-audit --no-fund --no-save "$package"
             npm --prefix "examples/$example" run typecheck
           done

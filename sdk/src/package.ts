@@ -16,6 +16,8 @@ export { alarmCode, freezeHeld, readHeld, type Held } from "./latch-helper";
 // An alarm that hides in the number of a payment, with the place where the phone is. For any account whose signer picks the nonce,
 // and for ordinary accounts, which can send from an address with a number in it.
 export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn, readKey, type AnyEntry, type ToSign } from "./hidden-alarm";
+// The same for an app that asks other people's wallets to sign, for example with Stellar Wallets Kit: an alarm PIN in front of each.
+export { alarmPins, canCarry, helperLink, withAlarm, type AlarmOptions, type AlarmPins, type SignOptions, type SigningWallet } from "./with-alarm";
 export { signedBy } from "./signed";
 export { mapLink, placeText, type Place } from "./place";
 // The helper's side of it: which payments of a wallet call for help?

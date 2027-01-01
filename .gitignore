@@ -9,5 +9,5 @@ contracts/*/test_snapshots
 examples/*/package-lock.json
 sdk/compare/package-lock.json
 
-# What examples/varial/try.ts photographs.
-examples/varial/.pictures/
+# What the examples photograph while they run.
+examples/*/.pictures/

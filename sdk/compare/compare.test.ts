@@ -7,12 +7,13 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Account, Address, Asset, Keypair, MuxedAccount, Networks, Operation, StrKey, TransactionBuilder, buildAuthorizationEntryPreimage, hash, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Asset, Claimant, Keypair, LiquidityPoolAsset, Memo, MuxedAccount, Networks, Operation, StrKey, TransactionBuilder, buildAuthorizationEntryPreimage, hash, xdr } from "@stellar/stellar-sdk";
 import { signaturePayload } from "../src/auth";
 import { fromBase64, toBase64 } from "../src/bytes";
 import { alarmNumber, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn } from "../src/hidden-alarm";
 import { signedBy } from "../src/signed";
 import { assetContractId, contractIdFor, feeBumpEnvelope, feeKeyFromSeed, hostCreateContract, hostInvoke, hostUploadWasm, signedEnvelope, type Operation as OurOperation } from "../src/tx";
+import { canCarry } from "../src/with-alarm";
 import { decodeAuthEntry, decodeInvocation, decodeScVal, encodeAuthEntry, encodeInvocationTree, encodeScVal, type InvocationNode, type ScVal } from "../src/xdr";
 
 const SEED = Number(process.env.SEED ?? Date.now() % 1e9);
@@ -280,4 +281,75 @@ test("addresses of new contracts", () => {
     assert.equal(assetContractId(NETWORK, { code: "USDC", issuer }), new Asset("USDC", issuer).contractId(NETWORK));
   }
   assert.deepEqual(fromBase64(toBase64(bytes(33))).length, 33);
+});
+
+// ---- other people's transactions ----------------------------------------------------------------------------------------
+
+const money = (): Asset => below(2) ? Asset.native() : new Asset(one(["USDC", "EURMTL", "A"]), account());
+const sum = (): string => `${1 + below(1_000_000)}.${String(below(10_000_000)).padStart(7, "0")}`;
+/** Everything that an ordinary account can do, without a contract. */
+const deeds: Record<string, () => xdr.Operation> = {
+  payment: () => Operation.payment({ destination: below(2) ? account() : new MuxedAccount(new Account(account(), "0"), String(bits(64))).accountId(), asset: money(), amount: sum() }),
+  createAccount: () => Operation.createAccount({ destination: account(), startingBalance: sum() }),
+  pathPaymentStrictSend: () => Operation.pathPaymentStrictSend({ sendAsset: money(), sendAmount: sum(), destination: account(), destAsset: money(), destMin: sum(), path: some(5, money) }),
+  pathPaymentStrictReceive: () => Operation.pathPaymentStrictReceive({ sendAsset: money(), sendMax: sum(), destination: account(), destAsset: money(), destAmount: sum(), path: some(5, money) }),
+  manageSellOffer: () => Operation.manageSellOffer({ selling: money(), buying: money(), amount: sum(), price: { n: 1 + below(99), d: 1 + below(99) } }),
+  manageBuyOffer: () => Operation.manageBuyOffer({ selling: money(), buying: money(), buyAmount: sum(), price: { n: 1 + below(99), d: 1 + below(99) } }),
+  createPassiveSellOffer: () => Operation.createPassiveSellOffer({ selling: money(), buying: money(), amount: sum(), price: { n: 1 + below(99), d: 1 + below(99) } }),
+  changeTrust: () => Operation.changeTrust({ asset: below(2) ? new Asset("USDC", account()) : new LiquidityPoolAsset(Asset.native(), new Asset("USDC", account()), 30) }),
+  setOptions: () => Operation.setOptions({ homeDomain: word(), signer: { ed25519PublicKey: account(), weight: below(256) } }),
+  accountMerge: () => Operation.accountMerge({ destination: account() }),
+  manageData: () => Operation.manageData({ name: word(), value: Buffer.from(bytes(1 + below(64))) }),
+  bumpSequence: () => Operation.bumpSequence({ bumpTo: String(below(1e9)) }),
+  createClaimableBalance: () => Operation.createClaimableBalance({ asset: money(), amount: sum(), claimants: [new Claimant(account())] }),
+  claimClaimableBalance: () => Operation.claimClaimableBalance({ balanceId: `00000000${Buffer.from(bytes(32)).toString("hex")}` }),
+  liquidityPoolDeposit: () => Operation.liquidityPoolDeposit({ liquidityPoolId: Buffer.from(bytes(32)).toString("hex"), maxAmountA: sum(), maxAmountB: sum(), minPrice: { n: 1, d: 2 }, maxPrice: { n: 2, d: 1 } }),
+  liquidityPoolWithdraw: () => Operation.liquidityPoolWithdraw({ liquidityPoolId: Buffer.from(bytes(32)).toString("hex"), amount: sum(), minAmountA: sum(), minAmountB: sum() }),
+};
+const memos = [() => Memo.none(), () => Memo.text(word().slice(0, 28)), () => Memo.id(String(bits(64))), () => Memo.hash(Buffer.from(bytes(32)).toString("hex")), () => Memo.return(Buffer.from(bytes(32)).toString("hex"))];
+
+test("a number in anybody's transaction changes its sender and nothing else, as Stellar's SDK writes it", () => {
+  const seen = new Set<string>();
+  for (let round = 0; round < ROUNDS; round++) {
+    const from = account();
+    const sequence = bits(64) >> 2n;
+    const number = bits(64);
+    const names = Array.from({ length: 1 + below(4) }, () => one(Object.keys(deeds)));
+    for (const name of names) seen.add(name);
+    const todo = names.map((name) => deeds[name]!());
+    const memo = one(memos)();
+    const until = below(2) ? 1_900_000_000 + below(1e6) : 0;
+    const more = below(3) ? null : { ledgers: below(2), age: below(1e6), gap: below(100), row: below(2), signers: some(2, () => one([account(), StrKey.encodePreAuthTx(bytes(32)), StrKey.encodeSha256Hash(bytes(32)), StrKey.encodeSignedPayload(new xdr.SignerKeyEd25519SignedPayload({ ed25519: bytes(32), payload: bytes(1 + below(64)) }).toXDR())])) };
+    const build = (source: Account | MuxedAccount) => {
+      const tx = new TransactionBuilder(source, { fee: "100", networkPassphrase: NETWORK, memo, timebounds: { minTime: 0, maxTime: until } });
+      if (more?.ledgers) tx.setLedgerbounds(1, 2_000_000_000);
+      if (more) tx.setMinAccountSequenceAge(BigInt(more.age)).setMinAccountSequenceLedgerGap(more.gap);
+      if (more?.row) tx.setMinAccountSequence("5");
+      if (more?.signers.length) tx.setExtraSigners(more.signers);
+      for (const deed of todo) tx.addOperation(deed);
+      return tx.build();
+    };
+    const plain = build(new Account(from, String(sequence)));
+    const carrier = canCarry(plain.toXDR());
+    assert.ok(carrier, names.join());
+    assert.deepEqual([carrier.from, carrier.sequence], [from, sequence + 1n]);
+    assert.equal(carrier.with(number), build(new MuxedAccount(new Account(from, String(sequence)), String(number))).toXDR(), names.join());
+    plain.sign(Keypair.random());
+    assert.equal(canCarry(plain.toXDR()), null, "signed already");
+  }
+  assert.deepEqual([...seen].sort(), Object.keys(deeds).sort());
+});
+
+test("what has to stay as it is stays: contract calls, a fee that somebody else pays, an address with a number in it", () => {
+  const key = Keypair.random();
+  const build = (source: Account | MuxedAccount, deed: xdr.Operation) => new TransactionBuilder(source, { fee: "100", networkPassphrase: NETWORK }).addOperation(deed).setTimeout(0).build();
+  const call = Operation.invokeContractFunction({ contract: contract(), function: "transfer", args: [] });
+  for (const deed of [call, Operation.extendFootprintTtl({ extendTo: 100 }), Operation.restoreFootprint({})]) assert.equal(canCarry(build(new Account(key.publicKey(), "1"), deed).toXDR()), null);
+  const payment = deeds.payment!();
+  assert.equal(canCarry(build(new MuxedAccount(new Account(key.publicKey(), "1"), "7"), payment).toXDR()), null);
+  const inner = build(new Account(key.publicKey(), "1"), payment);
+  assert.ok(canCarry(inner.toXDR()));
+  inner.sign(key);
+  assert.equal(canCarry(TransactionBuilder.buildFeeBumpTransaction(Keypair.random(), "200", inner, NETWORK).toXDR()), null);
+  for (const nothing of ["", "AAAA", "no xdr", inner.toXDR().slice(0, 80)]) assert.equal(canCarry(nothing), null);
 });
