@@ -56,6 +56,6 @@ for (const [name, hash, expected] of [["The first", ordinary, false], ["The seco
   if (!!from !== expected) wrong++;
   console.log(name, from ? `is a call for help from ${placeText(from)}` : "is an ordinary payment", `(${source.slice(0, 6)}…, number ${sender.id()})`);
 }
-console.log(`The page for a helper, on any phone: https://rob-this-vault.pages.dev/#watch/${owner.publicKey()}/${Buffer.from(alarmKey).toString("base64url")}`);
+console.log(`The page for a helper, on any phone: https://rob-this-vault.blackcat.co.ke/#watch/${owner.publicKey()}/${Buffer.from(alarmKey).toString("base64url")}`);
 console.log(wrong ? `${wrong} step(s) went differently than expected.` : "Every step went as expected.");
 process.exit(wrong ? 1 : 0);

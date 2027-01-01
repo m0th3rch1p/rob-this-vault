@@ -155,8 +155,6 @@ function Words() {
       <p>No. From an ordinary account everything leaves at once, with either PIN. Keep little there. <a href={OWN}>Savings that wait a day</a> can be stopped, and so can <a href={FORCED}>our vault</a>, but both are new and unaudited and run with test money only.</p>
       <h2>Is it safe to use this page?</h2>
       <p>This page never sees your wallet’s key and holds no money. It makes one payment, and your wallet shows you the address and the sum before you sign: open “Transaction details” there. If your wallet gave back anything else, it would not be sent. We have paid with test money only so far, and nobody outside has checked this page. {code && <a href={`${code}/blob/main/sdk/src/send.ts`} target="_blank" rel="noreferrer">Read how it works</a>}</p>
-      <h2>Why does Varial warn me about this page?</h2>
-      <p>Set to Main Net, it says “This site was flagged as malicious”. Its scanner says that of free addresses that it does not know, even of made-up ones{__EVIDENCE__.code && <>: <a href={`${__EVIDENCE__.code}/blob/main/examples/varial/README.md#the-warning-on-the-main-network`} target="_blank" rel="noreferrer">what we tried</a></>}. On Test Net there is no such warning, so start there.</p>
       <h2>What if they make me pay another way?</h2>
       <p>Then no alarm goes out. Only payments that you make on this page can call for help.</p>
       <h2>Can they tell that I have an alarm?</h2>

@@ -8,7 +8,7 @@
  *
  *   npx tsx examples/varial/unchanged.ts <freighter>/extension/build [page]     README.md says how to build it
  *
- * `page`: where our page is, if not at https://rob-this-vault.pages.dev.
+ * `page`: where our page is, if not at https://rob-this-vault.blackcat.co.ke.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -18,7 +18,7 @@ import { chromium, type Page } from "playwright-core";
 import { TESTNET, alarmSight, carriesAlarm, feeKeyFromSeed, mapLink, placeIn, placeText, randomBytes, readKey, signedBy } from "../../sdk/src/package";
 import { json, openSettings, openWallet, standIn } from "./wallet";
 
-const [build, site = "https://rob-this-vault.pages.dev"] = process.argv.slice(2);
+const [build, site = "https://rob-this-vault.blackcat.co.ke"] = process.argv.slice(2);
 if (!build) throw new Error("Say where the built extension is: README.md shows how to build it.");
 const need = createRequire(resolve(build, "../../package.json"));
 const pictures = fileURLToPath(new URL("./.pictures/", import.meta.url));

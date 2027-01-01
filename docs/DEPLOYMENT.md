@@ -101,7 +101,9 @@ npm run build          # static files in web/dist
 
 Any static host works. `web/dist/_headers` holds the Content-Security-Policy and related headers in the format Cloudflare and Netlify read; `web/wrangler.jsonc` names our project on Cloudflare Pages. Other hosts need the same headers set by hand. Passkeys need HTTPS, or `localhost`.
 
-Live URL: <https://rob-this-vault.pages.dev>
+Live URL: <https://rob-this-vault.blackcat.co.ke>
+
+The same page is also at its earlier address, <https://rob-this-vault.pages.dev>. A browser keeps a passkey for one address only, so a vault that was made there opens there.
 
 ## The same story on a physical phone
 
@@ -224,7 +226,7 @@ Repeat it with `npx tsx scripts/forced.ts` (about 3 minutes, new vaults).
 
 The same programs as on testnet, byte for byte, and the same story. [A script](../scripts/mainnet-vault.ts) plays everybody in it. First the vault: the robber has the phone and makes the owner pay, once with each PIN. The script finds the alarm on the public ledger with the sister's key, and sends a freeze that was signed beforehand, which throws out both payments. Then two guardians move the vault to a new phone. The alarm key of that vault is public now, so you can read the alarm too. Then a wallet of another make: it runs the program of Stellar's Smart Account Kit, its owner puts the latch on it with one signature, and it is robbed too.
 
-**The second vault is for you.** Its phone is still in the robber's hands and still owns it, and it is frozen. Both keys of that phone are public. The one that pays is the SHA-256 of `rob this vault: the key of the stolen phone`, and the one that calls for help is the SHA-256 of `rob this vault: the alarm key of the stolen phone`. `npx rob-this-vault` signs four ways to the money with it, and so does the button [on the page](https://rob-this-vault.pages.dev/#rob). They only ask the network what it would do ([open-vault.ts](../sdk/src/open-vault.ts)). You can also send it for real. If you get the money out, please [tell us](../SECURITY.md).
+**The second vault is for you.** Its phone is still in the robber's hands and still owns it, and it is frozen. Both keys of that phone are public. The one that pays is the SHA-256 of `rob this vault: the key of the stolen phone`, and the one that calls for help is the SHA-256 of `rob this vault: the alarm key of the stolen phone`. `npx rob-this-vault` signs four ways to the money with it, and so does the button [on the page](https://rob-this-vault.blackcat.co.ke/#rob). They only ask the network what it would do ([open-vault.ts](../sdk/src/open-vault.ts)). You can also send it for real. If you get the money out, please [tell us](../SECURITY.md).
 
 It cost us nothing: a free service paid the fees in this table, [as it did before](#a-hidden-alarm-on-the-main-network). The money is KALE, a coin worth next to nothing. Payments wait a real day here. The recovery and the latch wait a minute, so that one run can show them; a real vault would have two days.
 

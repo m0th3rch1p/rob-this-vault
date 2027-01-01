@@ -5,7 +5,7 @@
  *   npm run build && npm run test:calls -w web
  *   SMART=1 npm run test:calls -w web      with a smart wallet
  *   LATCH=1 npm run test:calls -w web      with savings that an ordinary account opens, where the payment has to wait
- *   PUSH_PAGE=https://rob-this-vault.pages.dev npm run test:calls -w web      with the page that is online
+ *   PUSH_PAGE=https://rob-this-vault.blackcat.co.ke npm run test:calls -w web      with the page that is online
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

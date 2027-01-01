@@ -178,7 +178,7 @@ With only the wallet's key, the thief gets the daily amount until the paper code
 
 What it does not do:
 
-- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://rob-this-vault.pages.dev/#check) says so, and [our code](../sdk/src/latch.ts) puts the latch on each of them, with one signature per rule.
+- **Every rule of the wallet needs it.** A rule without the latch is a way around it. The [wallet check](https://rob-this-vault.blackcat.co.ke/#check) says so, and [our code](../sdk/src/latch.ts) puts the latch on each of them, with one signature per rule.
 - **Allowances given before it was attached still count.** The token does not ask the wallet again.
 - **It knows one token.** Every payment in another token and every call to an app has to be announced first, each one separately.
 - **Payments signed in advance** within the daily amount stay valid until they expire.
@@ -186,7 +186,7 @@ What it does not do:
 - **The wallet needs `add_policy` and `execute`.** Announcing goes through `execute`. Without it, the latch would hold everything over the daily amount for good. Our code checks before it asks for a signature.
 - **The wallet can no longer create contracts in its own name.** The latch always refuses that.
 
-**When an ordinary account is the key** ([our page](https://rob-this-vault.pages.dev/#own) does this with a browser wallet), the same table holds: the account can do what "the wallet's key" can do, from any website. Three things are different:
+**When an ordinary account is the key** ([our page](https://rob-this-vault.blackcat.co.ke/#own) does this with a browser wallet), the same table holds: the account can do what "the wallet's key" can do, from any website. Three things are different:
 
 - The alarm key is a second paper code. Whoever has it can freeze the savings and read the calls for help. The phone keeps it, so a thief with the open phone and developer tools can find it. They can freeze the savings with it, which only hurts them.
 - The browser wallet shows a code instead of the sum and the recipient. A page that lies could have another payment signed. It still gets no more than the daily amount at once, and the rest waits in public.
@@ -196,7 +196,7 @@ Its money rules are proven: `./demo.sh prove` checks seven statements about [rul
 
 ## The page for payments from an ordinary account
 
-[Pay from the wallet you have](https://rob-this-vault.pages.dev/#send) works with real money, so this is what can go wrong there. The code is [send.ts](../sdk/src/send.ts), and [its tests](../sdk/test/send.test.ts) play each of these cases.
+[Pay from the wallet you have](https://rob-this-vault.blackcat.co.ke/#send) works with real money, so this is what can go wrong there. The code is [send.ts](../sdk/src/send.ts), and [its tests](../sdk/test/send.test.ts) play each of these cases.
 
 | What happens | What follows |
 |---|---|

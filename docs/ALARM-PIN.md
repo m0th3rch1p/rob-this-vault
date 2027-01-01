@@ -2,7 +2,7 @@
 
 What a robber sees, what they could ask, and what we did to find a difference between the two PINs. How the alarm fits into a payment is in [HIDDEN-ALARM.md](HIDDEN-ALARM.md).
 
-[Try it](https://rob-this-vault.pages.dev/#forced), or read [what was recorded](DEPLOYMENT.md#paying-under-threat):
+[Try it](https://rob-this-vault.blackcat.co.ke/#forced), or read [what was recorded](DEPLOYMENT.md#paying-under-threat):
 
 | They say | Your PIN | Your alarm PIN | The phone shows | The public ledger shows |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ What a robber sees, what they could ask, and what we did to find a difference be
 | 180 demands on testnet, by a program that uses the seconds and every part of every transaction. It learns from 35 vaults and guesses on the last | right 109 times. With the answers swapped at random it gets 56 to 115, so it found nothing ([testnet-demands.json](../testnet-demands.json)) |
 | The same 180, by somebody who has the vaults' keys | right 180 times, with the right place in every alarm |
 
-Your browser can [do the last two again](https://rob-this-vault.pages.dev/#proof). And the program does find a difference where there is one: an alarm PIN that takes 0.8 seconds longer, or ordinary payments with numbers that are not random ([web/test/checks.test.ts](../web/test/checks.test.ts)).
+Your browser can [do the last two again](https://rob-this-vault.blackcat.co.ke/#proof). And the program does find a difference where there is one: an alarm PIN that takes 0.8 seconds longer, or ordinary payments with numbers that are not random ([web/test/checks.test.ts](../web/test/checks.test.ts)).
 
 ### Why the first of two payments costs more
 

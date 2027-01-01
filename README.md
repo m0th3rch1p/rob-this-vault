@@ -4,7 +4,7 @@
 
 You type the alarm PIN. The payment is made as always: your phone shows the same screen, and on the public ledger it looks like any other payment. But it carries a call for help, and the place you are at. Your sister's phone shows both.
 
-**[Pay with a robber watching](https://rob-this-vault.pages.dev/#forced)** (2 minutes, no account, no wallet) · **[Rob our vault on Stellar's main network](https://rob-this-vault.pages.dev/#rob)** (5 seconds) · **[Can you spot the alarm?](https://rob-this-vault.pages.dev/#spot)** (20 seconds) · **[Check what we claim](https://rob-this-vault.pages.dev/#proof)** (half a minute) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
+**[Pay with a robber watching](https://rob-this-vault.blackcat.co.ke/#forced)** (2 minutes, no account, no wallet) · **[Rob our vault on Stellar's main network](https://rob-this-vault.blackcat.co.ke/#rob)** (5 seconds) · **[Can you spot the alarm?](https://rob-this-vault.blackcat.co.ke/#spot)** (20 seconds) · **[Check what we claim](https://rob-this-vault.blackcat.co.ke/#proof)** (half a minute) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
 
 | You type your PIN | You type your alarm PIN | Your sister's phone | Anybody else who looks up your wallet |
 |---|---|---|---|
@@ -16,7 +16,7 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 
 ## Use it today
 
-**[Pay from the wallet you have](https://rob-this-vault.pages.dev/#send), on Stellar's main network.** You need Stellar's own wallet, [Varial](https://varialwallet.com/) (Freighter before): its app on your phone, or its extension in the browser of a computer. It stays as it is, and so does your account.
+**[Pay from the wallet you have](https://rob-this-vault.blackcat.co.ke/#send), on Stellar's main network.** You need Stellar's own wallet, [Varial](https://varialwallet.com/) (Freighter before): its app on your phone, or its extension in the browser of a computer. It stays as it is, and so does your account.
 
 1. You choose two PINs, and the page shows a link. You give that to your sister, once.
 2. From then on you pay from this page, in XLM or USDC: a PIN here, then "Confirm" in your wallet.
@@ -24,11 +24,9 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 
 There is no contract of ours in it, and we never hold your money. It calls for help and does not hold the money back: that leaves at once, with either PIN. **So far we have paid with test money only,** and nobody outside has checked the page. If somebody makes you pay in the wallet itself, no alarm goes out.
 
-**On the main network, Varial warns about our page: "This site was flagged as malicious".** Its scanner says that of made-up addresses on free hosts too: [what we tried](examples/varial#the-warning-on-the-main-network). We have not asked them to look at ours yet. On testnet it does not scan, so try it there first, and do not go past such a warning only because we say so.
+**[Check your wallet](https://rob-this-vault.blackcat.co.ke/#check).** How much could somebody take who has it open in front of them? This needs only your public address, on the main network too.
 
-**[Check your wallet](https://rob-this-vault.pages.dev/#check).** How much could somebody take who has it open in front of them? This needs only your public address, on the main network too.
-
-**What also holds the money back runs with test money only,** until somebody outside has audited it: [our vault](https://rob-this-vault.pages.dev/#forced), and [savings that your own wallet opens](https://rob-this-vault.pages.dev/#own). There $15 can leave today, and the rest waits for a day, in which your sister stops it.
+**What also holds the money back runs with test money only,** until somebody outside has audited it: [our vault](https://rob-this-vault.blackcat.co.ke/#forced), and [savings that your own wallet opens](https://rob-this-vault.blackcat.co.ke/#own). There $15 can leave today, and the rest waits for a day, in which your sister stops it.
 
 **You make a wallet?** [The alarm is one call](#put-it-in-your-own-wallet) between making a payment and signing it. Then it works wherever your users pay, on their phones too.
 
@@ -43,10 +41,10 @@ There is no contract of ours in it, and we never hold your money. It calls for h
 | Your money is in | The alarm calls for help | It also saves the money | What it takes |
 |---|---|---|---|
 | Our vault, with test money for now | yes | yes: more than $15 waits for a day | a new wallet |
-| [Savings that your wallet opens](https://rob-this-vault.pages.dev/#own), with test money for now | yes, when you pay on our page | yes, in the same way | nothing from the wallet's maker. We ran it with [Stellar's own browser wallet](examples/varial), unchanged |
+| [Savings that your wallet opens](https://rob-this-vault.blackcat.co.ke/#own), with test money for now | yes, when you pay on our page | yes, in the same way | nothing from the wallet's maker. We ran it with [Stellar's own browser wallet](examples/varial), unchanged |
 | A smart wallet with [the latch](docs/LATCH.md) | yes | yes, in the same way | one call in the wallet's app, one signature by its owner |
 | A smart wallet as it is | yes | no: one key sends everything at once | one call in its app |
-| [An ordinary account](https://rob-this-vault.pages.dev/#send) | yes, when you pay on our page | no: everything can leave at once | nothing. It is open on the main network too; so far we have paid with test money |
+| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | yes, when you pay on our page | no: everything can leave at once | nothing. It is open on the main network too; so far we have paid with test money |
 
 Where the money waits, a big payment of your own waits for a day too. So that part is for savings.
 
@@ -75,10 +73,10 @@ Where the money waits, a big payment of your own waits for a day too. So that pa
 
 | Your question | Where to look | Time |
 |---|---|---|
-| **Working product.** Does it build, run and do what this page says? | [Pay with a robber watching](https://rob-this-vault.pages.dev/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
-| | [Rob our vault on Stellar's main network](https://rob-this-vault.pages.dev/#rob): your browser signs with the stolen phone's key, and the network refuses, because the vault is frozen | 5 seconds |
-| | [Check it yourself](https://rob-this-vault.pages.dev/#proof): your browser looks up our recorded transactions, vaults and wallets. In a terminal: `./demo.sh verify` | half a minute |
-| **Innovation.** Is it new for Stellar? | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.pages.dev/#spot) Then [how it is hidden, and what comes closest](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
+| **Working product.** Does it build, run and do what this page says? | [Pay with a robber watching](https://rob-this-vault.blackcat.co.ke/#forced): press "Pick two for me", make the vault (about 25 seconds), send the $85 with each PIN, and look at your sister's phone | 2 minutes |
+| | [Rob our vault on Stellar's main network](https://rob-this-vault.blackcat.co.ke/#rob): your browser signs with the stolen phone's key, and the network refuses, because the vault is frozen | 5 seconds |
+| | [Check it yourself](https://rob-this-vault.blackcat.co.ke/#proof): your browser looks up our recorded transactions, vaults and wallets. In a terminal: `./demo.sh verify` | half a minute |
+| **Innovation.** Is it new for Stellar? | [Two real payments, one of them calls for help. Which?](https://rob-this-vault.blackcat.co.ke/#spot) Then [how it is hidden, and what comes closest](docs/HIDDEN-ALARM.md) | 20 seconds, then 3 minutes |
 | **Market fit.** Who is it for, and would they use it? | [Who needs this](docs/WHO-NEEDS-THIS.md), and what we do not know | 2 minutes |
 | **Code quality.** Would another developer trust it and build on it? | [How it is tested](docs/TESTING.md), [how to check each claim](AGENTS.md#verify-each-claim), and the alarm [in a wallet of your own](#put-it-in-your-own-wallet) | 2 to 15 minutes |
 
@@ -96,7 +94,7 @@ It is a smart account, built on OpenZeppelin's. The page makes its vaults on Ste
 <!-- BEGIN:evidence-mainnet-one -->
 **Robbed on Stellar's main network too,** with play money and [a script of ours](scripts/mainnet-vault.ts) in every role. [Our vault](https://stellar.expert/explorer/public/contract/CCCNMQAX3BCA2AMEHTGFKKSSQGVT4GPSPAGTJWHLEFVOYXJSPKA5NJIY) held 0.1 KALE, a coin worth next to nothing. The robber had the phone and got [0.01](https://stellar.expert/explorer/public/tx/7dd8459b941f5c83a850f0f20923c13dca5dcac74ce7698763d7d2ce862a6b0e). Two payments of 0.04, [one with the PIN](https://stellar.expert/explorer/public/tx/1abb6a8f20d292ed1aa42b7a52b620035f9dc0854eb593205d7429ad297376b5) and [one with the alarm PIN](https://stellar.expert/explorer/public/tx/17334a05db99ee1cbde0f185b4a49da7184a4ea8c745d989441853bec4a8fe0e), had to wait for a day, and [one freeze](https://stellar.expert/explorer/public/tx/22dee0b825aeaa5ea66031756aabafab39e103b9b60cc9769326403f429d0e34) threw out both. Which of them calls for help? Only the alarm key shows it, and [we published that key](docs/DEPLOYMENT.md#robbed-on-the-main-network).
 
-**Now it is your turn.** [A second vault](https://stellar.expert/explorer/public/contract/CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2) there is frozen, and everybody has the key of its stolen phone: the SHA-256 of `rob this vault: the key of the stolen phone`. [Take the money](https://rob-this-vault.pages.dev/#rob), or run `npx rob-this-vault`.
+**Now it is your turn.** [A second vault](https://stellar.expert/explorer/public/contract/CBQB65KRQLYWCTKUFIIT7AY7EJH7Q3DZEOBLFN55BZVBIE4QYNEX63W2) there is frozen, and everybody has the key of its stolen phone: the SHA-256 of `rob this vault: the key of the stolen phone`. [Take the money](https://rob-this-vault.blackcat.co.ke/#rob), or run `npx rob-this-vault`.
 <!-- END:evidence-mainnet-one -->
 
 ## What if they do not let you go?
@@ -148,7 +146,7 @@ listenForCalls(address, alarmKey, (heard) => { if (heard.status === "ok") for (c
 
 **There are examples for both of Stellar's own kits,** the [Smart Account Kit](examples/smart-account-kit) and [Passkey Kit](examples/passkey-kit). The kits stay as they are, and the app changes the number between building a payment and signing it. On 31 December 2026 [we asked the makers of the first](https://github.com/stellar/smart-account-kit/issues/54) for [an option that makes it one line](examples/smart-account-kit#the-option-that-the-kit-lacks).
 
-**The helper's side is ready.** Your wallet shows its owner one link to give away: `https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed: on testnet within 20 seconds of the payment, nine times of nine. Our service is a small one, for 60 such wallets. Yours runs [the same code](push/README.md#wallets-that-are-not-our-vaults).
+**The helper's side is ready.** Your wallet shows its owner one link to give away: `https://rob-this-vault.blackcat.co.ke/#watch/<address>/<alarm key>`. [That page](docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) shows every call for help, on a map if the phone knew the place, and sends an alert when it is closed: on testnet within 20 seconds of the payment, nine times of nine. Our service is a small one, for 60 such wallets. Yours runs [the same code](push/README.md#wallets-that-are-not-our-vaults).
 
 <!-- BEGIN:evidence-wallets -->
 **An alarm only saves money that waits.** [The latch](docs/LATCH.md) adds a limit, a wait and a freeze to a smart wallet, with one signature of its owner, and the money stays where it is. We tried it on copies of 130 real wallets from Stellar mainnet that one key can empty: 127 held, and the other 3 cannot carry it. It has [run on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) too, on a wallet with the unchanged program of Stellar's Smart Account Kit.

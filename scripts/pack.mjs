@@ -46,7 +46,7 @@ await writeFile(`${out}/package.json`, `${JSON.stringify({
   keywords: ["stellar", "soroban", "smart-account", "wallet", "passkey", "security", "duress", "openzeppelin"],
   license: sdk.license,
   repository: { type: "git", url: `git+${root.repository}.git`, directory: "sdk" },
-  homepage: "https://rob-this-vault.pages.dev",
+  homepage: "https://rob-this-vault.blackcat.co.ke",
   type: "module",
   sideEffects: false,
   // What the @noble packages need. Working on this repository takes a newer one.

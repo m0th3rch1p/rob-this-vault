@@ -5,7 +5,7 @@ import type { BrowserContext, BrowserContextOptions, Page } from "playwright-cor
 import push from "../push.json";
 import { isNoise, launchBrowser, passkeys } from "./browser";
 
-export const site = process.argv[2] ?? "https://rob-this-vault.pages.dev";
+export const site = process.argv[2] ?? "https://rob-this-vault.blackcat.co.ke";
 export const shots = fileURLToPath(new URL("../.shots/live/", import.meta.url));
 /**
  * SERVICE=http://localhost:8787: the pages talk to an alert service that runs here (`npx wrangler dev` in push/) instead of the deployed one.

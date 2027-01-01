@@ -8,7 +8,7 @@ import { isVaultAddress } from "./validate";
 import type { Delivery, PushFetch } from "./webpush";
 
 const API = "https://api.telegram.org";
-const PAGE = "https://rob-this-vault.pages.dev/#watch/";
+const PAGE = "https://rob-this-vault.blackcat.co.ke/#watch/";
 const CHAT = "telegram:";
 
 export const endpointOfChat = (chat: number): string => `${CHAT}${chat}`;

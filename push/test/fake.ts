@@ -19,7 +19,7 @@ import { loadVapid } from "../src/webpush";
 export const HASH = "ab".repeat(32);
 export const NET: VaultNetwork = { ...TESTNET, contracts: { ...TESTNET.contracts, vaultWasmHash: HASH } };
 export const DOLLAR = NET.dollar.contract;
-export const ORIGIN = "https://rob-this-vault.pages.dev";
+export const ORIGIN = "https://rob-this-vault.blackcat.co.ke";
 export const vaultAddress = (n: number): string => {
   const payload = new Uint8Array(32);
   new DataView(payload.buffer).setUint32(0, n + 1);

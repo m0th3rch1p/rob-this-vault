@@ -1,7 +1,7 @@
 {
   "test": "https://two-payments.pages.dev",
   "count": "https://two-payments.pages.dev/api/tally",
-  "date": "2026-12-31",
+  "date": "2027-01-01",
   "people": 3,
   "right": 2,
   "would": {

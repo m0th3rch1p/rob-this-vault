@@ -52,8 +52,8 @@ export async function parseSubscription(value: unknown): Promise<Subscription | 
   return { endpoint, p256dh, auth };
 }
 
-/** The page, and its first address, where vaults made there still have their phones. */
-const PAGES = ["https://rob-this-vault.pages.dev", "https://maweng-orbit.binasta.workers.dev"];
+/** The page, and its two earlier addresses, where vaults made there still have their phones. */
+const PAGES = ["https://rob-this-vault.blackcat.co.ke", "https://rob-this-vault.pages.dev", "https://maweng-orbit.binasta.workers.dev"];
 export const allowedOrigin = (origin: string | null): boolean =>
   PAGES.includes(origin ?? "") || /^http:\/\/localhost(:\d{1,5})?$/.test(origin ?? "");
 

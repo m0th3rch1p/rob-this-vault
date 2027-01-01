@@ -13,7 +13,7 @@ npx rob-this-vault watch             # guard somebody's vault from this computer
 
 **Unaudited. Do not trust it with real money.** `TESTNET` has the addresses of the vault's parts and the latch there. On the
 main network there are [two vaults and a wallet with the latch](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/DEPLOYMENT.md#robbed-on-the-main-network), and everybody
-may rob one of them. The code, the proofs and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.pages.dev).
+may rob one of them. The code, the proofs and the evidence are in the [repository](https://github.com/m0th3rch1p/rob-this-vault). [Try it in the browser](https://rob-this-vault.blackcat.co.ke).
 
 ## Hide a call for help in a payment
 
@@ -54,7 +54,7 @@ const stop = listenForCalls(address, alarmKey, (heard) => {
 ```
 
 You can also leave the helper's side to us. Show the owner this link to give away, with the key in base64url or in hex:
-`https://rob-this-vault.pages.dev/#watch/<address>/<alarm key>`. The page shows every call for help on a map, and can send an alert when it is closed.
+`https://rob-this-vault.blackcat.co.ke/#watch/<address>/<alarm key>`. The page shows every call for help on a map, and can send an alert when it is closed.
 
 A service that should see alarms but not places gets only `alarmSight(alarmKey)`. An alarm alone saves nothing: the wallet also needs a wait or a freeze. How it works, what was tested and what it cannot do is in
 [HIDDEN-ALARM.md](https://github.com/m0th3rch1p/rob-this-vault/blob/main/docs/HIDDEN-ALARM.md).
@@ -93,7 +93,7 @@ const held = await readHeld(wallet.address, alarmKey);           // { frozen, le
 if (held?.freezes && !held.frozen) await freezeHeld(wallet.address, alarmKey);
 ```
 
-[Our page](https://rob-this-vault.pages.dev/#own) does this, and [we ran it with Stellar's own browser wallet](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/varial#as-it-is), unchanged.
+[Our page](https://rob-this-vault.blackcat.co.ke/#own) does this, and [we ran it with Stellar's own browser wallet](https://github.com/m0th3rch1p/rob-this-vault/tree/main/examples/varial#as-it-is), unchanged.
 Accounts can be the key of wallets made with release 0.8 of OpenZeppelin's library, like the one in `WALLET_PROGRAMS` with an 8.
 
 ## Check a wallet in your own app

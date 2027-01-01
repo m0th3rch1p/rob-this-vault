@@ -18,7 +18,7 @@ Unaudited. The page works on testnet; [two vaults and a wallet](docs/DEPLOYMENT.
 | `cd examples/passkey-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | under a minute after the install |
 | `cd examples/ordinary-account && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about 20 seconds after the install |
 | `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 20 s |
-| Open [the page "Check it yourself"](https://rob-this-vault.pages.dev/#proof), or `/#proof` on your own computer after `./demo.sh` | a browser, internet | `Everything we claim here is on the ledger.`: the same checks, made by the browser | about 30 s |
+| Open [the page "Check it yourself"](https://rob-this-vault.blackcat.co.ke/#proof), or `/#proof` on your own computer after `./demo.sh` | a browser, internet | `Everything we claim here is on the ledger.`: the same checks, made by the browser | about 30 s |
 | `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
 | `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | 10 minutes or more on the first run (builds the toolchain image) |
 | `./demo.sh prove` | Docker | `7 successfully verified harnesses, 0 failures` | under a minute, after a first setup of about 8 minutes and 3 GB |
