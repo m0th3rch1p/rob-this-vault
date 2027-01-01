@@ -2,9 +2,9 @@
 
 **A duress PIN and physical-coercion defense stack for Stellar wallets.**
 
-<a href="https://youtu.be/LsxuBqu0ob4"><img src="docs/images/robbed.webp" width="760" alt="Under duress, the owner enters a secondary PIN. The phone shows a normal queued transfer, while an encrypted distress signal inside the transaction alerts an emergency contact with live coordinates and freezes the vault before funds leave."></a>
+<a href="https://youtu.be/6GvAOEoDWms"><img src="docs/images/robbed.webp" width="760" alt="Under duress, the owner enters a secondary PIN. The phone shows a normal queued transfer, while an encrypted distress signal inside the transaction alerts an emergency contact with live coordinates and freezes the vault before funds leave."></a>
 
-<sub>Demo video ([watch on YouTube](https://youtu.be/LsxuBqu0ob4)). All screens capture the live app transacting on Stellar testnet and mainnet (coordinates shown are example Nairobi locations).</sub>
+<sub>Demo video ([watch on YouTube](https://youtu.be/6GvAOEoDWms)). All screens capture the live app transacting on Stellar testnet and mainnet (coordinates shown are example Nairobi locations).</sub>
 
 Someone forces you to unlock your phone and empty your wallet. You enter your secondary duress PIN instead of your normal PIN. The transaction signs and broadcasts normally — your screen and the public Stellar ledger look identical under either PIN. Embedded inside the transaction's 64-bit nonce (or `M...` muxed source ID on classic accounts) is an AEAD-like encrypted distress alert carrying your GPS coordinates, if you allowed that. Within seconds, your emergency contact's phone lights up red, plots your location, and can freeze queued funds before they settle.
 
