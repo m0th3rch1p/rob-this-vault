@@ -76,13 +76,15 @@ const robberyLink = (r) => (words, step) => {
 const FEW = 5;
 /** Everybody who answered is counted. `picks`: also how many saw which payment it was. With so few answers that shows nothing, so it stands only where that is said. */
 function peopleSaid(p, picks) {
-  const words = p.quotes.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)}).` : ""}`).join(" Another: ");
+  // The README has the first quote and the doubt in one sentence. docs/WHO-NEEDS-THIS.md has both as they were written.
+  const shown = picks || !p.doubt ? p.quotes : p.quotes.slice(0, 1);
+  const words = shown.flatMap((i) => p.words[i] ?? []).map(({ words: said, name }) => `"${cell(said)}"${name ? ` (${cell(name)}).` : ""}`).join(" Another: ");
   if (p.people === 1) {
     return `**One person outside this project has tried it so far.** ${p.would.yes ? "They would want" : p.would.maybe ? "They would maybe want" : "They would not want"} an alarm PIN in their own money app${words ? `, and wrote: ${words}` : "."}`;
   }
   const others = [[p.would.maybe, "maybe"], [p.would.no, "would not"]].filter(([n]) => n).map(([n, what]) => `${inWords(n)} ${what}`).join(", and ");
   return `**${capital(inWords(p.people))} people outside this project have tried it so far.** ${picks ? `Asked which of two payments calls for help, ${inWords(p.right)} of them picked the right one. Guessing gets half${p.people < 20 ? ", and so few answers say nothing about it" : ""}. ` : ""}`
-    + `${capital(inWords(p.would.yes))} would want an alarm PIN in their own money app${others && `, ${others}`}.${words ? ` One wrote: ${words}` : ""}`;
+    + `${capital(inWords(p.would.yes))} would want an alarm PIN in their own money app${others && `, ${others}`}.${words ? ` One wrote: ${words}` : ""}${!picks && p.doubt ? ` ${p.doubt}` : ""}`;
 }
 
 const txLink = (tx) => (tx ? `[${tx.slice(0, 8)}](${EXPLORER}/tx/${tx})` : "-");
@@ -208,7 +210,7 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
     const cents = (stroops) => (stroops / 1e7) * r.dollarsPerXlm * 100;
     const payments = steps.filter((s) => s.tx && /^(The robber makes the owner pay|0\.04 with|The new phone pays)/.test(s.step)).map((s) => s.fee);
     const most = cents(Math.max(...payments));
-    return `**What it costs.** The alarm costs nothing: the number is in the payment anyway. The rest are the network's fees, as we saw them [on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) on ${day(r.date)}: ${xlm(fee("The vault"))} XLM to make a vault, once (about ${Math.round(cents(fee("The vault")))} cents that day), ${xlm(Math.min(...payments))} to ${xlm(Math.max(...payments))} XLM for a payment (${most < 1 ? "less than a cent" : `up to ${Math.ceil(most)} cents`}), and ${xlm(fee("The owner puts the latch on, with one signature"))} XLM to put the latch on a wallet. The wallet's maker can pay them for its users, as [a free service](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) did for us.`;
+    return `**What it costs.** The alarm adds no fee. The rest are the network's fees, as we saw them [on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) on ${day(r.date)}: ${xlm(fee("The vault"))} XLM to make a vault, once (about ${Math.round(cents(fee("The vault")))} cents that day), ${xlm(Math.min(...payments))} to ${xlm(Math.max(...payments))} XLM for a payment (${most < 1 ? "less than a cent" : `up to ${Math.ceil(most)} cents`}), and ${xlm(fee("The owner puts the latch on, with one signature"))} XLM to put the latch on a wallet. The wallet's maker can pay them for its users, as [a free service](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) did for us.`;
   },
   robbery: ({ robbery: r }) => {
     if (!r) return missing("robbery");

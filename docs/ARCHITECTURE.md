@@ -2,16 +2,29 @@
 
 ```mermaid
 flowchart LR
-  P["Phone (owner key)"] --> W["web app + sdk"]
-  D["Other device (panic code)"] --> W
-  R["Recovery key or 2 guardians"] --> W
-  V -. "read every 20 s" .-> A["Alert service"] -. "push" .-> D
-  A -. "a freeze signed in advance" .-> N
-  W --> S["Fee sponsor"] --> N["Stellar testnet"]
-  N --> V["Smart vault: __check_auth"]
-  V --> X["Verifier contracts (P-256, passkey, ML-DSA-65)"]
-  V --> T["Test USDC token"]
+  subgraph you["Your phone: trusted until somebody takes it"]
+    P["Phone (owner key)"] --> W["web app + sdk"]
+  end
+  subgraph others["Other people and devices: each can do only its part"]
+    D["Other device (panic code)"]
+    R["Recovery key or 2 guardians"]
+  end
+  subgraph ours["Our services: can stop working, cannot move money"]
+    A["Alert service"]
+    S["Fee sponsor"]
+  end
+  subgraph ledger["Stellar: the only place where rules are enforced"]
+    V["Smart vault: __check_auth"] --> X["Verifier contracts (P-256, passkey, ML-DSA-65)"]
+    V --> T["Test USDC token"]
+  end
+  D --> W
+  R --> W
+  W --> S --> V
+  V -. "read every 20 s" .-> A -. "push" .-> D
+  A -. "a freeze signed in advance" .-> V
 ```
+
+Each box is a trust boundary: what crosses one is checked again on the other side. Only the last box decides about money. The most that the alert service could misuse is the freeze signed in advance, and that can only stop payments.
 
 The vault uses OpenZeppelin [`stellar-accounts`](https://github.com/OpenZeppelin/stellar-contracts) for signers, context rules and signature verification. Its own `__check_auth` then only narrows what each rule may do; it never allows something OpenZeppelin refused. There is no admin key and no upgrade entry point.
 

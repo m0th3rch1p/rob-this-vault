@@ -24,5 +24,5 @@ const { people, right, would } = await get("/api/tally");
 const words = TOKEN
   ? Object.values((await get("/api/answers", { authorization: `Bearer ${TOKEN}` })).words).sort((a, b) => a.hour.localeCompare(b.hour)).map(({ words, name }) => ({ words, ...(name ? { name } : {}) }))
   : before.words;
-writeFileSync(file, `${JSON.stringify({ test: SITE, count: `${SITE}/api/tally`, date: new Date().toISOString().slice(0, 10), people, right, would, words, quotes: before.quotes }, null, 2)}\n`);
+writeFileSync(file, `${JSON.stringify({ test: SITE, count: `${SITE}/api/tally`, date: new Date().toISOString().slice(0, 10), people, right, would, words, quotes: before.quotes, doubt: before.doubt }, null, 2)}\n`);
 console.log(`${people} people, ${right} right, ${words.length} with words that we may publish`);

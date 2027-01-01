@@ -4,7 +4,7 @@
 
 You type the alarm PIN. The payment is made as always: your phone shows the same screen, and on the public ledger it looks like any other payment. But it carries a call for help, and the place you are at. Your sister's phone shows both.
 
-**[Pay with a robber watching](https://rob-this-vault.blackcat.co.ke/#forced)** (2 minutes, no account, no wallet) · **[Rob our vault on Stellar's main network](https://rob-this-vault.blackcat.co.ke/#rob)** (5 seconds) · **[Can you spot the alarm?](https://rob-this-vault.blackcat.co.ke/#spot)** (20 seconds) · **[Check what we claim](https://rob-this-vault.blackcat.co.ke/#proof)** (half a minute) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
+**[Pay with a robber watching](https://rob-this-vault.blackcat.co.ke/#forced)** (2 minutes, no account, no wallet) · **[Rob our vault on Stellar's main network](https://rob-this-vault.blackcat.co.ke/#rob)** (5 seconds: it is frozen, and you get the key of the stolen phone) · **[Can you spot the alarm?](https://rob-this-vault.blackcat.co.ke/#spot)** (20 seconds) · **[Check what we claim](https://rob-this-vault.blackcat.co.ke/#proof)** (half a minute) · [Video](https://youtu.be/LsxuBqu0ob4) (under 3 minutes)
 
 | You type your PIN | You type your alarm PIN | Your sister's phone | Anybody else who looks up your wallet |
 |---|---|---|---|
@@ -37,16 +37,16 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 
 **[Check your wallet](https://rob-this-vault.blackcat.co.ke/#check).** How much could somebody take who has it open in front of them? This needs only your public address, on the main network too.
 
-**What it cannot do.** This page calls for help, and does not hold the money back: that leaves at once, with either PIN. If they make you pay in the wallet itself, no alarm goes out, because the wallet has none of its own. We wrote one for Varial, [as a patch](examples/varial#with-the-patch), and its makers do not know about it yet. Nobody outside has checked the page.
+**What it cannot do.** This page calls for help, and does not hold the money back: that leaves at once, with either PIN. If they make you pay in the wallet itself, no alarm goes out. For Varial we wrote an alarm password [as a patch](examples/varial#with-the-patch), which has not been proposed to its makers yet. The page has had no outside review.
 
 **What you get depends on where your money is.** Where it waits, a big payment of your own waits for a day too, so that part is for savings.
 
 | Your money is in | Runs on | The alarm calls for help | It also saves the money | What it takes |
 |---|---|---|---|---|
-| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page | no: everything can leave at once | nothing |
+| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page | no: everything can leave at once | Varial, as it is |
 | [Savings that your wallet opens](https://rob-this-vault.blackcat.co.ke/#own) | testnet only, until it is audited | yes, when you pay on our page | yes: more than $15 waits for a day | nothing from the wallet's maker |
 | [Our vault](https://rob-this-vault.blackcat.co.ke/#forced) | testnet. [On the main network](#how-the-vault-works) with play money only until it is audited | yes | yes, in the same way | a new wallet |
-| A smart wallet as it is | the main network and testnet | yes | no: one key sends everything at once | one call in its app |
+| A smart wallet that you have | the main network and testnet | yes | no: one key sends everything at once | one call in its app |
 | A smart wallet with [the latch](docs/LATCH.md) | testnet. [On the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) with play money only until it is audited | yes | yes, in the same way | one call in its app, one signature by its owner |
 
 **You make a wallet?** [The alarm is one call](#put-it-in-your-own-wallet) between making a payment and signing it. Then it works wherever your users pay, on their phones too.
@@ -70,7 +70,7 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 
 **It is for people who keep dollars on their phone** where a phone is snatched while it is unlocked, or its owner is made to pay: in cities like Nairobi, Johannesburg and São Paulo.
 
-**We would start with people who keep dollars in an app for money from abroad,** like [MoneyGram's in Colombia and El Salvador](https://thepaypers.com/crypto-web3-and-cbdc/news/moneygram-stellar-extend-partnership-to-scale-stablecoin-utility-in-latam). In Bogotá 40 people reported in 2025 that they were driven around and made to empty their accounts, after 8 the year before ([Vanguardia](https://www.vanguardia.com/colombia/2026/03/01/victimas-retenidas-y-cuentas-vaciadas-el-paseo-millonario-vuelve-a-atemorizar-a-los-colombianos/)). The alarm works in the program of that app's wallets as it is. Our wait and freeze would come second: they do not fit it yet. [Why there, and what we have not asked yet](docs/WHO-NEEDS-THIS.md#where-we-would-start).
+**We would start with people who keep dollars in an app for money from abroad,** like [MoneyGram's in Colombia and El Salvador](https://thepaypers.com/crypto-web3-and-cbdc/news/moneygram-stellar-extend-partnership-to-scale-stablecoin-utility-in-latam). In Bogotá 40 people reported in 2025 that they were driven around and made to empty their accounts, after 8 the year before ([Vanguardia](https://www.vanguardia.com/colombia/2026/03/01/victimas-retenidas-y-cuentas-vaciadas-el-paseo-millonario-vuelve-a-atemorizar-a-los-colombianos/)). Our alarm works in the program of that app's wallets as it is, tried on testnet. The app would have to make the call, and we have not asked its maker yet. Our wait and freeze do not fit that program yet. [Why there, and what we have not asked yet](docs/WHO-NEEDS-THIS.md#where-we-would-start).
 
 **A bank can hide a panic code, because its records are private. On a public ledger everybody can look.** With the [panic code](https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer) of South Africa's Discovery Bank, the app "behaves as normal" while the bank gets "your live location". A wallet has no bank behind it, and a robber can look up what it did. So we put the alarm inside the payment itself. We looked for another wallet that does this and found none.
 <!-- BEGIN:evidence-people-first -->
@@ -78,18 +78,18 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 <!-- END:evidence-people-first -->
 
 - **People who use wallets ask for a second PIN.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it), none of them on Stellar. In Kenya a tweet that wanted an alarm PIN in M-Pesa, with a "silent alarm with your location", [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026.
-- **At the bank that has it, it seems to help.** The panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
+- **One journalist has heard that it helps.** The bank's panic code "has apparently helped quite a few Discovery clients", a consumer journalist [said in June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you). The bank publishes no numbers.
 - **Wallets are told to hold money back.** CertiK verified [52 violent attacks on people who hold crypto](https://www.certik.com/blog/intel3d-wrench-h1-2026) in the first half of 2026, a third more than a year before, and asks wallet makers for "delayed withdrawals, emergency freezes, spending caps".
 
 <!-- BEGIN:evidence-people-last -->
-**Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
+**Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Grace was not sure about feeling safe while lying to thieves.
 <!-- END:evidence-people-last -->
 
 <!-- BEGIN:evidence-census-one -->
 **On Stellar, one key is enough.** On 30 December 2026 we went through all 17,280 smart wallets on the main network, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: most of them lie unused so far. [How we counted, and how much they hold](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
 
-**Who would pay for it: the wallet's maker, not the person who is robbed.** None has agreed to yet, and we go by [what others did](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers). The library is free, and we want to win the makers of savings wallets first. [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
+**Who would pay for it: the wallet's maker, not the person who is robbed.** [Discovery Bank does it that way](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers). We want to win the makers of savings wallets first. None has agreed yet, and the library is free. [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
 ## How the vault works
 
@@ -128,7 +128,12 @@ We told 36 vaults 180 times to pay $85, with either PIN in random order, and loo
 | A program that compares 780 things about every payment on the public ledger | Nothing: it was right 109 times of 180. With the PINs shuffled at random, so that there is nothing to find, it gets 56 to 115 |
 | Your sister, with her key | Right 180 times of 180, and the right place in every alarm |
 
-This is about the payment. The freeze that follows is public, and comes in the last hour if your sister does not act before. The test is our own, and `./demo.sh verify` works it out again from the public ledger. [How other alarm PINs do it, and what gives them away](docs/ALARM-PIN.md).
+This is about the payment, and about our vault. Two things can be seen by somebody who looks on the ledger:
+
+- **The freeze that follows is public.** It comes in the last hour if your sister does not act before. If nobody was watching when you paid, the alarm PIN freezes the vault at once, and then a robber who looks can know it while you are still there.
+- **From an ordinary account, the page pays from an address that begins with M,** with either PIN. [Hardly anybody does that](docs/HIDDEN-ALARM.md#in-an-ordinary-account), so somebody who knows our page can guess that you used it, but not which PIN you typed.
+
+The test is our own, and `./demo.sh verify` works it out again from the public ledger. [How other alarm PINs do it, and what gives them away](docs/ALARM-PIN.md).
 
 ## Put it in your own wallet
 
@@ -164,7 +169,7 @@ listenForCalls(address, alarmKey, (heard) => { if (heard.status === "ok") for (c
 <!-- END:evidence-wallets -->
 
 <!-- BEGIN:evidence-costs -->
-**What it costs.** The alarm costs nothing: the number is in the payment anyway. The rest are the network's fees, as we saw them [on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) on 31 December 2026: 1.6 XLM to make a vault, once (about 17 cents that day), 0.02 to 0.064 XLM for a payment (less than a cent), and 0.21 XLM to put the latch on a wallet. The wallet's maker can pay them for its users, as [a free service](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) did for us.
+**What it costs.** The alarm adds no fee. The rest are the network's fees, as we saw them [on the main network](docs/DEPLOYMENT.md#robbed-on-the-main-network) on 31 December 2026: 1.6 XLM to make a vault, once (about 17 cents that day), 0.02 to 0.064 XLM for a payment (less than a cent), and 0.21 XLM to put the latch on a wallet. The wallet's maker can pay them for its users, as [a free service](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) did for us.
 <!-- END:evidence-costs -->
 
 ## How to run it

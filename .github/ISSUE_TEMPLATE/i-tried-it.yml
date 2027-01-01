@@ -1,0 +1,57 @@
+name: I tried it
+description: Tell us what happened, good or bad. Two minutes. No technical knowledge needed.
+title: "I tried it: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Everybody can read this, so leave out your real PINs, your address book and where you live. What did not work helps us more than praise.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What did you try?
+      multiple: true
+      options:
+        - Pay with a robber watching (test money)
+        - Pay from the wallet you have, with real money
+        - Pay from the wallet you have, with test money
+        - Check your wallet
+        - Can you spot the alarm?
+        - Rob our vault
+        - The npm package or the code
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened? What was confusing, wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: Would you use an alarm PIN in your own money app? Why, or why not?
+    validations:
+      required: true
+  - type: dropdown
+    id: know
+    attributes:
+      label: Do you know the person who made this?
+      description: We show this next to your answer, so that nobody takes a friend for a stranger.
+      options:
+        - "No"
+        - Yes, we know each other
+        - I am in the same hackathon
+    validations:
+      required: true
+  - type: input
+    id: tx
+    attributes:
+      label: Link to your payment, if you want to show it
+      description: It is public anyway, but this page then connects it with your GitHub name.
+  - type: checkboxes
+    id: quote
+    attributes:
+      label: May we quote you?
+      options:
+        - label: Yes, with my GitHub name
