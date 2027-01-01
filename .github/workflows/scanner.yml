@@ -1,0 +1,49 @@
+# Scout, CoinFabrik's security scanner for Stellar contracts, on our five contracts. Its telemetry is off.
+name: security scanner
+
+on:
+  push:
+    paths: ["contracts/**", "Cargo.toml", "Cargo.lock", ".github/workflows/scanner.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scout:
+    name: Scout on ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: the vault, the latch and two key checkers
+            folder: .
+            report: contracts
+          - part: the checker of backup keys
+            folder: contracts/hybrid-verifier
+            report: hybrid-verifier
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: scan
+        env:
+          FOLDER: ${{ matrix.folder }}
+          # 0.3.17
+          IMAGE: coinfabrik/scout@sha256:61fb2f13935c6c18d51f199ae82cfa76fe2903ee2cb454c4024c56fdbc2f8160
+        run: |
+          docker run --rm -e SCOUT_OFFLINE=1 -e INPUT_TARGET="/code/$FOLDER" -e INPUT_SCOUT_ARGS="--output-format json,md" -v "$PWD:/code" "$IMAGE" 2>&1 | tee scan.log
+      - name: what it found
+        if: always()
+        run: |
+          sudo chown -R "$(id -u)" .
+          mkdir -p reports
+          git status --short | head -20
+          for file in $(git ls-files --others --exclude-standard | grep -E '(report|scout|scan).*\.(md|json|log)$|^scan.log$'); do cp "$file" "reports/$(echo "$file" | tr / _)"; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: scout-${{ matrix.report }}
+          path: reports
