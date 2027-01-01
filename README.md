@@ -2,7 +2,7 @@
 
 **A duress PIN and physical-coercion defense stack for Stellar wallets.**
 
-<a href="https://youtu.be/6GvAOEoDWms"><img src="docs/images/robbed.webp" width="760" alt="Under duress, the owner enters a secondary PIN. The phone shows a normal queued transfer, while an encrypted distress signal inside the transaction alerts an emergency contact with live coordinates and freezes the vault before funds leave."></a>
+<a href="https://youtu.be/6GvAOEoDWms"><img src="docs/images/robbed.webp" width="760" alt="Under duress, the owner enters a secondary PIN. The phone shows a normal queued transfer, while an encrypted distress signal inside the transaction alerts an emergency contact and shows the location, and the contact freezes the vault before funds leave."></a>
 
 <sub>Demo video ([watch on YouTube](https://youtu.be/6GvAOEoDWms)). All screens capture the live app transacting on Stellar testnet and mainnet (coordinates shown are example Nairobi locations).</sub>
 
@@ -12,7 +12,7 @@ Someone forces you to unlock your phone and empty your wallet. You enter your se
 
 | | **Covert duress alert** | **Bypass detection ("Used without a PIN")** | **Timelocked vault & policy latch** |
 |---|---|---|---|
-| **Mechanism** | Duress PIN encrypts a 25-bit authenticator + 39-bit location payload into the transaction; Web Push wakes the contact's phone even when the page is closed | If an attacker bypasses our PIN screen and transfers directly inside the wallet app (or imports your seed phrase), the missing muxed tag triggers a `"Used without a PIN"` warning within ~8 seconds | Transfers above the $15 daily instant cap enter a 24-hour on-chain timelock queue; an offline panic key or pre-signed freeze cancels them before maturity |
+| **Mechanism** | Duress PIN encrypts a 25-bit authenticator + 39-bit location payload into the transaction; Web Push wakes the contact's phone even when the page is closed | If an attacker bypasses our PIN screen and transfers directly inside the wallet app (or imports your seed phrase), the missing muxed tag triggers a `"Used without a PIN"` warning (after 7–8 seconds, measured on testnet) | Transfers above the $15 daily instant cap enter a 24-hour on-chain timelock queue; an offline panic key or pre-signed freeze cancels them before maturity |
 | **Network status** | **Live on Stellar mainnet** via [`/#send`](https://rob-this-vault.blackcat.co.ke/#send) signing with unmodified [Varial](https://varialwallet.com/) (formerly Freighter) on Android or desktop | **Live on Stellar mainnet** for any watched classic `G...` account | **Testnet** (plus live mainnet deployments funded with low-value KALE tokens until audited) |
 | **Holds funds back?** | No — alerts your contact immediately while normal settlement completes | No — flags out-of-band wallet activity so your contact checks on you (payments you make yourself outside our page are flagged too) | Yes — caps attacker extraction at $15/day, as long as somebody freezes the vault within the 24 hours |
 | **Interactive demo (no wallet needed)** | **[Forced payment (`/#forced`)](https://rob-this-vault.blackcat.co.ke/#forced)** · 2 min | **[Bypass detection (`/#send`)](https://rob-this-vault.blackcat.co.ke/#send)** · 1 min | **[Rob our vault (`/#rob`)](https://rob-this-vault.blackcat.co.ke/#rob)** · 5 sec |
@@ -21,7 +21,7 @@ Someone forces you to unlock your phone and empty your wallet. You enter your se
 
 - **A covert channel inside the Stellar transaction, with no extra traffic.** Every Soroban authorization already carries a 64-bit random `nonce` (and classic Stellar payments support a 64-bit `M...` muxed source ID). Under the duress PIN, we pack 39 bits of compressed coordinates and a 25-bit keyed tag encrypted under the transaction's own invocation hash so all 64 bits remain indistinguishable from uniform randomness. There is no secondary HTTP beacon for a mugger or network filter to spot or block. [Prior-art survey](docs/HIDDEN-ALARM.md#where-the-idea-comes-from).
 - **No difference we could find on-chain.** Across 180 live testnet transfers (normal vs. duress PIN in randomized order), a 780-feature classifier inspecting raw XDR bytes, fees, timing, and ledger metadata scored 109/180. That is within chance: with the PIN labels shuffled, the same classifier scores 56–115, and reaches 109 or more in 34 of 200 shuffles. With the contact's 32-byte key, detection was 180/180. [Classifier results](#can-the-robber-tell).
-- **Zero contract changes for existing wallets.** Because smart-account contracts never inspect the value of `SorobanAuthorizationEntry.credentials.address.nonce`, the covert alert works client-side across [all 12 most-deployed smart-wallet WASM builds on Stellar mainnet](docs/DEPLOYMENT.md#the-alarm-in-other-wallets) (covering 87% of deployed Stellar smart wallets) without recompiling a single contract.
+- **Zero contract changes for existing wallets.** Because smart-account contracts never inspect the value of `SorobanAuthorizationEntry.credentials.address.nonce`, the covert alert works client-side across [all 12 most-deployed smart-wallet WASM builds on Stellar mainnet](docs/DEPLOYMENT.md#the-alarm-in-other-wallets) (87% of deployed Stellar smart wallets, most of them currently archived) without recompiling a single contract.
 
 **Why existing defenses fail under physical coercion**
 
@@ -40,7 +40,7 @@ Runs directly in your browser — no wallet extension, account, or install requi
 |---|---|---|
 | 1. **[Forced transfer (`/#forced`)](https://rob-this-vault.blackcat.co.ke/#forced)** — click *"Pick two for me"*, create the passkey vault, and send $85 with the normal PIN. Press *"Open her page"* (the contact), then send $85 with the duress PIN | 2 min | Victim UI is pixel-identical under both PINs. The contact view turns red on the duress PIN; click *"Freeze the vault"* to cancel the $85 drain on-chain. If her page was never opened, the duress PIN freezes the vault at once instead |
 | 2. **[Direct-wallet bypass (`/#send`)](https://rob-this-vault.blackcat.co.ke/#send)** — set two PINs with *"Use a practice wallet"*, open the contact tab, then click *"Pay without a PIN"* | 1 min | Within seconds, the contact view flags `"Used without a PIN"` |
-| 3. **[Mainnet challenge vault (`/#rob`)](https://rob-this-vault.blackcat.co.ke/#rob)** — sign live drain attempts using a publicly compromised phone key | 5 sec | The mainnet contract refuses every transfer, unfreeze, and guardian-swap attempt. Attempts are simulated against the live ledger, so they cost nothing. The vault is already frozen, as it would be after an alarm |
+| 3. **[Mainnet challenge vault (`/#rob`)](https://rob-this-vault.blackcat.co.ke/#rob)** — try to drain it with a publicly compromised phone key | 5 sec | The mainnet contract refuses every transfer, unfreeze, and guardian-swap attempt. Attempts are simulated against the live ledger, so they cost nothing. The vault is already frozen, as it would be after an alarm |
 | 4. **[Distinguishability challenge (`/#spot`)](https://rob-this-vault.blackcat.co.ke/#spot)** — inspect two real ledger transactions where one carries a distress signal | 20 sec | Raw XDR fields look identical until decrypted with the contact's key |
 | 5. **[In-browser ledger audit (`/#proof`)](https://rob-this-vault.blackcat.co.ke/#proof)** | 30 sec | Your browser independently queries Horizon and Soroban RPC across 67 recorded mainnet and testnet assertions |
 
@@ -69,13 +69,13 @@ This flow deploys zero contracts and never takes custody of keys or funds; [`sdk
 **Verified on Stellar mainnet with real XLM and Circle USDC in unmodified Varial.** On 1 January 2027, we sent 0.5 XLM twice from the Play Store Varial Android app, 0.1 XLM twice from the Varial browser extension, and 0.02 USDC twice between two self-owned accounts. Normal PIN payments triggered no alert ([mobile](https://stellar.expert/explorer/public/tx/943d701e0afd4b952cc125703d070629b9011b95f54cb29972ba66655b49627d), [extension](https://stellar.expert/explorer/public/tx/c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08), [USDC](https://stellar.expert/explorer/public/tx/6b29d5ff7fdf221ddc0f01d82dc9c79d59bdce43cd7638a0300c72a57598eebf)); duress PIN payments **decoded live as distress alerts** ([mobile](https://stellar.expert/explorer/public/tx/f645fefd0e759d59716f7959aa2d3688da4bb1463bc6b5d71325fab0f06aace8), [extension](https://stellar.expert/explorer/public/tx/47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0), [USDC](https://stellar.expert/explorer/public/tx/7c53580250a9a6c15979e7adb75fa32981e029bccd55387c956a6d50d8c9f1b7)) with identical wallet confirmation screens. [Full mainnet log](examples/varial#with-real-money).
 <!-- END:evidence-paid-one -->
 
-**What if an attacker forces you to send directly inside the wallet app?** Every transfer initiated through `/#send` (under either PIN) uses a 64-bit `M...` muxed source address, whereas transfers sent directly inside Varial use the bare `G...` source address. Within 7–8 seconds, the contact watch page flags any un-muxed outgoing transaction as `"Used without a PIN"` so your contact knows to check in ([edge cases and limitations](docs/HIDDEN-ALARM.md#used-without-a-pin)).
+**What if an attacker forces you to send directly inside the wallet app?** Every transfer initiated through `/#send` (under either PIN) uses a 64-bit `M...` muxed source address, whereas transfers sent directly inside Varial use the bare `G...` source address. Within 7–8 seconds (measured on testnet), the contact watch page flags any un-muxed outgoing transaction as `"Used without a PIN"` so your contact knows to check in ([edge cases and limitations](docs/HIDDEN-ALARM.md#used-without-a-pin)).
 
 **Audit any Stellar address's physical-coercion exposure:** [`/#check`](https://rob-this-vault.blackcat.co.ke/#check) (or `npx rob-this-vault check <G...|C...>`) inspects public ledger state to report exactly how much a single compromised device key can drain immediately.
 
 ## Who it is for, and why they would use it
 
-**Built for stablecoin and mobile-money users in high-coercion urban corridors** — cities like Nairobi, Johannesburg, Bogotá, and São Paulo where unlocked-phone snatchings and forced on-the-spot transfers are routine threat models rather than edge cases.
+**Built for stablecoin users in high-coercion urban corridors** — cities like Nairobi, Johannesburg, Bogotá, and São Paulo where unlocked-phone snatchings and forced on-the-spot transfers are routine threat models rather than edge cases.
 
 **Production precedent in traditional banking.** South Africa's Discovery Bank ships a [Panic Code](https://www.discovery.co.za/bank/blog-security-code-and-panic-code-keep-you-safer) where the banking app *"behaves as normal"* under duress while the bank receives *"your live location"* — a feature that *"has apparently helped quite a few Discovery clients"* ([EWN, June 2025](https://www.ewn.co.za/discovery-bank-launches-panic-code-security-feature-but-be-aware-that-misuse-could-cost-you)).
 
@@ -137,7 +137,7 @@ We executed 180 $85 transfers across 36 testnet vaults (randomized normal vs. du
 |---|---|
 | Over-the-shoulder attacker | Identical text, byte-for-byte identical pixels, identical WebAuthn biometric prompts, and identical geolocation permission timing |
 | 780-feature XDR & timing classifier (`scripts/guess.ts`) | **109 / 180** accuracy — within chance: shuffled labels score **56–115 / 180**, and 109 or more in 34 of 200 shuffles. The range is wide because the five payments of one vault are not independent |
-| The first 18 people who took our online test: the app's screens and real waiting times of two recorded payments | 13 picked the one with the duress PIN; guessing gives 9 on average. Chance alone gives 13 or more about 1 time in 20, so this is too few people to settle it, and not proof that nobody can tell |
+| The first 18 people who took our online test: the app's screens and real waiting times of two recorded payments | 13 picked the one with the duress PIN; guessing gives 9 on average. Chance alone gives 13 or more about 1 time in 20, so this is too few people to settle it. Each person got a random pair out of the 180 payments, and the duress payment is the slower one in 54% of all such pairs, so the waiting time hardly helps |
 | Emergency contact holding `alarmKey` | **180 / 180** accuracy, recovering exact test coordinates on every duress transaction |
 
 Two observable side effects remain by design:
@@ -192,7 +192,7 @@ listenForCalls(address, alarmKey, (heard) => { if (heard.status === "ok") for (c
 ## How to run it
 
 ```sh
-npx rob-this-vault   # no clone: decodes mainnet duress alert, attacks mainnet vault, runs testnet latch robbery
+npx rob-this-vault   # no clone: decodes mainnet duress alert, simulates attacks on the mainnet vault, runs testnet latch robbery
 ./demo.sh            # builds and serves the web app locally at http://localhost:8788
 ./demo.sh verify     # verifies all 67 recorded mainnet & testnet assertions against live RPC/Horizon nodes
 ```
@@ -225,7 +225,7 @@ npm ci && npm test      # 521 TypeScript & browser tests across web, sdk, push, 
 
 ## Honest limits
 
-- **Unaudited codebase** with small-sample external user testing; see [scope breakdown](#what-is-real-and-what-is-not) before using with real value.
+- **Unaudited codebase**, and no outside user has paid with it yet (18 people took our online test); see [scope breakdown](#what-is-real-and-what-is-not) before using with real value.
 - **Mainnet wallet UI support currently targets Varial** (Android app via WalletConnect for `/#send`; desktop browser extension for `/#send`; `/#own` latched savings are testnet only).
 - **An alert requires a live responder or watcher:** your emergency contact, our hosted push Worker, or any machine running `npx rob-this-vault watch`. If all watchers remain offline for the entire 24-hour timelock, queued transfers mature and can be claimed (vault clients poll watcher liveness roughly once per day).
 - **Unwatched fallback freeze is public:** if no watcher is registered when a vault is created, the duress PIN freezes the vault immediately on-chain, which an attacker inspecting the ledger could observe.
