@@ -57,7 +57,7 @@ function Phone({ phone, state, onGoOn, onPad }: { phone: SendPhone; state: SendS
   useEffect(() => {
     if (screen.is === "sent" || screen.is === "problem") last.current?.focus({ preventScroll: true });
   }, [screen.is]);
-  const change = (part: Partial<Order>) => { setOrder({ ...order, ...part }); setWrong(null); };
+  const change = (part: Partial<Order>) => { setOrder((now) => ({ ...now, ...part })); setWrong(null); };
   const goOn = async () => {
     if (looking) return;
     setLooking(true);
@@ -154,7 +154,7 @@ function Words() {
       <h2>Does it save the money?</h2>
       <p>No. From an ordinary account everything leaves at once, with either PIN. Keep little there. <a href={OWN}>Savings that wait a day</a> can be stopped, and so can <a href={FORCED}>our vault</a>, but both are new and unaudited and run with test money only.</p>
       <h2>Is it safe to use this page?</h2>
-      <p>This page never sees your wallet’s key and holds no money. It makes one payment, and your wallet shows you the address and the sum before you sign: open “Transaction details” there. If your wallet gave back anything else, it would not be sent. We have paid with test money only so far, and nobody outside has checked this page. {code && <a href={`${code}/blob/main/sdk/src/send.ts`} target="_blank" rel="noreferrer">Read how it works</a>}</p>
+      <p>This page never sees your wallet’s key and holds no money. It makes one payment, and your wallet shows you the address and the sum before you sign: open “Transaction details” there. If your wallet gave back anything else, it would not be sent. We have made four small payments of real money with it, between two accounts of ours. Nobody outside has checked this page. {code && <a href={`${code}/blob/main/sdk/src/send.ts`} target="_blank" rel="noreferrer">Read how it works</a>}</p>
       <h2>What if they make me pay another way?</h2>
       <p>Then no alarm goes out. Only payments that you make on this page can call for help.</p>
       <h2>Can they tell that I have an alarm?</h2>

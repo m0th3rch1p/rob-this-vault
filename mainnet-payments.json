@@ -1,0 +1,27 @@
+{
+  "made": "2027-01-01",
+  "phone": {
+    "version": "1.33.30",
+    "from": "GB6MSHYS32H6LU5MGFETZAQNRZH26DBZVE3PW2EWTKZC2S7LPX6B2EUR",
+    "to": "GDYFANA2L3DT2TIKHUS22V7VHWV47DHZNFVSNPAEU6QUOEU2OSP27ART",
+    "sum": "0.5",
+    "pin": "943d701e0afd4b952cc125703d070629b9011b95f54cb29972ba66655b49627d",
+    "alarm": "f645fefd0e759d59716f7959aa2d3688da4bb1463bc6b5d71325fab0f06aace8",
+    "alarmKey": "57a2574857a565b0d0b6e40a45410032e652560e7fa2dddeb9d89809c2e2cde3"
+  },
+  "browser": {
+    "version": "5.55.0",
+    "from": "GDYFANA2L3DT2TIKHUS22V7VHWV47DHZNFVSNPAEU6QUOEU2OSP27ART",
+    "to": "GB6MSHYS32H6LU5MGFETZAQNRZH26DBZVE3PW2EWTKZC2S7LPX6B2EUR",
+    "sum": "0.1",
+    "pin": "c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08",
+    "alarm": "47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0",
+    "alarmKey": "c746c5a7089fa356985328fb17812ee8b6217b48e6f317f9e331fef7449a2860",
+    "place": {
+      "lat": -1.2892,
+      "lon": 36.8169,
+      "within": 20
+    },
+    "placeName": "Uhuru Park, Nairobi"
+  }
+}

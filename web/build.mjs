@@ -70,7 +70,7 @@ export async function readEvidence(root = resolve(here, "..")) {
 
 /** What scripts/checks.ts can check, in one file for the page "Check it yourself". */
 async function readRecords(root = resolve(here, "..")) {
-  const files = { deployment: "testnet-deployment.json", robberies: "testnet-robberies.json", demands: "testnet-demands.json", alarm: "mainnet-alarm.json", robbery: "mainnet-robbery.json" };
+  const files = { deployment: "testnet-deployment.json", robberies: "testnet-robberies.json", demands: "testnet-demands.json", alarm: "mainnet-alarm.json", robbery: "mainnet-robbery.json", paid: "mainnet-payments.json" };
   const records = await Promise.all(Object.entries(files).map(async ([name, file]) => (existsSync(join(root, file)) ? [[name, JSON.parse(await readFile(join(root, file), "utf8"))]] : [])));
   return Object.fromEntries(records.flat());
 }

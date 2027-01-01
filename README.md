@@ -22,7 +22,11 @@ All four are from one run on Stellar testnet: [the $85 with the PIN](https://ste
 2. From then on you pay from this page, in XLM or USDC: a PIN here, then "Confirm" in your wallet.
 3. After the alarm PIN, her page shows that somebody forces you, and where you are if you allowed that. She can get an alert when it is closed.
 
-There is no contract of ours in it, and we never hold your money. It calls for help and does not hold the money back: that leaves at once, with either PIN. **So far we have paid with test money only,** and nobody outside has checked the page. If somebody makes you pay in the wallet itself, no alarm goes out.
+There is no contract of ours in it, and we never hold your money. It calls for help and does not hold the money back: that leaves at once, with either PIN. Nobody outside has checked the page. If somebody makes you pay in the wallet itself, no alarm goes out.
+
+<!-- BEGIN:evidence-paid-one -->
+**It has run with real money.** On 1 January 2027, on the main network, Stellar's own wallet app on a phone paid [0.5 XLM](https://stellar.expert/explorer/public/tx/943d701e0afd4b952cc125703d070629b9011b95f54cb29972ba66655b49627d) and [0.5 XLM with a call for help](https://stellar.expert/explorer/public/tx/f645fefd0e759d59716f7959aa2d3688da4bb1463bc6b5d71325fab0f06aace8). In a browser it paid [0.1 XLM](https://stellar.expert/explorer/public/tx/c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08) and [0.1 XLM with a call for help from a park in Nairobi](https://stellar.expert/explorer/public/tx/47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0). The helper's page heard two of the four. Both accounts are ours, and as far as we know nobody else has paid there yet. [All of it](examples/varial#with-real-money).
+<!-- END:evidence-paid-one -->
 
 **[Check your wallet](https://rob-this-vault.blackcat.co.ke/#check).** How much could somebody take who has it open in front of them? This needs only your public address, on the main network too.
 
@@ -44,7 +48,7 @@ There is no contract of ours in it, and we never hold your money. It calls for h
 | [Savings that your wallet opens](https://rob-this-vault.blackcat.co.ke/#own), with test money for now | yes, when you pay on our page | yes, in the same way | nothing from the wallet's maker. We ran it with [Stellar's own browser wallet](examples/varial), unchanged |
 | A smart wallet with [the latch](docs/LATCH.md) | yes | yes, in the same way | one call in the wallet's app, one signature by its owner |
 | A smart wallet as it is | yes | no: one key sends everything at once | one call in its app |
-| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | yes, when you pay on our page | no: everything can leave at once | nothing. It is open on the main network too; so far we have paid with test money |
+| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | yes, when you pay on our page | no: everything can leave at once | nothing. We have paid with it [on the main network](examples/varial#with-real-money) |
 
 Where the money waits, a big payment of your own waits for a day too. So that part is for savings.
 
@@ -190,7 +194,7 @@ npm ci && npm test      # the 507 tests of the app, the library and the alert se
 
 ## Honest limits
 
-- The vault and the latch are unaudited. On the main network we have robbed one vault and one wallet, and left another vault there for everybody, all with a coin that is worth next to nothing. The physical phone, the 100 robberies, and every payment from an ordinary account are on testnet.
+- The vault and the latch are unaudited. On the main network we have robbed one vault and one wallet, and left another vault there for everybody, all with a coin that is worth next to nothing. The physical phone with our vault and the 100 robberies are on testnet. With an ordinary account we have made four small payments of real money, between two accounts of ours.
 - It is new. No wallet maker has built it in yet, and only a few people outside this project have tried it.
 - With a wallet you already have, only payments made on our pages call for help, and only the savings wait. Its usual money leaves at once. For the savings you need the wallet's extension, so a browser on a computer. Payments work with Varial's app on a phone too, over WalletConnect. We have tried no other maker's app.
 - The page for payments with real money has no audit either. It holds no money and no key of your wallet, and it sends nothing but the payment that you asked for: [the check](sdk/src/send.ts), and [its tests](sdk/test/send.test.ts).

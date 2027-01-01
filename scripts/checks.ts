@@ -55,10 +55,14 @@ interface Robbed {
   place: Place; vault: { steps: Step[] }; latch: { steps: Step[] };
 }
 
+/** Real payments on our page with Stellar's own wallet as its makers wrote it, from one account of ours to another. */
+interface PaidWith { version: string; from: string; to: string; sum: string; pin: string; alarm: string; alarmKey: string; place?: Place }
+interface Paid { phone: PaidWith; browser: PaidWith }
+
 /** The records, and the file of each. Only the first has to be there. */
-export interface Records { deployment: Recorded; robberies?: { robberies: Robbery[]; unfinished: unknown[] }; demands?: Demands; alarm?: Mainnet; robbery?: Robbed }
+export interface Records { paid?: Paid; deployment: Recorded; robberies?: { robberies: Robbery[]; unfinished: unknown[] }; demands?: Demands; alarm?: Mainnet; robbery?: Robbed }
 export const RECORDS = {
-  deployment: "testnet-deployment.json", robberies: "testnet-robberies.json", demands: "testnet-demands.json", alarm: "mainnet-alarm.json", robbery: "mainnet-robbery.json",
+  deployment: "testnet-deployment.json", robberies: "testnet-robberies.json", demands: "testnet-demands.json", alarm: "mainnet-alarm.json", robbery: "mainnet-robbery.json", paid: "mainnet-payments.json",
 } as const satisfies Record<keyof Records, string>;
 
 /** Says whether a claim holds. `url`: where anybody can look at the same thing. */
@@ -194,6 +198,24 @@ async function mainnet(check: Check, { program, wallet, robber, alarmKey, place,
   const { at, says, numbers: found } = await twoPayments(wallet, payments.pin, payments.alarm, fromHex(alarmKey), MAINNET_READ);
   check("Both payments ask for the same amount to the same address, and only the one with the alarm PIN calls for help",
     at === placeText(place) && found.join() === [numbers.pin, numbers.alarm].join(), `${says}, to ${robber.slice(0, 6)}…`, txAt(payments.alarm, MAINNET_READ));
+}
+
+/** What each side of a payment of XLM got or gave, as the ledger tells it. */
+async function moved(tx: string): Promise<{ from: string; to: string; amount: string } | null> {
+  const answer = await ask(`${MAINNET_READ.horizonUrl}/transactions/${tx}/payments`);
+  const found = (await answer.json() as { _embedded?: { records: Array<{ type: string; from: string; to: string; amount: string; asset_type: string }> } })._embedded?.records ?? [];
+  const [one] = found;
+  return found.length === 1 && one!.type === "payment" && one!.asset_type === "native" ? one! : null;
+}
+
+/** Real money, paid on our page with Stellar's own wallet app as it is in the store. */
+async function paidForReal(check: Check, { phone, browser }: Paid): Promise<void> {
+  const one = async (claim: string, { from, to, sum, pin, alarm, alarmKey, place }: PaidWith): Promise<void> => {
+    const [{ calls, at, says }, ...both] = await Promise.all([twoPayments(from, pin, alarm, fromHex(alarmKey), MAINNET_READ), moved(pin), moved(alarm)]);
+    check(claim, calls && at === (place ? placeText(place) : null) && both.every((it) => !!it && it.from === from && it.to === to && Number(it.amount) === Number(sum)), says, txAt(alarm, MAINNET_READ));
+  };
+  await one(`Two real payments of ${phone.sum} XLM with Stellar's own wallet app on a phone, and only the one after the alarm PIN calls for help`, phone);
+  await one(`And two of ${browser.sum} XLM with the same wallet in a browser`, browser);
 }
 
 const REFUSED = { send: 107, all: 107, thaw: 3002, helpers: 107 } as const;
@@ -382,7 +404,7 @@ export function checksOf({ deployment: recorded, ...rest }: Records): Part[] {
       ...Object.entries(forced?.vaults ?? {}).map(([who, address]): Part["run"] => (check) => vault(check, `The vault that paid with the ${who === "alarm" ? "alarm PIN" : "PIN"}`, address, (config) => [
         ["has an alarm key of its own, post-quantum like the rest", config.freezeKeys.length === 2 && postQuantum(config)],
       ]))),
-    ...parts("On Stellar's main network", of(rest.robbery, robbedOnMainnet), of(rest.alarm, mainnet)),
+    ...parts("On Stellar's main network", of(rest.robbery, robbedOnMainnet), of(rest.alarm, mainnet), of(rest.paid, paidForReal)),
     ...parts("In wallets of other makers", of(recorded.anyWallet, anyWallet), of(recorded.passkeyKit, passkeyKit), of(recorded.ordinary, ordinary), of(recorded.varial, varial), of(recorded.unchanged, unchanged), of(recorded.patchedKit, patchedKit), of(recorded.latch, latch)),
     ...parts("The vault",
       story("A whole robbery, and the recovery of the vault", recorded.steps),

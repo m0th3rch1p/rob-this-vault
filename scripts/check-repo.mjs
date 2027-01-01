@@ -164,7 +164,7 @@ function checkLicences(root, files, problems) {
 export function check(root, { release = false } = {}) {
   const problems = [];
   const files = listFiles(root);
-  const [recorded, ...others] = ["testnet-deployment.json", "testnet-demands.json", "mainnet-alarm.json", "mainnet-robbery.json"]
+  const [recorded, ...others] = ["testnet-deployment.json", "testnet-demands.json", "mainnet-alarm.json", "mainnet-robbery.json", "mainnet-payments.json"]
     .map((name) => join(root, name))
     .map((path) => (existsSync(path) ? readFileSync(path, "utf8") : ""));
 

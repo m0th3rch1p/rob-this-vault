@@ -118,3 +118,11 @@ condition = "AND"
 paths = ['''^testnet-deployment\.json$''']
 regexTarget = "secret"
 regexes = ['''^(255ea190e98f81a6d367e2487ceee447227422539c30f7b0dc00df22d7276913|2520af0cbb6bea950420d6a42e1290db38f796815894384fa6647a5186ee2643)$''']
+
+# The alarm keys of our two accounts that paid with real money. They can read these alarms, and nothing else.
+[[allowlists]]
+description = "Alarm keys of the payments on the main network"
+condition = "AND"
+paths = ['''^mainnet-payments\.json$''']
+regexTarget = "secret"
+regexes = ['''^(57a2574857a565b0d0b6e40a45410032e652560e7fa2dddeb9d89809c2e2cde3|c746c5a7089fa356985328fb17812ee8b6217b48e6f317f9e331fef7449a2860)$''']

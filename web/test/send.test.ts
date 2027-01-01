@@ -108,8 +108,11 @@ describe("paying from the wallet you have", { concurrency: 2, timeout: 90_000 },
       for (const pin of ["4821", "9053"]) {
         const pictures: Buffer[] = [];
         const look = async () => { await page.mouse.move(0, 0); pictures.push(await phone(page).screenshot({ animations: "disabled" })); };
-        await page.getByLabel("To", { exact: true }).fill(FRIEND);
-        await page.getByLabel("Sum").fill("12.5");
+        // Both fields in the same moment, as a browser's autofill does it.
+        await page.getByLabel("To", { exact: true }).evaluate((to: HTMLTextAreaElement, friend) => {
+          const sum = document.getElementById("amount") as HTMLInputElement;
+          for (const [field, value] of [[to, friend], [sum, "12.5"]] as const) { field.value = value; field.dispatchEvent(new Event("input", { bubbles: true })); }
+        }, FRIEND);
         await look();
         await press(page, "Go on");
         await phone(page).getByText("Enter your PIN").waitFor();

@@ -18,7 +18,7 @@
 | <img src="own-wallet.png" width="330" alt="Varial's window: Confirm Authorizations, with the wallet, the network Test Net, and __check_auth"> | <img src="own-phone.png" width="180" alt="The page says: $85, waiting. More than today's limit. It leaves in about 24 hours."> | <img src="own-sister.png" width="180" alt="The helper's page says: A payment calls for help. Someone may be forcing the owner to pay. Their phone was at -1.2892, 36.8169."> |
 
 <!-- BEGIN:evidence-unchanged -->
-**Our page [Pay from the wallet you have](https://rob-this-vault.blackcat.co.ke/#send).** From [this ordinary account](https://stellar.expert/explorer/testnet/account/GCULRVPJBZSO42Q4PEETQHP3QS5GASHC5Z4TUPOBLF5ZIDZVSSYF4TR5) the wallet signed [15 XLM](https://stellar.expert/explorer/testnet/tx/97e167231dd95f5c9f030905ded6dc6b8214c998bb1bc428d3e88fb7afe24fe1), and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/aeb5322bbeeb462556a457e444a39fbcfea5d23bc77501ff08824d562fd1f4a6) from Uhuru Park, Nairobi. Its window was the same picture both times, byte for byte, and the page said the same. The money left at once. The page works on the main network too. Set to that, the wallet connected and the page looked for its account there. We have not paid there yet.
+**Our page [Pay from the wallet you have](https://rob-this-vault.blackcat.co.ke/#send).** From [this ordinary account](https://stellar.expert/explorer/testnet/account/GCULRVPJBZSO42Q4PEETQHP3QS5GASHC5Z4TUPOBLF5ZIDZVSSYF4TR5) the wallet signed [15 XLM](https://stellar.expert/explorer/testnet/tx/97e167231dd95f5c9f030905ded6dc6b8214c998bb1bc428d3e88fb7afe24fe1), and [15 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/aeb5322bbeeb462556a457e444a39fbcfea5d23bc77501ff08824d562fd1f4a6) from Uhuru Park, Nairobi. Its window was the same picture both times, byte for byte, and the page said the same. The money left at once. The page works on the main network too: [with real money](#with-real-money).
 
 **Varial's app on a phone.** Version 1.33.30 from the Play Store, on a phone with Android 15 and with a new account. With our page open in Chrome on the same phone it signed [1 XLM](https://stellar.expert/explorer/testnet/tx/84ebd431e53d92a832357486f6c87f23bb7e9bbdceb44d0908a876a12f66de17) and [1 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/94a06320480a360188873411073d5d79658481a398749f656344735beb308956). With the page open on a computer it signed [1 XLM](https://stellar.expert/explorer/testnet/tx/65731a984177c56260a9c5ed657aeed3562afeddf3452687763e744779fae2dd) and [1 XLM with a call for help](https://stellar.expert/explorer/testnet/tx/8ad9a336a227f15f7ef046a242acb3cd6fa24a3e7eebb3ec961c4cf609ff81fd) from Uhuru Park, Nairobi. A script tapped the phone and compared the app's screens: the same words after both PINs, because the app allows no pictures. After "Cancel" in the app nothing was sent. The page and the app talk over WalletConnect ([our side of it](../../sdk/src/wallet-connect.ts)). All of this was on testnet.
 
@@ -37,6 +37,23 @@ What it does not do:
 - **The page has the alarm key.** Somebody with the browser's developer tools can find it there. It can freeze the savings, and cannot move money.
 
 Repeat it: build the wallet as [below](#repeat-it), without the line `git apply`, and run `npx tsx examples/varial/unchanged.ts ../freighter/extension/build` (about four minutes; `PART=ordinary`, `savings` or `main` runs one part). It makes a new wallet, new savings and new payments on testnet, plays the sister in a second browser, connects once with the wallet set to the main network, and ends with "Every step went as expected."
+
+### With real money
+
+<!-- BEGIN:evidence-paid -->
+On 1 January 2027, on Stellar's main network, through our page at its own address:
+
+| Stellar's own wallet, unchanged | After the PIN | After the alarm PIN |
+|---|---|---|
+| The app from the Play Store, 1.33.30, on a phone with Android 15 | [0.5 XLM](https://stellar.expert/explorer/public/tx/943d701e0afd4b952cc125703d070629b9011b95f54cb29972ba66655b49627d) | [0.5 XLM, calls for help](https://stellar.expert/explorer/public/tx/f645fefd0e759d59716f7959aa2d3688da4bb1463bc6b5d71325fab0f06aace8) |
+| The browser wallet, 5.55.0, built by us from its source | [0.1 XLM](https://stellar.expert/explorer/public/tx/c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08) | [0.1 XLM, calls for help from Uhuru Park, Nairobi](https://stellar.expert/explorer/public/tx/47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0) |
+
+**Who paid whom.** Both accounts are ours, [this one](https://stellar.expert/explorer/public/account/GB6MSHYS32H6LU5MGFETZAQNRZH26DBZVE3PW2EWTKZC2S7LPX6B2EUR) and [this one](https://stellar.expert/explorer/public/account/GDYFANA2L3DT2TIKHUS22V7VHWV47DHZNFVSNPAEU6QUOEU2OSP27ART), and a script did the typing and tapping. We bought the XLM for it. As far as we know nobody else has paid there yet. The place is an example, not where we were.
+
+The helper's page heard the calls of both runs, and stayed silent after the two payments with the PIN. Their alarm keys are in `mainnet-payments.json` on purpose, so that `./demo.sh verify` can read the calls.
+
+**Look at "Transaction details" before you confirm.** Above them, the app says "No balance changes detected" on the main network, although the payment moves money. It says so after either PIN. Under "Transaction details" the sum and the address are right. For the run in the browser we answered in the place of Varial's own server, so that version said that it could not scan anything, and its button read "Confirm anyway".
+<!-- END:evidence-paid -->
 
 ### Why our page has an address of its own
 
