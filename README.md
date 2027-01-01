@@ -50,7 +50,7 @@ No wallet, no account, nothing to install.
 |---|---|
 | Real money | Six payments, three with each PIN, between two accounts of ours: 1.2 XLM and 0.04 USDC in all. Varial signed them, two in its phone app and four in a browser. [A seventh, of 2.1 XLM](https://stellar.expert/explorer/public/tx/ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe), we made without our page: it is the only one of them that shows as "Used without a PIN" |
 | In wallets and apps of others | **Nobody has built it in yet.** The library is [on npm](https://www.npmjs.com/package/rob-this-vault). On testnet an app with [our add-on](examples/wallets-kit) sent the alarm through Varial, xBull and Albedo |
-| People | Three people outside this project have tried it, with test money. As far as we know, nobody else has paid with it |
+| People | A few people outside this project have tried it, with test money: [how many, and what they said](#who-it-is-for-and-why-they-would-use-it). As far as we know, nobody else has paid with it |
 | A review by somebody else | **None.** Not of the page, not of the library, not of the contracts |
 
 ## Use it today
@@ -80,14 +80,14 @@ There is no contract of ours in it, and we never hold your money. The page sends
 **A wallet has no bank behind it, and everybody can read the ledger.** A robber can look up what your wallet did. So the alarm has to be inside the payment itself.
 
 <!-- BEGIN:evidence-people-first -->
-
+**Six people outside this project have tried it so far.** Four would want an alarm PIN in their own money app, two maybe. One of them, Marl, wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers". Another, Grace, was not sure about feeling safe while lying to thieves.
 <!-- END:evidence-people-first -->
 
 - **People ask for it.** On the street "bad guys force the person to enter pin", [wrote a user of the Phoenix wallet](https://github.com/ACINQ/phoenix/issues/607) who wants a second one. We found such requests [to 16 wallets](docs/WHO-NEEDS-THIS.md#people-who-use-wallets-ask-for-it), none of them on Stellar. In Kenya a tweet [went viral](https://techweez.com/2026/02/07/viral-tweet-m-pesa-duress-pin-proposal/) in February 2026 that asked M-Pesa for an alarm PIN, with a "silent alarm with your location".
 - **The police asked for the place.** In São Paulo people are taken away and made to pay with Pix. The head of the civil police wanted "the location at the moment the person uses Pix", a prosecutor [told the state's parliament](https://www.al.sp.gov.br/spl/2023/12/Transcricao/1000539155_1000679233_Transcricao.pdf) in 2023 (our translation).
 
 <!-- BEGIN:evidence-people-last -->
-**Three people outside this project have tried it so far.** Two would want an alarm PIN in their own money app, one maybe. One of them, Marl, wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers". Another, Grace, was not sure about feeling safe while lying to thieves.
+
 <!-- END:evidence-people-last -->
 
 <!-- BEGIN:evidence-census-one -->

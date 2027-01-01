@@ -2,11 +2,11 @@
   "test": "https://two-payments.pages.dev",
   "count": "https://two-payments.pages.dev/api/tally",
   "date": "2027-01-01",
-  "people": 3,
-  "right": 2,
+  "people": 6,
+  "right": 4,
   "would": {
-    "yes": 2,
-    "maybe": 1,
+    "yes": 4,
+    "maybe": 2,
     "no": 0
   },
   "words": [
@@ -20,6 +20,10 @@
     {
       "words": "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers",
       "name": "Marl"
+    },
+    {
+      "words": "it would be a good way to signal distress without looking suspicious, cool idea!",
+      "name": "Brian"
     }
   ],
   "quotes": [
