@@ -37,28 +37,26 @@ const ask = async (path: string, init?: RequestInit) => (await fetch(`${TESTNET.
 
 const alarmKey = randomBytes(32);
 const PLACE = { lat: -1.2892, lon: 36.8169, within: 20 };
-interface Payer { address: string; what: string; /** 85 XLM or dollars. Its number is random, or it calls for help. */ pay(alarm: boolean): Promise<string> }
+interface Payer { address: string; what: string; /** 85 XLM or dollars. Its number is random, or it calls for help. */ pay(alarm: boolean): Promise<string>; /** As the wallet pays by itself, where nobody types a PIN. */ payWithoutPin?(): Promise<string> }
 
 /** The number stands in the sender's own address. */
 async function ordinaryAccount(): Promise<Payer> {
   const owner = await feeKeyFromSeed(randomBytes(32));
   await fetch(`https://friendbot.stellar.org/?addr=${owner.address}`);
   let sequence = BigInt((await ask(`/accounts/${owner.address}`)).sequence);
-  return {
-    address: owner.address, what: "an ordinary account",
-    async pay(alarm) {
-      sequence += 1n;
-      const to = (await feeKeyFromSeed(randomBytes(32))).address;
-      const plain = unsignedEnvelope({ source: owner.address, sequence, fee: 100, validUntil: Math.floor(Date.now() / 1000) + 120, operation: { type: "batch", steps: [{ op: { type: "create", address: to, xlm: 850_000_000n } }] } });
-      const number = alarm ? alarmNumber(alarmKey, TESTNET.passphrase, fromAccount(owner.address, sequence), PLACE) : new DataView(randomBytes(8).buffer).getBigInt64(0);
-      const body = concat(new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8, -4));
-      const hash = new Uint8Array(createHash("sha256").update(concat(networkId(TESTNET.passphrase), Uint8Array.of(0, 0, 0, 2), body)).digest());
-      const signed = new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner.address).payload.slice(28)).varOpaque(await ed25519Sign(hash, owner.seed)).bytes();
-      const answer = await ask("/transactions", { method: "POST", body: new URLSearchParams({ tx: toBase64(signed) }) });
-      assert.equal(answer.successful, true, JSON.stringify(answer.extras ?? answer));
-      return answer.hash;
-    },
+  const pay = async (pin: "usual" | "alarm" | null): Promise<string> => {
+    sequence += 1n;
+    const to = (await feeKeyFromSeed(randomBytes(32))).address;
+    const plain = unsignedEnvelope({ source: owner.address, sequence, fee: 100, validUntil: Math.floor(Date.now() / 1000) + 120, operation: { type: "batch", steps: [{ op: { type: "create", address: to, xlm: 850_000_000n } }] } });
+    const number = pin === "alarm" ? alarmNumber(alarmKey, TESTNET.passphrase, fromAccount(owner.address, sequence), PLACE) : new DataView(randomBytes(8).buffer).getBigInt64(0);
+    const body = pin ? concat(new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8, -4)) : plain.slice(4, -4);
+    const hash = new Uint8Array(createHash("sha256").update(concat(networkId(TESTNET.passphrase), Uint8Array.of(0, 0, 0, 2), body)).digest());
+    const signed = new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner.address).payload.slice(28)).varOpaque(await ed25519Sign(hash, owner.seed)).bytes();
+    const answer = await ask("/transactions", { method: "POST", body: new URLSearchParams({ tx: toBase64(signed) }) });
+    assert.equal(answer.successful, true, JSON.stringify(answer.extras ?? answer));
+    return answer.hash;
   };
+  return { address: owner.address, what: "an ordinary account", pay: (alarm) => pay(alarm ? "alarm" : "usual"), payWithoutPin: () => pay(null) };
 }
 
 /** The unchanged program of Stellar's Smart Account Kit. The number stands in what the wallet's key signs. */
@@ -132,6 +130,13 @@ try {
   say(`85 with the everyday PIN: ${TESTNET.explorer}/tx/${await owner.pay(false)}`);
   await new Promise((done) => setTimeout(done, 45_000));
   assert.deepEqual((await shown(context, at)).map((n) => n.title), ["Alerts are on"], "an ordinary payment is no news");
+  if (owner.payWithoutPin) {
+    const tx = await owner.payWithoutPin();
+    const since = Date.now();
+    say(`85 without a PIN: ${TESTNET.explorer}/tx/${tx}`);
+    const alert = await until(context, at, "Used without a PIN", 90);
+    say(`alert after ${((Date.now() - since) / 1000).toFixed(0)} s with the page closed: ${alert.title}. ${alert.body}`);
+  }
   const hash = await owner.pay(true);
   const from = Date.now();
   say(`85 with the alarm PIN: ${TESTNET.explorer}/tx/${hash}`);

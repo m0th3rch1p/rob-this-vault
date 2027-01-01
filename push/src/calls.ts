@@ -4,6 +4,9 @@
  * sight that they gave shows. Such a wallet does not say which key its alarm has, so nobody can tell a wrong sight from
  * the right one here. With a wrong one, nothing is ever heard.
  *
+ * Who asks for it is also told when an ordinary account signs something and no PIN was typed for it. That is no call for
+ * help, so it is said once and not again and again.
+ *
  * It has its own storage, its own rounds and its own share of requests, so that nothing here can hold up the guard of a vault.
  */
 import { decodeStrKey, fromBase64Url } from "../../sdk/src/bytes";
@@ -29,10 +32,12 @@ export const CALL_LIMITS = {
   writeMs: 10 * 60_000,
   /** A call is said again after so many minutes, because a sleeping phone can miss the first alert. */
   againMinutes: [2, 10, 30],
+  /** Whoever signs ten things without a PIN is told of once. */
+  quietMs: 10 * 60_000,
 } as const;
 
-/** `call`: the last one that this browser has to hear of, and when to say it next. */
-interface Listener extends Subscription { sight: string; expiresAt: number; call?: { heardAt: number; nextAt: number; failed: number } }
+/** `every`: this browser also wants to hear of what was signed without a PIN, and last did at `usedAt`. `call`: what it has to hear of now, and when to say it next. */
+interface Listener extends Subscription { sight: string; every: boolean; expiresAt: number; usedAt?: number; call?: { kind: "call" | "no-pin"; heardAt: number; nextAt: number; failed: number } }
 export interface WalletRecord { where: Where; position: string; writtenAt: number; listeners: Listener[] }
 
 interface Turn { wallet: string; where: Where; position: string }
@@ -112,7 +117,7 @@ export class Calls {
     if (await this.rates.limited(ip)) return fail(429, "rate");
     const text = await readLimited(request, LIMITS.bodyBytes);
     if (text === null) return fail(413, "too-large");
-    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown; sight?: unknown };
+    let body: { vault?: unknown; subscription?: unknown; endpoint?: unknown; hello?: unknown; sight?: unknown; every?: unknown };
     try {
       body = JSON.parse(text) ?? {};
     } catch {
@@ -144,7 +149,7 @@ export class Calls {
       const hello = await deliver(this.deps.pushFetch, vapid, subscription, { kind: "listening", amount: null, vault: wallet }, this.deps.now());
       if (hello !== "sent") return fail(502, "undeliverable");
     }
-    const expiresAt = await this.add(wallet, start, { ...subscription, sight });
+    const expiresAt = await this.add(wallet, start, { ...subscription, sight, every: body.every === true });
     return expiresAt === null ? fail(409, "full") : reply(200, { ok: true, expiresAt });
   }
 
@@ -158,7 +163,7 @@ export class Calls {
     }
   }
 
-  private add(wallet: string, start: WalletRecord, listener: Subscription & { sight: string }): Promise<number | null> {
+  private add(wallet: string, start: WalletRecord, listener: Subscription & Pick<Listener, "sight" | "every">): Promise<number | null> {
     return this.locked(async () => {
       const now = this.deps.now();
       const all = await this.records();
@@ -256,15 +261,18 @@ export class Calls {
       const record = await this.deps.store.get<WalletRecord>(PREFIX + wallet);
       if (!record) return void this.read.delete(wallet);
       const now = this.deps.now();
-      let called = false;
+      const used = looked.paid.some((paid) => paid.withoutPin);
+      let news = false;
       for (const listener of record.listeners) {
         const sight = fromBase64Url(listener.sight);
-        if (!looked.paid.some((paid) => callsForHelp(where, sight, paid))) continue;
-        called = true;
-        listener.call = { heardAt: now, nextAt: now, failed: 0 };
+        const called = looked.paid.some((paid) => callsForHelp(where, sight, paid));
+        // A call for help that is still being said matters more.
+        if (!called && !(used && listener.every && !listener.call && now - (listener.usedAt ?? 0) > CALL_LIMITS.quietMs)) continue;
+        news = true;
+        listener.call = { kind: called ? "call" : "no-pin", heardAt: now, nextAt: now, failed: 0 };
       }
-      // The call and how far this has read are one write: none is lost, none is told twice.
-      if (called || now - record.writtenAt > CALL_LIMITS.writeMs) await this.save(wallet, { ...record, position: looked.position, writtenAt: now });
+      // The news and how far this has read are one write: none is lost, none is told twice.
+      if (news || now - record.writtenAt > CALL_LIMITS.writeMs) await this.save(wallet, { ...record, position: looked.position, writtenAt: now });
     });
     return looked;
   }
@@ -281,7 +289,7 @@ export class Calls {
     const told = new Set<string>();
     const turns = due.sort((a, b) => a.nextAt - b.nextAt).filter(({ to }) => !told.has(to.endpoint) && told.add(to.endpoint));
     await Promise.all(turns.slice(0, most).map(async ({ wallet, to }) =>
-      this.settle(wallet, to.endpoint, await deliver(this.deps.pushFetch, vapid, to, { kind: "call", amount: null, vault: wallet }, now, to.expiresAt - LIMITS.lifetimeMs))));
+      this.settle(wallet, to.endpoint, await deliver(this.deps.pushFetch, vapid, to, { kind: to.call!.kind, amount: null, vault: wallet }, now, to.expiresAt - LIMITS.lifetimeMs))));
   }
 
   private settle(wallet: string, endpoint: string, result: Delivery): Promise<void> {
@@ -290,11 +298,13 @@ export class Calls {
       const listener = record?.listeners.find((l) => l.endpoint === endpoint);
       if (!record || !listener?.call) return;
       const now = this.deps.now();
-      const { heardAt, failed } = listener.call;
+      const { kind, heardAt, failed } = listener.call;
+      const once = kind === "no-pin";
+      if (once && result === "sent") listener.usedAt = now;
       // One that came late also stands for those that were due meanwhile.
       const nextAt = result === "retry" ? now + Math.min(LIMITS.pollMs * 2 ** failed, 15 * 60_000)
-        : CALL_LIMITS.againMinutes.map((m) => heardAt + m * 60_000).find((at) => at > now);
-      if (nextAt && nextAt - heardAt < LIMITS.messageMs) listener.call = { heardAt, nextAt, failed: result === "retry" ? failed + 1 : 0 };
+        : once ? undefined : CALL_LIMITS.againMinutes.map((m) => heardAt + m * 60_000).find((at) => at > now);
+      if (nextAt && nextAt - heardAt < LIMITS.messageMs) listener.call = { kind, heardAt, nextAt, failed: result === "retry" ? failed + 1 : 0 };
       else delete listener.call;
       if (result === "gone") record.listeners = record.listeners.filter((l) => l !== listener);
       await this.save(wallet, record);

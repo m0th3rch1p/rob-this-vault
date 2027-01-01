@@ -16,6 +16,7 @@
     "sum": "0.1",
     "pin": "c7718102278c00761d09925a667b716a105b3150fd870e9d88f05ba2c51cce08",
     "alarm": "47c27010d23fb77beab62c83558a109acea9bbde50a5beec379254c02a22b1a0",
+    "withoutPin": "ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe",
     "alarmKey": "c746c5a7089fa356985328fb17812ee8b6217b48e6f317f9e331fef7449a2860",
     "place": {
       "lat": -1.2892,

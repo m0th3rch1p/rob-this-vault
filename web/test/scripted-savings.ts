@@ -59,7 +59,7 @@ export function createScriptedSavings({ actionMs = 300, wallet = false, waits = 
         phone: createSavingsPhone({ chain: world.chain, storage: localStorage, random: (n) => crypto.getRandomValues(new Uint8Array(n)), now: () => Date.now(), keyIn: apps.keyIn, where: where.now, pinRounds: 1_000 }),
         apps, where, readHeld, freezeHeld,
         listenForCalls(address: string, key: Uint8Array, onUpdate: (u: Heard) => void) {
-          const tell = () => onUpdate({ status: "ok", where: "testnet", explorerUrl: "https://example.invalid", calls: calls(address, key), fresh: [], behind: false, checkedAt: Date.now() });
+          const tell = () => onUpdate({ status: "ok", where: "testnet", explorerUrl: "https://example.invalid", calls: calls(address, key), fresh: [], withoutPin: [], freshWithoutPin: [], behind: false, checkedAt: Date.now() });
           tell();
           const timer = setInterval(tell, 200);
           return () => clearInterval(timer);

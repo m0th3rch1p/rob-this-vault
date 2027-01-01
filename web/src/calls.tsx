@@ -1,5 +1,5 @@
 // What a helper sees of a wallet that is no vault of ours: does one of its payments call for help, and from where?
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { CALL_IS_OPEN_MS, mapLink, placeText, type Call, type Heard } from "@rob-this-vault/sdk";
 import { Notifications, useAlerts } from "./alerts";
 import { Found, type Spotted } from "./found";
@@ -7,6 +7,7 @@ import { Keep, useHeld, type HeldPort } from "./held";
 import { keepKey, keyFrom, sightText } from "./helper";
 import { Eyebrow } from "./parts";
 import type { Push } from "./push";
+import { Uses, WasIt, useUsed } from "./used";
 import { FreezeForm } from "./watch";
 
 export interface CallsPort extends HeldPort { listenForCalls: (address: string, alarmKey: Uint8Array, onUpdate: (u: Heard) => void) => () => void }
@@ -23,7 +24,12 @@ export function Calls({ address, port, push = null, helper }: { address: string;
   const [heard, setHeard] = useState<Listened | null>(null);
   const [problem, setProblem] = useState<Exclude<Heard, Listened> | null>(null);
   const [now, setNow] = useState(Date.now());
-  const alerts = useAlerts({ address, valid: !!helper, push: push && { ...push, url: `${push.url}/calls` }, sight: helper && sightText(helper) });
+  const used = useUsed(address, heard);
+  // A smart wallet's payments do not show whether there was a PIN.
+  const account = address.startsWith("G");
+  const alerts = useAlerts({ address, valid: !!helper, push: push && { ...push, url: `${push.url}/calls` }, sight: helper && sightText(helper), every: account && used.every });
+  const everyNow = useRef(used.every);
+  everyNow.current = used.every;
 
   useEffect(() => {
     if (!helper) return;
@@ -35,6 +41,7 @@ export function Calls({ address, port, push = null, helper }: { address: string;
       setHeard(update);
       // What was there before is on this page. Only what comes now is news.
       if (!first) for (const { hash } of update.fresh) alerts.show(hash, "call");
+      if (!first && everyNow.current && update.freshWithoutPin.length) alerts.show(`${address}:no-pin`, "no-pin");
       first &&= update.behind;
     });
   }, []);
@@ -51,8 +58,8 @@ export function Calls({ address, port, push = null, helper }: { address: string;
   const [open, past] = [true, false].map((isOpen) => heard?.calls.filter(({ at }) => now - at < CALL_IS_OPEN_MS === isOpen) ?? []) as [Call[], Call[]];
   const stale = !!heard && (!!problem || now - heard.checkedAt > STALE_MS);
   const headline = !helper ? (held?.frozen ? "The wallet is frozen." : waits ? "A payment is waiting." : held ? "Nothing is waiting." : "This link has no key.") : nobody ? "Nobody has used this address." : open.length ? (held?.frozen ? "The wallet is frozen." : "A payment calls for help.")
-    : heard?.behind && !stale ? "Checking the wallet…" : heard && !stale ? (held?.frozen ? "The wallet is frozen." : waits ? "A payment is waiting." : past.length ? "No new call for help." : "No call for help.") : heard || problem ? "Cannot check right now." : "Checking the wallet…";
-  const tone = open.length && !held?.frozen ? "alarm" : heard && !heard.behind && !stale && !waits ? "calm" : "unknown";
+    : heard?.behind && !stale ? "Checking the wallet…" : heard && !stale ? (held?.frozen ? "The wallet is frozen." : waits ? "A payment is waiting." : used.news.length ? "Used without a PIN." : past.length ? "No new call for help." : "No call for help.") : heard || problem ? "Cannot check right now." : "Checking the wallet…";
+  const tone = open.length && !held?.frozen ? "alarm" : heard && !heard.behind && !stale && !waits && !used.news.length ? "calm" : "unknown";
   useEffect(() => {
     document.documentElement.dataset.time = "day";
     document.documentElement.dataset.scene = "watch";
@@ -60,6 +67,8 @@ export function Calls({ address, port, push = null, helper }: { address: string;
   }, [headline]);
 
   const play = heard?.where === "testnet";
+  // A call for help comes first, and then nobody is asked about the others.
+  const listed = open.length ? heard!.withoutPin : used.before;
   const places = open.flatMap(({ at, place }): Spotted[] => (place ? [{ ...place, at }] : []));
   const list = (calls: Call[]) => (
     <ul class="heard">
@@ -95,16 +104,25 @@ export function Calls({ address, port, push = null, helper }: { address: string;
           </section>
         )}
         {heard && !nobody && !open.length && held && (held.frozen || waits) && <section class="leaving"><Keep held={held} called={false} freeze={() => port.freezeHeld(address, helper!)} onFrozen={look} /></section>}
+        {heard && !nobody && !open.length && used.news.length > 0 && <WasIt {...used} />}
         {heard && !nobody && (
           <>
-            {!open.length && <p>If the owner pays with the alarm PIN or password, it shows here a few seconds later. Try it once together, with a very small payment: with a wrong key this page would stay silent too.</p>}
+            {!open.length && !used.news.length && <p>If the owner pays with the alarm PIN or password, it shows here a few seconds later. Try it once together, with a very small payment: with a wrong key this page would stay silent too.</p>}
             <dl class="facts">
               <div><dt>The wallet is on</dt><dd>{play ? "Testnet" : "Stellar’s main network"}</dd></div>
               <div><dt>Checked</dt><dd>Every 10 seconds</dd></div>
               <div><dt>Looks back</dt><dd>Three days</dd></div>
+              {account && <div><dt>Used without a PIN</dt><dd>{heard.withoutPin.length || "Not once"}</dd></div>}
             </dl>
+            {account && (
+              <>
+                <label class="tick-line"><input type="checkbox" checked={used.every} onChange={(e) => used.setEvery(e.currentTarget.checked)} /> Tell me too when it is used without a PIN</label>
+                <p class="small">This shows when somebody else has the phone or the secret words, or makes the owner pay in the wallet itself. If the owner often does that on a normal day, leave it off.</p>
+              </>
+            )}
             <Notifications {...alerts} button="Notify me when it calls for help" />
             {past.length > 0 && <section><h2>Older calls</h2>{list(past)}</section>}
+            {listed.length > 0 && <section><h2>{used.news.length && !open.length ? "Used without a PIN before" : "Used without a PIN"}</h2><Uses uses={listed} /></section>}
             <p class="small"><a href={heard.explorerUrl} target="_blank" rel="noreferrer">This wallet on the network explorer</a></p>
           </>
         )}

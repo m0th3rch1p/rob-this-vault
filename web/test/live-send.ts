@@ -1,5 +1,6 @@
 // "Pay from the wallet you have" on a real page and testnet: the practice wallet pays twice, and the sister's page, in a browser
-// profile of her own, says which of the two calls for help. examples/varial/unchanged.ts does the same with a real wallet.
+// profile of her own, says which of the two calls for help. In between the wallet pays by itself, and her page says that nobody
+// typed a PIN for it. examples/varial/unchanged.ts pays twice in the same way with a real wallet.
 //   npm run test:send -w web                      the published page
 //   npm run test:send -w web -- http://localhost:8788
 import assert from "node:assert/strict";
@@ -36,6 +37,15 @@ try {
     if (pin === "2580") {
       await owner.waitForTimeout(8_000);
       assert.equal(await sister.getByRole("heading", { level: 1 }).innerText(), "No call for help.");
+      const began = Date.now();
+      await press(owner, "Pay without a PIN");
+      const url = (await owner.getByRole("region", { name: /Open your wallet and pay there/ }).getByRole("link").getAttribute("href"))!;
+      await heading(sister, "Used without a PIN.");
+      assert.deepEqual(await sister.getByRole("link", { name: "what was signed" }).evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href)), [url], "and not the one with the PIN");
+      say(`1 XLM in the wallet itself, without a PIN, and her page shows that ${((Date.now() - began) / 1000).toFixed(0)} s later: ${url}`);
+      await shot(sister, "without-pin");
+      await press(sister, "It was the owner");
+      await heading(sister, "No call for help.");
     } else {
       const url = await phone.getByRole("link").getAttribute("href");
       await heading(sister, "A payment calls for help.");

@@ -23,7 +23,7 @@ waiting to leave.
 | `GET /mailbox/<32 hex>` | | 200 with the notes left there |
 | `POST /telegram` | what Telegram sends for the bot, with its secret header | 200; 403 for anybody else |
 | `GET /health` | | 200 `{ok, configured, telegram, lastCheck}` |
-| `POST /calls/subscribe` | `{vault, subscription, sight, hello?}` for a wallet that is no vault of ours. `vault` is its address, `G…` or `C…`, on the main network or on testnet | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-wallet`, `bad-sight`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `no-wallet`; 409 `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
+| `POST /calls/subscribe` | `{vault, subscription, sight, hello?, every?}` for a wallet that is no vault of ours. `vault` is its address, `G…` or `C…`, on the main network or on testnet. `every: true` also asks for what an ordinary account signs [without a PIN](../docs/HIDDEN-ALARM.md#used-without-a-pin) | 200 `{ok, expiresAt}`; calling again renews. 400 `bad-wallet`, `bad-sight`, `bad-subscription`, `bad-request`; 403 `origin`; 404 `no-wallet`; 409 `full`; 413; 429 `rate`; 502 `undeliverable`; 503 `unavailable`, `not-configured` |
 | `POST /calls/unsubscribe` | `{vault, endpoint}` | 200 `{ok}`, also when there was nothing to remove |
 | `GET /calls/health` | | 200 `{ok, configured, lastCheck}` |
 
@@ -52,6 +52,7 @@ time, 26 ledgers before the first payment could leave, with 5 requests; the othe
 Any wallet can hide [the same alarm](../docs/HIDDEN-ALARM.md), an ordinary account or a smart wallet of any maker. Its helper opens
 [a page of ours](../docs/HIDDEN-ALARM.md#the-helpers-side-for-any-wallet) and turns the alerts on. From then on this service reads what the wallet sends, every 20 seconds, and
 tells each helper what the sight that they gave shows: "A payment calls for help". It says it again after 2, 10 and 30 minutes.
+Who asked for it also gets "Used without a PIN" when an ordinary account signed something that nobody typed a PIN for. That is said once, at most every 10 minutes, and never in the place of a call for help.
 
 - It cannot freeze anything there, and it cannot read the place.
 - Such a wallet does not publish which alarm key it has. So nobody can tell here that a sight is wrong, and with a wrong one nothing is ever heard.

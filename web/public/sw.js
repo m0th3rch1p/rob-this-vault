@@ -24,6 +24,7 @@ const NOTICES = {
   // For a wallet that is no vault of ours.
   listening: ["Alerts are on", () => "This phone gets a message when a payment of that wallet calls for help."],
   call: ["A payment calls for help", () => "The alarm PIN or password was used. Someone may be forcing the owner to pay. Do not call or message their phone. Only you can see this. The wallet’s page shows where, if their phone knew."],
+  "no-pin": ["Used without a PIN", () => "This wallet signed something, and no PIN was typed for it. It may be the owner. The wallet’s page shows when it was."],
 };
 
 // Written out, as in src/icons.ts: a download would have to end before the alert shows, and some phones let a push run for 5 seconds only.

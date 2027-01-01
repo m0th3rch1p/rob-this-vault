@@ -5,7 +5,10 @@ import { callsForHelp, fromNowOn, listenWith, lookAt, whereIs, type Heard, type 
 import { alarmSight } from "../src/hidden-alarm";
 import { keepListening } from "../src/keep-watch";
 import { ACCOUNT, FakeWallets, KEY, PARK, WALLET } from "./fake-wallets";
-import { encodeStrKey } from "../src/bytes";
+import { concat, decodeStrKey, encodeStrKey } from "../src/bytes";
+import { withoutPin } from "../src/signed";
+import { unsignedEnvelope } from "../src/tx";
+import { XdrWriter } from "../src/xdr";
 
 const NOBODY = encodeStrKey("contract", new Uint8Array(32).fill(66));
 const BOTH = [["an ordinary account", ACCOUNT], ["a smart wallet", WALLET]] as const;
@@ -189,7 +192,7 @@ test("the terminal says a call for help loudly and once, and an old one as histo
   let tell: (u: Heard) => void = () => {};
   const over = keepListening((onUpdate) => { tell = onUpdate; return () => {}; }, (line, loud = false) => void said.push([line, loud]), () => Date.parse("2026-12-31T00:00:00Z"));
   const call = (at: string, place: typeof PARK | null = null) => ({ hash: at, url: `https://explorer/${at}`, at: Date.parse(at), place });
-  const ok = (...fresh: ReturnType<typeof call>[]): Heard => ({ status: "ok", where: "testnet", explorerUrl: "", calls: fresh, fresh, behind: false, checkedAt: 0 });
+  const ok = (...fresh: ReturnType<typeof call>[]): Heard => ({ status: "ok", where: "testnet", explorerUrl: "", calls: fresh, fresh, withoutPin: [], freshWithoutPin: [], behind: false, checkedAt: 0 });
   tell(ok(call("2026-12-30T23:53:00Z", PARK), call("2026-12-20T10:00:00Z")));
   assert.deepEqual(said.map(([, loud]) => loud), [false, true, false]);
   assert.match(said[0]![0], /^It called for help on 2026-12-20 10:00 UTC\. That is history now/);
@@ -201,6 +204,48 @@ test("the terminal says a call for help loudly and once, and an old one as histo
   assert.deepEqual(said.slice(3), [["Cannot check right now. The network did not answer.", false]]);
   tell(ok(call("2026-12-30T23:59:00Z")));
   assert.match(said[4]![0], /Their wallet did not say where it is\./);
+  const [before, later] = [call("2026-12-30T23:59:30Z"), call("2026-12-31T00:01:00Z")];
+  tell({ ...ok(), freshWithoutPin: [later, before] } as Heard);
+  assert.deepEqual(said.slice(6), [["USED WITHOUT A PIN, 2026-12-31 00:01 UTC. It may be the owner, or somebody who has their phone or their secret words. https://explorer/2026-12-31T00:01:00Z", true], ["Looking at every payment of this wallet on testnet.", false]]);
   tell({ status: "problem", reason: "no-wallet", detail: "Nobody." });
   await over;
+});
+
+test("an ordinary account: what it signed without a PIN is listed, and is no call for help", async () => {
+  const ledger = new FakeWallets();
+  const early = ledger.send(ACCOUNT, { pin: false });
+  const { look } = listener(ledger, ACCOUNT);
+  const used = (heard: Heard) => (heard.status === "ok" ? [heard.withoutPin, heard.freshWithoutPin].map((uses) => uses.map((use) => use.hash)) : assert.fail(heard.detail));
+  assert.deepEqual(used(await look()), [[early], [early]]);
+  ledger.send(ACCOUNT);
+  const call = ledger.send(ACCOUNT, { alarm: PARK });
+  ledger.dust(ACCOUNT, 3);
+  const quiet = await look();
+  assert.deepEqual(used(quiet), [[early], []], "a PIN was typed for both, and the rest came from somebody else");
+  assert.deepEqual(found(quiet).fresh, [call]);
+  const late = ledger.send(ACCOUNT, { pin: false });
+  const next = await look();
+  assert.deepEqual([used(next), found(next).fresh], [[[late, early], [late]], []]);
+});
+
+test("without a PIN: whatever this account's key signed, and nothing that only names the account", () => {
+  const other = encodeStrKey("account", new Uint8Array(32).fill(7));
+  const key = (address: string) => decodeStrKey(address).payload;
+  const signature = (address: string) => new XdrWriter().raw(key(address).slice(28)).u32(64).raw(new Uint8Array(64).fill(1)).bytes();
+  const signed = (envelope: Uint8Array, ...by: string[]) => concat(envelope.slice(0, -4), new XdrWriter().u32(by.length).bytes(), ...by.map(signature));
+  const plain = (source: string, into: string) => unsignedEnvelope({ source, sequence: 1n, fee: 100, validUntil: 0, operation: { type: "merge", into } });
+  const numbered = (envelope: Uint8Array) => concat(envelope.slice(0, 4), new XdrWriter().u32(0x100).u64(9n).bytes(), envelope.slice(8));
+  /** Somebody else pays the fee. */
+  const paidBy = (payer: string, inner: Uint8Array) => concat(new XdrWriter().u32(5).u32(0).raw(key(payer)).u64(200n).bytes(), inner, new XdrWriter().u32(0).u32(1).bytes(), signature(payer));
+  const mine = plain(ACCOUNT, other);
+  assert.equal(withoutPin(signed(mine, ACCOUNT), ACCOUNT), true);
+  assert.equal(withoutPin(signed(numbered(mine), ACCOUNT), ACCOUNT, ACCOUNT), false, "a PIN was typed");
+  assert.equal(withoutPin(signed(plain(other, ACCOUNT), other), ACCOUNT, other), false, "somebody pays this account");
+  assert.equal(withoutPin(signed(plain(other, other), other, ACCOUNT), ACCOUNT, other), true, "it signed in somebody else's transaction");
+  assert.equal(withoutPin(paidBy(other, signed(mine, ACCOUNT)), ACCOUNT), true, "somebody else pays the fee");
+  assert.equal(withoutPin(paidBy(other, signed(numbered(mine), ACCOUNT)), ACCOUNT, ACCOUNT), false, "the same, with a PIN");
+  assert.equal(withoutPin(paidBy(ACCOUNT, signed(plain(other, other), other)), ACCOUNT, other), true, "it pays the fee for somebody else");
+  assert.equal(withoutPin(signed(mine, other), ACCOUNT, ACCOUNT), true, "another key that may sign for the account");
+  assert.equal(withoutPin(mine, ACCOUNT), false, "nobody has signed");
+  assert.equal(withoutPin(new Uint8Array(0), ACCOUNT), false);
 });

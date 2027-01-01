@@ -9,6 +9,32 @@ const WINDOW = 9_000;
 /** The vault's own news that something its owner signed has happened. */
 const SIGNED = new Set(["owner_spend", "transfer_queued", "change_queued"]);
 
+/** Who signed this transaction: in front of each signature stand the last four bytes of its key. They are read from the end, where the signatures are. */
+function signers(envelope: Uint8Array): string[] {
+  const word = (at: number) => (at < 0 ? -1 : new XdrReader(envelope.subarray(at, at + 4)).u32());
+  const row = (end: number): { start: number; hints: string[] } | null => {
+    for (let count = 1; count <= 20; count++) {
+      const start = end - 72 * count - 4;
+      const at = Array.from({ length: count }, (_, i) => start + 4 + 72 * i);
+      if (word(start) === count && at.every((one) => word(one + 4) === 64)) return { start, hints: at.map((one) => toHex(envelope.subarray(one, one + 4))) };
+    }
+    return null;
+  };
+  const last = row(envelope.length);
+  // Somebody else pays the fee: their signature is the last one, and the transaction's own stand before it.
+  const inside = last && word(0) === 5 ? row(last.start - 4) : null;
+  return [...(last?.hints ?? []), ...(inside?.hints ?? [])];
+}
+
+/**
+ * Whether an ordinary account signed this, and no number stands in the address that it came from. Whoever pays with a PIN,
+ * here or in an app that hides the alarm as we do, has a number there with either one. So this is what somebody did
+ * without a PIN: the owner in the wallet itself, or somebody who has the phone or the account's key.
+ * `source`: who sent it, as Horizon says. The key of another signer can have signed for the account.
+ */
+export const withoutPin = (envelope: Uint8Array, address: string, source: string | null = null): boolean =>
+  !sentFrom(envelope, address).length && (source === address || signers(envelope).includes(toHex(decodeStrKey(address).payload.slice(28))));
+
 /** The number in the address that an ordinary account sent this from, written like an entry. */
 function sentFrom(envelope: Uint8Array, address: string): AuthEntry[] {
   const read = new XdrReader(envelope);

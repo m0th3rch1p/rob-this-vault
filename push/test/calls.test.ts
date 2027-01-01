@@ -91,6 +91,49 @@ for (const [what, wallet] of [["an ordinary account", ACCOUNT], ["a smart wallet
   });
 }
 
+test("an account that signs without a PIN: who wants to know is told once, and a call for help goes first", async () => {
+  const w = await world();
+  await w.subscribe(ACCOUNT, 1, KEY, { every: true });
+  await w.subscribe(ACCOUNT, 2);
+  await w.subscribe(ACCOUNT, 3, KEY, { every: "yes" });
+  await w.subscribe(WALLET, 1, KEY, { every: true });
+  w.ledger.send(ACCOUNT);
+  w.ledger.send(WALLET);
+  assert.deepEqual(await w.tick(), [], "a PIN was typed, and a smart wallet does not show whether one was");
+  w.ledger.send(ACCOUNT, { pin: false });
+  const told = [{ to: endpointOf(1), kind: "no-pin", amount: null, vault: ACCOUNT }];
+  assert.deepEqual(await w.tick(), told);
+  for (let i = 0; i < 9; i++) {
+    w.ledger.send(ACCOUNT, { pin: false });
+    assert.deepEqual(await w.tick(12), [], "not for everything that follows");
+  }
+  w.ledger.pass(24);
+  w.ledger.send(ACCOUNT, { pin: false });
+  assert.deepEqual(await w.tick(), told);
+
+  w.ledger.send(ACCOUNT, { pin: false });
+  w.ledger.send(ACCOUNT, { alarm: PARK });
+  assert.deepEqual((await w.tick()).map(({ to, kind }) => [to, kind]), [1, 2, 3].map((n) => [endpointOf(n), "call"]));
+  w.ledger.pass(150);
+  w.ledger.send(ACCOUNT, { pin: false });
+  assert.deepEqual((await w.tick()).map(({ kind }) => kind), ["call", "call", "call"], "the call is said again, and nothing takes its place");
+});
+
+test("an alert that somebody signed without a PIN is tried again until it arrives, and can be switched off", async () => {
+  const w = await world();
+  await w.subscribe(ACCOUNT, 1, KEY, { every: true });
+  w.answers.set(endpointOf(1), 500);
+  w.ledger.send(ACCOUNT, { pin: false });
+  await w.tick();
+  w.restart();
+  w.answers.clear();
+  assert.deepEqual((await w.tick(24)).map(({ kind }) => kind), ["no-pin"]);
+  assert.equal((await w.subscribe(ACCOUNT, 1)).status, 200);
+  w.ledger.pass(150);
+  w.ledger.send(ACCOUNT, { pin: false });
+  assert.deepEqual(await w.tick(), []);
+});
+
 test("what the page can send, and what it is told", async () => {
   const w = await world();
   const good = { vault: WALLET, subscription: (await device(endpointOf(1))).json, sight: sightOf(KEY) };

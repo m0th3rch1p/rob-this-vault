@@ -53,8 +53,8 @@ Choose two PINs and a wallet. Albedo is a website, so it needs no installation. 
 ## What it does not do
 
 - **The money leaves at once.** An ordinary account has no limit and no wait. What arrives is the call for help, and the place.
-- **It works in your app only.** Whoever pays in the wallet itself, or in another app, calls nobody.
-- **Contract calls go through without a PIN and without an alarm.** There the network refuses an address with a number in it. Payments, swaps on the order book, trustlines and [the other things that an account does by itself](../../sdk/compare/compare.test.ts) carry the alarm. For contracts your app can [hide it in the authorization](../../README.md#put-it-in-your-own-wallet).
+- **It works in your app only.** Whoever pays in the wallet itself, or in another app, calls for no help. The helper's page then says ["Used without a PIN"](../../docs/HIDDEN-ALARM.md#used-without-a-pin), and the helper has to ask who that was.
+- **Contract calls go through without a PIN and without an alarm,** and the helper's page lists them as that. There the network refuses an address with a number in it. Payments, swaps on the order book, trustlines and [the other things that an account does by itself](../../sdk/compare/compare.test.ts) carry the alarm. For contracts your app can [hide it in the authorization](../../README.md#put-it-in-your-own-wallet).
 - **A transaction that somebody has signed already stays as it is,** and so does one that another account sends. They ask for no PIN either.
 - **Ask for the place early,** as app.ts does, when somebody presses "Pay". A browser can block a wallet's window that opens long after the last press.
 - **A robber who knows this library can see that the app may have an alarm PIN.** Hardly anybody sends from an address with a number in it. Which PIN it was does not show.

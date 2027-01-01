@@ -30,7 +30,7 @@ export const SEND_KEY = "orbit.send.v1";
 export type Coin = "XLM" | "USDC";
 /** What the person typed. */
 export interface Order { to: string; amount: string; coin: Coin }
-export interface Payment { from: string; number: bigint; to: string; coin: Coin; /** In the smallest unit, 7 digits. */ units: bigint; fee: number; sequence: bigint; /** Unix seconds. */ validUntil: number }
+export interface Payment { from: string; /** null: a plain address, as a wallet pays by itself. */ number: bigint | null; to: string; coin: Coin; /** In the smallest unit, 7 digits. */ units: bigint; fee: number; sequence: bigint; /** Unix seconds. */ validUntil: number }
 export interface Sent extends Order { hash: string; url: string }
 export type SendAnswer = { status: "done"; sent: Sent } | { status: "wrong-pin" } | Extract<Outcome, { status: "problem" }>;
 
@@ -50,7 +50,7 @@ const unitsOf = (text: string): bigint | null => {
 
 /** The transaction without its signatures. */
 export function paymentBody(where: Where, p: Payment): Uint8Array {
-  const w = new XdrWriter().u32(0x100).u64(p.number).opaque(decodeStrKey(p.from).payload).u32(p.fee).u64(p.sequence);
+  const w = (p.number === null ? new XdrWriter().u32(0) : new XdrWriter().u32(0x100).u64(p.number)).opaque(decodeStrKey(p.from).payload).u32(p.fee).u64(p.sequence);
   w.u32(1).u64(0n).u64(BigInt(p.validUntil)).u32(0); // a time limit, and no memo
   w.u32(1).u32(0).u32(1).u32(0).opaque(decodeStrKey(p.to).payload); // one operation, by the same account: a payment
   return writeAsset(w, p.coin === "XLM" ? null : DOLLAR[where]).u64(p.units).u32(0).bytes();

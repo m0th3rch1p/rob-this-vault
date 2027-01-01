@@ -100,7 +100,7 @@ export function CheckPage({ first, port }: { first: string; port: CheckPort }) {
               <li>Can you stop it without the phone, and get the money back?</li>
             </ol>
             {say?.fix && <p class="lede"><a href={LATCH}>{say.fix} Try it on testnet.</a></p>}
-            {found.address.startsWith("G") && <p class="lede"><a href={SEND}>Pay from this account with an alarm PIN.</a> It does not hold the money back, but somebody gets to know.</p>}
+            {found.address.startsWith("G") && <p class="lede"><a href={SEND}>Pay from this account with an alarm PIN.</a> It does not hold the money back, but somebody gets to know, even when nobody typed a PIN.</p>}
             <p><a href={`/${ROB}`}>See a vault that answers yes to all three. Try to rob it.</a></p>
           </section>
         )}

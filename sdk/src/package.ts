@@ -18,10 +18,10 @@ export { alarmCode, freezeHeld, readHeld, type Held } from "./latch-helper";
 export { alarmNonce, alarmNumber, alarmNumbers, alarmSight, carriesAlarm, fromAccount, hideAlarm, placeIn, readKey, type AnyEntry, type ToSign } from "./hidden-alarm";
 // The same for an app that asks other people's wallets to sign, for example with Stellar Wallets Kit: an alarm PIN in front of each.
 export { alarmPins, canCarry, helperLink, withAlarm, type AlarmOptions, type AlarmPins, type SignOptions, type SigningWallet } from "./with-alarm";
-export { signedBy } from "./signed";
+export { signedBy, withoutPin } from "./signed";
 export { mapLink, placeText, type Place } from "./place";
 // The helper's side of it: which payments of a wallet call for help?
-export { listenForCalls, type Call, type Heard } from "./calls";
+export { listenForCalls, type Call, type Heard, type Use } from "./calls";
 
 // The vault.
 export { backupKey } from "./backup";

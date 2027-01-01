@@ -4,7 +4,7 @@
  * their own. Neither is told which PIN was typed.
  */
 import * as varial from "@stellar/varial-sdk";
-import { LEDGERS, SignerDeclined, TESTNET, XdrWriter, decodeStrKey, ed25519Sign, feeKeyFromSeed, fromBase64, fromHex, paymentHash, randomBytes, readPayment, softwareAccount, toBase64, toHex, type AccountKey, type LedgerName } from "@rob-this-vault/sdk";
+import { LEDGERS, SignerDeclined, TESTNET, XdrWriter, decodeStrKey, ed25519Sign, feeKeyFromSeed, fromBase64, fromHex, paymentBody, paymentHash, randomBytes, readPayment, softwareAccount, toBase64, toHex, type AccountKey, type LedgerName } from "@rob-this-vault/sdk";
 import { openPhoneApp, type PhoneApp } from "./phone-app";
 
 export type AppId = "installed" | "phone" | "practice";
@@ -29,6 +29,8 @@ export interface Asked { what: "connect" | "sign" | "pay"; owner: string; code: 
 export interface PracticeWallet {
   asked(): Asked | null;
   subscribe(listener: () => void): () => void;
+  /** Pays 1 XLM of test money to its own account, as every wallet can do without this page: nobody types a PIN. Where to see it. */
+  payByItself(): Promise<string>;
 }
 
 const NO = "You said no in your wallet. Nothing was sent.";
@@ -96,6 +98,20 @@ export function openWalletApps(): WalletApps {
   const phone = openPhoneApp(__WALLETCONNECT__);
   let own: ReturnType<typeof feeKeyFromSeed> | null = null;
   const practice = () => (own ??= feeKeyFromSeed(practiceSeed()));
+  const signed = async (where: LedgerName, body: Uint8Array): Promise<string> => {
+    const { seed, address } = await practice();
+    return toBase64(new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(address).payload.slice(28)).varOpaque(await ed25519Sign(paymentHash(where, body), seed)).bytes());
+  };
+  async function payByItself(): Promise<string> {
+    const { address } = await practice();
+    const ask = async (path: string, body?: URLSearchParams) =>
+      (await fetch(TESTNET.horizonUrl + path, { ...(body && { method: "POST", body }), signal: AbortSignal.timeout(40_000) })).json() as Promise<{ sequence?: string; hash?: string }>;
+    const { sequence } = await ask(`/accounts/${address}`);
+    const body = paymentBody("testnet", { from: address, number: null, to: address, coin: "XLM", units: 10_000_000n, fee: 10_000, sequence: BigInt(sequence ?? 0) + 1n, validUntil: Math.floor(Date.now() / 1000) + 60 });
+    const { hash } = await ask("/transactions", new URLSearchParams({ tx: await signed("testnet", body) }));
+    if (!hash) throw new Error("The network did not take it.");
+    return `${TESTNET.explorer}/tx/${hash}`;
+  }
   return {
     installed: () => installed.there().catch(() => false),
     async connect(app) {
@@ -127,12 +143,10 @@ export function openWalletApps(): WalletApps {
       const it = readPayment(xdr);
       if (!it) throw new SignerDeclined("The practice wallet cannot read this payment. Nothing was sent.");
       await ask("pay", owner, null, { to: it.to, sum: `${it.amount} ${it.coin}` });
-      const body = fromBase64(xdr).slice(4, -4);
-      const { seed } = await practice();
-      return toBase64(new XdrWriter().u32(2).raw(body).u32(1).opaque(decodeStrKey(owner).payload.slice(28)).varOpaque(await ed25519Sign(paymentHash(where, body), seed)).bytes());
+      return signed(where, fromBase64(xdr).slice(4, -4));
     },
     prepare: (app, owner, where) => { if (app === "phone") phone.prepare(owner, where); },
     phone,
-    practice: { asked: () => asked, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
+    practice: { asked: () => asked, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); }, payByItself },
   };
 }

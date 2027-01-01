@@ -10,7 +10,7 @@ import { Button, Eyebrow, H1 } from "./parts";
 import { PinPad } from "./payphone";
 import { PhoneWindow } from "./phone-window";
 import { PinForm } from "./pins";
-import type { AppId, WalletApps } from "./wallet-apps";
+import type { AppId, PracticeWallet, WalletApps } from "./wallet-apps";
 import { FORCED, OWN } from "./watch-link";
 import type { Where } from "./where";
 
@@ -139,8 +139,30 @@ function HandOver({ link, onDone }: { link: string; onDone: () => void }) {
         <CopyButton text={link} label="Copy the link" done="Link copied" />
         <a class="btn quiet" href={link} target="_blank" rel="noreferrer">Open her page</a>
       </div>
+      <p><strong>From now on, always pay from this page.</strong> When your wallet signs something and nobody typed a PIN, her page shows that too. Then she asks you whether it was you.</p>
       <p class="small">Try it once together: pay yourself 1 XLM with your alarm PIN. It costs at most 0.01 XLM. This page will not tell you that the alarm went out. Hers will.</p>
       <Button kind="quiet" onClick={onDone}>She has it. Hide it here</Button>
+    </section>
+  );
+}
+
+/** For whoever tries this with the practice wallet: the way around the PIN, and what her page makes of it. */
+function AroundIt({ wallet }: { wallet: PracticeWallet }) {
+  const [state, setState] = useState<"ready" | "sending" | "failed" | { url: string }>("ready");
+  const pay = async () => {
+    if (state === "sending") return;
+    setState("sending");
+    setState(await wallet.payByItself().then((url) => ({ url }), () => "failed" as const));
+  };
+  return (
+    <section class="slip" aria-labelledby="around">
+      <h2 id="around">“Not on that page. Open your wallet and pay there.”</h2>
+      <p>Then nobody types a PIN. Try it: this is the practice wallet by itself. It pays 1 XLM of test money.</p>
+      <Button kind="secondary" disabled={state === "sending"} onClick={() => void pay()}>{state === "sending" ? "Paying…" : "Pay without a PIN"}</Button>
+      <div role="status">
+        {typeof state === "object" && <p><strong>Paid.</strong> <a href={state.url} target="_blank" rel="noreferrer">See it on the ledger</a>. In a few seconds your sister’s page says “Used without a PIN”.</p>}
+        {state === "failed" && <p class="field-error">The test network did not take it. Try again.</p>}
+      </div>
     </section>
   );
 }
@@ -156,7 +178,7 @@ function Words() {
       <h2>Is it safe to use this page?</h2>
       <p>This page never sees your wallet’s key and holds no money. It makes one payment, and your wallet shows you the address and the sum before you sign: open “Transaction details” there. If your wallet gave back anything else, it would not be sent. We have made four small payments of real money with it, between two accounts of ours. Nobody outside has checked this page. {code && <a href={`${code}/blob/main/sdk/src/send.ts`} target="_blank" rel="noreferrer">Read how it works</a>}</p>
       <h2>What if they make me pay another way?</h2>
-      <p>Then no alarm goes out. Only payments that you make on this page can call for help.</p>
+      <p>In the wallet itself there is no PIN of ours to type. So a few seconds later her page says “Used without a PIN”. It cannot know whether that was you, so she has to ask. She also sees it when somebody has your phone or your secret words and pays without you.</p>
       <h2>Can they tell that I have an alarm?</h2>
       <p>Your payments come from an address with a number in it, with either PIN. Somebody who knows this project can see that you use this page. Which PIN you typed, nobody can see but your sister.</p>
       <h2>What it cannot promise</h2>
@@ -201,6 +223,7 @@ export function SendPage({ phone, apps, where }: SendPort) {
             <p class="lede">On {NETWORK[state.where!]}. Type either of your two PINs, then confirm in your wallet.</p>
             {seed && <HandOver link={helperLink(state.owner!, seed)} onDone={() => { phone.forgetSeed(); setSeed(null); }} />}
             <Phone phone={phone} state={state} onGoOn={() => apps.prepare(state.app, state.owner!, state.where!)} onPad={where.warmUp} />
+            {state.app === "practice" && <AroundIt wallet={apps.practice} />}
           </>
         ) : <Start apps={apps} where={where} busy={busy} notice={notice} onStart={(...how) => void start(...how)} />}
         <Words />

@@ -21,7 +21,7 @@ export * from "./engine";
 export { ed25519Sign } from "./ed25519";
 export * from "./errors";
 export * from "./footprint";
-export { CALL_IS_OPEN_MS, LEDGERS, listenForCalls, type Call, type Heard, type Where as LedgerName } from "./calls";
+export { CALL_IS_OPEN_MS, LEDGERS, listenForCalls, type Call, type Heard, type Use, type Where as LedgerName } from "./calls";
 export { alarmSight, carriesAlarm, placeIn, readKey } from "./hidden-alarm";
 export { distanceText, mapLink, placeText, type Place } from "./place";
 export * from "./latch";
@@ -30,7 +30,7 @@ export { freezeAsHelper, freezeWithCode, guardPass, watchVault, type GuardPass }
 export type { ForcedPhone, PayAnswer, PhoneView, Receipt } from "./forced";
 export { freezeHeld, readHeld, type Held } from "./latch-helper";
 export type { SavingsPhone, SavingsState } from "./savings";
-export { paymentHash, readPayment, type Coin, type Order, type SendAnswer, type SendPhone, type SendState, type Sent } from "./send";
+export { paymentBody, paymentHash, readPayment, type Coin, type Order, type SendAnswer, type SendPhone, type SendState, type Sent } from "./send";
 export type { LatchAction, LatchDemo, LatchDemoState, LatchStep, LatchView } from "./latch-demo";
 export { amount, checkWallet, explain, judge, looksSecret, type HorizonAccount, type Holding, type WalletCheck, type WalletVerdict } from "./exposure";
 export * from "./network";

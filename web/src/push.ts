@@ -67,8 +67,8 @@ async function browserSubscription(push: Push, worker: ServiceWorkerRegistration
   return worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted as BufferSource });
 }
 
-/** Asks for, or renews, alerts for one vault. `hello` sends a test alert too; `sight` asks for hidden alarms as well. Notification permission must already be granted. */
-export async function startPush(push: Push, worker: ServiceWorkerRegistration, address: string, hello = false, sight: string | null = null): Promise<"on" | Shortfall> {
+/** Asks for, or renews, alerts for one vault. `hello` sends a test alert too; `sight` asks for hidden alarms as well, and `every` for what an ordinary account signs without a PIN. Notification permission must already be granted. */
+export async function startPush(push: Push, worker: ServiceWorkerRegistration, address: string, hello = false, sight: string | null = null, every = false): Promise<"on" | Shortfall> {
   if (!canPush()) return null;
   remember(address, true);
   let subscription: PushSubscription;
@@ -79,7 +79,7 @@ export async function startPush(push: Push, worker: ServiceWorkerRegistration, a
   }
   try {
     for (const pause of [...AGAIN_MS, null]) {
-      const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}), ...(sight ? { sight } : {}) });
+      const status = await post(push, "/subscribe", { vault: address, subscription: subscription.toJSON(), ...(hello ? { hello } : {}), ...(sight ? { sight } : {}), ...(every ? { every } : {}) });
       if (status === 200) return "on";
       if (status === 409) return "full";
       // 502: our service answered, and the push service did not take the first message.

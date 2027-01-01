@@ -89,6 +89,7 @@ export function keepListening(listen: (onUpdate: (u: Heard) => void) => () => vo
     if (line !== last) say(line);
     last = line;
   };
+  const since = now();
   return new Promise((done) => {
     listen((heard) => {
       if (heard.status === "problem") {
@@ -100,6 +101,12 @@ export function keepListening(listen: (onUpdate: (u: Heard) => void) => () => vo
         const over = now() - call.at > CALL_IS_OPEN_MS;
         say(over ? `It called for help on ${when(call.at)}. That is history now: ${call.url}`
           : `CALL FOR HELP, ${when(call.at)}. Someone may be forcing the owner to pay. Do not call or message their phone. ${whereAt(call)} The payment: ${call.url}`, !over);
+        last = "";
+      }
+      // What was there before this began may be from before there was a PIN at all.
+      for (const use of [...heard.freshWithoutPin].reverse()) {
+        if (use.at < since) continue;
+        say(`USED WITHOUT A PIN, ${when(use.at)}. It may be the owner, or somebody who has their phone or their secret words. ${use.url}`, true);
         last = "";
       }
       if (heard.behind) return still("This wallet has many payments. Reading them takes a moment.");

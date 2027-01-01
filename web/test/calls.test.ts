@@ -113,6 +113,55 @@ for (const [what, address] of [["an ordinary account", ACCOUNT], ["another maker
   });
 }
 
+test("a payment in the wallet itself, where no PIN is asked for: her page says so, and she says who it was", async () => {
+  const ledger = new FakeWallets();
+  const early = ledger.send(ACCOUNT, { pin: false });
+  ledger.send(ACCOUNT);
+  const { page, next } = await helping(`${ACCOUNT}/${KEY}`, ledger);
+  await heading(page, "No call for help.");
+  await page.getByRole("heading", { name: "Used without a PIN" }).waitFor();
+  assert.equal(await page.getByRole("link", { name: "what was signed" }).getAttribute("href"), `https://stellar.expert/explorer/testnet/tx/${early}`, "from before she had the link, so it is no news");
+  await page.getByRole("button", { name: "Notify me when it calls for help" }).click();
+  await page.getByText("Notifications are on.").waitFor();
+
+  const late = ledger.send(ACCOUNT, { pin: false });
+  await next();
+  await heading(page, "Used without a PIN.");
+  await page.getByText("Call the owner about something ordinary.").waitFor();
+  assert.equal(await page.getByRole("link", { name: "what was signed" }).first().getAttribute("href"), `https://stellar.expert/explorer/testnet/tx/${late}`);
+  assert.deepEqual(((await page.evaluate("window.shown")) as string[]).map((s) => s.split(" | ")[0]), ["Used without a PIN"]);
+  await clean(page, "without a PIN");
+  await snap(page, "without-pin");
+  await reload(page);
+  await heading(page, "Used without a PIN.");
+  await page.getByRole("button", { name: "It was the owner" }).click();
+  await heading(page, "No call for help.");
+  await reload(page);
+  await heading(page, "No call for help.");
+
+  ledger.send(ACCOUNT, { pin: false });
+  ledger.send(ACCOUNT, { alarm: PARK });
+  await next();
+  await heading(page, "A payment calls for help.");
+  assert.equal(await page.getByRole("button", { name: "It was the owner" }).count(), 0, "one thing at a time");
+  await clean(page, "a call, and one without a PIN");
+});
+
+test("who does not want to hear of it only finds it in the list", async () => {
+  const ledger = new FakeWallets();
+  ledger.send(ACCOUNT);
+  const { page, next } = await helping(`${ACCOUNT}/${KEY}`, ledger);
+  await heading(page, "No call for help.");
+  await page.getByLabel("Tell me too when it is used without a PIN").uncheck();
+  for (let i = 0; i < 7; i++) ledger.send(ACCOUNT, { pin: false });
+  await next();
+  await page.getByText("And 2 more before that.").waitFor();
+  await heading(page, "No call for help.");
+  await reload(page);
+  assert.equal(await page.getByLabel("Tell me too when it is used without a PIN").isChecked(), false);
+  await clean(page, "only in the list");
+});
+
 test("where the money waits, whoever has the link can stop it", async () => {
   const ledger = new FakeWallets();
   ledger.send(WALLET);
@@ -168,8 +217,11 @@ test("alerts with the page closed come from the ear for other wallets, which get
   const { page, sent } = await helping(`${ACCOUNT}/${KEY}`, new FakeWallets().with(ACCOUNT), { service: 200 });
   await page.getByRole("button", { name: "Notify me when it calls for help" }).click();
   await page.getByText("Alerts are on, even when this page is closed.").waitFor();
-  assert.deepEqual(sent, [{ path: "/calls/subscribe", body: { vault: ACCOUNT, sight: toBase64Url(alarmSight(SEED)), subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/stand-in", keys: { p256dh: "p", auth: "a" } } } }]);
+  assert.deepEqual(sent, [{ path: "/calls/subscribe", body: { vault: ACCOUNT, sight: toBase64Url(alarmSight(SEED)), every: true, subscription: { endpoint: "https://fcm.googleapis.com/fcm/send/stand-in", keys: { p256dh: "p", auth: "a" } } } }]);
   assert.ok(!JSON.stringify(sent).includes(KEY));
+  await page.getByLabel("Tell me too when it is used without a PIN").uncheck();
+  for (let i = 0; i < 50 && sent.length < 2; i++) await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual([sent.length, sent[1]!.path, sent[1]!.body.every], [2, "/calls/subscribe", undefined], "the service is told at once");
   await clean(page, "alerts on");
 });
 

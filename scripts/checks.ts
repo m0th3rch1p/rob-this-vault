@@ -12,7 +12,7 @@ import {
 } from "../sdk/src/index";
 import { concat } from "../sdk/src/bytes";
 import { alarmSight, carriesAlarm, placeIn } from "../sdk/src/hidden-alarm";
-import { signedBy } from "../sdk/src/signed";
+import { signedBy, withoutPin } from "../sdk/src/signed";
 import { balanceLedgerKey, decodeBalanceEntry, decodeVaultInstance } from "../sdk/src/instance";
 import { DEMO_PROGRAM } from "../sdk/src/latch-demo";
 import { MAINNET_READ } from "../sdk/src/network";
@@ -58,7 +58,8 @@ interface Robbed {
 
 /** Real payments on our page with Stellar's own wallet as its makers wrote it, from one account of ours to another. */
 interface PaidWith { version: string; from: string; to: string; sum: string; pin: string; alarm: string; alarmKey: string; place?: Place }
-interface Paid { phone: PaidWith; browser: PaidWith }
+/** `withoutPin`: one more payment by the browser's account, which was not made on our page. */
+interface Paid { phone: PaidWith; browser: PaidWith & { withoutPin: string } }
 
 /** The records, and the file of each. Only the first has to be there. */
 export interface Records { paid?: Paid; deployment: Recorded; robberies?: { robberies: Robbery[]; unfinished: unknown[] }; demands?: Demands; alarm?: Mainnet; robbery?: Robbed }
@@ -217,6 +218,11 @@ async function paidForReal(check: Check, { phone, browser }: Paid): Promise<void
   };
   await one(`Two real payments of ${phone.sum} XLM with Stellar's own wallet app on a phone, and only the one after the alarm PIN calls for help`, phone);
   await one(`And two of ${browser.sum} XLM with the same wallet in a browser`, browser);
+  const typedNone = await Promise.all([browser.withoutPin, browser.pin, browser.alarm].map(async (tx) => {
+    const { envelope_xdr: envelope, source_account: source } = await (await ask(`${MAINNET_READ.horizonUrl}/transactions/${tx}`)).json() as { envelope_xdr: string; source_account: string };
+    return withoutPin(fromBase64(envelope), browser.from, source);
+  }));
+  check("That account also paid once without our page, and the ledger shows that no PIN was typed for it", typedNone.join() === "true,false,false", "one of its three", txAt(browser.withoutPin, MAINNET_READ));
 }
 
 const REFUSED = { send: 107, all: 107, thaw: 3002, helpers: 107 } as const;

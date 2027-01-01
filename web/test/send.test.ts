@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { TESTNET, alarmSight, carriesAlarm, placeIn, readKey, readPayment } from "../../sdk/src/index";
 import { decodeStrKey, fromBase64, toBase64 } from "../../sdk/src/bytes";
-import { ed25519Sign } from "../../sdk/src/ed25519";
+import { ed25519Sign, ed25519Verify } from "../../sdk/src/ed25519";
 import { paymentHash } from "../../sdk/src/send";
-import { signedBy } from "../../sdk/src/signed";
+import { signedBy, withoutPin } from "../../sdk/src/signed";
 import { feeKeyFromSeed } from "../../sdk/src/tx";
 import { XdrWriter } from "../../sdk/src/xdr";
 import { relay, walletApp, type Plays } from "../../sdk/test/relay";
@@ -42,7 +42,7 @@ async function open(width: number, options: { geolocation?: boolean; userAgent?:
     if (pathname === "/fee_stats") return route.fulfill({ json: { fee_charged: { p80: "100" } }, headers: cors });
     if (pathname === "/transactions") {
       posted.push(new URLSearchParams(route.request().postData()!).get("tx")!);
-      return route.fulfill({ json: { successful: true }, headers: cors });
+      return route.fulfill({ json: { successful: true, hash: "ab".repeat(32) }, headers: cors });
     }
     const address = pathname.split("/").pop()!;
     if (!there.has(address)) return route.fulfill({ status: 404, json: {}, headers: cors });
@@ -143,6 +143,13 @@ describe("paying from the wallet you have", { concurrency: 2, timeout: 90_000 },
       await page.reload();
       await heading(page, "Pay from your wallet");
       assert.equal(await page.getByRole("link", { name: "Open her page" }).count(), 0);
+      // The way around the PIN: the practice wallet by itself.
+      await press(page, "Pay without a PIN");
+      await page.getByText("In a few seconds your sister’s page says “Used without a PIN”.").waitFor();
+      await snap("4-without-pin");
+      const last = fromBase64(posted[2]!);
+      assert.deepEqual(posted.map((xdr) => withoutPin(fromBase64(xdr), owner!, owner!)), [false, false, true]);
+      assert.ok(await ed25519Verify(last.slice(-64), paymentHash("testnet", last.slice(4, -76)), decodeStrKey(owner!).payload));
       assert.deepEqual(errors, []);
       await close();
     });

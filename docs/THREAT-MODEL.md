@@ -208,7 +208,8 @@ Its money rules are proven: `./demo.sh prove` checks seven statements about [rul
 | The recipient needs a memo, as exchanges do, or has no account yet | The page says so before it asks for a PIN |
 | Somebody opens the page on your computer and guesses your PIN | They still need your wallet to sign. There is no limit on guesses |
 | Somebody with developer tools reads the page's storage | They find no PIN and no alarm key as they are. But a PIN has only 10,000 values, so with patience they can try them all, and then they know both PINs and can read your calls for help. They cannot pay. They can also ask the wallet app that was connected here to sign something, and then it asks you |
-| They make you pay in the wallet itself, or on another page | No alarm goes out |
+| They make you pay in the wallet itself, or on another page | No alarm goes out. Your sister's page says "Used without a PIN" a few seconds later. It may have been you, so she has to ask. [What gets past that](HIDDEN-ALARM.md#used-without-a-pin) |
+| A thief has your secret words and pays from a device of their own | The same: her page shows each payment that nobody typed a PIN for. Somebody who knows this project can write a number into the address by hand, and then it looks like a payment of yours |
 
 It does not hold the money back: with either PIN, everything can leave at once.
 

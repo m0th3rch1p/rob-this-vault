@@ -1,6 +1,6 @@
 /** A made-up ledger with wallets that are no vaults of ours, behind the answers of Horizon and of the RPC servers. */
 import { createHash } from "node:crypto";
-import { concat, encodeStrKey, fromBase64, toBase64, toHex } from "../src/bytes";
+import { concat, decodeStrKey, encodeStrKey, fromBase64, toBase64, toHex } from "../src/bytes";
 import { LEDGERS, type Where } from "../src/calls";
 import { alarmNumber, fromAccount, hideAlarm } from "../src/hidden-alarm";
 import type { Place } from "../src/place";
@@ -17,7 +17,11 @@ const [TOKEN, ROBBER, LATCH] = [encodeStrKey("contract", new Uint8Array(32).fill
 const SPAN = 10_000;
 const xdr = (value: ScVal): string => toBase64(writeScVal(new XdrWriter(), value).bytes());
 
-const DUST = toBase64(unsignedEnvelope({ source: ROBBER, sequence: 1n, fee: 100, validUntil: 0, operation: { type: "merge", into: ACCOUNT } }));
+/** The same transaction with one signature at its end. Nothing here checks it: what counts is whose key stands in front of it. */
+const signedAs = (address: string, envelope: Uint8Array): Uint8Array =>
+  concat(envelope.slice(0, -4), new XdrWriter().u32(1).raw(decodeStrKey(address).payload.slice(28)).u32(64).bytes(), new Uint8Array(64).fill(1));
+
+const DUST = toBase64(signedAs(ROBBER, unsignedEnvelope({ source: ROBBER, sequence: 1n, fee: 100, validUntil: 0, operation: { type: "merge", into: ACCOUNT } })));
 
 interface Asked { keys?: string[]; hash?: string; filters?: Array<{ topics: string[][] }>; pagination?: { cursor: string; limit: number } }
 interface Sent { hash: string; from: string; /** Who else has it in the list of their transactions. */ to?: string; ledger: number; at: string; envelope: string; /** What the network says of it, if a smart wallet sent it. */ topics?: string[] }
@@ -35,8 +39,8 @@ export class FakeWallets {
   private readonly sent: Sent[] = [];
   constructor(readonly where: Where = "testnet") {}
 
-  /** One ledger later there is a payment more. `alarm`: null calls for help without a place; without it the payment is an ordinary one. `waits`: a smart wallet with the latch only announces it, and no money moves yet. */
-  send(from: string, { alarm, key = KEY, where = this.where, ago = 0, waits = false }: { alarm?: Place | null; key?: Uint8Array; where?: Where; /** ledgers */ ago?: number; waits?: boolean } = {}): string {
+  /** One ledger later there is a payment more. `alarm`: null calls for help without a place; without it the payment is an ordinary one. `waits`: a smart wallet with the latch only announces it, and no money moves yet. `pin`: false when an ordinary account pays in the wallet itself. */
+  send(from: string, { alarm, key = KEY, where = this.where, ago = 0, waits = false, pin = true }: { alarm?: Place | null; key?: Uint8Array; where?: Where; /** ledgers */ ago?: number; waits?: boolean; pin?: boolean } = {}): string {
     this.pass(1);
     const n = this.sent.length + 1;
     const random = createHash("sha256").update(`${n}`).digest().readBigInt64BE();
@@ -48,7 +52,7 @@ export class FakeWallets {
       const sequence = BigInt(n);
       const plain = unsignedEnvelope({ source: from, sequence, fee: 100, validUntil: 0, operation: { type: "merge", into: ROBBER } });
       const number = alarm === undefined ? random : alarmNumber(key, passphrase, fromAccount(from, sequence), alarm);
-      envelope = concat(plain.slice(0, 4), new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8));
+      envelope = signedAs(from, pin ? concat(plain.slice(0, 4), new XdrWriter().u32(0x100).u64(number).bytes(), plain.slice(8)) : plain);
     } else {
       const until = this.ledger + 100;
       const entry = encodeAuthEntry({ credentials: { version: 1, address: from, nonce: random, signatureExpirationLedger: until, signature: sc.void() }, invocation: encodeInvocation(call) });
@@ -104,7 +108,7 @@ export class FakeWallets {
     if (ask.get("order") !== "asc" || Number(ask.get("limit")) > 200) return answer(400, {});
     if (cursor >> 32n < BigInt(this.oldest) - 1n) return answer(410, {});
     const records = this.sent.map((tx, i) => ({ ...tx, id: (BigInt(tx.ledger) << 32n) + (BigInt(i) << 12n) })).filter((tx) => [tx.from, tx.to].includes(address) && tx.id > cursor).sort((a, b) => Number(a.id - b.id))
-      .map((tx) => ({ hash: tx.hash, created_at: tx.at, paging_token: String(tx.id), envelope_xdr: tx.envelope }));
+      .map((tx) => ({ hash: tx.hash, created_at: tx.at, paging_token: String(tx.id), envelope_xdr: tx.envelope, source_account: tx.from }));
     return answer(200, { _embedded: { records: records.slice(0, Number(ask.get("limit"))) } });
   }
 

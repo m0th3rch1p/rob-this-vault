@@ -38,7 +38,7 @@ function worker(pages: Array<{ url: string }> = []) {
   return { shown, done, push, tap };
 }
 
-const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "hidden-alarm", "collected", "unfrozen", "recovered", "listening", "call"] as const;
+const KINDS = ["watching", "transfer-queued", "change-queued", "recovery-started", "frozen", "forced", "hidden-alarm", "collected", "unfrozen", "recovered", "listening", "call", "no-pin"] as const;
 /** Both say that alerts are on. */
 const TITLES = KINDS.length - 1;
 

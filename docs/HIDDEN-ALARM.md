@@ -116,6 +116,20 @@ For the alarm key above, the account `GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAU
 
 [The example](../examples/ordinary-account) does it with nothing but Stellar's own SDK. With [our patch](../examples/varial#with-the-patch), Stellar's own browser wallet has an alarm password that does the same for payments made in the wallet.
 
+### Used without a PIN
+
+A robber can say "not on that page, open your wallet and pay there". Then there is no PIN of ours to type, and no alarm. But both of our PINs leave a number in the sender's address, and a wallet that pays by itself leaves none. So the helper's page lists, for an ordinary account, everything that the account signed and that has no such number. That is no call for help. It says that nobody typed a PIN, and the helper has to ask whether it was the owner. It is also how they learn that somebody has the phone or the secret words, and pays without the owner.
+
+It needs nothing from the wallet: the account can be any one on the main network or on testnet. Whoever signed is read from the end of the transaction, where the last four bytes of each key stand in front of its signature ([signed.ts](../sdk/src/signed.ts)). So it also finds what the account signed in somebody else's transaction, or with somebody else paying the fee.
+
+- **It counts from the first time that the helper opens the page.** What was signed before that is in the list, and raises no question.
+- **It is quiet where the owner does not want it.** Somebody who often pays in the wallet itself can have it switched off, on the helper's page. The list stays.
+- **A contract call always shows here,** because the network allows no number there. So does what the account signs in another app.
+- **What gets past it.** A permission that somebody else sends in for the account: it is inside another person's transaction and has a number of its own, which every wallet picks at random. And whoever has the secret words *and* knows this project can write a number by hand. It then looks like a payment with the usual PIN.
+- **A smart wallet does not show it.** All its payments have a number, with a PIN and without.
+
+Checked on real payments: one of our accounts on the main network paid three times on 1 January 2027, [once without our page](https://stellar.expert/explorer/public/tx/ff354c63543b4cbba1994bcf983c97db9416352f69ffe0658d1669556922babe), once with the PIN and once with the alarm PIN. Only the first is in the list, and `./demo.sh verify` looks that up. On testnet [a live test](../web/test/live-send.ts) pays in all three ways. Her page showed the payment without a PIN 7 and 8 seconds later. With the page closed, the alert came after 19 seconds, in the one time that we tried.
+
 ## The helper's side, for any wallet
 
 Whoever puts the alarm into a wallet does not have to build the other half. The wallet shows its owner one link to give to a helper:

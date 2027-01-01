@@ -104,8 +104,8 @@ function initialAlerts(pushes: boolean, asked: boolean): Alerts {
   return { is: asked && Notification.permission !== "granted" ? "lost" : "off" };
 }
 
-/** `sight`: what shows the alarms, for a helper. */
-export function useAlerts({ address, valid, push, sight }: { address: string; valid: boolean; push: Push | null; sight: string | null }) {
+/** `sight`: what shows the alarms, for a helper. `every`: also tell what was signed without a PIN. */
+export function useAlerts({ address, valid, push, sight, every = false }: { address: string; valid: boolean; push: Push | null; sight: string | null; every?: boolean }) {
   const [state, setState] = useState<Alerts>(() => initialAlerts(!!push, wantsPush(address)));
   const [stuck, setStuck] = useState(false);
   const [test, setTest] = useState<Test>("ready");
@@ -121,7 +121,7 @@ export function useAlerts({ address, valid, push, sight }: { address: string; va
     try {
       await navigator.serviceWorker.register("/sw.js");
       const registration = await navigator.serviceWorker.ready;
-      const result = push ? await startPush(push, registration, address, false, sight) : null;
+      const result = push ? await startPush(push, registration, address, false, sight, every) : null;
       if (round !== stops.current) {
         // Stopped while the answer was on its way.
         if (push && result === "on") await stopPush(push, registration, address);
@@ -148,7 +148,14 @@ export function useAlerts({ address, valid, push, sight }: { address: string; va
     if (!wanted) return;
     const timer = setInterval(() => void turnOn(), RENEW_MS);
     return () => clearInterval(timer);
-  }, [wanted]);
+  }, [wanted, every]);
+  // Another wish goes to the service at once.
+  const wished = useRef(every);
+  useEffect(() => {
+    if (wished.current === every) return;
+    wished.current = every;
+    if (wanted) void turnOn();
+  }, [every]);
 
   const ask = async () => {
     if (state.is !== "off" && state.is !== "lost" && state.is !== "unanswered") return;
@@ -187,7 +194,7 @@ export function useAlerts({ address, valid, push, sight }: { address: string; va
   const sendTest = async () => {
     if (test === "sending" || !push || !worker.current) return;
     setTest("sending");
-    setTest(await startPush(push, worker.current, address, true, sight) === "on" ? "sent" : "failed");
+    setTest(await startPush(push, worker.current, address, true, sight, every) === "on" ? "sent" : "failed");
   };
 
   const stop = async () => {

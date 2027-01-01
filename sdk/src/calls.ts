@@ -7,7 +7,7 @@
  */
 import { decodeStrKey, fromBase64, toBase64 } from "./bytes";
 import { alarmSight, carriesAlarm, placeIn } from "./hidden-alarm";
-import { signedBy } from "./signed";
+import { signedBy, withoutPin } from "./signed";
 import { MAINNET_READ, TESTNET, type VaultNetwork } from "./network";
 import type { Place } from "./place";
 import { Rpc, RpcFault, Unreachable, getJson, type FetchLike } from "./rpc";
@@ -33,7 +33,7 @@ const IN_ONE_GO = 40;
 /** An event's transaction can be missing on another server for a moment. After so many ledgers it will not come any more. */
 const LATE = 12;
 
-export interface Paid { hash: string; /** Unix ms. */ at: number; entries: AuthEntry[] }
+export interface Paid { hash: string; /** Unix ms. */ at: number; entries: AuthEntry[]; /** An ordinary account signed it, and nobody had typed a PIN. In what a smart wallet sends, nothing shows that. */ withoutPin: boolean }
 /** `position`: where the next look goes on. `more`: this one has not reached the end. */
 export interface Looked { paid: Paid[]; position: string; more: boolean }
 
@@ -91,9 +91,12 @@ async function fromHorizon(fetchFn: FetchLike, net: Ledger, address: string, pos
   // Nobody has listened for so long that Horizon has forgotten the ledger.
   if (status === 410 && position !== null) return { paid: [], position: await begin(), more: true };
   if (status !== 200) throw new Unreachable(`network answered ${status}`);
-  const { records } = (body as { _embedded: { records: Array<{ hash: string; created_at: string; paging_token: string; envelope_xdr: string }> } })._embedded;
+  const { records } = (body as { _embedded: { records: Array<{ hash: string; created_at: string; paging_token: string; envelope_xdr: string; source_account: string }> } })._embedded;
   return {
-    paid: records.map((tx) => ({ hash: tx.hash, at: Date.parse(tx.created_at), entries: signedBy(fromBase64(tx.envelope_xdr), address) })).filter(({ entries }) => entries.length),
+    paid: records.map((tx) => {
+      const envelope = fromBase64(tx.envelope_xdr);
+      return { hash: tx.hash, at: Date.parse(tx.created_at), entries: signedBy(envelope, address), withoutPin: withoutPin(envelope, address, tx.source_account) };
+    }).filter((paid) => paid.entries.length || paid.withoutPin),
     position: records.at(-1)?.paging_token ?? cursor,
     more: records.length === most,
   };
@@ -126,7 +129,7 @@ async function fromEvents(fetchFn: FetchLike, net: Ledger, address: string, posi
       if (paid.length === most) return { paid, position: done, more: true };
       const { envelopeXdr } = await rpc.getTransaction(txHash);
       if (!envelopeXdr && answer.latestLedger - ledger < LATE) return { paid, position: done, more: false };
-      paid.push({ hash: txHash, at: Date.parse(ledgerClosedAt), entries: envelopeXdr ? signedBy(fromBase64(envelopeXdr), address) : [] });
+      paid.push({ hash: txHash, at: Date.parse(ledgerClosedAt), entries: envelopeXdr ? signedBy(fromBase64(envelopeXdr), address) : [], withoutPin: false });
     }
     done = id;
   }
@@ -136,10 +139,16 @@ async function fromEvents(fetchFn: FetchLike, net: Ledger, address: string, posi
 /** Whether one of these payments calls for help, for whoever has the sight. */
 export const callsForHelp = (where: Where, sight: Uint8Array, { entries }: Paid): boolean => entries.some((entry) => carriesAlarm(sight, LEDGERS[where].passphrase, entry));
 
-export interface Call { hash: string; url: string; /** Unix ms. */ at: number; /** null: the wallet did not say. */ place: Place | null }
+/** Something the wallet signed. */
+export interface Use { hash: string; url: string; /** Unix ms. */ at: number }
+export interface Call extends Use { /** null: the wallet did not say. */ place: Place | null }
 export type Heard =
-  /** `calls`: all that were found, newest first. `fresh`: those that were not there last time. `behind`: there is more to read, so do not say yet that nobody calls. */
-  | { status: "ok"; where: Where; explorerUrl: string; calls: Call[]; fresh: Call[]; behind: boolean; checkedAt: number }
+  /**
+   * `calls`: all that were found, newest first. `fresh`: those that were not there last time. `behind`: there is more to
+   * read, so do not say yet that nobody calls. `withoutPin`: what an ordinary account signed and nobody typed a PIN for,
+   * newest first, and `freshWithoutPin` the same of this time. It is no call for help: it may have been the owner.
+   */
+  | { status: "ok"; where: Where; explorerUrl: string; calls: Call[]; fresh: Call[]; withoutPin: Use[]; freshWithoutPin: Use[]; behind: boolean; checkedAt: number }
   | { status: "problem"; reason: "no-wallet" | "offline" | "rpc"; detail: string };
 
 export interface ListenDeps {
@@ -151,6 +160,8 @@ export interface ListenDeps {
 const EVERY_MS = 10_000;
 const BEHIND_MS = 1_000;
 const MAX_WAIT_MS = 60_000;
+/** Of what was signed without a PIN, the newest. Somebody who never uses one can have thousands. */
+const USES = 100;
 
 /** Looks again and again, until it is stopped. */
 export function listenWith({ fetch, now, schedule }: ListenDeps, address: string, alarmKey: Uint8Array, onUpdate: (u: Heard) => void): () => void {
@@ -163,12 +174,15 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
   let calls: Call[] = [];
   /** Found, and not told yet: the network can stop answering between two looks. */
   let fresh: Call[] = [];
+  let uses: Use[] = [];
+  let freshUses: Use[] = [];
 
   function tell(network: Where, behind: boolean): void {
-    const told = fresh;
-    fresh = [];
+    const [told, toldUses] = [fresh, freshUses];
+    [fresh, freshUses] = [[], []];
     calls = [...told, ...calls];
-    onUpdate({ status: "ok", where: network, explorerUrl: `${LEDGERS[network].explorer}/${isAccount(address) ? "account" : "contract"}/${address}`, calls, fresh: told, behind, checkedAt: now() });
+    uses = [...toldUses, ...uses].slice(0, USES);
+    onUpdate({ status: "ok", where: network, explorerUrl: `${LEDGERS[network].explorer}/${isAccount(address) ? "account" : "contract"}/${address}`, calls, fresh: told, withoutPin: uses, freshWithoutPin: toldUses, behind, checkedAt: now() });
   }
 
   async function listen(): Promise<void> {
@@ -184,9 +198,11 @@ export function listenWith({ fetch, now, schedule }: ListenDeps, address: string
         const looked: Looked = await lookAt(fetch, where, address, position);
         if (stopped) return;
         for (const paid of looked.paid) {
+          const use = { hash: paid.hash, url: `${explorer}/tx/${paid.hash}`, at: paid.at };
+          if (paid.withoutPin) freshUses = [use, ...freshUses].slice(0, USES);
           if (!callsForHelp(where, sight, paid)) continue;
           const place = paid.entries.map((entry) => placeIn(alarmKey, passphrase, entry)).find(Boolean) ?? null;
-          fresh.unshift({ hash: paid.hash, url: `${explorer}/tx/${paid.hash}`, at: paid.at, place });
+          fresh.unshift({ ...use, place });
         }
         ({ position, more: behind } = looked);
         // A call does not wait until everything else has been read.
