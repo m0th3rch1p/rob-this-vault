@@ -1,9 +1,10 @@
-# Scout, CoinFabrik's security scanner for Stellar contracts, on our five contracts. Its telemetry is off.
+# Scout, CoinFabrik's security scanner for Stellar contracts, on our five contracts. What it finds, and what we think of it:
+# docs/SCANNER.md. This turns red when it finds something that is not on our list.
 name: security scanner
 
 on:
   push:
-    paths: ["contracts/**", "Cargo.toml", "Cargo.lock", ".github/workflows/scanner.yml"]
+    paths: ["contracts/**", "Cargo.toml", "Cargo.lock", "scripts/scout*", ".github/workflows/scanner.yml"]
   workflow_dispatch:
 
 permissions:
@@ -11,43 +12,31 @@ permissions:
 
 jobs:
   scout:
-    name: Scout on ${{ matrix.part }}
+    name: Scout on the five contracts
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: the vault, the latch and two key checkers
-            folder: .
-            report: contracts
-          - part: the checker of backup keys
-            folder: contracts/hybrid-verifier
-            report: hybrid-verifier
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
       - name: scan
-        # With this shell a failure of the scanner fails the step, although its output goes through tee.
         shell: bash
         env:
-          FOLDER: ${{ matrix.folder }}
           # 0.3.19
           IMAGE: coinfabrik/scout@sha256:93be7dedd4ec1f1eb5b054ca2a55cb91c132369e11aaf6c853ace47ec68a7ed7
         run: |
-          mkdir -p "$RUNNER_TEMP/reports" && chmod 777 "$RUNNER_TEMP/reports"
-          docker run --rm -e SCOUT_OFFLINE=1 -e INPUT_TARGET="/code/$FOLDER" -e INPUT_SCOUT_ARGS="--output-format json,md" -v "$PWD:/code" "$IMAGE" 2>&1 | tee "$RUNNER_TEMP/reports/scan.log"
-      - name: what it found
-        shell: bash
-        run: |
-          sudo chown -R "$(id -u)" .
-          git status --short | head -20
-          # No report, no green tick.
-          git ls-files --others --exclude-standard | grep -E '\.(md|json)$' | xargs -I{} cp {} "$RUNNER_TEMP/reports/"
-          ls -l "$RUNNER_TEMP/reports" && cat "$RUNNER_TEMP"/reports/*.md
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc # room for the scanner's compiler
+          docker run --rm -e SCOUT_OFFLINE=1 -v "$PWD:/code" --entrypoint bash "$IMAGE" /code/scripts/scout.sh 2>&1 | tee "$RUNNER_TEMP/scan.log"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.12.0"
+      - name: compare with the findings that we have looked at
+        run: node scripts/scout.mjs report.json contracts/hybrid-verifier/report.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: scout-${{ matrix.report }}
-          path: ${{ runner.temp }}/reports
+          name: scout
+          path: |
+            report.*
+            contracts/hybrid-verifier/report.*
+            ${{ runner.temp }}/scan.log
