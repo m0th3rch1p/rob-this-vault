@@ -2,12 +2,12 @@
   "test": "https://two-payments.pages.dev",
   "count": "https://two-payments.pages.dev/api/tally",
   "date": "2027-01-01",
-  "people": 6,
-  "right": 4,
+  "people": 18,
+  "right": 13,
   "would": {
-    "yes": 4,
-    "maybe": 2,
-    "no": 0
+    "yes": 9,
+    "maybe": 7,
+    "no": 2
   },
   "words": [
     {
@@ -24,6 +24,17 @@
     {
       "words": "it would be a good way to signal distress without looking suspicious, cool idea!",
       "name": "Brian"
+    },
+    {
+      "words": "It should also have a distress location pin sent",
+      "name": "Mary"
+    },
+    {
+      "words": "This is a good idea!",
+      "name": "Issa"
+    },
+    {
+      "words": "Wow, kinda cool ngl"
     }
   ],
   "quotes": [

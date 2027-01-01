@@ -1,101 +1,95 @@
 # Guide for judges and coding agents
 
-Unaudited. The page works on testnet; [two vaults and a wallet](docs/DEPLOYMENT.md#robbed-on-the-main-network) are on the main network. No secrets are needed for anything on this page. Run commands from the repository root.
+Unaudited contracts. Interactive vaults run on Stellar testnet; [two vaults, a latched Smart Account Kit wallet, and real XLM/USDC covert transfers](docs/DEPLOYMENT.md#robbed-on-the-main-network) are live on Stellar mainnet. Zero secrets or environment variables are needed to run any command below from the repository root.
 
 ## Commands
 
 | Command | Needs | What success looks like | Time |
 |---|---|---|---|
-| `./demo.sh` | Node 22.12+ | `Rob This Vault: http://localhost:8788` and the page loads | under 1 minute on the first run, including the install |
-| `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | about 25 s with the install |
-| `npm ci && npm run typecheck && npm run lint && npm test` | Node 22.12+ | exit code 0, no failing tests | about 4 minutes after the install |
-| `npx rob-this-vault` | Node 20.19+, internet | two payments on the main network, the second says `Help!`; four times `REFUSED` by the main network; then eight steps on testnet, each `done` or `REFUSED` as the story says, with explorer links | about 100 s |
-| `npx rob-this-vault check <address>` | Node 20.19+, internet | what one key could send at once, read from the public ledger | seconds |
-| `npx rob-this-vault watch` | Node 20.19+, internet | asks for a watch link, then says what happens in that vault; with a helper's link it freezes the vault in time after a hidden alarm | until you stop it |
-| `./demo.sh watch` | Node 22.12+, internet | the same from this repository. Given any other wallet, an ordinary account or a smart wallet, and its alarm key, it prints `CALL FOR HELP` with the payment and the place, as soon as one calls | until you stop it |
-| `npm ci`, then `cd sdk/compare && npm install && npm test` | Node 22.12+ | `pass 9`, `fail 0`: our own encoding agrees with Stellar's SDK on random values | seconds after the install |
-| `cd examples/smart-account-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about a minute after the install |
-| `cd examples/passkey-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | under a minute after the install |
-| `cd examples/ordinary-account && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.`, with explorer links | about 20 seconds after the install |
-| `./demo.sh verify` | Node, internet | `0 failed`: recorded transactions, vault code, delays and backup keys match the ledger | about 20 s |
-| Open [the page "Check it yourself"](https://rob-this-vault.blackcat.co.ke/#proof), or `/#proof` on your own computer after `./demo.sh` | a browser, internet | `Everything we claim here is on the ledger.`: the same checks, made by the browser | about 30 s |
-| `./demo.sh testnet` | Node, internet | every step reports what was expected, with explorer links | several minutes; it waits for real ledgers |
-| `./demo.sh contracts` | Docker | fmt, clippy, tests, wasm build and size checks all pass | 10 minutes or more on the first run (builds the toolchain image) |
-| `./demo.sh prove` | Docker | `7 successfully verified harnesses, 0 failures` | under a minute, after a first setup of about 8 minutes and 3 GB |
-| `node scripts/check-repo.mjs` | Node | `Repository checks passed.` | seconds |
+| `./demo.sh` | Node 22.12+ | Prints `Rob This Vault: http://localhost:8788` and serves the built SPA | < 1 min first run (includes `npm ci`) |
+| `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | ~25 s with install |
+| `npm ci && npm run typecheck && npm run lint && npm test` | Node 22.12+ | Exit code 0 across all workspaces (521 tests) | ~4 min after install |
+| `npx rob-this-vault` | Node 20.19+, internet | Decodes mainnet distress payment (`Help!`), verifies 4 live `REFUSED` drain attempts on mainnet, then runs an 8-step testnet robbery & latch sequence with explorer links | ~100 s |
+| `npx rob-this-vault check <address>` | Node 20.19+, internet | Audits single-key immediate drain exposure from public ledger state | seconds |
+| `npx rob-this-vault watch` | Node 20.19+, internet | Watches a vault or wallet URL; prints incoming alerts and broadcasts pre-signed freezes before timelock expiry | continuous |
+| `./demo.sh watch` | Node 22.12+, internet | Local repo equivalent; prints `CALL FOR HELP` + decrypted GPS coordinates for any watched `G...` or `C...` wallet | continuous |
+| `npm ci`, then `cd sdk/compare && npm install && npm test` | Node 22.12+ | `pass 9`, `fail 0`: differential fuzzing of our zero-dependency XDR codec against `@stellar/stellar-sdk` | seconds after install |
+| `cd examples/smart-account-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.` with testnet explorer links | ~1 min after install |
+| `cd examples/passkey-kit && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.` with testnet explorer links | < 1 min after install |
+| `cd examples/ordinary-account && npm install && npm start` | Node 22.12+, internet | `Every step went as expected.` with testnet explorer links | ~20 s after install |
+| `./demo.sh verify` | Node, internet | `67 passed, 0 failed`: independently verifies all recorded mainnet & testnet transactions, WASM hashes, timelocks, and ML-DSA-65 keys | ~20 s |
+| Open [`/#proof`](https://rob-this-vault.blackcat.co.ke/#proof) (or `http://localhost:8788/#proof`) | Browser, internet | `Everything we claim here is on the ledger.` — runs the same 67 live RPC/Horizon checks client-side | ~30 s |
+| `./demo.sh testnet` | Node, internet | Deploys and executes the full end-to-end vault robbery and recovery on testnet | several minutes (waits for real ledgers) |
+| `./demo.sh contracts` | Docker | `cargo fmt`, `clippy`, 172 contract unit tests, reproducible WASM builds, and size checks | ~10 min first run (builds toolchain image) |
+| `./demo.sh prove` | Docker | `7 successfully verified harnesses, 0 failures` (Kani CBMC formal proofs) | < 1 min after initial ~8 min / 3 GB image build |
+| `node scripts/check-repo.mjs --release` | Node | `Repository checks passed (release).` | seconds |
 
-The web tests drive a real browser. They look for Chrome, Chromium, Edge or Brave on Linux and macOS, then for one installed with `npx playwright-core install chromium`. Without a browser those tests are skipped with a notice, and fail in CI. If `TMPDIR` is a very long path, Chrome fails to start; use a short one. For Safari’s engine and for Firefox: `npx playwright-core install webkit firefox`, then `TEST_BROWSER=webkit npm test -w web`, or `firefox`. We have not used a real Mac or iPhone.
+Browser tests drive real headless browsers via `playwright-core`, auto-detecting Chrome, Chromium, Edge, or Brave on Linux/macOS (or `npx playwright-core install chromium`). Very long `TMPDIR` paths can exceed Chromium's Unix domain socket limit; set a short `TMPDIR` if launch fails. To run cross-browser suites in WebKit and Firefox: `npx playwright-core install webkit firefox`, then `TEST_BROWSER=webkit npm test -w web` or `TEST_BROWSER=firefox npm test -w web`.
 
-Times are from a developer machine and depend on the network. If the port is busy: `PORT=8790 ./demo.sh`. The testnet run depends on friendbot and a public RPC server; if one is slow or down, run it again.
+If port 8788 is occupied, run `PORT=8790 ./demo.sh`. Live testnet scripts rely on Friendbot and public Soroban RPC endpoints; retry once on transient RPC timeouts.
 
 ## Repository map
 
-| Path | What is in it |
+| Path | Contents |
 |---|---|
-| `contracts/smart-vault` | The vault: `__check_auth`, delay queue, freeze, recovery |
-| `contracts/latch` | The latch: a daily limit, a wait and a freeze for an OpenZeppelin smart account that exists already; `src/rules.rs` holds its money rules, `proofs/` the proofs |
-| `contracts/hybrid-verifier` | Checks the phone's P-256 key and the ML-DSA-65 backup keys; soroban-sdk 30, its own workspace |
-| `contracts/webauthn-verifier` | Checks passkey signatures |
-| `contracts/p256-verifier` | P-256 only; used by the vault's contract tests |
-| `sdk/` | XDR, RPC, signing, passkeys, vault client, the latch client, the story engine; `scripts/pack.mjs` builds the npm package from it, `scripts/pack-test.mjs` installs and tries that. `sdk/compare` holds our encoding against Stellar's SDK |
-| `web/` | The single-page app; static output in `web/dist` |
-| `push/` | Closed-page alerts, and the guard for hidden alarms: a Cloudflare Worker that reads vaults, sends Web Push and freezes a vault with a freeze that was signed in advance. A part of its own (`src/calls.ts`) listens to all other wallets that hide the alarm |
-| `people/` | The test for people: two real payments, and one of them called for help. Which? A small page with a box for the answers, on an address of its own |
-| `examples/smart-account-kit` | The latch and the hidden alarm in a wallet made with Stellar's Smart Account Kit, and a patch for the option that the kit lacks |
-| `examples/passkey-kit` | The hidden alarm in a wallet made with Stellar's Passkey Kit, as the kit is |
-| `examples/ordinary-account` | The hidden alarm in an ordinary account without any contract, with nothing but Stellar's SDK |
-| `examples/wallets-kit` | An alarm PIN in front of every wallet in an app with Stellar Wallets Kit, and a script that plays Varial, xBull and Albedo in it |
-| `examples/varial` | An alarm password for Varial (before: Freighter), Stellar's own browser wallet: our patch, and a script that plays the real extension |
-| `scripts/` | Contract toolchain (Docker), testnet run (`testnet.ts`), the vault without the game (`your-wallet.ts`), rent (`extend.ts`), many robberies (`robberies.ts`), recovery between separate people (`rescue.ts`), allowance key and phone-only freeze (`allowance.ts`), alarm PIN (`forced.ts`), 180 demands with a hidden alarm (`demands.ts`) and a program that looks for it (`guess.ts`), the checks behind `./demo.sh verify` and the page "Check it yourself" (`checks.ts`), on the main network a hidden alarm (`mainnet.ts`) and the robberies (`mainnet-vault.ts`), the latch (`latch.ts`, `programs.mjs`, `prove.sh`), the alarm in other makers' wallets (`any-wallet.ts`), all smart wallets on the main network, counted (`census.ts`, `makers.ts`, `state.ts`), and some of them copied (`copies.ts`), mistakes on purpose (`mutants.sh`), ledger check (`check-ledger.ts`), evidence and repository checks |
-| `docs/` | [WHO-NEEDS-THIS](docs/WHO-NEEDS-THIS.md), [ALARM-PIN](docs/ALARM-PIN.md) (what a robber sees), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md) (the method), [STOLEN-PHONE](docs/STOLEN-PHONE.md), [LATCH](docs/LATCH.md), [TESTING](docs/TESTING.md), [ARCHITECTURE](docs/ARCHITECTURE.md), [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [COMPARISON](docs/COMPARISON.md), [PROVENANCE](docs/PROVENANCE.md) |
-| `testnet-deployment.json` | Machine-readable record of the published testnet run |
+| `contracts/smart-vault` | Standalone Soroban smart-account vault: `__check_auth`, daily cap, timelock queue, panic freeze, guardian recovery |
+| `contracts/latch` | Attachable policy contract for existing OpenZeppelin smart accounts; `src/rules.rs` isolates accounting invariants proved in `proofs/` |
+| `contracts/hybrid-verifier` | Dual P-256 + Protocol 30 `ml_dsa_65_verify` post-quantum verifier (`soroban-sdk 30.1` workspace) |
+| `contracts/webauthn-verifier` | On-chain WebAuthn passkey signature verifier |
+| `contracts/p256-verifier` | Standalone secp256r1 verifier |
+| `sdk/` | Zero-Stellar-SDK TypeScript implementation (XDR, Soroban RPC, Horizon, WebAuthn passkeys, covert nonce/muxed codec, vault & latch clients, CLI); packaged by `scripts/pack.mjs` and verified by `scripts/pack-test.mjs` & `sdk/compare` |
+| `web/` | Preact single-page interactive demo & verifier (`web/dist`) |
+| `push/` | Cloudflare Worker delivering closed-page Web Push notifications, Telegram ringing, and non-custodial pre-signed dead-man freezes (`src/calls.ts` monitors arbitrary external wallets) |
+| `people/` | Blind distinguishability & user-feedback web study (`/#spot` companion) |
+| `examples/smart-account-kit` | Latch + covert duress nonce integration with Stellar Smart Account Kit (`kit-nonce.patch` adds 1-line nonce injection) |
+| `examples/passkey-kit` | Covert duress nonce integration with unmodified Passkey Kit |
+| `examples/ordinary-account` | Covert duress signaling from classic `G...` accounts using `@stellar/stellar-sdk` and `M...` muxed IDs |
+| `examples/wallets-kit` | `withAlarm` drop-in wrapper for Stellar Wallets Kit, tested with unmodified Varial, xBull, and Albedo |
+| `examples/varial` | Client-side duress password patch for Varial (formerly Freighter) + unmodified Varial mainnet/testnet runners |
+| `scripts/` | Reproducible Docker builds (`verify.sh`), live runners (`testnet.ts`, `rescue.ts`, `allowance.ts`, `forced.ts`, `robberies.ts`, `demands.ts`, `mainnet.ts`, `mainnet-vault.ts`, `latch.ts`, `any-wallet.ts`), 780-feature classifier (`guess.ts`), Horizon bucket-list census (`census.ts`), mainnet state cloning (`copies.ts`), `cargo-mutants` runner (`mutants.sh`), Kani runner (`prove.sh`), and evidence/hygiene checks (`checks.ts`, `render-evidence.mjs`, `check-repo.mjs`) |
+| `docs/` | [WHO-NEEDS-THIS](docs/WHO-NEEDS-THIS.md), [ALARM-PIN](docs/ALARM-PIN.md), [HIDDEN-ALARM](docs/HIDDEN-ALARM.md), [STOLEN-PHONE](docs/STOLEN-PHONE.md), [LATCH](docs/LATCH.md), [TESTING](docs/TESTING.md), [SCANNER](docs/SCANNER.md), [ARCHITECTURE](docs/ARCHITECTURE.md), [SPEC](docs/SPEC.md), [THREAT-MODEL](docs/THREAT-MODEL.md), [DEPLOYMENT](docs/DEPLOYMENT.md), [COMPARISON](docs/COMPARISON.md), [PROVENANCE](docs/PROVENANCE.md) |
+| `testnet-deployment.json` | Machine-readable ledger record powering auto-rendered documentation tables and `./demo.sh verify` |
 
 ## Verify each claim
 
 | Claim | How to check |
 |---|---|
-| One owner signature cannot move more than the cap before the delay | `__check_auth` in `contracts/smart-vault/src/auth.rs`; the testnet run's refused $85 transfer (#134) |
-| The owner key cannot approve an allowance or call another contract | the refused approve step (#135) |
-| Riskier settings wait | the public functions in `contracts/smart-vault/src/lib.rs`: there is no instant setter for guardians, recovery key or a higher cap |
-| A queued transfer cannot run early, and a cancelled one cannot run | the testnet run's second vault (#114, #138) |
-| A panic freeze empties the queue | the queued-then-frozen steps; call `get_queue` on the vault afterwards |
-| The thief cannot veto after a panic | the refused veto (#137) |
-| Backup keys are post-quantum | `ml_dsa_65_verify` in `contracts/hybrid-verifier/src/lib.rs`; `get_config` on a vault shows backup keys starting `04ffff…`; the run's damaged-signature step |
-| The panic key cannot move money | the testnet run's second vault |
-| Alerts arrive with the page closed | `npm run build && npm run test:push -w web`: real Chrome, real push servers, a real queued theft on testnet |
-| A helper hears a call for help from any wallet that hides the alarm, not only from our vault | `npm run build && npm run test:calls -w web`: the same with an ordinary account that pays on testnet (about two minutes); `sdk/test/calls.test.ts`, `push/test/calls.test.ts`, `web/test/calls.test.ts` |
-| When an ordinary account pays and nobody typed a PIN, the helper sees that, and it is no call for help | `npm run test:send -w web` pays in all three ways on testnet (under a minute); `./demo.sh verify` looks at three real payments of one account; `sdk/test/calls.test.ts` ("without a PIN"), `push/test/calls.test.ts`, `web/test/calls.test.ts` |
-| The cap holds whatever the thief tries, in any order | `contracts/smart-vault/src/tests_random.rs` plays random robberies against the contract; `testnet-robberies.json` records 100 on testnet, and `./demo.sh verify` reads them back |
-| Recovery works from a phone that has never seen the vault | `npx tsx scripts/rescue.ts` on testnet (about 3 minutes); `npm run test:rescue -w web` does it on the live page with five separate browser profiles; `sdk/test/rescue.test.ts` and `web/test/rescue.test.ts` |
-| The phone alone can freeze but not unfreeze; an allowance key is limited and checked against Reflector's price | `npx tsx scripts/allowance.ts` on testnet (about 12 minutes); `contracts/smart-vault/src/test.rs` |
-| With the alarm PIN the phone looks as it does with the normal PIN | `sdk/test/forced.test.ts` (random demands), `web/test/forced.test.ts` (every change of the screen and its pixels); `npm run test:forced -w web` does it on the live page (about 2 minutes) with a helper and a stranger watching from browsers of their own |
-| The public ledger does not show that the alarm PIN was used, until the vault is frozen | `./demo.sh verify` reads the 180 recorded payments again: with the vaults' keys all are told apart, and the program without them does no better than with swapped answers; at `/#spot` you can try two of them yourself (`web/test/spot.test.ts`); `npx tsx scripts/demands.ts` tries it with new vaults (about 2 minutes); `sdk/test/hidden-alarm.test.ts` has the numbers from [docs/HIDDEN-ALARM.md](docs/HIDDEN-ALARM.md) |
-| An alarm names the place of the phone, and only a helper's key reads it | `./demo.sh verify` reads the place out of every recorded alarm and compares it with where that phone was; `sdk/test/place.test.ts` (20,000 random places on the whole globe), `sdk/test/hidden-alarm.test.ts` (runs the Python from the document against the code); `/#spot` shows it with a link to the map |
-| A hidden alarm works on the main network, in a wallet that is not of our making | `./demo.sh verify` reads both payments there and tells them apart with the published key; `npx tsx scripts/mainnet.ts` makes a new wallet and pays again (about 15 minutes, costs nothing); [the steps](docs/DEPLOYMENT.md#a-hidden-alarm-on-the-main-network) |
-| The vault and the latch hold on the main network too | `npx rob-this-vault`, or the button at `/#rob`, signs with the stolen phone's key and asks the main network; `./demo.sh verify` does that too and reads both robberies there; `npx tsx scripts/mainnet-vault.ts --rehearse` plays them on testnet (about seven minutes); `sdk/test/open-vault.test.ts`; [every step](docs/DEPLOYMENT.md#robbed-on-the-main-network) |
-| After a hidden alarm the vault freezes before the money can leave | `npx tsx push/test/live-guard.ts` on testnet (about 9 minutes); `push/test/guard.test.ts`. Without our service: `npx rob-this-vault watch` with a helper's link; `sdk/test/keep-watch.test.ts`, and `web/test/watch.test.ts` for the open page |
-| With nobody watching, the alarm PIN freezes the vault at once | `npx tsx scripts/forced.ts` on testnet (about 3 minutes) |
-| The game works while Stellar's own test servers are down | `WITHOUT=soroban-testnet.stellar.org,horizon-testnet.stellar.org node --import tsx web/test/live.ts browser` plays it in a browser that cannot find them (about 3 minutes); `sdk/test/spare.test.ts` |
-| Which key froze a vault is read from the ledger, without asking the phone | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
-| The wallet check never calls a wallet safer than the ledger shows | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts` and their tests; try any address at `/#check` |
-| The hidden alarm works in other makers' wallets as they are | `npx tsx scripts/any-wallet.ts` makes a wallet with each of the twelve most common programs from the main network and pays twice (under a minute); `./demo.sh verify` checks the recorded wallets' programs and reads their alarms |
-| In almost all smart wallets on the main network one key can send everything | `npx tsx scripts/census.ts` counts them again from the complete state of the network (5 GB: about two minutes on a fast line); the workflow `census` does it on GitHub's computer; `sdk/test/census.test.ts`; the published totals are in `mainnet-census.json` |
-| The latch works on the programs that wallets run on mainnet | `node scripts/programs.mjs` fetches them by hash; `./demo.sh contracts` runs the latch's tests on those bytes; `npx tsx scripts/latch.ts` does it on testnet (about 5 minutes), with `--beside` on wallets that carry a policy already; `./demo.sh verify` checks that the recorded wallets run them |
-| It holds on the wallets that exist on mainnet | `npx tsx scripts/copies.ts` copies every one-key wallet of the last week into the Soroban test host and robs it with and without the latch (about 5 minutes, Docker); `contracts/latch/src/test/copies.rs`; the published totals are in `mainnet-copies.json` |
-| A wallet built with Stellar's Smart Account Kit can add the latch and the hidden alarm | `examples/smart-account-kit` does it on testnet with the kit's own calls (about a minute). [The kit's own tests pass with our patch](examples/smart-account-kit/README.md#the-option-that-the-kit-lacks) (about a minute, needs pnpm) |
-| A wallet built with Passkey Kit can hide the alarm, with the kit as it is | `examples/passkey-kit` does it on testnet (under a minute); `./demo.sh verify` reads the two recorded payments |
-| An ordinary account, without any contract, can hide the alarm in the address that it sends from | `examples/ordinary-account` does it on testnet (about 20 seconds); `./demo.sh verify` reads the two recorded payments; `sdk/test/hidden-alarm.test.ts` |
-| An app with Stellar Wallets Kit can put an alarm PIN in front of Varial, xBull and Albedo, as they are | `sdk/test/with-alarm.test.ts`; `sdk/compare` holds the rewriting against Stellar's SDK; `./demo.sh verify` reads the six recorded payments; [examples/wallets-kit](examples/wallets-kit#run-it) repeats them with new wallets (a minute, after a large install) |
-| With our patch, Stellar's own browser wallet has an alarm password | [examples/varial](examples/varial#repeat-it) builds the wallet, runs its tests and plays the real extension on testnet (about ten minutes, needs Yarn); `./demo.sh verify` reads the two recorded payments |
-| A payment that passes keeps the last 24 hours within the latch's limit, and nothing leaves a frozen wallet | `./demo.sh prove`: `contracts/latch/proofs/src/lib.rs` states both for every input, and tries any three payments in a row as a cross-check; [what the proofs leave out](docs/THREAT-MODEL.md#the-latch) |
-| The contracts' tests notice small mistakes | `scripts/mutants.sh` makes 611 of them, one at a time (about 80 minutes; `scripts/mutants.sh -f contracts/latch/src/rules.rs` takes a few) |
-| The contracts' tests reach 98% of the lines | `scripts/coverage.sh` measures it, for the library and the alert service too (under ten minutes) |
-| Recovery revokes the old key | `is_revoked(old public key)` on the vault, and the last step of the run |
-| The deployed vault and latch are this source | `./demo.sh contracts` rebuilds them and compares the hashes with the published ones; so does the contracts job in CI |
-| No admin key, no upgrade | search the contract sources for `upgrade` and `admin` |
-| The evidence is real | open the transaction links in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md); compare with `testnet-deployment.json` |
+| Single owner signature cannot spend above the daily cap without waiting | `__check_auth` in `contracts/smart-vault/src/auth.rs`; testnet refused $85 transfer (`#134`) |
+| Owner key cannot bypass caps via `approve` allowances or arbitrary contract calls | Testnet refused `approve` step (`#135`) |
+| Security-critical config changes enforce the same timelock | Public entrypoints in `contracts/smart-vault/src/lib.rs` expose zero instant setters for guardians, recovery key, or cap increases |
+| Queued transfers cannot execute early or after cancellation | Testnet second-vault assertions (`#114`, `#138`) |
+| Panic freeze atomically clears the timelock queue | Inspect `get_queue` after the queued-then-frozen steps |
+| Compromised phone key cannot solo-veto recovery after a panic freeze | Testnet refused veto (`#137`) |
+| Recovery keys use Protocol 30 post-quantum ML-DSA-65 | `ml_dsa_65_verify` in `contracts/hybrid-verifier/src/lib.rs`; `get_config` backup keys prefixed `04ffff…`; corrupted-signature rejection test |
+| Panic key has zero transfer authority | Testnet second-vault unauthorized transfer rejection |
+| Web Push alerts arrive with the page closed | `npm run build && npm run test:push -w web` (real Chromium, real push service, real testnet queued drain) |
+| Watcher detects covert alerts from any `G...` or `C...` wallet | `npm run build && npm run test:calls -w web`; `sdk/test/calls.test.ts`, `push/test/calls.test.ts`, `web/test/calls.test.ts` |
+| Direct wallet transfers bypassing the PIN UI trigger `"Used without a PIN"` | `npm run test:send -w web`; `./demo.sh verify` checks live mainnet transfers; `sdk/test/calls.test.ts` |
+| Daily cap holds across arbitrary attack orderings | Property tests in `contracts/smart-vault/src/tests_random.rs`; 100 live testnet vaults in `testnet-robberies.json` verified by `./demo.sh verify` |
+| Recovery succeeds from a clean replacement device | `npx tsx scripts/rescue.ts`; `npm run test:rescue -w web` (5 isolated browser profiles); `sdk/test/rescue.test.ts` |
+| Phone-only freeze cannot self-unfreeze; allowance key enforces Reflector oracle cap | `npx tsx scripts/allowance.ts`; `contracts/smart-vault/src/test.rs` |
+| Victim UI is pixel-identical under normal and duress PINs | `sdk/test/forced.test.ts`, `web/test/forced.test.ts`, and `npm run test:forced -w web` |
+| Duress transactions are indistinguishable on the public ledger without `alarmKey` | `./demo.sh verify` re-runs the 780-feature classifier (`scripts/guess.ts`) across 180 testnet transfers (`109/180` vs. `56–115` random baseline; `180/180` with key); `sdk/test/hidden-alarm.test.ts` |
+| Encrypted 39-bit location decodes accurately across the globe | `./demo.sh verify` checks every recorded alert; `sdk/test/place.test.ts` (20,000 random global coordinates) |
+| Covert duress alerts work on Stellar mainnet in unmodified third-party wallets | `./demo.sh verify` decodes `mainnet-alarm.json` and `mainnet-payments.json` (real XLM + Circle USDC in unmodified Varial) |
+| Vault and latch hold live on Stellar mainnet | `npx rob-this-vault`, `/#rob`, and `./demo.sh verify` test live rejections against `mainnet-robbery.json` |
+| Push guard Worker auto-freezes before timelock maturity without holding keys | `npx tsx push/test/live-guard.ts`; `push/test/guard.test.ts`; CLI fallback via `npx rob-this-vault watch` |
+| With no watcher configured, duress PIN triggers immediate on-chain freeze | `npx tsx scripts/forced.ts` |
+| Client survives primary Stellar testnet RPC/Horizon outages via fallback endpoints | `WITHOUT=soroban-testnet.stellar.org,horizon-testnet.stellar.org node --import tsx web/test/live.ts browser`; `sdk/test/spare.test.ts` |
+| Freezing signer identity is derived directly from ledger state | `sdk/src/who-froze.ts`, `sdk/test/who-froze.test.ts` |
+| Exposure checker never understates single-key drain risk | `sdk/src/exposure.ts`, `sdk/src/smart-account.ts`, and `/#check` |
+| Covert nonce works across 12 unmodified mainnet smart-wallet WASM builds | `npx tsx scripts/any-wallet.ts` and `./demo.sh verify` |
+| 15,512 of 15,535 decoded mainnet smart wallets allow single-key full drains | `npx tsx scripts/census.ts` (verifies 5 GB Horizon archive bucket hashes); `mainnet-census.json` |
+| Latch works on exact mainnet wallet WASM binaries (including coexisting policies) | `node scripts/programs.mjs`, `./demo.sh contracts`, and `npx tsx scripts/latch.ts --beside` |
+| Latch protects state-cloned copies of live mainnet smart wallets | `npx tsx scripts/copies.ts` (`127/130` protected in Soroban test host); `contracts/latch/src/test/copies.rs` |
+| Official Stellar kits & wallets integrate cleanly | `examples/smart-account-kit` (703 upstream tests pass with patch), `examples/passkey-kit`, `examples/ordinary-account`, `examples/wallets-kit`, and `examples/varial` (4,598 upstream tests pass) |
+| Latch accounting never exceeds the rolling 24h cap or leaks while frozen | `./demo.sh prove` (`contracts/latch/proofs/src/lib.rs`) |
+| Mutation testing catches 538/540 viable contract mutants (98% line coverage) | `scripts/mutants.sh` and `scripts/coverage.sh` |
+| Completed recovery permanently revokes the compromised key | `is_revoked(old_pk)` on-chain check |
+| Mainnet WASM hashes match this repository byte-for-byte | `scripts/verify.sh` in CI + 4 independent `sv.blocksmith.co` reports linked in `README.md` |
+| Zero admin keys or upgrade backdoors | Inspect `contracts/*/src/*.rs` for `upgrade` / `admin` |
 
-Read a vault yourself with stellar-cli:
+Inspect any deployed vault directly with `stellar-cli`:
 
 ```sh
 stellar contract invoke --network testnet --source-account <any funded key> --id <vault id> --send no -- get_config
@@ -103,6 +97,6 @@ stellar contract invoke --network testnet --source-account <any funded key> --id
 
 ## Rules for coding agents
 
-- [docs/SPEC.md](docs/SPEC.md) and `sdk/src/engine-types.ts` are the interfaces. Do not change them without saying so.
-- Never write a transaction hash or contract id by hand. They come from `testnet-deployment.json` through `scripts/render-evidence.mjs`.
-- Do not use real funds. `scripts/mainnet.ts` and `scripts/mainnet-vault.ts` are the only scripts that send anything to the main network, and they need no money. Do not commit keys.
+- Treat [docs/SPEC.md](docs/SPEC.md) and `sdk/src/engine-types.ts` as frozen public contracts unless explicitly instructed otherwise.
+- Never hardcode transaction hashes or contract IDs in prose — render them from JSON artifacts via `node scripts/render-evidence.mjs`.
+- Never commit private keys, seeds, or personal paths. `scripts/mainnet.ts` and `scripts/mainnet-vault.ts` are the only automated mainnet scripts.

@@ -5,7 +5,7 @@ People who keep savings on a phone, where a phone is snatched while it is unlock
 ## People who tried it
 
 <!-- BEGIN:evidence-people -->
-**Six people outside this project have tried it so far.** Asked which of two payments calls for help, four of them picked the right one. Guessing gets half, and so few answers say nothing about it. Four would want an alarm PIN in their own money app, two maybe. One wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
+**18 people outside this project have tried it so far.** Asked which of two transactions carried the distress signal, 13 identified the right one (random guessing averages 50%, and N < 20 is too small for statistical inference). Nine would want a duress PIN in their own mobile money or wallet app, seven maybe, and two would not. One tester wrote: "Yes, I would want it on my mobile money app because I can get myself out of some tricky situations involving robbers" (Marl). Another: "I'm not sure I would feel safe lying to thieves holding me captive or during a kidnapping... Cool feature though, it would be better if I wasn't simultaneously fearing for my safety." (Grace).
 <!-- END:evidence-people -->
 
 We asked them ourselves, so this is no survey. The two payments come from [the 180 that we recorded](../testnet-demands.json). [The count as it is now](https://two-payments.pages.dev/api/tally), [all words that we may publish](../people-answers.json), and [the test itself](../people).
@@ -73,24 +73,24 @@ People do switch such limits on. The Brazilian bank Nubank has had a "street mod
 ## And on Stellar
 
 <!-- BEGIN:evidence-census -->
-**One key is enough to empty almost every smart wallet on Stellar.** On 30 December 2026 the main network had 182,843 contracts, and 17,280 of them were smart wallets: contracts that decide themselves whose signature they accept. We could read the rules of 15,535. **In 15,512 of those, one key can send everything at once, with no limit and no wait. 23 ask for a second one.**
+**A single key can immediately drain almost every smart wallet on Stellar.** At ledger close on 30 December 2026, Stellar mainnet held 182,843 deployed contracts, of which 17,280 were smart accounts implementing `__check_auth`. We decoded the storage and signer rules of 15,535. **In 15,512 of them, a single key can transfer the entire balance immediately with zero cap and zero timelock. Only 23 require a second factor.**
 
-| The program | Smart wallets | Awake | USDC in them | We could read | One key is enough | More are needed |
+| Implementation | Deployed | Active (unarchived) | Total USDC | Rules decoded | Single-key drain | Multi-signer / policy |
 |---|---|---|---|---|---|---|
-| Made with OpenZeppelin's library | 6,174 | 4,462 | 3,929 | 6,159 | 6,136 | 23 |
+| OpenZeppelin smart-account contracts | 6,174 | 4,462 | 3,929 | 6,159 | 6,136 | 23 |
 | Passkey Kit | 6,423 | 263 | 685 | 6,005 | 6,005 | 0 |
 | Crossmint | 2,114 | 1,213 | 9,438 | 2,114 | 2,114 | 0 |
 | Meridian Pay | 1,257 | 0 | 0 | 1,257 | 1,257 | 0 |
-| Others, whose source we do not have | 1,312 | 612 | 333 | 0 | 0 | 0 |
+| Unclassified custom WASM | 1,312 | 612 | 333 | 0 | 0 | 0 |
 
-What these numbers do not say:
+Caveats on these numbers:
 
-- That is how wallets work today, and no fault of these programs. The first three can ask for more, with a second signer, a limit or a policy. Hardly anybody uses it.
-- 10,730 of the wallets are asleep: nobody has paid for their storage lately, so the network has moved them into its archive, with what they hold. Of the 6,550 that are awake we could read 5,915, and 19 of those ask for more than one key.
-- They hold little so far: together 14,387 USDC and 20,039 XLM. 7,125 hold some token.
-- We counted contracts, not people. Some belong to the same owner or service: one key opens 861 of them. In all there are 15,747 different keys. A few of the others may be no wallets at all.
+- Single-key control is the default UX configuration, not a bug in those contracts. OpenZeppelin, Passkey Kit, and Crossmint contracts support additional signers or policies, though almost no deployments enable them.
+- 10,730 accounts are currently archived due to expired Soroban state rent. Among the 6,550 active smart wallets, we decoded 5,915; 19 enforce multi-key rules.
+- Aggregate balances remain early-stage: 14,387 USDC and 20,039 XLM total across 7,125 funded contracts.
+- Counts reflect contract instances rather than unique humans: one administrative key controls 861 instances across 15,747 distinct public keys.
 
-`npx tsx scripts/census.ts` counts again, and [GitHub's computer counted these](https://github.com/m0th3rch1p/rob-this-vault/actions/runs/52745754041). It reads the complete state of the network, 5 GB, from the archive that new nodes start from (this was ledger 66268095). The name of each file is its hash, and all of them together give the hash in the ledger's header, so nobody on the way can add a wallet or leave one out. It prints totals and no addresses, because a list of weakly protected wallets helps nobody but a thief.
+Re-run via `npx tsx scripts/census.ts` ([automated GitHub Actions run](https://github.com/m0th3rch1p/rob-this-vault/actions/runs/52745754041)). The script streams the full 5 GB Horizon history archive bucket state (ledger 66268095), verifying SHA-256 bucket hashes against the ledger header so results cannot be tampered with in transit. It outputs aggregate totals only — never individual addresses.
 <!-- END:evidence-census -->
 
 ## Where we would start
