@@ -1,6 +1,6 @@
 # An alarm PIN for every wallet in Stellar Wallets Kit
 
-Apps on Stellar do not hold their users' keys. They ask a wallet to sign, and most do that through one library, [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit). Its makers name Stellar's Laboratory, Blend and FxDAO among those who use it. So this is one line in an app, and no wallet has to change:
+Apps on Stellar do not hold their users' keys. They ask a wallet to sign, and most do that through one library, [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit). Its makers name Stellar's Laboratory, Blend and FxDAO among those who use it. So an app can do it with one line around its list of wallets and a PIN window of its own, and no wallet has to change:
 
 ```ts
 import { alarmPins, helperLink, withAlarm } from "rob-this-vault"; // from version 0.1.6 on
@@ -38,7 +38,7 @@ This is what Albedo shows after the alarm PIN. It shows the same after the other
 
 <img src="albedo.png" width="320" alt="Albedo's window: Sign transaction. Send 15 XLM to GBH5…, source account MyAccount, an address that begins with M. Confirm using MyAccount, or Reject.">
 
-**We have not tried the kit's other wallets.** They get the same line. One of them could refuse an address with a number in it, and then the app gets that wallet's error and nothing is sent. So try yours before your users do.
+**We have not tried the kit's other wallets.** One of them could refuse an address with a number in it, and then the app gets that wallet's error and nothing is sent. So try yours before your users do.
 
 ## Run it
 

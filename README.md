@@ -43,7 +43,7 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 
 | Your money is in | Runs on | The alarm calls for help | It also saves the money | What it takes |
 |---|---|---|---|---|
-| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page, or in an app with [our line](examples/wallets-kit) | no: everything can leave at once | Varial, as it is |
+| [An ordinary account](https://rob-this-vault.blackcat.co.ke/#send) | **the main network** and testnet | yes, when you pay on our page, or in an app that [adds it](examples/wallets-kit) | no: everything can leave at once | Varial, as it is |
 | [Savings that your wallet opens](https://rob-this-vault.blackcat.co.ke/#own) | testnet only, until it is audited | yes, when you pay on our page | yes: more than $15 waits for a day | nothing from the wallet's maker |
 | [Our vault](https://rob-this-vault.blackcat.co.ke/#forced) | testnet. [On the main network](#how-the-vault-works) with play money only until it is audited | yes | yes, in the same way | a new wallet |
 | A smart wallet that you have | the main network and testnet | yes | no: one key sends everything at once | one call in its app |
@@ -52,7 +52,7 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 **You make a wallet?** [The alarm is one call](#put-it-in-your-own-wallet) between making a payment and signing it. Then it works wherever your users pay, on their phones too.
 
 <!-- BEGIN:evidence-wallets-kit-one -->
-**You make an app? One line puts an alarm PIN in front of other people's wallets.** Apps on Stellar ask wallets to sign through [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit), which was downloaded [137,899 times](https://api.npmjs.org/downloads/point/2026-12-01:2026-12-30/@creit.tech/stellar-wallets-kit) in December. [With our `withAlarm`](examples/wallets-kit), [Varial](https://stellar.expert/explorer/testnet/tx/be8f2a9f37f8adf09ee7aa7319862784b40298a0e3967a7c325ee33cfc7e30d8), [xBull](https://stellar.expert/explorer/testnet/tx/820bd79d781b5711c4b80a08b2f0ea78ef5bf2e6f6ac202f536f6551716686f7) and [Albedo](https://stellar.expert/explorer/testnet/tx/f8e45203c2333bdc4ea7857017157735c92039f5381a68ea6ceaa2aa19be2268) signed a call for help on testnet, each as its makers wrote it. The kit's other wallets get the same line, and we have not tried them. None of the makers has asked for it.
+**You make an app? You can put an alarm PIN in front of other people's wallets,** with one line around the list of wallets and a PIN window of your own. Apps on Stellar ask wallets to sign through [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit), which was downloaded [137,899 times](https://api.npmjs.org/downloads/point/2026-12-01:2026-12-30/@creit.tech/stellar-wallets-kit) in December. [With our `withAlarm`](examples/wallets-kit), [Varial](https://stellar.expert/explorer/testnet/tx/be8f2a9f37f8adf09ee7aa7319862784b40298a0e3967a7c325ee33cfc7e30d8), [xBull](https://stellar.expert/explorer/testnet/tx/820bd79d781b5711c4b80a08b2f0ea78ef5bf2e6f6ac202f536f6551716686f7) and [Albedo](https://stellar.expert/explorer/testnet/tx/f8e45203c2333bdc4ea7857017157735c92039f5381a68ea6ceaa2aa19be2268) signed a call for help on testnet, each as its makers wrote it. We have not tried the kit's other wallets. Nobody uses this yet: we wrote it on 1 January, and its makers do not know about it.
 <!-- END:evidence-wallets-kit-one -->
 
 <!-- BEGIN:evidence-unchanged-one -->
@@ -93,7 +93,7 @@ Both alarms arrived, and there was no false one. The wallet showed the same afte
 **On Stellar, one key is enough.** On 30 December 2026 we went through all 17,280 smart wallets on the main network, and could read the rules of 15,535. 23 ask for a second key. In all the others, one key sends everything, at once. It is early: most of them lie unused so far. [How we counted, and how much they hold](docs/WHO-NEEDS-THIS.md#and-on-stellar).
 <!-- END:evidence-census-one -->
 
-**Who would pay for it: the wallet's maker, not the person who is robbed.** [Discovery Bank does it that way](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers). We want to win the makers of savings wallets first. None has agreed yet, and the library is free. [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
+**Who would pay for it: the wallet's maker, not the person who is robbed.** [Discovery Bank does it that way](docs/WHO-NEEDS-THIS.md#a-bank-already-gives-this-to-its-customers). We want to win the makers of savings wallets first. None has agreed yet, and the library is free. [Whom we would ask next, and what each would have to do](docs/WHO-NEEDS-THIS.md#whom-we-would-ask-next). [All sources, and what we do not know](docs/WHO-NEEDS-THIS.md).
 
 ## How the vault works
 
