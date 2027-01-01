@@ -50,7 +50,7 @@ On 1 January 2027, on Stellar's main network, through our page at its own addres
 
 **Who paid whom.** Both accounts are ours, [this one](https://stellar.expert/explorer/public/account/GB6MSHYS32H6LU5MGFETZAQNRZH26DBZVE3PW2EWTKZC2S7LPX6B2EUR) and [this one](https://stellar.expert/explorer/public/account/GDYFANA2L3DT2TIKHUS22V7VHWV47DHZNFVSNPAEU6QUOEU2OSP27ART), and a script did the typing and tapping. We bought the XLM for it. As far as we know nobody else has paid there yet. The place is an example, not where we were.
 
-The helper's page heard the calls of both runs, and stayed silent after the two payments with the PIN. Their alarm keys are in `mainnet-payments.json` on purpose, so that `./demo.sh verify` can read the calls.
+The helper's page showed both calls for help, and stayed silent after the two payments with the PIN. Their alarm keys are in `mainnet-payments.json` on purpose, so that `./demo.sh verify` can read the calls.
 
 **Look at "Transaction details" before you confirm.** Above them, the app says "No balance changes detected" on the main network, although the payment moves money. It says so after either PIN. Under "Transaction details" the sum and the address are right. For the run in the browser we answered in the place of Varial's own server, so that version said that it could not scan anything, and its button read "Confirm anyway".
 <!-- END:evidence-paid -->
