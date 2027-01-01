@@ -113,7 +113,8 @@ test("an account that signs without a PIN: who wants to know is told once, and a
 
   w.ledger.send(ACCOUNT, { pin: false });
   w.ledger.send(ACCOUNT, { alarm: PARK });
-  assert.deepEqual((await w.tick()).map(({ to, kind }) => [to, kind]), [1, 2, 3].map((n) => [endpointOf(n), "call"]));
+  // They are told at the same time, so in any order.
+  assert.deepEqual((await w.tick()).map(({ to, kind }) => [to, kind]).sort(), [1, 2, 3].map((n) => [endpointOf(n), "call"]));
   w.ledger.pass(150);
   w.ledger.send(ACCOUNT, { pin: false });
   assert.deepEqual((await w.tick()).map(({ kind }) => kind), ["call", "call", "call"], "the call is said again, and nothing takes its place");
