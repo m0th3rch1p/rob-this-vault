@@ -9,7 +9,7 @@ Unaudited contracts. Interactive vaults run on Stellar testnet; [two vaults, a l
 | `./demo.sh` | Node 22.12+ | Prints `Rob This Vault: http://localhost:8788` and serves the built SPA | < 1 min first run (includes `npm ci`) |
 | `./demo.sh --smoke` | Node 22.12+ | `Smoke test passed: HTTP 200 on port 8788.` | ~25 s with install |
 | `npm ci && npm run typecheck && npm run lint && npm test` | Node 22.12+ | Exit code 0 across all workspaces (521 tests) | ~4 min after install |
-| `npx rob-this-vault` | Node 20.19+, internet | Decodes mainnet distress payment (`Help!`), verifies 4 live `REFUSED` drain attempts on mainnet, then runs an 8-step testnet robbery & latch sequence with explorer links | ~100 s |
+| `npx rob-this-vault` | Node 20.19+, internet | Decodes mainnet distress payment (`Help!`), simulates 4 drain attempts against the live mainnet vault (each `REFUSED`), then runs an 8-step testnet robbery & latch sequence with explorer links | ~100 s |
 | `npx rob-this-vault check <address>` | Node 20.19+, internet | Audits single-key immediate drain exposure from public ledger state | seconds |
 | `npx rob-this-vault watch` | Node 20.19+, internet | Watches a vault or wallet URL; prints incoming alerts and broadcasts pre-signed freezes before timelock expiry | continuous |
 | `./demo.sh watch` | Node 22.12+, internet | Local repo equivalent; prints `CALL FOR HELP` + decrypted GPS coordinates for any watched `G...` or `C...` wallet | continuous |
@@ -69,10 +69,10 @@ If port 8788 is occupied, run `PORT=8790 ./demo.sh`. Live testnet scripts rely o
 | Recovery succeeds from a clean replacement device | `npx tsx scripts/rescue.ts`; `npm run test:rescue -w web` (5 isolated browser profiles); `sdk/test/rescue.test.ts` |
 | Phone-only freeze cannot self-unfreeze; allowance key enforces Reflector oracle cap | `npx tsx scripts/allowance.ts`; `contracts/smart-vault/src/test.rs` |
 | Victim UI is pixel-identical under normal and duress PINs | `sdk/test/forced.test.ts`, `web/test/forced.test.ts`, and `npm run test:forced -w web` |
-| Duress transactions are indistinguishable on the public ledger without `alarmKey` | `./demo.sh verify` re-runs the 780-feature classifier (`scripts/guess.ts`) across 180 testnet transfers (`109/180` vs. `56–115` random baseline; `180/180` with key); `sdk/test/hidden-alarm.test.ts` |
+| No difference found between duress and normal transactions on the public ledger without `alarmKey` | `./demo.sh verify` re-runs the 780-feature classifier (`scripts/guess.ts`) across 180 testnet transfers (`109/180` vs. `56–115` random baseline; `180/180` with key); `sdk/test/hidden-alarm.test.ts` |
 | Encrypted 39-bit location decodes accurately across the globe | `./demo.sh verify` checks every recorded alert; `sdk/test/place.test.ts` (20,000 random global coordinates) |
 | Covert duress alerts work on Stellar mainnet in unmodified third-party wallets | `./demo.sh verify` decodes `mainnet-alarm.json` and `mainnet-payments.json` (real XLM + Circle USDC in unmodified Varial) |
-| Vault and latch hold live on Stellar mainnet | `npx rob-this-vault`, `/#rob`, and `./demo.sh verify` test live rejections against `mainnet-robbery.json` |
+| Vault and latch hold live on Stellar mainnet | `npx rob-this-vault`, `/#rob`, and `./demo.sh verify` simulate attacks on the live vault and check `mainnet-robbery.json` |
 | Push guard Worker auto-freezes before timelock maturity without holding keys | `npx tsx push/test/live-guard.ts`; `push/test/guard.test.ts`; CLI fallback via `npx rob-this-vault watch` |
 | With no watcher configured, duress PIN triggers immediate on-chain freeze | `npx tsx scripts/forced.ts` |
 | Client survives primary Stellar testnet RPC/Horizon outages via fallback endpoints | `WITHOUT=soroban-testnet.stellar.org,horizon-testnet.stellar.org node --import tsx web/test/live.ts browser`; `sdk/test/spare.test.ts` |
